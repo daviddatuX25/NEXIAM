@@ -144,7 +144,7 @@ final readonly class CmiPreparationPageQuery
         $sessionPreparationIsCurrent = $sessionPreparation !== null
             && $freshSession->status === ConsultationSession::STATUS_PUBLISHED
             && (int) $sessionPreparation->published_version === (int) $freshSession->version;
-        $hasCurrentCaseAuthority = $actor->actorScope()->office === 'guidance'
+        $hasCurrentCaseAuthority = ($actor->actorScope()->office === 'guidance' || $actor->isInstitutionalSuperadmin())
             && ($this->capabilities->decideFresh($actor, CapabilityCatalog::GUIDANCE_CONSULTATION_DECIDE, [
                 'institution_id' => $institutionId,
                 'office' => 'guidance',
@@ -254,7 +254,7 @@ final readonly class CmiPreparationPageQuery
         }
 
         $scope = $actor->actorScope();
-        if ($scope->office !== 'guidance'
+        if (($scope->office !== 'guidance' && ! $actor->isInstitutionalSuperadmin())
             || (! $this->capabilities->decideFresh($actor, CapabilityCatalog::GUIDANCE_CONSULTATION_DECIDE, [
                 'institution_id' => (int) $freshAttempt->institution_id,
                 'office' => 'guidance',

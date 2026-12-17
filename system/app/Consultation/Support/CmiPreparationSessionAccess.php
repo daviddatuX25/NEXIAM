@@ -32,7 +32,7 @@ final readonly class CmiPreparationSessionAccess
         $actorScope = $actor->actorScope();
         if (! $this->capabilities->decideFresh($actor, CapabilityCatalog::GUIDANCE_CONSULTATION_PLAN, $scope)->allowed
             || (int) ($actorScope->institutionId ?? 0) !== $institutionId
-            || $actorScope->activeCycleCode !== $cycle->code) {
+            || (! $actor->isInstitutionalSuperadmin() && $actorScope->activeCycleCode !== $cycle->code)) {
             throw new AuthorizationException('Current Guidance session-planning authority is required for CMI preparation.');
         }
 

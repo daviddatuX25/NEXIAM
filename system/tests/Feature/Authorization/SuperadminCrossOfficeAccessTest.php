@@ -3,6 +3,8 @@
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
 use App\Models\Admission\AdmissionAttempt;
+use App\Models\Consultation\ConsultationAssignment;
+use App\Models\Consultation\ConsultationSession;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Department;
 use App\Models\Foundation\Institution;
@@ -170,4 +172,89 @@ test('institutional superadmin remains strictly isolated by institution and priv
         'institution_id' => $attempt->institution_id,
         'office' => 'guidance',
     ])->allowed)->toBeFalse();
+});
+
+test('institutional superadmin can inspect student CMI statuses, comparisons, and preparation across office and cycle scope', function (): void {
+    seedE2Foundation();
+    $attempt = submitSyntheticApplicant('superadmin.cmi@example.test', 'SuperadminCmi')['attempt'];
+    $attempt->forceFill(['status' => AdmissionAttempt::STATUS_ACCEPTED])->save();
+
+    $superadmin = User::query()->where('email', 'admin.lead@nexiam.test')->firstOrFail();
+    $superadmin->staffProfile()->update(['active_cycle_code' => null]);
+
+    $program = Program::query()
+        ->where('institution_id', $attempt->institution_id)
+        ->where('is_active', true)
+        ->where('is_admission_offered', true)
+        ->orderBy('id')
+        ->firstOrFail();
+
+    $session = ConsultationSession::factory()->create([
+        'academic_cycle_id' => $attempt->academic_cycle_id,
+    ]);
+    ConsultationAssignment::factory()->create([
+        'consultation_session_id' => $session->id,
+        'admission_attempt_id' => $attempt->id,
+        'assigned_by_user_id' => $superadmin->id,
+    ]);
+
+    actingAsSuperadmin($superadmin)
+        ->get(route('admission-support.show', $attempt))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Admission/ApplicantAdmissionSupport')
+            ->where('page_state', 'ready')
+            ->where('cmi.attempt_id', $attempt->id)
+            ->where('cmi.programs', fn ($programs) => count($programs) > 0)
+        );
+
+    actingAsSuperadmin($superadmin)
+        ->getJson(route('admission-support.cmi.courses', $attempt))
+        ->assertOk()
+        ->assertJsonStructure(['version', 'programs']);
+
+    actingAsSuperadmin($superadmin)
+        ->getJson(route('admission-support.cmi.course-status', ['attempt' => $attempt->id, 'program' => $program->id]))
+        ->assertOk()
+        ->assertJsonPath('program.id', $program->id);
+
+    actingAsSuperadmin($superadmin)
+        ->getJson(route('consultation.sessions.cmi-preparation.show', $session))
+        ->assertOk()
+        ->assertJsonStructure(['session', 'students', 'summary']);
+
+    $otherInstitution = Institution::query()->create([
+        'code' => 'SYN-INST-CMI-999',
+        'name' => 'Foreign CMI Institution',
+    ]);
+    $otherCycle = AcademicCycle::query()->create([
+        'institution_id' => $otherInstitution->id,
+        'code' => 'FOR-CMI-CYCLE-2026',
+        'name' => 'Foreign CMI Cycle',
+        'school_year' => '2026-2027',
+        'semester' => 'First',
+        'opens_on' => now()->subDay()->toDateString(),
+        'closes_on' => now()->addMonths(3)->toDateString(),
+        'is_active' => true,
+    ]);
+    $foreignAdmin = User::factory()->create(['email' => 'foreign.cmi.admin@nexiam.test']);
+    $foreignAdmin->assignRole('institutional_admin');
+    StaffProfile::query()->create([
+        'user_id' => $foreignAdmin->id,
+        'institution_id' => $otherInstitution->id,
+        'office' => 'admin',
+        'active_cycle_code' => $otherCycle->code,
+        'program_codes' => [],
+        'status' => StaffProfile::STATUS_ACTIVE,
+    ]);
+    $foreignAdmin->authenticationState()->create([
+        'session_version' => 1,
+        'activation_completed_at' => now(),
+        'password_set_at' => now(),
+        'two_factor_generation' => 'foreign-cmi-admin-test',
+    ]);
+
+    actingAsSuperadmin($foreignAdmin)
+        ->getJson(route('admission-support.cmi.course-status', ['attempt' => $attempt->id, 'program' => $program->id]))
+        ->assertForbidden();
 });

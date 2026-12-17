@@ -53,7 +53,6 @@ final readonly class CmiContextBuilder
             $fence = $this->staffFence->lock($actor);
             $freshActor = $fence['actor'];
             $institutionId = (int) $fence['institution_id'];
-            $scope = $freshActor->actorScope();
             $candidateAttempt = AdmissionAttempt::query()->findOrFail($attempt->getKey());
             if ((int) $candidateAttempt->institution_id !== $institutionId) {
                 throw new AuthorizationException('The synthetic CMI case is outside the current institution.');
@@ -64,7 +63,7 @@ final readonly class CmiContextBuilder
             $cycle = AcademicCycle::query()->whereKey($lockedAttempt->academic_cycle_id)
                 ->where('institution_id', $institutionId)->first();
             if ($freshProgram === null || $cycle === null || ! $cycle->is_active
-                || $scope->institutionId !== $institutionId || $scope->activeCycleCode !== $cycle->code
+                || ! $this->cycleScopeAllows($freshActor, $institutionId, $cycle)
                 || (int) $lockedAttempt->institution_id !== $institutionId
                 || (int) $freshProgram->institution_id !== (int) $lockedAttempt->institution_id
                 || (int) $freshProgram->getKey() !== (int) $program->getKey()
@@ -329,8 +328,8 @@ final readonly class CmiContextBuilder
      * write fence, keeping case, course, and cycle authority stable through
      * the supplied projection or join callback.
      *
-     * @param list<int|string> $programIds
-     * @param Closure(bool, AdmissionAttempt, AcademicCycle): mixed $onAuthorized
+     * @param  list<int|string>  $programIds
+     * @param  Closure(bool, AdmissionAttempt, AcademicCycle): mixed  $onAuthorized
      */
     public function authorizeRecordedCourses(
         User $actor,
@@ -365,8 +364,7 @@ final readonly class CmiContextBuilder
             if ($cycle === null || ! $cycle->is_active) {
                 throw new AuthorizationException('The recorded case is outside the current academic cycle.');
             }
-            $scope = $fence['actor']->actorScope();
-            if ($scope->institutionId !== $institutionId || $scope->activeCycleCode !== $cycle->code) {
+            if (! $this->cycleScopeAllows($fence['actor'], $institutionId, $cycle)) {
                 throw new AuthorizationException('The recorded case is outside the actor’s current academic cycle.');
             }
 
@@ -487,7 +485,6 @@ final readonly class CmiContextBuilder
             $fence = $this->staffFence->lockForRead($actor);
             $freshActor = $fence['actor'];
             $institutionId = (int) $fence['institution_id'];
-            $scope = $freshActor->actorScope();
             $candidateAttempt = AdmissionAttempt::query()->findOrFail($attempt->getKey());
             if ((int) $candidateAttempt->institution_id !== $institutionId) {
                 throw new AuthorizationException('The synthetic CMI case is outside the current institution.');
@@ -499,8 +496,7 @@ final readonly class CmiContextBuilder
             $cycle = AcademicCycle::query()->whereKey($lockedAttempt->academic_cycle_id)
                 ->where('institution_id', $institutionId)->first();
             if ($freshProgram === null || $cycle === null || ! $cycle->is_active
-                || $scope->institutionId !== (int) $fence['institution_id']
-                || $scope->activeCycleCode !== $cycle->code
+                || ! $this->cycleScopeAllows($freshActor, $institutionId, $cycle)
                 || (int) $lockedAttempt->institution_id !== (int) $fence['institution_id']
                 || ! $freshProgram->is_active || ! $freshProgram->is_admission_offered) {
                 throw new AuthorizationException('The synthetic CMI comparison is outside the current institution and cycle.');
@@ -738,10 +734,8 @@ final readonly class CmiContextBuilder
                 ->where('institution_id', $institutionId)->first();
             $cycle = AcademicCycle::query()->whereKey($lockedAttempt->academic_cycle_id)
                 ->where('institution_id', $institutionId)->first();
-            $scope = $freshActor->actorScope();
             if ($freshProgram === null || $cycle === null || ! $cycle->is_active
-                || $scope->institutionId !== (int) $fence['institution_id']
-                || $scope->activeCycleCode !== $cycle->code
+                || ! $this->cycleScopeAllows($freshActor, $institutionId, $cycle)
                 || (int) $lockedAttempt->institution_id !== (int) $fence['institution_id']
                 || ! $freshProgram->is_active || ! $freshProgram->is_admission_offered) {
                 throw new AuthorizationException('Synthetic CMI access scope changed during evaluation.');
@@ -937,6 +931,16 @@ final readonly class CmiContextBuilder
         return ['program_id' => (int) $pin['program_id'], 'draft_identity' => (string) $draft->draft_identity, 'revision' => $current];
     }
 
+    private function cycleScopeAllows(User $actor, int $institutionId, AcademicCycle $cycle): bool
+    {
+        $scope = $actor->actorScope();
+        if ($scope->institutionId !== $institutionId) {
+            return false;
+        }
+
+        return $scope->activeCycleCode === $cycle->code || $actor->isInstitutionalSuperadmin();
+    }
+
     private function authorizeCase(User $actor, AdmissionAttempt $attempt, Program $program, AcademicCycle $cycle): bool
     {
         if ((int) $attempt->institution_id !== (int) $program->institution_id
@@ -946,7 +950,8 @@ final readonly class CmiContextBuilder
             throw new AuthorizationException('The accepted case is outside the selected institution, cycle or workspace.');
         }
         $scope = $actor->actorScope();
-        $guidance = $scope->office === 'guidance' && (
+        $isSuperadmin = $actor->isInstitutionalSuperadmin();
+        $guidance = ($scope->office === 'guidance' || $isSuperadmin) && (
             $this->capabilities->decideFresh($actor, CapabilityCatalog::GUIDANCE_CONSULTATION_DECIDE, [
                 'institution_id' => (int) $attempt->institution_id, 'office' => 'guidance',
             ])->allowed
@@ -957,7 +962,7 @@ final readonly class CmiContextBuilder
         if ($guidance) {
             return AttemptProgramFacts::isResultReady($attempt) || AttemptProgramFacts::isResultReleased($attempt);
         }
-        if ($scope->office !== 'program' || ! in_array($program->code, $scope->programCodes, true)) {
+        if (! $isSuperadmin && ($scope->office !== 'program' || ! in_array($program->code, $scope->programCodes, true))) {
             throw new AuthorizationException('The case is outside the current Program Head or Dean scope.');
         }
         $record = $this->programHeadCases->protectedRecord($attempt, $program, $actor);
