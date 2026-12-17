@@ -23,13 +23,14 @@ final class SaveApplicationSuggestionListRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'category' => ['required', 'string', 'in:schools,shs,programs'],
+            'category' => ['required', 'string', 'in:schools,shs,programs,cultural_groups'],
             'expected_revision' => ['required', 'integer', 'min:0'],
             'entries' => ['present', 'array', 'max:5000'],
-            'entries.*' => ['required', 'array:label,aliases'],
+            'entries.*' => ['required', 'array:label,aliases,address'],
             'entries.*.label' => ['required', 'string', 'max:255'],
             'entries.*.aliases' => ['sometimes', 'array', 'max:20'],
             'entries.*.aliases.*' => ['required', 'string', 'max:255'],
+            'entries.*.address' => ['sometimes', 'nullable', 'string', 'max:500'],
         ];
     }
 }

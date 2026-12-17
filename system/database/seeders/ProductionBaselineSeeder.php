@@ -16,14 +16,16 @@ use Illuminate\Database\Seeder;
  * WGS84 coordinates, 3 colleges (CTE, CBME including BPA, CAS) and 13 active
  * undergraduate programs with published public descriptions, official ICAT
  * Word result sheet template, intake requirements, privacy policies, Guidance
- * and Registrar public FAQs, and the locked + active TK-ICAT-2026 v1 Test Kit
- * (6-aptitude OASIS-3 Test Setup + Norm Package + 190-item ICAT materials)
- * without synthetic demo applicant sessions.
+ * and Registrar public FAQs, and the recovered two-page ICAT Answer Sheet.
+ * Test Kit preparation remains unready for OMR; no generated answer keys,
+ * material activation, or synthetic demo applicants are created by this baseline.
  */
 final class ProductionBaselineSeeder extends Seeder
 {
     public function run(): void
     {
+        IcatRealMaterialsSeeder::validateSources();
+
         $institution = Institution::query()->updateOrCreate(
             ['code' => 'SYN-INST-001'],
             ['name' => (string) config('public-site.institution.name', 'Ilocos Sur Polytechnic State College')],

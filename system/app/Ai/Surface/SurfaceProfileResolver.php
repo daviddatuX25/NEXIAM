@@ -143,8 +143,8 @@ final class SurfaceProfileResolver
             return false;
         }
 
-        return str_starts_with($routeName, 'staff.knowledge.')
-            || str_starts_with($routeName, 'knowledge.');
+        return str_starts_with($routeName, 'communications.faqs.')
+            || str_starts_with($routeName, 'communications.policies.internal.');
     }
 
     private function isProctorSessionContext(Request $request, User $user, ?string $routeName): bool

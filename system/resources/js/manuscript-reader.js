@@ -33,7 +33,6 @@ const requestOptions = {
     cache: 'no-store',
     headers: { 'ngrok-skip-browser-warning': '1' },
 };
-const ARTIFACT_RANGE_CHUNK_BYTES = 4 * 1024 * 1024;
 const markdownRequests = new Map();
 let figureAssets = {};
 const figureImageDimensions = {
@@ -94,134 +93,6 @@ let referenceImagePath = '';
 let referenceZoom = 100;
 let referenceReturnScrollPosition = null;
 let referenceScrollLockStyles = null;
-
-const generationPanel = document.querySelector('#generation-panel');
-const generationNotice = document.querySelector('#generation-notice');
-const generationMetadata = document.querySelector('#generation-metadata');
-const generationStatus = document.querySelector('#generation-status');
-const generationPreview = document.querySelector('#generation-preview');
-const generationFrame = document.querySelector('#generation-pdf-frame');
-const generationPreviewError = document.querySelector('#generation-preview-error');
-const generationOpenPdf = document.querySelector('#generation-open-pdf');
-const generationDriveLink = document.querySelector('#generation-drive-link');
-let generationArtifacts = null;
-let generationPreviewRequest = 0;
-
-function generationFileUrl(file, extension, generationId) {
-    if (typeof file?.fileName !== 'string' || file.fileName !== `generation/NEXIAM-${generationId}.${extension}`
-        || !Number.isSafeInteger(file.bytes) || file.bytes <= 0
-        || typeof file.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(file.sha256)) {
-        return null;
-    }
-    const url = new URL(file.fileName.split('/').map(encodeURIComponent).join('/'), window.location.href);
-    if (url.origin !== window.location.origin || url.pathname !== `${window.location.pathname.replace(/[^/]*$/, '')}${file.fileName}`) return null;
-    return url;
-}
-
-function setupGeneration(generation) {
-    if (!generation || typeof generation !== 'object'
-        || typeof generation.id !== 'string' || !/^(?:formatting-trial-\d{2,}|slice-\d{2,}-[a-z][a-z0-9-]*)$/.test(generation.id)
-        || !['Formatting experiment — not final manuscript', 'Working manuscript slice — not final manuscript'].includes(generation.status)) return;
-    const pdf = generationFileUrl(generation.files?.pdf, 'pdf', generation.id);
-    const docx = generationFileUrl(generation.files?.docx, 'docx', generation.id);
-    if (!pdf || !docx || typeof generation.title !== 'string' || typeof generation.notice !== 'string'
-        || typeof generation.generatedAt !== 'string' || Number.isNaN(Date.parse(generation.generatedAt))) return;
-
-    generationArtifacts = { pdf, docx, files: generation.files };
-    generationPanel.hidden = false;
-    generationNotice.textContent = generation.notice;
-    generationMetadata.textContent = `${generation.title} · Generated ${new Date(generation.generatedAt).toLocaleString()} · PDF ${generation.files.pdf.bytes.toLocaleString()} bytes · Word ${generation.files.docx.bytes.toLocaleString()} bytes`;
-    const drive = generation.drive;
-    if (drive?.status === 'uploaded' && typeof drive.folderName === 'string'
-        && typeof drive.folderUrl === 'string'
-        && /^https:\/\/drive\.google\.com\/drive\/folders\/[A-Za-z0-9_-]+$/.test(drive.folderUrl)) {
-        generationDriveLink.href = drive.folderUrl;
-        generationDriveLink.textContent = `Open Drive review folder: ${drive.folderName}`;
-        generationDriveLink.hidden = false;
-    }
-    const previewButton = document.querySelector('#generation-preview-button');
-    const closeButton = document.querySelector('#generation-close-preview');
-    previewButton.addEventListener('click', () => {
-        const requestId = ++generationPreviewRequest;
-        generationPreview.hidden = false;
-        generationPreviewError.hidden = true;
-        generationPreviewError.textContent = '';
-        generationFrame.hidden = true;
-        generationFrame.removeAttribute('src');
-        generationOpenPdf.href = pdf.href;
-        generationStatus.textContent = 'Loading PDF preview…';
-        void fetchArtifact(generation.files.pdf, pdf, 'application/pdf').then(() => {
-            if (requestId !== generationPreviewRequest) return;
-            generationFrame.src = pdf.href;
-            generationFrame.hidden = false;
-            generationStatus.textContent = 'PDF preview ready.';
-        }).catch(() => {
-            if (requestId !== generationPreviewRequest) return;
-            generationPreviewError.textContent = 'The PDF preview could not be loaded. Check your connection and try again, or open the PDF separately.';
-            generationPreviewError.hidden = false;
-            generationStatus.textContent = 'PDF preview unavailable.';
-        });
-    });
-    closeButton.addEventListener('click', () => {
-        generationPreviewRequest += 1;
-        generationFrame.removeAttribute('src');
-        generationFrame.hidden = true;
-        generationPreview.hidden = true;
-        generationStatus.textContent = '';
-    });
-    document.querySelector('#generation-download-pdf').addEventListener('click', () => void downloadArtifact('pdf'));
-    document.querySelector('#generation-download-docx').addEventListener('click', () => void downloadArtifact('docx'));
-}
-
-async function fetchArtifact(file, url, contentType) {
-    const blob = file.bytes > ARTIFACT_RANGE_CHUNK_BYTES
-        ? await fetchArtifactRanges(file, url, contentType)
-        : await fetchArtifactWhole(url);
-    if (blob.size !== file.bytes) throw new Error('Artifact size mismatch.');
-    const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
-    const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-    if (hash.toLowerCase() !== file.sha256.toLowerCase()) throw new Error('Artifact integrity check failed.');
-    return blob.type === contentType ? blob : new Blob([blob], { type: contentType });
-}
-
-async function fetchArtifactWhole(url) {
-    const response = await fetch(url, requestOptions);
-    if (!response.ok) throw new Error('Artifact request failed.');
-    return response.blob();
-}
-
-async function fetchArtifactRanges(file, url, contentType) {
-    const chunks = [];
-    for (let start = 0; start < file.bytes; start += ARTIFACT_RANGE_CHUNK_BYTES) {
-        const end = Math.min(start + ARTIFACT_RANGE_CHUNK_BYTES - 1, file.bytes - 1);
-        const response = await fetch(url, {
-            ...requestOptions,
-            headers: { ...requestOptions.headers, Range: `bytes=${start}-${end}` },
-        });
-        const expectedContentRange = `bytes ${start}-${end}/${file.bytes}`;
-        if (!response.ok || response.status !== 206 || response.headers.get('content-range') !== expectedContentRange) {
-            throw new Error('Artifact range request failed.');
-        }
-        const chunk = await response.arrayBuffer();
-        if (chunk.byteLength !== end - start + 1) throw new Error('Artifact range size mismatch.');
-        chunks.push(chunk);
-    }
-    return new Blob(chunks, { type: contentType });
-}
-
-async function downloadArtifact(kind) {
-    if (!generationArtifacts) return;
-    const file = generationArtifacts.files[kind];
-    const url = generationArtifacts[kind];
-    generationStatus.textContent = `Preparing ${kind.toUpperCase()} download…`;
-    try {
-        const blob = await fetchArtifact(file, url, kind === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-        downloadBlob(blob, file.fileName.split('/').at(-1));
-        generationStatus.textContent = `${kind.toUpperCase()} download started.`;
-    } catch {
-        generationStatus.textContent = `Unable to download the ${kind.toUpperCase()} file. Check your connection and try again.`;
-    }
-}
 
 // Annotation state
 let currentAnnotations = [];
@@ -2055,16 +1926,7 @@ async function start() {
         const manifest = await response.json();
         if (!Array.isArray(manifest.docs) || !manifest.docs.length) throw new Error('This publication contains no documents.');
         publishedDocs = manifest.docs;
-        setupGeneration(manifest.generation);
         figureAssets = manifest.assets ?? {};
-        const approvedFigureFiles = new Set(Object.values(figureAssets));
-        for (const [fileName, dimensions] of Object.entries(manifest.figureDimensions ?? {})) {
-            if (approvedFigureFiles.has(fileName) && /^[A-Za-z0-9_-]+\.png$/.test(fileName)
-                && Number.isSafeInteger(dimensions?.width) && dimensions.width > 0
-                && Number.isSafeInteger(dimensions?.height) && dimensions.height > 0) {
-                figureImageDimensions[fileName] = { width: dimensions.width, height: dimensions.height };
-            }
-        }
         const validDocumentIds = new Set(manifest.docs.map((doc) => doc.id));
         readerState.documentPositions = Object.fromEntries(
             Object.entries(readerState.documentPositions).filter(([id]) => validDocumentIds.has(id)),

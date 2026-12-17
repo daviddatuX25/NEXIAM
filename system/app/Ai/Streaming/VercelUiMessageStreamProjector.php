@@ -2,8 +2,10 @@
 
 namespace App\Ai\Streaming;
 
+use App\Ai\Adapters\LaravelAi\XiamProjectorRegistry;
 use App\Ai\Context\XiamNavigationTargets;
 use App\Ai\Privacy\PiiTokenVault;
+use App\Ai\Support\XiamMoodTag;
 use App\Models\Ai\XiamRunEvent;
 use App\Models\User;
 use Generator;
@@ -76,7 +78,7 @@ final class VercelUiMessageStreamProjector
      * @param  iterable<XiamRunEvent>  $events
      * @return Generator<int, string>
      */
-    public function project(iterable $events, ?Authenticatable $actor = null, ?string $actorType = null): Generator
+    public function project(iterable $events, ?Authenticatable $actor = null, ?string $actorType = null, ?string $browserSessionId = null): Generator
     {
         $messageId = null;
         $textStarted = false;
@@ -84,6 +86,16 @@ final class VercelUiMessageStreamProjector
         $navigationEmitted = false;
 
         foreach ($events as $event) {
+            if ($event->type === 'assistant.collection') {
+                $collection = app(XiamProjectorRegistry::class)->sessionCollectionEvent(
+                    $event,
+                    $actor instanceof User ? $actor : null,
+                    $browserSessionId,
+                );
+                if ($collection !== null) {
+                    yield $this->data(['type' => 'data-xiam-collection', 'data' => ['collection' => $collection]]);
+                }
+            }
             if ($event->type === 'assistant.navigation') {
                 $navigation = ($this->navigationTargets ?? app(XiamNavigationTargets::class))->reproject(
                     $actor instanceof User ? $actor : null,
@@ -98,14 +110,12 @@ final class VercelUiMessageStreamProjector
             $messageId ??= 'xiam-'.$event->run_id;
 
             if ($event->type === 'assistant.message') {
-                $content = (string) ($event->payload['content'] ?? '');
-                $extractedMood = isset($event->payload['mood']) ? strtolower((string) $event->payload['mood']) : null;
-                if ($extractedMood === null || $extractedMood === '') {
-                    if (preg_match('/<!--\s*xiam:mood\s*=\s*(["\'])([a-zA-Z0-9_-]+)\1\s*-->/i', $content, $moodMatch)) {
-                        $extractedMood = strtolower($moodMatch[2]);
-                    }
-                }
-                $content = preg_replace('/<!--\s*xiam:mood\s*=\s*(["\'])[a-zA-Z0-9_-]+\1\s*-->/i', '', $content) ?? $content;
+                $extracted = XiamMoodTag::extractAndStrip(
+                    (string) ($event->payload['content'] ?? ''),
+                    isset($event->payload['mood']) ? (string) $event->payload['mood'] : null,
+                );
+                $extractedMood = $extracted['mood'];
+                $content = $extracted['content'];
                 $content = $this->detokenize($content, $event);
                 $navigationTargets = $this->navigationTargets ?? app(XiamNavigationTargets::class);
                 $content = $navigationTargets->projectResponse(

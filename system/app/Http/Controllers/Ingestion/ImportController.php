@@ -87,9 +87,33 @@ class ImportController extends Controller
         $isCombinedBatch = in_array($batch->import_type, [ImportBatch::TYPE_ALL_IN_ONE, ImportBatch::TYPE_MULTI_SESSION], true);
         $hideAssessmentDetails = $isRegistrarConsent || ($isCombinedBatch && ! $canScoreImports);
         $canSeeScores = ! $hideAssessmentDetails && $canScoreImports;
+        $registrarApplicantFields = [
+            'first_name', 'middle_name', 'last_name', 'suffix', 'birthdate', 'sex', 'applicant_number',
+            'course_preference_1', 'course_preference_2', 'course_preference_3', 'applicant_type',
+            'contact_email', 'contact_phone', 'address_line', 'city', 'province', 'zip_code',
+            'citizenship', 'place_of_birth', 'last_school_enrolled', 'strand',
+            'shs_completion_status', 'shs_school_address', 'shs_completion_month', 'shs_completion_year',
+            'prior_school_address', 'prior_attended_month', 'prior_attended_year',
+            'als_provider_name', 'als_provider_address', 'als_completion_month', 'als_completion_year',
+            'indigenous_peoples_status', 'cultural_minority_group', 'pwd_status', 'solo_parent_status', 'four_ps_status',
+        ];
+        $canViewSensitiveApplicantFields = $authorizer->decideFresh($user, CapabilityCatalog::REGISTRAR_APPLICATIONS_IMPORT, [
+            'institution_id' => (int) $batch->institution_id,
+            'cycle' => (string) $batch->academicCycle->code,
+            'office' => 'registrar',
+        ])->allowed;
         $allowedFields = $isRegistrarConsent
-            ? ['first_name', 'middle_name', 'last_name', 'suffix', 'birthdate', 'sex', 'applicant_number', 'course_preference_1', 'course_preference_2', 'course_preference_3', 'applicant_type', 'contact_email', 'contact_phone', 'address_line', 'city', 'province', 'zip_code', 'last_school_enrolled', 'strand']
-            : array_values(array_unique([...$contract->requiredFields, ...$contract->optionalFields, 'first_name', 'middle_name', 'last_name', 'suffix', 'birthdate', 'sex', 'applicant_number', 'course_preference_1', 'course_preference_2', 'course_preference_3', 'applicant_type', 'contact_email', 'contact_phone', 'address_line', 'city', 'province', 'zip_code', 'last_school_enrolled', 'strand']));
+            ? $registrarApplicantFields
+            : array_values(array_unique([...$contract->requiredFields, ...$contract->optionalFields, ...$registrarApplicantFields]));
+        if (! $canViewSensitiveApplicantFields) {
+            $allowedFields = array_values(array_diff($allowedFields, [
+                'indigenous_peoples_status',
+                'cultural_minority_group',
+                'pwd_status',
+                'solo_parent_status',
+                'four_ps_status',
+            ]));
+        }
         $sessionSourceHeaders = collect((array) ($selection['session_contracts'] ?? []))
             ->filter(fn (array $sessionContract): bool => ($sessionContract['input_kind'] ?? null) === 'external_final')
             ->flatMap(fn (array $sessionContract): array => array_values((array) ($sessionContract['source_header_map'] ?? [])))

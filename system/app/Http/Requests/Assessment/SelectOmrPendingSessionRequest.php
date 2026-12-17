@@ -15,8 +15,8 @@ final class SelectOmrPendingSessionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'exam_session_id' => ['nullable', 'integer', 'min:1'],
-            'grading_session_id' => ['nullable', 'integer', 'min:1', 'required_without:exam_session_id'],
+            'grading_session_id' => ['required', 'integer', 'min:1'],
+            'exam_session_id' => ['prohibited'],
             'expected_version' => ['required', 'integer', 'min:0'],
             'idempotency_key' => ['required', 'uuid'],
         ];

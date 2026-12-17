@@ -12,7 +12,7 @@ vi.mock('@/Components/DocumentTemplate/PrintDocumentsSlot.svelte', () => ({ defa
 vi.mock('@/Components/Admission/ApplicantLookupSearch.svelte', () => ({ default: () => null }));
 import ApplicantScanModal from '../../resources/js/Components/kit/ApplicantScanModal.svelte';
 
-beforeEach(() => { hooks.post.mockReset(); hooks.visit.mockReset(); window.axios = { post: hooks.post } as never; });
+beforeEach(() => { hooks.post.mockReset(); hooks.visit.mockReset(); Object.defineProperty(window, 'axios', { configurable: true, value: { post: hooks.post } }); });
 afterEach(() => cleanup());
 const voucher = () => new URL('/staff/activate#v=ABCDEFGH23&t=0123456789abcdef0123456789abcdef', window.location.href).href;
 
@@ -29,12 +29,28 @@ it('detects a voucher without resolving an applicant or replacing the current se
     expect(screen.queryByRole('link', { name: 'Open voucher setup' })).toBeNull();
 });
 
-it('retains server-authorized applicant resolution from the general scanner', async () => {
-    hooks.post.mockResolvedValue({ data: { scan_result: { state: 'resolved' }, scanned_attempt: { id: 9, name: 'QA Applicant', reference_code: 'AY26-00009' }, destinations: [{ key: 'application', label: 'Application', url: '/registrar/admissions/9' }], default_destination: { key: 'application' }, requires_choice: false } });
+it('preselects only the server-suggested authorized destination and opens only after explicit confirmation', async () => {
+    hooks.post.mockResolvedValue({ data: { scan_result: { state: 'resolved' }, scanned_attempt: { id: 9, name: 'QA Applicant', reference_code: 'AY26-00009' }, destinations: [{ key: 'application', label: 'Application', url: '/registrar/admissions/9' }], default_destination: { key: 'application' }, suggested_destination_key: 'application', requires_choice: false } });
     render(ApplicantScanModal, { open: true, general: true, canResolveApplicant: true });
     hooks.scan!('AY26-00009');
-    await waitFor(() => expect(hooks.visit).toHaveBeenCalledWith('/registrar/admissions/9'));
+    const application = await screen.findByRole('radio', { name: /Application/ });
+    await waitFor(() => expect((application as HTMLInputElement).checked).toBe(true));
+    expect(screen.getByText('QA Applicant')).toBeTruthy();
+    expect(hooks.visit).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(hooks.visit).toHaveBeenCalledWith('/registrar/admissions/9');
     expect(hooks.post).toHaveBeenCalledWith('/staff/scan/resolve', { code: 'AY26-00009' });
+});
+
+it('leaves the chooser empty when its suggestion is not an authorized destination key', async () => {
+    hooks.post.mockResolvedValue({ data: { scan_result: { state: 'resolved' }, scanned_attempt: { id: 9, name: 'QA Applicant', reference_code: 'AY26-00009' }, destinations: [{ key: 'application', label: 'Application', url: '/registrar/admissions/9' }, { key: 'clearance', label: 'Clearance', url: '/registrar/clearance/9' }], default_destination: { key: 'application' }, suggested_destination_key: 'secret-or-stale-key', requires_choice: false } });
+    render(ApplicantScanModal, { open: true, general: true, canResolveApplicant: true });
+    hooks.scan!('AY26-00009');
+    const choices = await screen.findAllByRole('radio');
+    expect(choices.every((choice) => !(choice as HTMLInputElement).checked)).toBe(true);
+    expect(screen.getByRole('button', { name: 'Open' }).hasAttribute('disabled')).toBe(true);
+    expect(hooks.visit).not.toHaveBeenCalled();
 });
 
 it('does not expose or call applicant lookup for voucher-only staff', async () => {

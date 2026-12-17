@@ -5,6 +5,9 @@
 **Purpose:** Convert fragmented legacy controller/model/service behavior into proposed actor-owned workflow and state contracts.  
 **Default:** A transition not listed and approved is illegal. Backward movement requires an explicit reversal/reopen command; direct status mutation is prohibited.
 
+**Founder supersession (2026-10-20):** Retire current `AssignProctorDuty`/`RevokeProctorDuty` transitions and duty-based conduct authority below. Existing Test Administrators conduct in-scope sessions without advance staff assignment; creation/publication do not require personnel assignment. Historical duty/audit records remain evidence. Offline manual attendance uses durable pending commands and fresh-authorized baseline-checked replay; closed-session/intervening-change conflicts are retained, never auto-repaired from client timestamps. Owning amendment: `exam-monitoring-attendance-and-walkin-accommodation` §11, REQ-MON-007/008.
+
+
 ## 1. State-model rules
 
 1. Intake decision, examination, grading, consultation, and release are separate lifecycle owners.
@@ -163,7 +166,7 @@ Proposed states:
 
 | From | Command → To | Actor/scope | Preconditions | Atomic effects | After commit | Failure/recovery |
 |---|---|---|---|---|---|---|
-| none | `OpenGradingSession` → open | Guidance Counselor or authorized Guidance Clerk/Support Staff with approved Test Administrator/scoring capability | completed eligible exam/direct-assessment unit; no conflicting active grading version | create version and audit | workspace available | unique conflict returns existing active session |
+| eligible completed exam/direct-assessment lifecycle | Lifecycle-owned initializer → one `open` grading ledger | Exam close/scheduler completion or approved Direct Assessment creation command; no independent scoring-operator Open command | Preserve the owning lifecycle's eligibility and transaction; an empty completed lifecycle may retain its ledger but is never finalizable with an empty eligible roster | Create/reuse the unique ledger atomically with its owner; attribute the actual initiating actor/source; audit and preserve idempotency | Scoring workspace becomes available only to separately authorized scoring actors | No GET/prefetch creation; failed lifecycle transaction leaves no orphan ledger; no new reopen/retake policy |
 | open | `RecordScore` → open | Guidance Counselor or authorized Guidance Clerk/Support Staff with approved scoring capability | assigned eligible attempt; active/versioned aptitude area; valid range/source; optimistic version | create score/correction version; audit | projection update | stale conflict refreshes; no silent overwrite |
 | open | `ImportReviewedScores` → open | Guidance Counselor or authorized Guidance Clerk/Support Staff with approved scoring capability | validated idempotent import; all rows mapped; partial behavior approved | atomic or explicit staged import; row outcomes/audit | import report | retry by idempotency key; invalid rows never disappear |
 | open | `SubmitGradingForReview` → review | Guidance Counselor or authorized Guidance Clerk/Support Staff with approved scoring capability | staged batch/manual writes committed; row states explicit | lock routine edits as approved; review snapshot and audit | reviewer queue | return to open only through reasoned correction command |
@@ -172,6 +175,8 @@ Proposed states:
 | finalized | `ReopenGradingSession` → new open version; prior superseded | privileged Guidance Counselor or explicitly delegated Guidance scoring authority with reason | approved correction need; release/consultation impact known | preserve prior version; create correction version; audit | notify/reconcile dependent consultation/release | no direct final score overwrite |
 
 Direct assessment uses the same completeness/finalization contract and cannot become `finalized` or “scored” with absent required evidence. It is included as a special late/same-day operational path, not treated as an untracked score shortcut.
+
+**2026-10-14 scoped supersession:** This row supersedes only GF-06's proposed operator-owned `OpenGradingSession` initializer in §6. The exam/direct-assessment lifecycle owner creates or reuses the unique grading ledger as part of its own authorized transaction; this does not grant its actor scoring capability. A completed lifecycle may have an empty ledger, but an empty requirement set or eligible roster cannot be finalized. The existing review/finalization semantics and any independently approved correction/reopening policy are otherwise unchanged; this amendment creates no retake or reopening permission.
 
 Score imports use a durable staged batch with file hash/schema version, explicit `valid`, `invalid`, `empty`, `duplicate`, `imported`, and `failed` row states, row-atomic resumability, batch idempotency, and a documented per-row manual fallback. A preview/confirm path and any direct import endpoint must converge on the same command contract.
 
@@ -332,7 +337,7 @@ submit → Registrar accept (exam gate) → exam → score/finalize → release
 - **Potential:** program in P1–P3 or Guidance pool; candidate not committed to a single different program and not in a later primary list; identified rows only after Registrar acceptance; basis + lifecycle tags, no sensitive record from preference/pool alone.
 - **Upcoming:** active acknowledged selection + one remaining option + no open follow-up or enrollment stamp.
 - **Follow-up / Enrolling / Enrolled:** canonical targeted follow-up and Registrar-stamp projections. Primary-list precedence is `Enrolled → Enrolling → Follow-up → Upcoming → Potential`; follow-up remains an orthogonal work queue and may overlap `Enrolling`.
-- Full protected record requires result release plus an applicant-acknowledged current selection or explicit targeted follow-up for the PH program. Preference/pool membership alone remains minimal. D-080 permits converted scores/result sheet and bounded program notes; raw sheets/scans/conversion tables and unrelated notes remain denied.
+- Full protected record requires current program authority and either an effective unresolved targeted follow-up before issuance or the existing released-result plus qualifying program relationship. Under the founder's D-080 referral amendment, completed F2F Refer initiates current-document portal delivery without resolving the follow-up; queued delivery is not release. Preference/pool membership alone remains minimal. Converted scores/scoped sheet and bounded program context are permitted; raw sheets/scans/conversion tables and unrelated notes remain denied.
 - Every protected PH open is audited; applicant access history records it and a user-facing notice is deduplicated per PH/program/24h.
 
 ### 12.4 Messaging, universal QR, and consultation visualization

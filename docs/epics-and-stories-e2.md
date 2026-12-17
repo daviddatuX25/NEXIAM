@@ -53,10 +53,11 @@ Story readiness follows master §11. Active OpenSpec: `e2-connected-admission-re
 - **Tx/audit:** atomic ApplicantIdentity + AdmissionAttempt + audit; hashed access challenge; after-commit notify outbox
 - **Intake field contract (legacy → greenfield):**
   - PRESERVE: first/middle/last/suffix, email, birthdate, sex, applicant_type (`new`|`transferee`), last_school_enrolled, strand/previous course, gwa, phone, address_line/city/province/zip_code, terms_accepted with **Privacy Policy hyperlink+dialog** (legacy), three ordered program preferences (distinct)
+  - TARGET UI refinement (`applicant-intake-form-inputs`): show public birthdate as `MM-DD-YYYY` but send the existing ISO date; use PSGC-only geographic selection on `/apply` while staff correction retains manual fallback; provide source-dated, searchable non-gating school and academic-history suggestions with unlisted freeform text accepted. Distinguish current SSHS tracks/clusters from legacy strands/specializations. Existing text fields remain the stored values.
   - ADD (D-086): catalog-driven digital grades — `intake_grade_fields` + `admission_attempt_grade_values` (seed GWA/ENG/FIL/MATH/SCI; no hard-coded subject columns; hard-copy Form 138/TOR still required)
   - REWRITE: preferences store `programs.code` (not legacy `courses.id`); no fabricated `@nexiam.local` email; access key hashed only (D-085)
   - REJECT on public path: `accept_immediately`; plaintext access keys in DB; planning/meta copy on product pages
-- **GWT:** happy submit with full fields; duplicate identity → conflict; missing preference_1 / terms → validation; confirmation shows reference only (not raw setup token)
+- **GWT:** happy submit with full fields; duplicate identity → conflict; missing preference_1 / terms → validation; confirmation shows reference only (not raw setup token); public birthdate input `MM-DD-YYYY` → ISO request date; `/apply` uses PSGC without manual-mode toggle and does not block optional address on provider failure; searchable school/academic suggestions allow custom text and do not change existing persisted strings
 - **Tests:** Pest AdmissionFlowTest + FoundationHealthTest apply page; Playwright pending G4
 
 ### E2-S03 — Registrar correct / accept / dismiss / reopen-archive
@@ -82,11 +83,11 @@ Story readiness follows master §11. Active OpenSpec: `e2-connected-admission-re
 - **Authz:** public login; portal own-record only after session
 - **Contract:**
   - PRESERVE: post-submit access before acceptance; email backup of key
-  - REWRITE: confirmation shows key once + Save on this device + continue with birthdate; login = key + birthdate
+  - REWRITE: confirmation shows key once + Save on this device + continue with birthdate; login = key + birthdate; public birthdate controls display `MM-DD-YYYY` and submit the existing ISO `YYYY-MM-DD` contract
   - REJECT: free-form password setup; birthday-only auth; key-only auth; forcing email before first portal entry
   - LANDED: staff reissue on P-REG-02 (revoke prior hashes + mint once)
   - DEFER: Nexi forgot-key request
-- **GWT:** submit → confirmation key (hidden by default, ABCD-EFGH); save-device stores key only; login with key+birthdate enters portal; **Sign out** returns to applicant login; wrong birthdate fails; key alone fails; hash-only storage; acceptance independence
+- **GWT:** submit → confirmation key (hidden by default, ABCD-EFGH); confirmation and `/applicant/login` accept `MM-DD-YYYY` and send canonical ISO to existing date validation/authentication; save-device stores key only; login with key+birthdate enters portal; **Sign out** returns to applicant login; wrong birthdate fails; key alone fails; hash-only storage; acceptance independence
 - **Tests:** Pest auth lifecycle; portal own-record; no plaintext key in DB
 
 ### E2-S05 — Own-record isolation on applicant portal
@@ -100,13 +101,18 @@ Story readiness follows master §11. Active OpenSpec: `e2-connected-admission-re
 
 ## Epic E2-E3 — Exam session and proctor duty
 
-### E2-S06 — Create / assign / publish exam session
-- **FR/BR:** FR-008–012; REQ-VS-005; SCN-VS-005
-- **Disposition:** REWRITE
-- **Pages:** P-EXM-01, P-EXM-02
-- **Capability:** `exam.schedule` (Test Administrator)
-- **GWT:** capacity/time conflict transactional; one wins / one typed conflict; publish after-commit schedule notify
-- **Tests:** Pest conflict; Playwright schedule
+### E2-S06 — Create, assign, auto-distribute, and publish exam sessions
+- **FR/BR:** FR-008–012; REQ-VS-005; REQ-EXAM-002/003/004/008; SCN-VS-005
+- **Disposition:** PRESERVE the legacy scheduling index, filters, separate create/edit/detail pages, capacity cues, and single-applicant assignment fallback; REWRITE cohort planning, authorization, concurrency, provenance, and stale-preview handling. Legacy has no safe cohort operation.
+- **Pages:** P-EXM-01 (`/exams/sessions` index + Auto-Distribute modal), P-EXM-02 (session detail); consultation parity uses its existing scheduling index.
+- **Capability:** `guidance.exam.schedule` for exams; `guidance.consultation.plan` for consultations. CapabilityAuthorizer remains the decision authority.
+- **GWT:** Given one cycle's eligible unassigned pool and selected draft staff-only sessions, when authorized staff preview FCFS/alphabetical/program ordering with sequential/balanced packing, then the server returns a deterministic versioned plan without writing assignments.
+- **GWT:** Given an unchanged reviewed plan, when staff commit, then assignments, origin metadata, touched-session versions, and one aggregate audit event commit atomically; if pool/session/capacity state changed, nothing writes and the modal requires a fresh preview.
+- **GWT:** Given published, reservation-open, in-progress, full, terminal, or cross-cycle sessions, when the index/modal projects targets, then they remain visible with an explanatory ineligible state and cannot be selected.
+- **GWT:** Given continuous auto-assign is enabled on an eligible draft staff-only session, when acceptance/result-readiness commits, then the earliest eligible session may receive the attempt; no capacity leaves the source transition committed and the attempt in the pool.
+- **Page states:** loading/skeleton, empty pool, no eligible targets, preview ready, partial-capacity remainder, stale-plan conflict/reload, validation/denied, commit in progress, success summary, and retryable operational error. Dialog is keyboard/focus managed and responsive.
+- **Transaction/recovery:** domain-plus-cycle planning mutex; session-first ascending locks then candidate locks; exact pool fingerprint and plan hash; idempotent continuous/no-capacity handling; automated reconsideration closes batch/continuous assignments but preserves history.
+- **Tests:** focused PostgreSQL/Pest determinism, capacity, mixed-cycle, stale-plan, audit, mutex/race, after-commit, and reconsideration coverage; Playwright exam/consultation modal states and seeded happy paths.
 
 ### E2-S07 — Assign and revoke contextual proctor duty
 - **FR/BR:** FR-013; REQ-VS-006; SCN-VS-006
@@ -154,31 +160,95 @@ Story readiness follows master §11. Active OpenSpec: `e2-connected-admission-re
 
 ## Epic E2-E5 — Consultation, documents, release, notify
 
-### E2-S13 — Counselor consultation decision
-- **FR/BR:** FR-023, FR-048; REQ-VS-011; SCN-VS-011
-- **Pages:** P-CON-01
-- **GWT:** approve/modify/override/defer recorded; signals provenance only; no autonomous state change
-- **Tests:** Pest consultation commands
+### E2-S13 — Counselor consultation decision & online encounter
+- **Value:** Guidance Counselors preserve ordinary F2F counseling and may explicitly start one eligible scheduled/direct applicant online when the cycle policy is On and audited media readiness permits it.
+- **FR/BR:** FR-020, FR-021, FR-023, FR-024, FR-048; BR-007, BR-022, BR-024, BR-025, BR-055, BR-072, BR-073, BR-084, BR-085; REQ-VS-011, REQ-VS-014; SCN-VS-011, SCN-VS-019
+- **Pages:** Existing P-CON-01 (`Consultation/Dashboard.svelte`, `Consultation/Applicants/Show.svelte`, `Consultation/DailyQueue.svelte`), Release Day Scheduling and its existing session roster, conditional online view, existing Setup policy route `/setup/consultation-policy`.
+- **Related unchanged requirement:** FR-085 remains owned by E2-S29; this Release Day change only updates navigation/readiness and does not alter decision-support content or semantics.
+- **Legacy disposition:** PRESERVE the five-card decision modal, daily queue/scheduling layout, useful roster affordance, and existing F2F interaction; legacy `Release/` pages are result management/printing, with no day-of-release session monitor or current-print walk-in readiness projection. REWRITE authz/state/transaction boundaries; the new session list is scoped read-only visibility, not an early-start action. The online branch remains explicit and separate.
+- **GWT criteria:**
+  - **Given** an applicant with finalized grading and a prepared current result document, **when** a counselor records an existing consultation decision, **then** human provenance and pool updates commit atomically without prior result release, and the F2F layout/modal remains unchanged.
+  - **Given** a cycle policy Off, **when** staff opens Setup, **then** only the simple toggle is shown (no exception target/date/reason/capacity CRUD), and no online start or entry is permitted.
+  - **Given** the toggle On but media readiness false, **when** staff views an eligible applicant, **then** the safe unavailable reason is shown and Start is disabled; server attempts fail safely without encounter or invitation.
+  - **Given** toggle On, positive audited media readiness, and an eligible scheduled/direct applicant, **when** the counselor explicitly clicks Start online consultation, **then** a single scoped encounter binds acting counselor, current document, policy version and booking path/window; scheduled path requires an active same-cycle booking, direct path uses bounded configured TTL.
+  - **Given** a page GET/refresh or toggle-only update, **when** no explicit start command is submitted, **then** no encounter, token, online invitation, booking conversion or result notice is created.
+  - **Given** toggle Off after an encounter exists, **when** access is fenced, **then** media close remains pending until actual control-service acknowledgement, and no disconnect/outcome is fabricated.
+  - **Given** an active published/in-progress session outside today in the active cycle, **when** authorized Guidance staff opens Release Day, **then** it appears in the bounded `Other Release Day sessions` disclosure without changing today's counts or schedule; opening its existing roster leaves session status and scheduled time unchanged.
+  - **Given** an accepted, finalized walk-in with no active appointment, **when** the current result is prepared and physically confirmed, **then** the queue and direct lookup report `Ready for Release Day`; without current print confirmation, both report `Needs Result Sheet Print`.
+  - **Given** Guidance opens the advising workspace directly or from a session roster, **when** breadcrumbs render, **then** they use Release Day/session/applicant-reference vocabulary without old Consultation/Counselling labels; Program Head context remains `My Programs`.
+- **Online encounter tests:** Planned Pest coverage for policy version/scope/migration preservation; explicit start eligibility/idempotency/notice timing; readiness failure; F2F unchanged; Off fencing. No test/media readiness evidence is claimed for the online branch.
+- **Release Day extension evidence:** See the active `release-day-session-monitoring-and-readiness` OpenSpec and HANDOFF for focused authorization, current-print, consumer, and browser acceptance; this does not close the online encounter gate.
 
-### E2-S14 — Prepare result document + internal watermarked preview
-- **FR/BR:** FR-030–031; REQ-VS-014, 022, 032; SCN-VS-019
-- **Pages:** P-REL-01
-- **GWT:** untrusted values encoded; checksum/template version; external denied pre-release; async → AcceptedForProcessing
-- **Tests:** Pest document safety; Playwright preview
+### E2-S14 — Prepare result document snapshot & physical print confirmation
+- **Value:** Guidance staff prepares immutable result document snapshots and confirms physical printing independently from rendering pipelines and result release.
+- **FR/BR:** FR-030, FR-031; REQ-VS-014, REQ-VS-022, REQ-VS-032; SCN-VS-019
+- **Pages:** P-REL-01 (`Release/PrintBatch.svelte`, `Release/ResultSheet*.svelte`)
+- **Legacy disposition:** PRESERVE batch and single print management affordances; REWRITE physical evidence tracking into append-only receipts; REJECT online print restrictions.
+- **GWT criteria:**
+  - **Given** an attempt with finalized scores,
+  - **When** staff executes `PrepareResultDocument`,
+  - **Then** the system freezes all applicant-safe variables and template source digest into `ResultDocument`, updating `current_result_document_id` under attempt lock.
+  - **When** background PDF rendering completes,
+  - **Then** the artifact manifest records PDF path and checksum, but zero print receipts are created.
+  - **When** staff confirms physical paper printing via `MarkResultSheetsPrinted`,
+  - **Then** an append-only receipt is added to `result_document_print_receipts` and a `result.paper_ready.v1` event is emitted.
+  - **When** staff prints a sheet for an online candidate or unreleased candidate,
+  - **Then** print confirmation succeeds without altering consultation medium or forcing digital release.
+- **Tests:** Pest `ResultDocumentAuthorityTest`, `ResultSheetPrintedTrackingTest`, `PrintJobItemsTest`
 
-### E2-S15 — Release, notify after commit, applicant retrieve
-- **FR/BR:** FR-032; REQ-VS-012, 013, 023, 030; SCN-VS-012/020
-- **Pages:** P-REL-02, P-APP-03, P-APP-04, P-NTF-01
-- **GWT:** prereq gate; after-commit notify once; failure retryable; applicant sees released only; empty UI cannot mask unread
-- **Tests:** Pest outbox; Playwright release→portal
+### E2-S15 — Multi-channel result delivery, portal retrieval & decoupled notices
+- **Value:** Authorized staff delivers result sheets across explicit channels (`physical`, `portal`, `email`), applicants retrieve official sheets securely, and notifications remain decoupled and truthful.
+- **FR/BR:** FR-032; REQ-VS-012, REQ-VS-013, REQ-VS-023, REQ-VS-030; SCN-VS-012, SCN-VS-020
+- **Pages:** P-REL-02 (`Release/Index.svelte`, `Release/DeliverModal.svelte`), P-APP-03/04 (`Applicant/Portal.svelte`)
+- **Legacy disposition:** REWRITE release from an overloaded boolean/mode into an attributable multi-channel ledger.
+- **GWT criteria:**
+  - **Given** an attempt with current print confirmation and a recorded consultation decision,
+  - **When** staff attests physical paper handover on the release delivery interface,
+  - **Then** a `physical` channel release is recorded linking print receipt and consultation encounter.
+  - **When** staff issues an official result sheet via the `portal` channel,
+  - **Then** a `portal` channel release is created and `result.digital_issued.v1` is enqueued with a secure portal link (no raw attachments).
+  - **When** an authenticated applicant accesses their portal,
+  - **Then** official PDF download is enabled only if an active `portal` release exists for their current document, verified against manifest checksum.
+  - **When** appointment booking changes occur,
+  - **Then** generation-bound consultation events emit without claiming paper readiness.
+- **Tests:** Pest `ConsultationReleaseAuthorityTest`, `ReleaseFlowTest`, `ConsultationDeliveryNotificationsTest`
 
-### E2-S16 — Reverse / unrelease preserves history
+### E2-S16 — Reverse / unrelease & delivery retraction preserves history
+- **Value:** Staff can retract accidental deliveries or supersede documents with full audit trail preservation.
 - **FR/BR:** REQ-VS-012; SCN-VS-013
-- **Pages:** P-REL-02
-- **GWT:** unrelease with reason; history preserved; visibility via supersession
-- **Tests:** Pest reversal
-
----
+- **Pages:** P-REL-02 (`Release/Index.svelte`)
+- **Legacy disposition:** PRESERVE retraction audit trail; REWRITE to ensure retraction of digital channels never erases physical handover facts.
+- **GWT criteria:**
+  - **Given** an active result delivery release,
+  - **When** authorized staff submits a retraction command with a mandatory reason,
+  - **Then** the release is marked retracted with actor, timestamp, and reason; applicant portal download access is immediately fenced; and physical handover receipts remain historically true.
+  - **When** a score correction creates a successor `ResultDocument`,
+  - **Then** prior print receipts cease to be current print evidence, requiring re-confirmation of the new sheet.
+- **Tests:** Pest `ConsultationReleaseAuthorityTest`, `ReleaseFlowTest`
+### E2-S33 — Author versioned notices with an optional official document
+- **Value:** Registrar/Guidance staff compose friendly messages directly and edit eligible PDF documents separately with familiar sheet-builder controls, real PDF previews and recognizable thumbnails—not a mixed email/paper workspace.
+- **Status / authority:** Tasks11.9/11.10 implementation cuts are recorded; bounded Task11.11 acceptance remains OPEN. The 2026-10-07 confirmed plan is planning only: direct compact-list→existing-message entry, desktop Option A side-by-side, mobile 390px Write/Preview, one Check preview orchestration, policy separate, eligible-only exact attachment pin, and notice-owned `PhysicalDocument` host embedding the standard ResultSheetStudio/canvas. Ordinary ResultSheetTemplateEditor/report/result authority, persistence, authorization and lifecycle remain unchanged; they do not provide notice authority or persistence. Option B/new builder are rejected. Tasks11.13–11.16 remain unchecked pending actual-transport regressions and serial real-UI cancellation/permit tracers. The known read-only attachment-check HTTP 422 (“The idempotency key field is required”) and schema-1 saved-body projection defect are implementation-pending; source presence or an expected-422 diagnostic is not acceptance. HANDOFF§24 records ordering/non-goals. No acceptance or implementation is implied.
+- **Trace / disposition (existing IDs):** `PRESERVE` legacy list-first and independent document-edit/Word/token/analysis/PDF feel in `legacy_codebase/application/resources/js/Pages/Admin/ResultSheetTemplates/{Index,Create,Edit}.svelte` and `legacy_codebase/application/app/Http/Controllers/Admin/ResultSheetTemplateController.php`; `REWRITE` old role/storage/auth/state boundaries through GF-19/20/21/22; retain canonical families, not arbitrary named variants/delete/deactivate. Requirements: REQ-DOC-001/003, REQ-COMM-001, REQ-SEC-001/002, REQ-UX-003/004/008/009/012; FR-024/027/031/032/035; BR-007/014/015.
+- **Coverage:** actual producer classes remain7 configured read-only builtin,8 email-only,3 optional-PDF. Eligibility stays admissions/accepted (`admission.accepted.v1`), examination/session-published (`exam.session_published.v1`), results/released-online (actual `result.released.v1` + `result.released.online`). Mail suppression does not reclassify; face-to-face/reminder/unlisted events stay PDF-free.
+- **Routes / frontend use cases:** Domain list actionable row → existing message directly; no mandatory family workspace. History/version comparison is secondary. `F/edit` is direct friendly composer with subject/title≤255, caption≤500, bounded rich formatting/typed fields/real images, live Email/Portal preview and Review & publish. Option A desktop side-by-side, 390px Write/Preview. One Check preview action; backend proofs remain independent. Policy is separate and eligible attachment is explicit exact-version only. `F/document/edit` is hosted by notice `PhysicalDocument` using standard ResultSheetStudio/canvas and actual-PDF gates; ordinary ResultSheetTemplateEditor/report/result routes and lifecycle remain unchanged.
+- **Independent state / versions:** new notice-content-3 message drafts/immutable versions own message content and nullable exact ready same-family document_revision_id; separate document drafts/immutable ready versions own physical source/paper/catalog/compiler/render pins. Gm/Gd generations/locks/operation scopes are independent. Saving a document version does not dirty/conflict another message, send/publish it or change its selected attachment; new-version adoption is explicit. Message publication atomically pins fresh valid selected references under current auth/revisions/receipts/audit.
+- **Document preview / thumbnail:** reuse existing original-DOCX filler/LibreOffice or physical compiler/PDF renderer and DocumentThumbnailService/PdfThumbnailRasterizer first-page PNG. Private cache uses notice-owned numeric artifact IDs and validated independent namespaces/render/catalog/synthetic-context digest, never UUID casts, mutable report IDs or whole-message hash. Fresh full-source PNG/PDF access; stale jobs/foreign bytes denied. Thumbnail is presentation-only, not valid-PDF proof; unavailable thumbnail has honest placeholder/PDF fallback. No live applicant facts or email projections in thumbnail caches.
+- **Source and blank-output gate:** empty drafts may be saved, but zero printable components/nonmeaningful source/missing required typed fields cannot obtain current PDF success, ready version or attached publication. Require canonical `application_no` for permit/offer; preserve scorecard `applicant_reference` plus aliases. Other allowlisted fields stay customizable/recommended; `preferred_program` is not an admission promise. No byte-size/pdftotext-only/fake-valid/thumbnail shortcut. New Word is safe private checksum-bound document-only for all3eligible families, not email conversion. Preserve package/MIME/dimension/bounds/link/no-external-fetch protections and old imported rich content/source/report/review as history/mapped work without flattening or silently waiving unresolved migration review.
+- **Scopes:** GF-21 CapabilityAuthorizer remains authority. Admissions registrar.setup.manage/Registrar; Exam guidance.exam.schedule/Guidance; Results full message/document/PNG/PDF/source/history/test/mutations guidance.results.release/Guidance. Metadata domain/workspace lists allow assessment.catalog OR results.release only and omit private copy/assets/context/bytes/thumbnail/editor/preview links. No report role or UI flag expands access.
+- **Independent current checks / friendly recovery:** email/body/image changes affect Email; caption affects Portal; shared subject/action affects both; document changes affect its PDF/thumbnail; explicit pin changes affect attachment binding. Current server proofs bind output/digest/renderer/context, not unrelated changing lock/whole-message hash. Late async output cannot be Current. Save/reconcile before Edit document; failure/unknown/conflict retains typing and safe stay/return/native Back. Plain states and associated focused errors; mobile Write/Preview and persistent keyboard-accessible actions without horizontal overflow.
+- **Delivery / scorecard authority:** new notice-delivery-3 freezes message+exact document/source/render pins, actual per-recipient facts and independently safe portal; no render/asset/provider/thumbnail I/O before producer commit or latest/current-fact substitution on retry. Missing email context/postcommit failures stay truthful email-only, required inbox/domain stays authoritative; atomic serialization/receipt/audit failure still aborts. Scores remain absent from general message/portal and derive only from canonical immutable released-result binding in authorized document output. No scoring/release authority in either editor.
+- **Historical preservation:** additive mappings retain original publication IDs/hashes/version numbering, sole drafts, original Word/images/report/ack refs, old renderer/schema1/2 behavior and frozen delivery semantics. Older HANDOFF/checkpoint snapshots counted eight reminder/permit delivered rows; the latest read-only current record is 14. Neither count indicates a new resend during the verification. No reset/republish/resend was performed. Current combined editor/email Word paths are removed from current authoring; required history/replay compatibility remains, not an alias to the old editor.
+- **GWT:**
+  - Given an email-only reminder, When staff opens Edit message and edits body/image, Then it immediately offers real message composition/live preview/save/reload/review without Word/PDF, and unrelated Portal proof stays current.
+  - Given a permit message pinned to document2, When staff edits/saves document3 separately, Then message/pin/current Email/Portal remain unchanged; only explicit Use3 plus later message publication adopts3 for future events.
+  - Given an original Word source or builder, When staff needs PDF authoring, Then the document entry/source choice is visible before authoring and actual PDF/thumb is available without late Verify switching or “Build email” labels.
+  - Given a zero-component or required-missing document, When preview/ready save/attachment publication is requested, Then server rejects with actionable no-write/no-success-audit state rather than Checked/Ready from a blank page.
+  - Given a valid PDF and failed thumbnail renderer, When the family card loads, Then honest placeholder/PDF access remains; a foreign/stale thumbnail cannot replace the current scoped image or certify readiness.
+  - Given a legacy rich message/Word/image/source-only scorecard draft, When mapped into separate authoring, Then supported content and retained references remain intact and unresolved migration review is explicit, with no source reimport or old-row rewrite.
+  - Given metadata-only Results or a builtin family, When direct editor/source/PNG/PDF/upload/test/publication is forged, Then scope/class rejects without private content or new state; configured builtin history stays read-only.
+  - Given unknown save/native Back or document navigation while dirty, When staff stays or reconciliation fails, Then the same safe text persists and Saved/Published/Sent is never fabricated.
+  - Given a new scoped event, When dispatch/send/retry occurs, Then frozen message/document/actual recipient and portal pins preserve policy/dedupe/privacy and historical schemas without latest lookup or new score authority.
+- **Acceptance:** implementation cuts11.9/11.10 are complete, but this story is not fully accepted. Accepted-v1 history controls were corrected and rechecked; the regression fixture correction reported1 passed/5 skipped. Task11.11 remains open for the real browser PDF/thumbnail/ready/pin journey and recorded founder acceptance. The current handoff distinguishes actual read-only browser checks and isolated real PDF/PNG tests from unexercised live result delivery; see HANDOFF §22.
 
 ## Epic E2-E6 — Cross-cutting UX, a11y, audit
 
@@ -316,3 +386,4 @@ Story readiness follows master §11. Active OpenSpec: `e2-connected-admission-re
 | E2-S30 | Registrar admission-completion stamps |
 | E2-S31 | Universal applicant QR and actor-specific action hub |
 | E2-S32 | Demonstration data and end-to-end proof |
+| E2-S33 | Versioned notice authoring and optional official-document delivery bridge |

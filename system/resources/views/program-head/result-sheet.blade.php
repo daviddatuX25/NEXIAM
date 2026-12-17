@@ -3,7 +3,7 @@
     <p>Academic review copy · {{ $program['code'] }} — {{ $program['name'] }}</p>
     <p>Result issuance: {{ ($record['result_released'] ?? false) ? 'Released' : 'Not released' }}</p>
     <h2>{{ $record['name'] }}</h2>
-    <p>Application reference: {{ $record['reference_code'] }}</p>
+    <p>Application number: {{ $record['reference_code'] }}</p>
     <table style="width:100%;border-collapse:collapse;margin-top:20px">
         <thead>
             <tr>

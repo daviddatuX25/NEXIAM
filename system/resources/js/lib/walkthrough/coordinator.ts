@@ -8,8 +8,12 @@ import {
     type WalkthroughScope,
 } from '@/lib/walkthrough/preferences';
 
-export type WalkthroughPlaybackMode = 'auto' | 'always' | 'off';
+export type WalkthroughPlaybackMode = 'on' | 'off';
+export type WalkthroughLocale = 'en' | 'fil';
 export const WALKTHROUGH_PLAYBACK_STORAGE_PREFIX = 'nexiam:walkthrough:playback:v1:';
+export const WALKTHROUGH_VOICE_STORAGE_PREFIX = 'nexiam:walkthrough:voice:v1:';
+export const WALKTHROUGH_LOCALE_STORAGE_PREFIX = 'nexiam:walkthrough:locale:v1:';
+export const WALKTHROUGH_REMINDER_STORAGE_PREFIX = 'nexiam:walkthrough:replay-reminder:v1:';
 
 export interface WalkthroughTriggerRegistration {
     id: string;
@@ -17,6 +21,8 @@ export interface WalkthroughTriggerRegistration {
     componentName: string;
     url: string;
     element: HTMLElement | null;
+    label?: string;
+    location?: string;
     open: () => void;
 }
 
@@ -33,7 +39,7 @@ export interface AutomaticWalkthroughSession {
     revision: number;
     scopeKey: string;
     cursor: string | null;
-    kind: 'automatic' | 'manual-first';
+    kind: 'automatic' | 'manual-first' | 'manual-replay';
 }
 
 interface CoordinatorOptions {
@@ -94,6 +100,9 @@ function formHasUnsavedChanges(form: HTMLFormElement): boolean {
     if (form.dataset.walkthroughDirty === 'true') {
         return true;
     }
+    if (form.dataset.walkthroughDirty === 'false') {
+        return false;
+    }
     return Array.from(form.elements).some((field) => {
         if (field instanceof HTMLInputElement) {
             if (field.disabled || field.type === 'hidden') {
@@ -117,7 +126,7 @@ function formHasUnsavedChanges(form: HTMLFormElement): boolean {
 }
 
 export function walkthroughLaunchBlocked(allowedDialog: HTMLElement | null = null): boolean {
-    if (typeof document === 'undefined' || walkthroughDialogActive()) {
+    if (typeof document === 'undefined' || (!allowedDialog && walkthroughDialogActive())) {
         return true;
     }
 
@@ -132,7 +141,7 @@ export function walkthroughLaunchBlocked(allowedDialog: HTMLElement | null = nul
     }
 
     for (const element of document.querySelectorAll<HTMLElement>(
-        '[role="dialog"][aria-modal="true"], dialog[open], [data-walkthrough-blocker="true"], [data-camera-active="true"]',
+        '[role="dialog"][aria-modal="true"], dialog[open], [data-walkthrough-blocker="true"], [data-walkthrough-dirty="true"], [data-camera-active="true"]',
     )) {
         if (
             element !== allowedDialog
@@ -170,8 +179,13 @@ export class WalkthroughCoordinator {
     private readonly storage: Storage | null;
     private readonly writeRemote: NonNullable<CoordinatorOptions['writeRemote']>;
     private csrfToken: string | null = null;
-    private playbackMode: WalkthroughPlaybackMode = 'auto';
+    private playbackMode: WalkthroughPlaybackMode = 'on';
+    private voiceMode: WalkthroughPlaybackMode = 'on';
+    private walkthroughLocale: WalkthroughLocale = 'en';
+    private readonly memoryReplayReminders = new Set<string>();
     private readonly memoryPlaybackModes = new Map<string, WalkthroughPlaybackMode>();
+    private readonly memoryVoiceModes = new Map<string, WalkthroughPlaybackMode>();
+    private readonly memoryLocales = new Map<string, WalkthroughLocale>();
 
     constructor(options: CoordinatorOptions = {}) {
         this.storage = options.storage === undefined
@@ -179,6 +193,8 @@ export class WalkthroughCoordinator {
             : options.storage;
         this.writeRemote = options.writeRemote ?? postProgress;
         this.refreshPlaybackMode();
+        this.refreshVoiceMode();
+        this.refreshWalkthroughLocale();
     }
 
     private browserStorage(): Storage | null {
@@ -225,11 +241,11 @@ export class WalkthroughCoordinator {
     }
 
     refreshPlaybackMode(): void {
-        let mode = this.memoryPlaybackModes.get(this.scope.key) ?? 'auto';
+        let mode = this.memoryPlaybackModes.get(this.scope.key) ?? 'on';
         try {
             if (this.storage && !this.memoryPlaybackModes.has(this.scope.key)) {
                 const stored = this.storage.getItem(WALKTHROUGH_PLAYBACK_STORAGE_PREFIX + this.scope.key);
-                mode = stored === 'always' || stored === 'off' ? stored : 'auto';
+                mode = stored === 'off' ? 'off' : 'on';
             }
         } catch {
             // The scoped in-memory preference remains usable.
@@ -246,6 +262,75 @@ export class WalkthroughCoordinator {
         this.notify();
     }
 
+    getVoiceMode(): WalkthroughPlaybackMode {
+        return this.voiceMode;
+    }
+
+    setVoiceMode(mode: WalkthroughPlaybackMode): void {
+        try {
+            this.storage?.setItem(WALKTHROUGH_VOICE_STORAGE_PREFIX + this.scope.key, mode);
+            if (this.storage) this.memoryVoiceModes.delete(this.scope.key);
+            else this.memoryVoiceModes.set(this.scope.key, mode);
+        } catch {
+            this.memoryVoiceModes.set(this.scope.key, mode);
+        }
+        if (mode !== this.voiceMode) {
+            this.voiceMode = mode;
+            this.notify();
+        }
+    }
+
+    refreshVoiceMode(): void {
+        let mode = this.memoryVoiceModes.get(this.scope.key) ?? 'on';
+        try {
+            if (this.storage && !this.memoryVoiceModes.has(this.scope.key)) {
+                const stored = this.storage.getItem(WALKTHROUGH_VOICE_STORAGE_PREFIX + this.scope.key);
+                mode = stored === 'off' ? 'off' : 'on';
+            }
+        } catch {
+            // Keep in-memory fallback.
+        }
+        if (mode !== this.voiceMode) {
+            this.voiceMode = mode;
+            this.notify();
+        }
+    }
+
+    getWalkthroughLocale(): WalkthroughLocale {
+        return this.walkthroughLocale;
+    }
+
+    setWalkthroughLocale(locale: WalkthroughLocale): void {
+        const normalized: WalkthroughLocale = locale === 'fil' ? 'fil' : 'en';
+        try {
+            this.storage?.setItem(WALKTHROUGH_LOCALE_STORAGE_PREFIX + this.scope.key, normalized);
+            if (this.storage) this.memoryLocales.delete(this.scope.key);
+            else this.memoryLocales.set(this.scope.key, normalized);
+        } catch {
+            this.memoryLocales.set(this.scope.key, normalized);
+        }
+        if (normalized !== this.walkthroughLocale) {
+            this.walkthroughLocale = normalized;
+            this.notify();
+        }
+    }
+
+    refreshWalkthroughLocale(): void {
+        let locale: WalkthroughLocale = this.memoryLocales.get(this.scope.key) ?? 'en';
+        try {
+            if (this.storage && !this.memoryLocales.has(this.scope.key)) {
+                const stored = this.storage.getItem(WALKTHROUGH_LOCALE_STORAGE_PREFIX + this.scope.key);
+                locale = stored === 'fil' ? 'fil' : 'en';
+            }
+        } catch {
+            // Keep in-memory fallback.
+        }
+        if (locale !== this.walkthroughLocale) {
+            this.walkthroughLocale = locale;
+            this.notify();
+        }
+    }
+
     configure(envelope: WalkthroughProgressEnvelope | null): void {
         const nextScope = envelope?.scope ?? anonymousWalkthroughScope();
         if (nextScope.key !== this.scope.key) {
@@ -258,6 +343,8 @@ export class WalkthroughCoordinator {
             this.cancelActiveSession();
             this.scope = nextScope;
             this.refreshPlaybackMode();
+            this.refreshVoiceMode();
+            this.refreshWalkthroughLocale();
         }
         this.persistenceAvailable = envelope?.persistenceAvailable === true
             && nextScope.accountId !== null
@@ -269,7 +356,7 @@ export class WalkthroughCoordinator {
                 session?.pageKey === merged.pageKey
                 && session.revision === merged.revision
                 && (merged.disposition === 'completed' || merged.disposition === 'skipped')
-                && !(session.kind === 'automatic' && this.playbackMode === 'always')
+                && session.kind !== 'manual-replay'
             ) {
                 this.cancelActiveSession();
             }
@@ -322,13 +409,78 @@ export class WalkthroughCoordinator {
         url: string,
     ): WalkthroughTriggerRegistration | null {
         const path = pagePath(url);
-        const matches = [...this.triggers.values()].filter((registration) => (
-            registration.tourKey === tourKey
-            && registration.componentName === componentName
-            && pagePath(registration.url) === path
-            && visibleElement(registration.element)
-        ));
-        return matches.at(-1) ?? null;
+        let match: WalkthroughTriggerRegistration | null = null;
+        for (const registration of this.triggers.values()) {
+            if (registration.tourKey === tourKey && registration.componentName === componentName
+                && pagePath(registration.url) === path && visibleElement(registration.element)) {
+                match = registration;
+            }
+        }
+        return match;
+    }
+
+    replayReminderTrigger(
+        tourKey: string,
+        componentName: string,
+        url: string,
+    ): WalkthroughTriggerRegistration | null {
+        const path = pagePath(url);
+        let match: WalkthroughTriggerRegistration | null = null;
+        for (const registration of this.triggers.values()) {
+            if (
+                registration.tourKey !== tourKey
+                || registration.componentName !== componentName
+                || pagePath(registration.url) !== path
+                || !visibleElement(registration.element)
+                || registration.element?.matches(':disabled, [aria-disabled="true"]') === true
+                || registration.element?.getAttribute('aria-hidden') === 'true'
+            ) {
+                continue;
+            }
+            if (match) {
+                return null;
+            }
+            match = registration;
+        }
+        return match?.label?.trim() && match.location?.trim() ? match : null;
+    }
+
+    hasVisibleTriggerForPage(componentName: string, url: string): boolean {
+        const path = pagePath(url);
+        for (const registration of this.triggers.values()) {
+            if (registration.componentName === componentName
+                && pagePath(registration.url) === path
+                && visibleElement(registration.element)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    replayReminderSeen(): boolean {
+        const key = this.scope.key;
+        if (this.memoryReplayReminders.has(key)) {
+            return true;
+        }
+        try {
+            if (this.storage?.getItem(WALKTHROUGH_REMINDER_STORAGE_PREFIX + key) === 'seen') {
+                this.memoryReplayReminders.add(key);
+                return true;
+            }
+        } catch {
+            // This browser session can still remember a failed storage read.
+        }
+        return false;
+    }
+
+    markReplayReminderSeen(): void {
+        const key = this.scope.key;
+        this.memoryReplayReminders.add(key);
+        try {
+            this.storage?.setItem(WALKTHROUGH_REMINDER_STORAGE_PREFIX + key, 'seen');
+        } catch {
+            // Keep the reminder from repeating for this session when storage fails.
+        }
     }
 
     progress(pageKey: string, revision: number): WalkthroughProgressRecord | null {
@@ -338,9 +490,8 @@ export class WalkthroughCoordinator {
     canAutomaticallyStart(pageKey: string, revision: number): boolean {
         const record = this.progress(pageKey, revision);
         const attemptKey = `${this.scope.key}:${this.visit}:${pageKey}:r${revision}`;
-        return this.playbackMode !== 'off'
-            && (this.playbackMode === 'always'
-                || (record?.disposition !== 'completed' && record?.disposition !== 'skipped'))
+        return this.playbackMode === 'on'
+            && (record?.disposition !== 'completed' && record?.disposition !== 'skipped')
             && this.attemptedVisit !== attemptKey
             && activeDialogId === null
             && this.activeSession === null;
@@ -364,16 +515,19 @@ export class WalkthroughCoordinator {
         tourKey = pageKey,
     ): AutomaticWalkthroughSession | null {
         const record = this.progress(pageKey, revision);
-        if (record?.disposition === 'completed' || record?.disposition === 'skipped') {
-            return null;
-        }
         if (activeDialogId !== null || this.activeSession !== null) {
             return null;
         }
         this.attemptedVisit = `${this.scope.key}:${this.visit}:${pageKey}:r${revision}`;
-        return this.beginSession(pageKey, revision, tourKey, 'manual-first');
+        return this.beginSession(
+            pageKey,
+            revision,
+            tourKey,
+            record?.disposition === 'completed' || record?.disposition === 'skipped'
+                ? 'manual-replay'
+                : 'manual-first',
+        );
     }
-
     private beginSession(
         pageKey: string,
         revision: number,
@@ -391,13 +545,15 @@ export class WalkthroughCoordinator {
             cursor: previous?.disposition === 'in_progress' ? previous.cursor : null,
             kind,
         };
-        this.save({
-            pageKey,
-            revision,
-            cursor: previous?.cursor ?? null,
-            disposition: 'in_progress',
-            updatedAt: Date.now(),
-        });
+        if (kind !== 'manual-replay') {
+            this.save({
+                pageKey,
+                revision,
+                cursor: previous?.cursor ?? null,
+                disposition: 'in_progress',
+                updatedAt: Date.now(),
+            });
+        }
         this.notify();
         return this.activeSession;
     }
@@ -411,13 +567,15 @@ export class WalkthroughCoordinator {
             return;
         }
         session.cursor = cursor;
-        this.save({
-            pageKey: session.pageKey,
-            revision: session.revision,
-            cursor,
-            disposition: 'in_progress',
-            updatedAt: Date.now(),
-        });
+        if (session.kind !== 'manual-replay') {
+            this.save({
+                pageKey: session.pageKey,
+                revision: session.revision,
+                cursor,
+                disposition: 'in_progress',
+                updatedAt: Date.now(),
+            });
+        }
         this.notify();
     }
 
@@ -426,7 +584,7 @@ export class WalkthroughCoordinator {
         if (!session) {
             return;
         }
-        if (cursor) {
+        if (cursor && session.kind !== 'manual-replay') {
             this.updateCursor(tourKey, cursor);
         }
         this.activeSession = null;
@@ -442,13 +600,15 @@ export class WalkthroughCoordinator {
         if (!session) {
             return;
         }
-        this.save({
-            pageKey: session.pageKey,
-            revision: session.revision,
-            cursor,
-            disposition,
-            updatedAt: Date.now(),
-        });
+        if (session.kind !== 'manual-replay') {
+            this.save({
+                pageKey: session.pageKey,
+                revision: session.revision,
+                cursor,
+                disposition,
+                updatedAt: Date.now(),
+            });
+        }
         this.activeSession = null;
         this.notify();
     }
@@ -471,7 +631,7 @@ export class WalkthroughCoordinator {
         }
         const progress = this.progress(session.pageKey, session.revision);
         if (progress?.disposition === 'completed' || progress?.disposition === 'skipped') {
-            if (session.kind === 'automatic' && this.playbackMode === 'always') return;
+            if (session.kind === 'manual-replay') return;
             this.cancelActiveSession();
         }
     }

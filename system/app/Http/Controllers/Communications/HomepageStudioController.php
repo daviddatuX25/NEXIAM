@@ -14,13 +14,11 @@ use App\Communications\Queries\HomepageContentQuery;
 use App\Http\Controllers\Controller;
 use App\Models\Communications\PublicHomepageMedia;
 use App\Models\Communications\PublicHomepageStory;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -51,9 +49,9 @@ final class HomepageStudioController extends Controller
 
         try {
             $media = $stage->handle($request->user(), $request->file('image'));
-        } catch (ValidationException $exception) {
+        } catch (\Illuminate\Validation\ValidationException $exception) {
             throw $exception;
-        } catch (AuthorizationException $exception) {
+        } catch (\Illuminate\Auth\Access\AuthorizationException $exception) {
             return response()->json(['message' => $exception->getMessage()], 403);
         } catch (\Throwable $exception) {
             report($exception);

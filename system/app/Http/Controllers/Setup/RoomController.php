@@ -34,7 +34,8 @@ class RoomController extends Controller
 
     public function index(Request $request, CapabilityAuthorizer $authorizer): Response
     {
-        $this->requireRoomSetup($authorizer, $request);
+        $this->requireRoomEdit($authorizer, $request);
+        $canManageRooms = $this->canManageRooms($authorizer, $request);
         $search = trim((string) $request->query('search', ''));
         $kind = trim((string) $request->query('kind', ''));
         $status = trim((string) $request->query('status', ''));
@@ -95,6 +96,8 @@ class RoomController extends Controller
             'enable_seating_arrangements' => $institution->usesSeatingArrangements(),
             'exam_feature_policy_version' => $institution->examFeaturePolicyVersion(),
             'capabilities' => $this->capabilities($authorizer, $request),
+            'can_create_rooms' => $canManageRooms,
+            'can_toggle_room_status' => $canManageRooms,
             'can_manage_seating_policy' => $authorizer->allows($request->user(), CapabilityCatalog::SETUP_INSTITUTION_MANAGE, [
                 'institution_id' => $institutionId,
             ]),
@@ -124,8 +127,9 @@ class RoomController extends Controller
 
     public function show(Request $request, Room $room, CapabilityAuthorizer $authorizer): Response
     {
-        $this->requireRoomSetup($authorizer, $request);
+        $this->requireRoomEdit($authorizer, $request);
         $this->requireCurrentInstitution($room);
+        $canManageRooms = $this->canManageRooms($authorizer, $request);
         $institution = Institution::current();
         $usesSeatingArrangements = $institution->usesSeatingArrangements();
 
@@ -150,17 +154,21 @@ class RoomController extends Controller
                 CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE,
                 ['institution_id' => (int) $institution->id],
             ),
+            'can_toggle_room_status' => $canManageRooms,
             'capabilities' => $this->capabilities($authorizer, $request),
         ]);
     }
 
     public function edit(Request $request, Room $room, CapabilityAuthorizer $authorizer): Response
     {
-        $this->requireRoomSetup($authorizer, $request);
+        $this->requireRoomEdit($authorizer, $request);
+        $this->requireCurrentInstitution($room);
+        $canManageRooms = $this->canManageRooms($authorizer, $request);
 
         return Inertia::render('Setup/Rooms/Edit', [
             'room' => $room,
             'space_kinds' => SpaceKind::catalog(),
+            'can_toggle_room_status' => $canManageRooms,
             'capabilities' => $this->capabilities($authorizer, $request),
         ]);
     }
@@ -171,9 +179,14 @@ class RoomController extends Controller
         CapabilityAuthorizer $authorizer,
         UpdateRoom $updateRoom,
     ): RedirectResponse {
-        $this->requireRoomSetup($authorizer, $request);
+        $this->requireRoomEdit($authorizer, $request);
         $this->requireCurrentInstitution($room);
-        $room = $updateRoom->handle($room, $request->validated(), $request->user());
+        $validated = $request->validated();
+        if (! $this->canManageRooms($authorizer, $request)) {
+            abort_unless((bool) $validated['is_active'] === (bool) $room->is_active, 403);
+            unset($validated['is_active']);
+        }
+        $room = $updateRoom->handle($room, $validated, $request->user());
 
         return redirect()->route('setup.rooms.show', $room)->with('status', 'Room updated.');
     }
@@ -184,7 +197,7 @@ class RoomController extends Controller
         CapabilityAuthorizer $authorizer,
         StoreRoomPhoto $action,
     ): RedirectResponse {
-        $this->requireRoomSetup($authorizer, $request);
+        $this->requireRoomEdit($authorizer, $request);
         $this->requireCurrentInstitution($room);
         $request->validate(['photo' => ['required', 'file']]);
 
@@ -199,7 +212,7 @@ class RoomController extends Controller
         CapabilityAuthorizer $authorizer,
         DeleteRoomPhoto $action,
     ): RedirectResponse {
-        $this->requireRoomSetup($authorizer, $request);
+        $this->requireRoomEdit($authorizer, $request);
         $this->requireCurrentInstitution($room);
         $action->handle($room, $request->user());
 
@@ -242,7 +255,7 @@ class RoomController extends Controller
         CapabilityAuthorizer $authorizer,
         SetRoomDefaultSeatingArrangement $setDefault,
     ): RedirectResponse {
-        $this->requireRoomSetup($authorizer, $request);
+        $this->requireRoomEdit($authorizer, $request);
         $this->requireCurrentInstitution($room);
         abort_unless($authorizer->allows($request->user(), CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE, [
             'institution_id' => (int) Institution::current()->id,
@@ -277,5 +290,13 @@ class RoomController extends Controller
     private function requireCurrentInstitution(Room $room): void
     {
         abort_unless($room->institution_id === Institution::current()->id, 404);
+    }
+
+    private function canManageRooms(CapabilityAuthorizer $authorizer, Request $request): bool
+    {
+        return $authorizer->allowsAny($request->user(), [
+            CapabilityCatalog::SETUP_ROOMS_MANAGE,
+            CapabilityCatalog::SETUP_INSTITUTION_MANAGE,
+        ]);
     }
 }

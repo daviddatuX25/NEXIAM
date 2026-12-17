@@ -12,11 +12,26 @@
         sampleContext = {},
         noticeDocumentImagePreview = false,
         noticeDocumentImageAssets = [],
+        reportDocumentImageAssets = [],
+        reportDocumentImagePreview = false,
+        documentFlowPreview = false,
     } = $props();
     const safeNoticeImageSrc = $derived.by(() => {
         if (typeof window === 'undefined' || !noticeDocumentImagePreview) return null;
         const verified = noticeDocumentImageAssets.find((asset) => asset.asset_id === component.props?.asset_id);
         if (!verified || typeof verified.src !== 'string') return null;
+        try {
+            const candidate = new URL(verified.src, window.location.origin);
+            return candidate.origin === window.location.origin && !candidate.username && !candidate.password && ['http:', 'https:'].includes(candidate.protocol) ? candidate.href : null;
+        } catch {
+            return null;
+        }
+    });
+    const safeReportImageSrc = $derived.by(() => {
+        const verified = reportDocumentImageAssets.find((asset) => asset.asset_id === component.props?.asset_id);
+        if (!verified || typeof verified.src !== 'string') return null;
+        if (/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(verified.src)) return verified.src;
+        if (typeof window === 'undefined') return null;
         try {
             const candidate = new URL(verified.src, window.location.origin);
             return candidate.origin === window.location.origin && !candidate.username && !candidate.password && ['http:', 'https:'].includes(candidate.protocol) ? candidate.href : null;
@@ -48,7 +63,7 @@
     ];
     const defaultTableColumns = [
         { label: 'Row #', binding: 'row_no' },
-        { label: 'Reference', binding: 'reference_code' },
+        { label: 'Application No.', binding: 'reference_code' },
         { label: 'Applicant Name', binding: 'applicant_name' },
         { label: 'Program', binding: 'program_code' },
         { label: 'Score', binding: 'composite_score' },
@@ -89,7 +104,7 @@
     );
     const metadataItems = $derived(
         component.props?.items ?? [
-            { label: 'Reference', value: '{{reference_code}}' },
+            { label: 'Application No.', value: '{{reference_code}}' },
             { label: 'Cycle', value: '{{academic_cycle_name}}' },
         ],
     );
@@ -130,6 +145,7 @@
         return (
             {
                 'Row #': 'row_no',
+                'Application No.': 'reference_code',
                 Reference: 'reference_code',
                 'Applicant Name': 'applicant_name',
                 Program: 'program_code',
@@ -212,7 +228,7 @@
             <tbody>
                 <tr
                     ><td style={`${cellStyle}${partStyle('label')}`}
-                        >Applicant No.</td
+                        >Application No.</td
                     ><td style={`${cellStyle}${partStyle('value')}`}
                         >{value('applicant_reference')}</td
                     ><td style={`${cellStyle}${partStyle('label')}`}>Name</td
@@ -399,8 +415,15 @@
             )}
         </div>
     {:else if ['text', 'paragraph'].includes(component.type)}
-        <div class="flex h-full min-w-0 items-center" style={partStyle('body')}>
-            {replaceMacros(props.text ?? 'Add text')}
+        <div class={documentFlowPreview ? 'flex h-full min-w-0 flex-col overflow-hidden whitespace-pre-line' : 'flex h-full min-w-0 items-center'} style={partStyle('body')}>
+            <div class={documentFlowPreview ? 'min-h-0 flex-1 overflow-hidden' : ''} style={documentFlowPreview ? 'display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;' : ''}>
+                {replaceMacros(props.text ?? 'Add text')}
+            </div>
+            {#if documentFlowPreview}
+                <span class="border-studio-border text-studio-panel-muted-foreground mt-1 shrink-0 border-t pt-0.5 text-[8px]">
+                    {component.placement === 'header' ? 'Header · repeats each page' : component.placement === 'footer' ? 'Footer · repeats each page' : component.placement === 'left_sidebar' ? 'Left sidebar · repeats each page' : component.placement === 'right_sidebar' ? 'Right sidebar · repeats each page' : 'Body · once, flows across pages'}
+                </span>
+            {/if}
         </div>
     {:else if component.type === 'divider'}
         <div
@@ -432,11 +455,13 @@
             >
         </div>
     {:else if component.type === 'image'}
-        {#if noticeDocumentImagePreview && safeNoticeImageSrc}
+        {#if safeReportImageSrc}
+            <img src={safeReportImageSrc} alt={component.props?.alt ?? 'Document image'} class="h-full w-full" style="object-fit:contain;" />
+        {:else if noticeDocumentImagePreview && safeNoticeImageSrc}
             <img src={safeNoticeImageSrc} alt={component.props?.alt ?? 'Document image'} class="h-full w-full" style={`object-fit:${props.fit ?? 'contain'};`} />
         {:else}
             <div class="flex h-full items-center justify-center border border-dashed border-slate-300 text-xs opacity-60">
-                {noticeDocumentImagePreview ? 'Verified image unavailable' : 'Approved image'}
+                {reportDocumentImagePreview ? 'Choose a verified image' : noticeDocumentImagePreview ? 'Verified image unavailable' : 'Approved image'}
             </div>
         {/if}
     {:else}

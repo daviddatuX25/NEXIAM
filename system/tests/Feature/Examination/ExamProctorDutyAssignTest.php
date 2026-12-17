@@ -1,19 +1,15 @@
 <?php
 
-use App\Authorization\CapabilityCatalog;
-use App\Examination\Queries\ExamBookletDistributionQuery;
 use App\Models\Examination\ExamSession;
 use App\Models\Examination\ProctorDuty;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Room;
 use App\Models\User;
-use Illuminate\Auth\Access\AuthorizationException;
-use Spatie\Permission\Models\Role;
 
 test('historical duty remains stored but does not authorize exam operations', function (): void {
     seedE2Foundation();
     $clerk = User::query()->where('email', 'guidance.clerk@nexiam.test')->firstOrFail();
-    Role::findByName('guidance_clerk')->revokePermissionTo(CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE);
+    \Spatie\Permission\Models\Role::findByName('guidance_clerk')->revokePermissionTo(\App\Authorization\CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE);
     $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
     $room = Room::query()->where('code', 'RM-101')->firstOrFail();
     $session = ExamSession::query()->create([
@@ -39,8 +35,8 @@ test('historical duty remains stored but does not authorize exam operations', fu
     $this->actingAs($clerk)
         ->get(route('exams.monitoring'))
         ->assertForbidden();
-    expect(fn () => app(ExamBookletDistributionQuery::class)->handle($session, $clerk))
-        ->toThrow(AuthorizationException::class);
+    expect(fn () => app(\App\Examination\Queries\ExamBookletDistributionQuery::class)->handle($session, $clerk))
+        ->toThrow(\Illuminate\Auth\Access\AuthorizationException::class);
 
     $this->actingAs($clerk)->post("/exams/sessions/{$session->id}/proctor-duty", [])->assertNotFound();
     $this->actingAs($clerk)->post("/proctor-duty/{$historicalDuty->id}/revoke", [])->assertNotFound();

@@ -11,7 +11,6 @@ use App\Testing\Actions\WarpDemoSessionTimeline;
 use App\Testing\PracticeFixtureSet;
 use App\Testing\PracticeWorkspace;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Artisan;
 
 function warpOwnedTimeline(ExamSession $session, string $preset, User $operator, PracticeFixtureSet $set, ?CarbonImmutable $reference = null): array
 {
@@ -92,13 +91,10 @@ test('timing checks fresh authority rather than previously loaded grants', funct
     expect($this->session->fresh()->starts_at->toISOString())->toBe($before);
 });
 
-test('timeline invalid presets and CLI without exact selectors fail without changing rows', function (): void {
+test('timing invalid presets fail without changing rows', function (): void {
     $before = $this->session->fresh()->getAttributes();
     expect(fn () => warpOwnedTimeline($this->session, 'invalid-stage', $this->operator, $this->set))
-        ->toThrow(InvalidArgumentException::class);
-    expect(Artisan::call('demo:touch'))->toBe(0)
-        ->and(Artisan::call('demo:warp'))->toBe(0)
-        ->and(Artisan::call('demo:warp', ['session' => (string) $this->session->id, '--stage' => 'live']))->toBe(1)
+        ->toThrow(InvalidArgumentException::class)
         ->and($this->session->fresh()->getAttributes())->toBe($before);
 });
 

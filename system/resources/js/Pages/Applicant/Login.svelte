@@ -11,7 +11,9 @@
     import { AlertCircle, KeyRound, QrCode } from 'lucide-svelte';
     import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
     import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+    import { resolvePageGuide } from '@/lib/walkthrough/page-guides';
     import { parseMmDdYyyyBirthdate } from '@/lib/applicant-birthdate';
+    const loginGuide = resolvePageGuide('Applicant/Login', '/applicant/login', {});
     const STORAGE_KEY = 'nexiam.applicant_access_key';
 
     let { page_state = 'ready', demo = null, errors = {} } = $props();
@@ -164,9 +166,10 @@
 </svelte:head>
 
 <GuestLayout showInquiryLauncher={false}>
-    <div class="mx-auto max-w-md px-6 py-12">
+    <div class="mx-auto max-w-md px-6 py-12" data-xiam-surface="page:Applicant/Login">
         <Card.Root variant="glass" class="border border-border/60 shadow-xl backdrop-blur-xl">
             <Card.Header>
+                <div data-tour="applicant-login-header" data-tour-spotlight>
                 <div
                     class="text-muted-foreground mb-1.5 flex items-center gap-1.5 text-xs font-semibold tracking-[0.16em] uppercase"
                 >
@@ -183,6 +186,7 @@
                         label="Need help signing in? Ask Kuya Xiam!"
                         onclick={() => (tourOpen = true)}
                     />
+                </div>
                 </div>
                 <Card.Description>
                     Enter your 8-character access key (ABCD-EFGH) and birthdate
@@ -278,7 +282,7 @@
                         {form.processing ? 'Signing in…' : 'Sign in'}
                     </Button>
                 </form>
-                <div class="mt-3 space-y-2">
+                <div class="mt-3 space-y-2" data-tour="applicant-login-qr" data-tour-spotlight>
                     <Button type="button" variant="ghost" class="min-h-10 w-full text-sm" onclick={() => { scanError = ''; scanOpen = true; }}>
                         <QrCode class="size-4" />
                         Scan login QR
@@ -290,7 +294,7 @@
             </Card.Content>
         </Card.Root>
 
-        <p class="text-muted-foreground mt-6 text-center text-sm">
+        <p data-tour="applicant-login-help" data-tour-spotlight class="text-muted-foreground mt-6 text-center text-sm">
             Lost your key? Contact the Registrar’s office to request a reissue.
             <br />
             <Link href="/apply" class="underline underline-offset-4">Apply</Link
@@ -312,7 +316,7 @@
     {/if}
 
     <XiamNpcDialog
-        tourKey="page:Applicant/Login"
+        definition={loginGuide}
         context={{ safetyKey: 'applicant-login', pageState: page_state }}
         bind:open={tourOpen}
     />

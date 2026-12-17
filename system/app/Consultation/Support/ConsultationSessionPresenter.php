@@ -21,6 +21,7 @@ class ConsultationSessionPresenter
     {
         return [
             'id' => $session->id,
+            'version' => (int) $session->version,
             'code' => $session->code,
             'status' => $session->status,
             'booking_mode' => $session->booking_mode ?? ConsultationSession::BOOKING_STAFF_ONLY,
@@ -28,8 +29,8 @@ class ConsultationSessionPresenter
             'reservation_opened_at' => $session->reservation_opened_at?->toIso8601String(),
             'reservation_closed_at' => $session->reservation_closed_at?->toIso8601String(),
             'scheduled_at' => $session->scheduled_at?->toIso8601String(),
-            'date' => $session->scheduled_at?->toDateString(),
-            'time' => $session->scheduled_at?->format('H:i'),
+            'date' => $session->scheduled_at?->copy()->setTimezone(ConsultationScheduleTime::INSTITUTION_TIMEZONE)->toDateString(),
+            'time' => $session->scheduled_at?->copy()->setTimezone(ConsultationScheduleTime::INSTITUTION_TIMEZONE)->format('H:i'),
             'published_at' => $session->published_at?->toIso8601String(),
             'completed_at' => $session->completed_at?->toIso8601String(),
             'cancelled_at' => $session->cancelled_at?->toIso8601String(),

@@ -5,6 +5,7 @@
      */
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
     import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
+    import ResponsiveSessionActions from '@/Components/kit/ResponsiveSessionActions.svelte';
     import PrintDocumentsSlot from '@/Components/DocumentTemplate/PrintDocumentsSlot.svelte';
     import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.svelte';
     import { Badge } from '@/Components/ui/badge';
@@ -61,6 +62,7 @@
         snapshot_interpretation = null,
         focus_assignment_id = null,
     } = $props();
+    let headerWidth = $state(0);
     const focusedApplicant = $derived(assigned_applicants.find((row) => String(row.id) === String(focus_assignment_id)) ?? null);
 
     let selectedAvailable = $state([]);
@@ -417,6 +419,13 @@
         return 'outline';
     }
 
+    function handleSessionHeaderClick(event) {
+        if (event.target instanceof Element && event.target.closest('button[aria-label="Xiam Guide & Tour"]')) {
+            return;
+        }
+        handleEasterEggClick();
+    }
+
     const breadcrumbs = $derived([
         { label: 'Exam Scheduling', href: '/exams/sessions' },
         { label: session?.code ?? 'Session' },
@@ -426,31 +435,45 @@
 <svelte:head><title>{session?.code ?? 'Exam session'}</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
-        <div onclick={handleEasterEggClick} role="presentation">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" bind:clientWidth={headerWidth} data-xiam-surface="exam-session-detail">
+        <div onclick={handleSessionHeaderClick} role="presentation">
             <PageHeaderBar
                 title={session.code}
-                description="View session details, assign applicants, and publish the schedule."
+                description="Review this session's details, roster, and available actions."
+                tourKey="exam-session-detail"
             >
                 {#snippet actions()}
-                        {#if focusedApplicant?.admission_attempt_id}
-                            <ApplicantActionsMenu attemptId={focusedApplicant.admission_attempt_id} context={{ exam_session_id: session.id }} />
-                        {/if}
-                    <div class="flex flex-wrap gap-2">
-                        <PrintDocumentsSlot slotKey="exam_session_show" sessionId={session?.id ?? null} />
-                        {#if session.status === 'published' || session.status === 'in_progress'}
-                            <Link
-                                href={`/exams/sessions/${session.id}/monitoring`}
-                            >
-                                <Button
-                                    variant="outline"
-                                    class="min-h-10 gap-2"
-                                >
-                                    <Activity class="size-4" />
-                                    Go to monitoring
+                    <div data-tour="exam-session-actions" data-tour-spotlight>
+                    {#if focusedApplicant?.admission_attempt_id}
+                        <ApplicantActionsMenu attemptId={focusedApplicant.admission_attempt_id} context={{ exam_session_id: session.id }} />
+                    {/if}
+                    <ResponsiveSessionActions compact={headerWidth < 1600}>
+                        {#snippet primary()}
+                            {#if session.status === 'draft'}
+                                <Button class="min-h-[44px] gap-2" disabled={!is_publishable} title={publish_block_reason || 'Publish session'} onclick={publish}>
+                                    <Send class="size-4" /> Publish
                                 </Button>
-                            </Link>
-                        {/if}
+                            {:else if session.status === 'published' || session.status === 'in_progress'}
+                                <Button href={`/exams/sessions/${session.id}/monitoring`} variant="outline" class="min-h-[44px] gap-2">
+                                    <Activity class="size-4" /> Go to monitoring
+                                </Button>
+                            {/if}
+                        {/snippet}
+                    <div class={headerWidth < 1600 ? 'flex w-full flex-col gap-2' : 'flex flex-wrap gap-2'}>
+                        <PrintDocumentsSlot
+                            slotKey="exam_session_show"
+                            sessionId={session?.id ?? null}
+                            disabled={!['published', 'in_progress', 'completed'].includes(session?.status)}
+                            disabledReason="Publish the exam session schedule before printing official rosters."
+                        >
+                            {#snippet children({ templates, openTemplate })}
+                                {#each templates as template (template.id)}
+                                    <Button variant="outline" class="min-h-[44px] whitespace-normal text-left" disabled={!['published', 'in_progress', 'completed'].includes(session?.status)} title={!['published', 'in_progress', 'completed'].includes(session?.status) ? 'Publish the exam session schedule before printing official rosters.' : undefined} onclick={() => openTemplate(template)}>
+                                        Print {template.name}
+                                    </Button>
+                                {/each}
+                            {/snippet}
+                        </PrintDocumentsSlot>
                         {#if session.status === 'draft'}
                             <Link href={`/exams/sessions/${session.id}/edit`}>
                                 <Button
@@ -461,16 +484,6 @@
                                     Edit session
                                 </Button>
                             </Link>
-                            <Button
-                                class="min-h-10 gap-2"
-                                disabled={!is_publishable}
-                                title={publish_block_reason ||
-                                    'Publish session'}
-                                onclick={publish}
-                            >
-                                <Send class="size-4" />
-                                Publish
-                            </Button>
                             <Button
                                 variant="outline"
                                 class="text-destructive min-h-10 gap-2"
@@ -518,6 +531,8 @@
                                 </Button>
                             {/if}
                         {/if}
+                    </div>
+                    </ResponsiveSessionActions>
                     </div>
                 {/snippet}
             </PageHeaderBar>
@@ -654,7 +669,7 @@
             </section>
         {/if}
 
-        <div class="border-border bg-card rounded-xl border p-6 shadow-xs">
+        <div class="border-border bg-card rounded-xl border p-6 shadow-xs" data-tour="exam-session-summary" data-tour-spotlight>
             <dl class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="space-y-1 font-sans">
                     <dt
@@ -960,7 +975,7 @@
         </div>
 
         <!-- Assigned Applicants Section -->
-        <div class="border-border bg-card rounded-xl border p-6 shadow-xs">
+        <div class="border-border bg-card rounded-xl border p-6 shadow-xs" data-tour="exam-session-roster" data-tour-spotlight>
             <div
                 class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
             >

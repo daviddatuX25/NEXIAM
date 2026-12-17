@@ -18,6 +18,7 @@ The profile SHALL use the server-owned layout solver with a long-bond page, six 
 
 - **WHEN** every question and option region is projected from the solved template
 - **THEN** each region remains inside the 80px page margin and no two answer regions overlap
+
 ### Requirement: Every rendered answer-sheet page SHALL provide a manual name fallback
 
 The shared print renderer SHALL include a clearly labeled `NAME (PRINT):` field and blank writing box on every rendered answer-sheet page, even when no overlay metadata is supplied or the header stack leaves no room above the first OMR block. The field SHALL be placed in a collision-free printable area, SHALL remain outside native OMR geometry, and SHALL be usable by staff as a manual identity fallback when bubbled identity data is inaccurate. The system SHALL not infer or OCR the handwritten name automatically.
@@ -31,6 +32,7 @@ The shared print renderer SHALL include a clearly labeled `NAME (PRINT):` field 
 
 - **WHEN** the name field is rendered and a sheet is processed by the OMR pipeline
 - **THEN** the native bundle, derived manifest, and provider geometry contain no name field and remain byte-identical to the non-name render input
+
 ### Requirement: The profile SHALL provide an extensible EDQ/header zone
 
 The profile print overlay SHALL support independent exam-information lines, instructions lines, a manual `BIRTHDATE:` write-in box, and the existing manual name box. These render-only blocks SHALL occupy the top header zone, SHALL not overlap applicant-number or answer bubbles, and SHALL not add identity fields to the derived manifest. The profile SHALL omit instructional footer text and calibration copy, leaving the lower print margin clear.
@@ -44,7 +46,6 @@ The profile print overlay SHALL support independent exam-information lines, inst
 
 - **WHEN** staff renders the profile page
 - **THEN** no `Print at 100% scale`, calibration bar, or instructional footer line appears below the answer frame
-
 
 ### Requirement: The system SHALL provide a matching six-domain answer key
 
@@ -160,6 +161,76 @@ The upload and camera paths SHALL decode EXIF orientation and validate input dim
 - **WHEN** a photo fails decode, fiducial count/match, perspective, page coverage, or normalized-dimension validation
 - **THEN** the system records a typed preflight/misalignment issue, retains evidence for review, and suppresses answer and score proposals
 
+### Requirement: The system SHALL provide a guarded document rectification recovery layer for camera capture
+
+The inference worker SHALL provide a secondary guarded document rectification recovery deep module implemented with Python/OpenCV (`docker/inference/document_rectifier.py`) that executes solely when raw quadrant fiducial registration (`CropOnMarkers`) fails due to perspective tilt, background surface clutter, or frame rotation. Raw `CropOnMarkers` SHALL remain first and authoritative; if raw registration succeeds, rectification SHALL NOT be attempted. When invoked, the module SHALL detect candidate document quadrilaterals on a bounded downsample (max 1024px dimension), rank candidates deterministically (max 3 quads), warp unenhanced original pixels to the immutable target `pageDimensions`, and re-run unmodified `CropOnMarkers` on the candidate warps. Scorable recognition SHALL proceed only if exactly one candidate satisfies the four-marker match and shift gates; scorable promotion SHALL be rejected if zero or multiple candidates pass.
+
+#### Scenario: Raw marker registration bypasses rectification
+
+- **GIVEN** a camera capture or upload where raw `CropOnMarkers` matches all four corner quadrants above threshold
+- **WHEN** the OMR worker processes the image
+- **THEN** document rectification is not attempted, raw aligned evidence is promoted to recognition, and metadata records `rectification: { attempted: false, applied: false }`
+
+#### Scenario: Guarded rectification recovers perspective-skewed mobile captures
+
+- **GIVEN** a realistic mobile photo (such as a Samsung camera scan) with perspective distortion and background table clutter where raw `CropOnMarkers` fails with `marker_missing` or `sheet_partial`
+- **WHEN** guarded document rectification executes on the image
+- **THEN** the deep module detects the document quad on bounded downsample, warps original unenhanced pixels to target `pageDimensions`, re-runs unmodified `CropOnMarkers`, verifies all four quadrant fiducial matches and shift gates, and promotes the unique candidate to recognition with `rectification: { attempted: true, applied: true, selected_candidate_index: 0, selection_reason: "unique_four_marker_pass", ... }`
+
+#### Scenario: Low-contrast background fails gracefully to raw marker failure
+
+- **GIVEN** a photo of a sheet on a low-contrast background where multi-channel edge and threshold filters find no convex 4-point quad with area > 10% and cosine < 0.3
+- **WHEN** guarded document rectification executes
+- **THEN** candidate generation returns zero quads without throwing an exception, the system preserves the raw typed marker failure (`marker_missing` or `sheet_partial`), and records `rectification: { attempted: true, applied: false, reason: "no_valid_candidate" }`
+
+#### Scenario: Internal false quads are rejected by fiducial registration
+
+- **GIVEN** an image containing high-contrast internal rectangles (such as an EDQ block or header sub-box) that are detected as candidate quads
+- **WHEN** the candidate quad is warped and evaluated by `CropOnMarkers`
+- **THEN** fiducial matching on the warped sub-crop fails quadrant placement and match thresholds, the candidate is rejected, and the sub-crop is never promoted to recognition
+
+#### Scenario: Missing or mismatched version markers remain rejected after rectification
+
+- **GIVEN** a physical sheet genuinely missing a corner marker or printed with a mismatched template version fiducial
+- **WHEN** guarded rectification detects the outer document boundary and warps the sheet
+- **THEN** `CropOnMarkers` on the rectified image fails the missing or mismatched quadrant fiducial, the candidate is rejected, and the system emits the truthful typed failure (`marker_missing` or `marker_mismatch`)
+
+#### Scenario: Ambiguous multiple candidate quads fail closed
+
+- **GIVEN** an image where candidate quad detection yields multiple distinct quads that both yield passing 4-marker registrations
+- **WHEN** candidate evaluation checks the candidate pool
+- **THEN** the system rejects automatic promotion, fails closed with `ambiguous_rectification`, preserves evidence for review, and suppresses answer and score proposals
+
+#### Scenario: Rectifier timeout and exceptions fail safely to raw diagnostic state
+
+- **GIVEN** an image where contour processing exceeds the 250ms execution budget or raises an OpenCV exception
+- **WHEN** rectification runs in the inference worker
+- **THEN** the exception or timeout is caught safely, the worker process remains healthy, and the system returns the raw failure result with `rectification: { attempted: true, applied: false, reason: "rectifier_timeout" | "rectifier_exception" }`
+
+#### Scenario: Rectification operates within strict downsample and memory bounds
+
+- **GIVEN** a high-resolution capture image (e.g. 12MP–24MP from a modern smartphone)
+- **WHEN** document edge detection runs in `document_rectifier.py`
+- **THEN** edge and contour analysis is executed strictly on a bounded downsampled buffer (max 1024px dimension), candidate generation is capped at 3 quads, and intermediate buffers are released immediately after candidate evaluation
+
+#### Scenario: Document warping preserves raw pixel luminance without enhancement
+
+- **GIVEN** a detected document quad undergoing perspective transformation
+- **WHEN** `document_rectifier.py` generates the candidate warped image
+- **THEN** the warped image resamples unenhanced raw RGB/grayscale pixels without Magic Color contrast scaling (`alpha/beta`), sharpening, or global Otsu binarization before OMR bubble scoring
+
+#### Scenario: Complete rectification provenance is recorded for forensic audit
+
+- **GIVEN** an answer sheet processed through the inference pipeline
+- **WHEN** staff or auditor inspects the capture record and diagnostics
+- **THEN** the immutable raw upload, detector version, attempted/applied status, normalized quad coordinates, area ratio, edge score, homography hash, input/output dimensions, and raw versus rectified marker match scores are fully recorded in sheet metadata
+
+#### Scenario: Quarter-turn orientations remain handled in candidate transport
+
+- **GIVEN** an image oriented at 90°, 180°, or 270° relative to standard upright orientation
+- **WHEN** the capture pipeline processes the image
+- **THEN** candidate generation evaluates exact orthogonal quarter turns in transport without arbitrary-angle rotation search, Hough line fallbacks, or client-side WASM
+
 ### Requirement: Capture diagnostics SHALL remain unqualified until physical evidence passes
 
 The system SHALL expose bounded marker, homography, blur/lighting, per-bubble, and threshold diagnostics to authorized review without treating diagnostics as recognition truth. Thresholds and confidence mapping SHALL remain unqualified until the protected labeled regression and physical acceptance matrix pass.
@@ -167,7 +238,6 @@ The system SHALL expose bounded marker, homography, blur/lighting, per-bubble, a
 #### Scenario: Diagnostic output explains but does not accept
 
 - **WHEN** the worker returns raw bubble values or threshold diagnostics for a real photo
-
 - **THEN** review shows the diagnostics with `Unqualified` confidence and leaves staff confirmation subject to required issue resolution
 
 #### Scenario: Qualification requires exact or abstained output

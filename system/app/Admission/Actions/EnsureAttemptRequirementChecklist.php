@@ -3,6 +3,9 @@
 namespace App\Admission\Actions;
 
 use App\Admission\Support\AttemptRequirementChecklistBoundary;
+use App\Admission\Support\AdmissionDocumentWorkflow;
+use App\Admission\Support\AttemptRequirementDefinitions;
+use Illuminate\Support\Facades\DB;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\AdmissionAttemptRequirementItem;
@@ -19,6 +22,12 @@ final class EnsureAttemptRequirementChecklist
 
     public function handle(AdmissionAttempt $attempt, ?User $actor = null): ?AdmissionAttemptRequirementSet
     {
+        return DB::transaction(fn (): ?AdmissionAttemptRequirementSet => $this->ensureLocked($attempt, $actor));
+    }
+
+    private function ensureLocked(AdmissionAttempt $attempt, ?User $actor): ?AdmissionAttemptRequirementSet
+    {
+        $attempt = AdmissionAttempt::query()->whereKey($attempt->getKey())->lockForUpdate()->firstOrFail();
         $currentSet = AdmissionAttemptRequirementSet::query()
             ->where('admission_attempt_id', $attempt->getKey())
             ->where('is_current', true)
@@ -38,13 +47,7 @@ final class EnsureAttemptRequirementChecklist
             return null;
         }
 
-        $requirements = IntakeRequirement::query()
-            ->where('institution_id', $attempt->institution_id)
-            ->active()
-            ->forTrack($track)
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get();
+        $requirements = app(AttemptRequirementDefinitions::class)->forAttempt($attempt);
 
         if ($requirements->isEmpty()) {
             return null;
@@ -69,6 +72,9 @@ final class EnsureAttemptRequirementChecklist
                 'is_mandatory' => $requirement->is_mandatory,
                 'sort_order' => $requirement->sort_order,
             ]);
+        }
+        if (\App\Support\Media\DocumentStorageMode::enabled()) {
+            app(AdmissionDocumentWorkflow::class)->freezeAttemptRequirementItems($attempt, $set, $set->items()->get());
         }
 
         $this->recordAuditEvent->handle('admission.requirement_set_initialized', [

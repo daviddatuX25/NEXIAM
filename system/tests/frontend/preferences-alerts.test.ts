@@ -4,6 +4,7 @@ import { tick } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import PreferencesMenu from '../../resources/js/Components/kit/PreferencesMenu.svelte';
 import { walkthroughCoordinator, walkthroughLaunchBlocked } from '../../resources/js/lib/walkthrough/coordinator';
+import { error, success } from '../../resources/js/lib/toast';
 
 const push = vi.hoisted(() => ({
     getCurrentSubscription: vi.fn(),
@@ -18,7 +19,12 @@ vi.mock('@/lib/push-notifications', () => ({
 }));
 vi.mock('@/lib/toast', () => ({ success: vi.fn(), error: vi.fn() }));
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    vi.unstubAllGlobals();
+    localStorage.removeItem('nexiam.staff.idle.browser_alerts_enabled');
+});
 
 it('keeps applicant alerts enabled when an older opening lookup finishes after enabling', async () => {
     const { promise, resolve: finishLookup } = Promise.withResolvers<null>();
@@ -26,36 +32,74 @@ it('keeps applicant alerts enabled when an older opening lookup finishes after e
     push.subscribeToPush.mockResolvedValue({ success: true });
     render(PreferencesMenu);
     await fireEvent.click(screen.getByRole('button', { name: 'Accessibility and display preferences' }));
-    await fireEvent.click(await screen.findByRole('button', { name: 'Turn on alerts', exact: true }));
-    await screen.findByRole('button', { name: 'Turn off alerts', exact: true });
+    await fireEvent.click(await screen.findByRole('button', { name: 'Turn on alerts' }));
+    await screen.findByRole('button', { name: 'Turn off alerts' });
     finishLookup(null);
     await tick();
-    expect(screen.queryByRole('button', { name: 'Turn off alerts', exact: true })).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Turn off alerts' })).not.toBeNull();
     expect(screen.queryByText(/^Off\. Turn on/)).toBeNull();
 });
 
-it('changes automatic guidance from the shared menu and keeps the choice on remount', async () => {
+it('turns applicant alerts off without inheriting a previous staff idle-alert opt-in', async () => {
+    vi.stubGlobal('isSecureContext', true);
+    vi.stubGlobal('Notification', { permission: 'granted' });
+    localStorage.setItem('nexiam.staff.idle.browser_alerts_enabled', 'true');
+    push.getCurrentSubscription.mockResolvedValue({ endpoint: 'https://push.example/device' });
+    push.unsubscribeFromPush.mockResolvedValue({ success: true });
+    render(PreferencesMenu);
+    await fireEvent.click(screen.getByRole('button', { name: 'Accessibility and display preferences' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Turn off alerts' }));
+    expect(await screen.findByText(/^Off\. Turn on/)).toBeDefined();
+    expect(localStorage.getItem('nexiam.staff.idle.browser_alerts_enabled')).toBe('true');
+});
+
+it('keeps alerts enabled and reports failure when turning them off fails', async () => {
+    push.getCurrentSubscription.mockResolvedValue({ endpoint: 'https://push.example/device' });
+    push.unsubscribeFromPush.mockResolvedValue({ success: false, error: 'Could not disable device alerts.' });
+    render(PreferencesMenu);
+    await fireEvent.click(screen.getByRole('button', { name: 'Accessibility and display preferences' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Turn off alerts' }));
+    expect(screen.queryByRole('button', { name: 'Turn off alerts' })).not.toBeNull();
+    expect(screen.queryByText(/^Off\. Turn on/)).toBeNull();
+    expect(error).toHaveBeenCalledWith('Could not disable device alerts.');
+    expect(success).not.toHaveBeenCalled();
+});
+
+it('disables both staff idle alerts and device alerts on the staff surface', async () => {
+    vi.stubGlobal('isSecureContext', true);
+    vi.stubGlobal('Notification', { permission: 'granted' });
+    localStorage.setItem('nexiam.staff.idle.browser_alerts_enabled', 'true');
+    push.getCurrentSubscription.mockResolvedValue({ endpoint: 'https://push.example/device' });
+    push.unsubscribeFromPush.mockResolvedValue({ success: true });
+    render(PreferencesMenu, { props: { isStaff: true } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Accessibility and display preferences' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Turn off alerts' }));
+    expect(await screen.findByText(/^Off\. Turn on/)).toBeDefined();
+    expect(localStorage.getItem('nexiam.staff.idle.browser_alerts_enabled')).toBeNull();
+});
+
+it('toggles automatic walkthroughs On/Off from the shared menu and keeps the choice on remount', async () => {
     push.getCurrentSubscription.mockResolvedValue(null);
-    walkthroughCoordinator.setPlaybackMode('auto');
+    walkthroughCoordinator.setPlaybackMode('on');
     const menu = render(PreferencesMenu);
     await fireEvent.click(screen.getByRole('button', { name: 'Accessibility and display preferences' }));
-    const modes = within(await screen.findByRole('group', { name: 'Xiam walkthroughs' }));
-    const popover = screen.getByRole('group', { name: 'Xiam walkthroughs' }).closest<HTMLElement>('[data-slot="popover-content"]')!;
-    vi.spyOn(popover, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 336, 600));
-    expect(walkthroughLaunchBlocked()).toBe(true);
-    await fireEvent.click(modes.getByRole('button', { name: 'Off', exact: true }));
+    const toggle = await screen.findByRole('switch', { name: 'Automatically show Xiam walkthroughs' });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('Off disables automatic introductions only; question-mark page guides remain available.')).not.toBeNull();
+    await fireEvent.click(toggle);
     await tick();
-    expect(modes.getByRole('button', { name: 'Off', exact: true }).getAttribute('aria-pressed')).toBe('true');
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(walkthroughCoordinator.getPlaybackMode()).toBe('off');
     expect(walkthroughCoordinator.beginAutomatic('page:unseen-preferences-test', 1)).toBeNull();
     menu.unmount();
 
     render(PreferencesMenu);
     await fireEvent.click(screen.getByRole('button', { name: 'Accessibility and display preferences' }));
-    const reopened = within(await screen.findByRole('group', { name: 'Xiam walkthroughs' }));
-    expect(reopened.getByRole('button', { name: 'Off', exact: true }).getAttribute('aria-pressed')).toBe('true');
-    await fireEvent.click(reopened.getByRole('button', { name: 'Always', exact: true }));
+    const reopened = await screen.findByRole('switch', { name: 'Automatically show Xiam walkthroughs' });
+    expect(reopened.getAttribute('aria-checked')).toBe('false');
+    await fireEvent.click(reopened);
     await tick();
-    expect(walkthroughCoordinator.getPlaybackMode()).toBe('always');
-    expect(reopened.getByRole('button', { name: 'Always', exact: true }).getAttribute('aria-pressed')).toBe('true');
-    walkthroughCoordinator.setPlaybackMode('auto');
+    expect(walkthroughCoordinator.getPlaybackMode()).toBe('on');
+    expect(reopened.getAttribute('aria-checked')).toBe('true');
+    walkthroughCoordinator.setPlaybackMode('on');
 });

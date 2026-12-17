@@ -23,6 +23,7 @@ class SavePublicPolicyRequest extends FormRequest
             'program_id' => [$creating ? 'nullable' : 'prohibited', 'integer', 'min:1'],
             'kind' => ['sometimes', 'required', 'in:policy,privacy'],
             'is_designated_intake' => ['prohibited'],
+            'publish_after_save' => ['prohibited'],
             'request_id' => ['required', 'uuid'],
             'expected_revision' => [$creating ? 'prohibited' : 'required', 'integer', 'min:1'],
             'title' => ['required', 'string', 'min:1', 'max:160'],

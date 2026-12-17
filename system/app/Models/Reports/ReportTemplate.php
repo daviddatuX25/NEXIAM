@@ -11,6 +11,8 @@ class ReportTemplate extends Model
 {
     public const MODE_HTML = 'html';
 
+    public const MODE_DOCX = 'docx';
+
     public const SOURCE_BUILDER = 'builder';
 
     public const SOURCE_DOCX = 'docx';
@@ -35,7 +37,9 @@ class ReportTemplate extends Model
         'grain',
         'mounted_slots',
         'selected_leaves',
+        'field_selection_explicit',
         'custom_group',
+        'download_filename_template',
         'mode',
         'paper_size',
         'orientation',
@@ -59,6 +63,7 @@ class ReportTemplate extends Model
         return [
             'mounted_slots' => 'array',
             'selected_leaves' => 'array',
+            'field_selection_explicit' => 'boolean',
             'builder_json' => 'array',
             'builder_schema_version' => 'integer',
             'field_policy_version' => 'integer',
@@ -97,7 +102,9 @@ class ReportTemplate extends Model
             'source_checksum' => $this->sourceChecksum(),
             'grain' => $this->grain,
             'selected_leaves' => $this->selected_leaves,
+            'field_selection_explicit' => $this->field_selection_explicit,
             'field_policy_version' => $this->field_policy_version,
+            'download_filename_template' => $this->download_filename_template,
         ], JSON_THROW_ON_ERROR));
     }
 

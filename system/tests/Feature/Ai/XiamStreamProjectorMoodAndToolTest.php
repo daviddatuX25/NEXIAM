@@ -1,6 +1,7 @@
 <?php
 
 use App\Ai\Streaming\VercelUiMessageStreamProjector;
+use App\Ai\Support\XiamMoodTag;
 use App\Models\Ai\XiamRunEvent;
 
 function xiamProjectorStreamParts(array $events): array
@@ -26,7 +27,7 @@ test('assistant mood cues are stripped from text and projected as avatar data', 
     $textDelta = collect($parts)->firstWhere('type', 'text-delta');
     $avatar = collect($parts)->firstWhere('type', 'data-xiam-avatar');
 
-    expect($textDelta['delta'])->toBe('That is funny. ')
+    expect($textDelta['delta'])->toBe('That is funny.')
         ->and($textDelta['delta'])->not->toContain('xiam:mood')
         ->and($avatar)->toBe([
             'type' => 'data-xiam-avatar',
@@ -36,6 +37,32 @@ test('assistant mood cues are stripped from text and projected as avatar data', 
             ],
         ]);
 });
+
+test('malformed self-closing or unclosed xiam mood cues are stripped and still trigger avatar emotions', function (string $content, string $expectedText, string $expectedMood): void {
+    $parts = xiamProjectorStreamParts([
+        new XiamRunEvent([
+            'run_id' => 'malformed-mood-cue-run',
+            'type' => 'assistant.message',
+            'payload' => ['content' => $content],
+        ]),
+    ]);
+
+    $textDelta = collect($parts)->firstWhere('type', 'text-delta');
+    $avatar = collect($parts)->firstWhere('type', 'data-xiam-avatar');
+    $extracted = XiamMoodTag::extractAndStrip($content);
+
+    expect($extracted)->toBe([
+        'content' => $expectedText,
+        'mood' => $expectedMood,
+    ])
+        ->and($textDelta['delta'])->toBe($expectedText)
+        ->and($textDelta['delta'])->not->toContain('xiam:mood')
+        ->and($avatar['data']['emotion'])->toBe($expectedMood);
+})->with([
+    'self closing leading tag' => ["<!--xiam:mood=\"thumbs-up\"/>  \nHello! Here are the tips.", 'Hello! Here are the tips.', 'thumbs-up'],
+    'missing double dash close' => ['<!--xiam:mood="hi">Hello!', 'Hello!', 'hi'],
+    'angle tag unquoted' => ['Great work! <xiam:mood=celebrating>', 'Great work!', 'celebrating'],
+]);
 
 test('tool calls project operational avatar postures', function (string $toolName, string $emotion): void {
     $parts = xiamProjectorStreamParts([

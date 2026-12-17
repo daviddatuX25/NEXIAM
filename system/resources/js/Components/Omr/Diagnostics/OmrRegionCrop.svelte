@@ -34,6 +34,7 @@
         state: itemState = null,
         blind = false,
         mode = 'markings',
+        stencilOpaque = false,
         alt = '',
         title = '',
         width = 170,
@@ -48,10 +49,12 @@
     let naturalWidth = $state(0);
     let naturalHeight = $state(0);
 
+    const effectiveExpected = $derived(blind ? null : expected);
+    const effectiveExpectedOption = $derived(blind ? null : expectedOption);
     const input = $derived<BubbleOverlayInput>({
         item,
         machine,
-        expected,
+        expected: effectiveExpected,
         geometry,
         review,
         asset,
@@ -62,7 +65,7 @@
         region,
         options,
         detectedOption,
-        expectedOption,
+        expectedOption: effectiveExpectedOption,
         state: itemState,
     });
     const normalized = $derived(normalizeOverlayInput(input));
@@ -147,8 +150,8 @@
             : displayMode === 'stencil'
               ? stencilAvailable
                   ? recipe.expected_option === null
-                      ? 'Blank-question stencil. Mapped bubbles are covered; no answer hole is shown.'
-                      : 'Expected-answer stencil. Non-expected bubbles are covered; the expected hole reveals the scan.'
+                      ? `Blank-question stencil. Mapped bubbles are ${stencilOpaque ? 'covered' : 'dimmed'}; no answer hole is shown.`
+                      : `Expected-answer stencil. Non-expected bubbles are ${stencilOpaque ? 'covered' : 'dimmed so other marks remain visible'}; the expected hole reveals the scan.`
                   : 'Expected-answer stencil unavailable. Expected truth is not disclosed.'
               : accessibleText,
     );
@@ -324,7 +327,7 @@
                         class="stencil-card"
                         d={makeStencilCardPath(stencilHole)}
                         fill="#ffffff"
-                        fill-opacity="1"
+                        fill-opacity={stencilOpaque ? 1 : 0.25}
                         fill-rule="evenodd"
                         stroke="none"
                     />

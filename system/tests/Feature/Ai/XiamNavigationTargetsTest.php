@@ -45,13 +45,13 @@ test('navigation references remain fresh, actor scoped and bound to owned destin
         ->and($replayed[0]['href'])->not->toContain($foreignAttemptId);
 
     $staffTargets = $targets->forActor($staff, 'staff');
-    expect(array_column($staffTargets, 'id'))->toContain('staff.staff.inquiries.index')
+    expect(array_column($staffTargets, 'id'))->toContain('staff.communications.messages.index')
         ->and(collect($staffTargets)->pluck('id')->every(fn (string $id): bool => ! str_starts_with($id, 'applicant.')))->toBeTrue();
 
-    $forged = $targets->projectResponse('Open [[navigate:staff.staff.inquiries.index]] and /admissions now.', $applicant, 'applicant');
+    $forged = $targets->projectResponse('Open [[navigate:staff.communications.messages.index]] and /admissions now.', $applicant, 'applicant');
     expect($forged['navigation'])->toBe([])
         ->and($forged['text'])->not->toContain('/admissions')
-        ->and($forged['text'])->not->toContain('staff.inquiries');
+        ->and($forged['text'])->not->toContain('communications.messages');
     $events = [
         new XiamRunEvent(['run_id' => 'navigation-run', 'type' => 'assistant.navigation', 'payload' => ['navigation' => $applicantTargets]]),
         new XiamRunEvent(['run_id' => 'navigation-run', 'type' => 'assistant.message', 'payload' => [

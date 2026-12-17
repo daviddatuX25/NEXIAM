@@ -312,9 +312,9 @@
 
 </script>
 
-<form class="space-y-6" onsubmit={submit}>
+<form class="space-y-6" data-walkthrough-dirty={form.isDirty || openMetricCode !== null || newMetric !== null || discardOpen ? 'true' : 'false'} onsubmit={submit}>
     {#if showSectionNavigation}
-    <nav aria-label="Test instrument sections" class="border-border bg-card flex flex-wrap gap-2 rounded-xl border p-2">
+    <nav aria-label="Test instrument sections" class="border-border bg-card flex flex-wrap gap-2 rounded-xl border p-2" data-tour="setup-test-instruments-nav" data-tour-spotlight>
         {#if definitionKind !== 'final_only'}
         <button
             type="button"
@@ -336,7 +336,7 @@
         </button>
     </nav>
     {/if}
-    <section class="rounded-xl border border-border/70 bg-card p-4">
+    <section class="rounded-xl border border-border/70 bg-card p-4" data-tour="setup-test-instruments-profile" data-tour-spotlight>
         <label class="flex flex-wrap items-center gap-3 text-sm font-medium">
             Scoring definition
             <select class="min-h-10 rounded-md border border-input bg-background px-3" value={definitionKind} onchange={(event) => setDefinitionKind(event.currentTarget.value)}>

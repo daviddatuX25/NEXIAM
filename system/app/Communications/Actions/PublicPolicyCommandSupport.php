@@ -68,21 +68,27 @@ final class PublicPolicyCommandSupport
                 ->where('request_id', $requestId)->lockForUpdate()->first();
             $capability = $receipt?->required_capability ?? ($requiresPublish
                 ? CapabilityCatalog::COMMUNICATIONS_POLICIES_PUBLISH : CapabilityCatalog::COMMUNICATIONS_POLICIES_MANAGE);
-            if ($policy !== null && $policy->is_designated_intake && in_array($freshActor->actorScope()->office, ['admin', 'registrar'], true)) {
+            if ($operation === 'save_and_publish') {
+                if ($policy !== null && $policy->is_designated_intake && in_array($freshActor->actorScope()->office, ['admin', 'registrar'], true)) {
+                    $this->sources->assertCanManagePolicy($freshActor, $policy);
+                    $this->sources->assertCanPublishPolicy($freshActor, $policy);
+                } else {
+                    $this->sources->assertCanManage($freshActor, $institutionId, $sourceKey);
+                    $this->sources->assertCanPublish($freshActor, $institutionId, $sourceKey);
+                }
+            } elseif ($policy !== null && $policy->is_designated_intake && in_array($freshActor->actorScope()->office, ['admin', 'registrar'], true)) {
                 if ($capability === CapabilityCatalog::COMMUNICATIONS_POLICIES_PUBLISH) {
                     $this->sources->assertCanPublishPolicy($freshActor, $policy);
                 } else {
                     $this->sources->assertCanManagePolicy($freshActor, $policy);
                 }
+            } elseif ($capability === CapabilityCatalog::COMMUNICATIONS_POLICIES_PUBLISH) {
+                $this->sources->assertCanPublish($freshActor, $institutionId, $sourceKey);
             } else {
-                if ($capability === CapabilityCatalog::COMMUNICATIONS_POLICIES_PUBLISH) {
-                    $this->sources->assertCanPublish($freshActor, $institutionId, $sourceKey);
-                } else {
-                    $this->sources->assertCanManage($freshActor, $institutionId, $sourceKey);
-                }
+                $this->sources->assertCanManage($freshActor, $institutionId, $sourceKey);
             }
             if ($receipt !== null) {
-                $wrongTarget = ! ($operation === 'save' && $policyId === null)
+                $wrongTarget = ! (in_array($operation, ['save', 'save_and_publish'], true) && $policyId === null)
                     && (int) $receipt->public_policy_id !== (int) ($policyId ?? 0);
                 if ($receipt->operation !== $operation || $wrongTarget || ! hash_equals($receipt->payload_hash, $hash)) {
                     throw ValidationException::withMessages(['request_id' => 'This request ID was already used for a different command. Use a new request ID.']);
@@ -103,26 +109,29 @@ final class PublicPolicyCommandSupport
                 'expected_revision' => $expectedRevision, 'payload_hash' => $hash, 'result_snapshot' => $snapshot,
                 'created_at' => now(),
             ]);
-            $event = match ($operation) {
-                'save' => 'communications.public_policy_saved',
-                'publish' => 'communications.public_policy_published',
-                'withdraw' => 'communications.public_policy_withdrawn',
-                'designate_intake' => 'communications.public_policy_intake_designated',
-                default => 'communications.public_policy_commanded',
-            };
-            $auditDetails = [
-                'public_policy_id' => $result->getKey(),
-                'revision' => $result->revision,
-                'publisher_key' => $result->publisher_key,
-                'program_id' => $result->program_id,
-                'published_revision_id' => $result->published_revision_id,
-            ];
-            if ($operation === 'designate_intake') {
-                $auditDetails['previous_intake_policy_id'] = $payload['expected_intake_policy_id'] ?? null;
-                $auditDetails['selected_intake_policy_id'] = (int) $result->getKey();
-                $auditDetails['selected_published_revision_id'] = $result->published_revision_id === null ? null : (int) $result->published_revision_id;
+            /** The composite mutation already records each ordinary child action's audit event. */
+            if ($operation !== 'save_and_publish') {
+                $event = match ($operation) {
+                    'save' => 'communications.public_policy_saved',
+                    'publish' => 'communications.public_policy_published',
+                    'withdraw' => 'communications.public_policy_withdrawn',
+                    'designate_intake' => 'communications.public_policy_intake_designated',
+                    default => 'communications.public_policy_commanded',
+                };
+                $auditDetails = [
+                    'public_policy_id' => $result->getKey(),
+                    'revision' => $result->revision,
+                    'publisher_key' => $result->publisher_key,
+                    'program_id' => $result->program_id,
+                    'published_revision_id' => $result->published_revision_id,
+                ];
+                if ($operation === 'designate_intake') {
+                    $auditDetails['previous_intake_policy_id'] = $payload['expected_intake_policy_id'] ?? null;
+                    $auditDetails['selected_intake_policy_id'] = (int) $result->getKey();
+                    $auditDetails['selected_published_revision_id'] = $result->published_revision_id === null ? null : (int) $result->published_revision_id;
+                }
+                $this->audit->handle($event, $auditDetails, (string) $freshActor->getKey());
             }
-            $this->audit->handle($event, $auditDetails, (string) $freshActor->getKey());
 
             return $result;
         }, attempts: 3);

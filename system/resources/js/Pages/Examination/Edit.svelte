@@ -271,13 +271,14 @@
 <svelte:head><title>Edit Exam Session</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Examination/Edit">
         <PageHeaderBar
             title="Edit Exam Session"
             description="Update venue, seating, materials, and reminder settings for this exam session."
+            tourKey="page:Examination/Edit"
         />
 
-        <form class="space-y-6" onsubmit={submit}>
+        <form class="space-y-6" data-walkthrough-dirty={form.isDirty || form.processing ? 'true' : 'false'} onsubmit={submit}>
             <div
                 class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,0.8fr)]"
             >
@@ -544,34 +545,32 @@
                         </p>
                     {/if}
 
-                    {#if form.booking_mode === 'staff_only'}
-                        <div class="border-border bg-muted/20 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4 sm:p-5">
-                            <div class="min-w-0 space-y-1">
-                                <div class="flex items-center gap-1.5">
-                                    <Label for="auto_assign_enabled" class="text-sm font-semibold cursor-pointer">
-                                        Auto-Assign incoming applicants
-                                    </Label>
-                                    <InfoPopover
-                                        title="When Auto-Assign runs"
-                                        content="While this session is in Draft, newly accepted applicants are automatically placed into its remaining seats in chronological session order. Publishing locks the roster and turns Auto-Assign off."
-                                    />
-                                </div>
-                                <p id="auto-assign-help" class="text-muted-foreground text-xs leading-relaxed">
-                                    Automatically schedule newly accepted candidates into remaining seats.
-                                </p>
-                            </div>
-                            <div class="flex items-center gap-3">
-                                <Switch
-                                    id="auto_assign_enabled"
-                                    bind:checked={form.auto_assign_enabled}
-                                    aria-describedby="auto-assign-help"
+                    <div class="border-border bg-muted/20 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4 sm:p-5">
+                        <div class="min-w-0 space-y-1">
+                            <div class="flex items-center gap-1.5">
+                                <Label for="auto_assign_enabled" class="text-sm font-semibold cursor-pointer">
+                                    Auto-Assign incoming applicants
+                                </Label>
+                                <InfoPopover
+                                    title="When Auto-Assign runs"
+                                    content="While this session is in Draft, newly accepted applicants are automatically placed into its remaining seats in chronological session order. Publishing locks the roster and turns Auto-Assign off."
                                 />
-                                <span class="text-xs font-semibold w-7 text-right {form.auto_assign_enabled ? 'text-primary' : 'text-muted-foreground'}">
-                                    {form.auto_assign_enabled ? 'ON' : 'OFF'}
-                                </span>
                             </div>
+                            <p id="auto-assign-help" class="text-muted-foreground text-xs leading-relaxed">
+                                Automatically schedule newly accepted candidates into remaining seats.
+                            </p>
                         </div>
-                    {/if}
+                        <div class="flex items-center gap-3">
+                            <Switch
+                                id="auto_assign_enabled"
+                                bind:checked={form.auto_assign_enabled}
+                                aria-describedby="auto-assign-help"
+                            />
+                            <span class="text-xs font-semibold w-7 text-right {form.auto_assign_enabled ? 'text-primary' : 'text-muted-foreground'}">
+                                {form.auto_assign_enabled ? 'ON' : 'OFF'}
+                            </span>
+                        </div>
+                    </div>
 
                     <!-- Schedule Notifications & Reminders Card -->
                     <div class="border-border bg-muted/20 min-w-0 space-y-4 rounded-xl border p-4 sm:p-5">

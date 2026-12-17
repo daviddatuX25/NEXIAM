@@ -1,0 +1,628 @@
+{
+  "domain": "setup",
+  "prefix": "SET",
+  "title": "Institutional setup and reference governance",
+  "routes": [
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup",
+      "name": "setup.index",
+      "action": "App\\Http\\Controllers\\Setup\\SetupDashboardController@index",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0223",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/cycles",
+      "name": "setup.cycles",
+      "action": "App\\Http\\Controllers\\Setup\\AcademicCycleController@cycles",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0257",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/cycles",
+      "name": "setup.cycles.store",
+      "action": "App\\Http\\Controllers\\Setup\\AcademicCycleController@storeCycle",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0258",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/cycles/create",
+      "name": "setup.cycles.create",
+      "action": "App\\Http\\Controllers\\Setup\\AcademicCycleController@createCycle",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0259",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/cycles/{cycle}",
+      "name": "setup.cycles.update",
+      "action": "App\\Http\\Controllers\\Setup\\AcademicCycleController@updateCycle",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0260",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/cycles/{cycle}/activate",
+      "name": "setup.cycles.activate",
+      "action": "App\\Http\\Controllers\\Setup\\AcademicCycleController@activateCycle",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0261",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/cycles/{cycle}/deactivate",
+      "name": "setup.cycles.deactivate",
+      "action": "App\\Http\\Controllers\\Setup\\AcademicCycleController@deactivateCycle",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0262",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/cycles/{cycle}/edit",
+      "name": "setup.cycles.edit",
+      "action": "App\\Http\\Controllers\\Setup\\AcademicCycleController@editCycle",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0263",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/cycles/{cycle}/guidance-delegation",
+      "name": "setup.cycles.guidance-delegation",
+      "action": "App\\Http\\Controllers\\Setup\\IntakeFieldPolicyController@toggleGuidanceDelegation",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0264",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/grades",
+      "name": "setup.grades",
+      "action": "App\\Http\\Controllers\\Setup\\IntakeGradeFieldController@grades",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0307",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/grades",
+      "name": "setup.grades.store",
+      "action": "App\\Http\\Controllers\\Setup\\IntakeGradeFieldController@storeGrade",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0308",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/grades/{field}",
+      "name": "setup.grades.update",
+      "action": "App\\Http\\Controllers\\Setup\\IntakeGradeFieldController@updateGrade",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0309",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/intake-fields",
+      "name": "setup.intake-fields",
+      "action": "App\\Http\\Controllers\\Setup\\IntakeFieldPolicyController@index",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0310",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/intake-fields",
+      "name": "setup.intake-fields.update",
+      "action": "App\\Http\\Controllers\\Setup\\IntakeFieldPolicyController@update",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0311",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS",
+      "uri": "setup/omr",
+      "name": "setup.omr.index",
+      "action": "Illuminate\\Routing\\RedirectController",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0336",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/booklets",
+      "name": "setup.omr.booklets",
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": "routes/web.php:1179",
+      "route_id": "R0337",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/booklets/create",
+      "name": "setup.omr.booklets.create",
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": "routes/web.php:1182",
+      "route_id": "R0338",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/booklets/{booklet}",
+      "name": "setup.omr.booklets.show",
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": "routes/web.php:1185",
+      "route_id": "R0339",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/pairs",
+      "name": "setup.omr.pairs",
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": "routes/web.php:1188",
+      "route_id": "R0343",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS",
+      "uri": "setup/omr/templates/canonical",
+      "name": null,
+      "action": "Illuminate\\Routing\\RedirectController",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0348",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/privacy",
+      "name": "setup.privacy",
+      "action": "App\\Http\\Controllers\\Setup\\PrivacyPolicyController@privacy",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0408",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/privacy",
+      "name": "setup.privacy.store",
+      "action": "App\\Http\\Controllers\\Setup\\PrivacyPolicyController@storePrivacy",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0409",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/privacy/{policy}/activate",
+      "name": "setup.privacy.activate",
+      "action": "App\\Http\\Controllers\\Setup\\PrivacyPolicyController@activatePrivacy",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0410",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/requirements",
+      "name": "setup.requirements",
+      "action": "App\\Http\\Controllers\\Setup\\IntakeRequirementController@index",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0433",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/requirements",
+      "name": "setup.requirements.store",
+      "action": "App\\Http\\Controllers\\Setup\\IntakeRequirementController@store",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0434",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/requirements/{requirement}",
+      "name": "setup.requirements.update",
+      "action": "App\\Http\\Controllers\\Setup\\IntakeRequirementController@update",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0435",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/rooms",
+      "name": "setup.rooms",
+      "action": "App\\Http\\Controllers\\Setup\\RoomController@index",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0450",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/rooms",
+      "name": "setup.rooms.store",
+      "action": "App\\Http\\Controllers\\Setup\\RoomController@store",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0451",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/rooms/create",
+      "name": "setup.rooms.create",
+      "action": "App\\Http\\Controllers\\Setup\\RoomController@create",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0452",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/rooms/seating-policy",
+      "name": "setup.rooms.seating-policy",
+      "action": "App\\Http\\Controllers\\Setup\\RoomController@updateSeatingPolicy",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0453",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/rooms/{room}",
+      "name": "setup.rooms.show",
+      "action": "App\\Http\\Controllers\\Setup\\RoomController@show",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0454",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/rooms/{room}",
+      "name": "setup.rooms.update",
+      "action": "App\\Http\\Controllers\\Setup\\RoomController@update",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0455",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/rooms/{room}/activate",
+      "name": "setup.rooms.activate",
+      "action": "App\\Http\\Controllers\\Setup\\RoomController@activate",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0456",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/rooms/{room}/deactivate",
+      "name": "setup.rooms.deactivate",
+      "action": "App\\Http\\Controllers\\Setup\\RoomController@deactivate",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0457",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/rooms/{room}/default-seating-arrangement",
+      "name": "setup.rooms.default-seating-arrangement",
+      "action": "App\\Http\\Controllers\\Setup\\RoomController@setDefaultSeatingArrangement",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0458",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/rooms/{room}/edit",
+      "name": "setup.rooms.edit",
+      "action": "App\\Http\\Controllers\\Setup\\RoomController@edit",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0459",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/seating-arrangements",
+      "name": "setup.seating-arrangements.index",
+      "action": "App\\Http\\Controllers\\Setup\\SeatingArrangementController@index",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0460",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/seating-arrangements",
+      "name": "setup.seating-arrangements.store",
+      "action": "App\\Http\\Controllers\\Setup\\SeatingArrangementController@store",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0461",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/seating-arrangements/create",
+      "name": "setup.seating-arrangements.create",
+      "action": "App\\Http\\Controllers\\Setup\\SeatingArrangementController@create",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0462",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/seating-arrangements/{arrangement}",
+      "name": "setup.seating-arrangements.update",
+      "action": "App\\Http\\Controllers\\Setup\\SeatingArrangementController@update",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0463",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/seating-arrangements/{arrangement}/activate",
+      "name": "setup.seating-arrangements.activate",
+      "action": "App\\Http\\Controllers\\Setup\\SeatingArrangementController@activate",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0464",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/seating-arrangements/{arrangement}/deactivate",
+      "name": "setup.seating-arrangements.deactivate",
+      "action": "App\\Http\\Controllers\\Setup\\SeatingArrangementController@deactivate",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0465",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/seating-arrangements/{arrangement}/edit",
+      "name": "setup.seating-arrangements.edit",
+      "action": "App\\Http\\Controllers\\Setup\\SeatingArrangementController@edit",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0466",
+      "audit_domain": "setup"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/windows",
+      "name": "setup.windows.store",
+      "action": "App\\Http\\Controllers\\Setup\\ApplicationWindowController@storeWindow",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0467",
+      "audit_domain": "setup"
+    }
+  ]
+}

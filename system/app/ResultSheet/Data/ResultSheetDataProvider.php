@@ -25,7 +25,7 @@ use InvalidArgumentException;
  * the exact current sitting, scores come from its immutable vectors without
  * requiring the parent grading session to be finalized.
  *
- * @phpstan-type ApplicantData array{id: int, name: string, family_name: string, first_name: string, middle_name: string, suffix: string, sex: string, gwa: string, course_applied: string, course_applied_code: string, last_school_enrolled: string, last_school_short: string, strand: string, strand_or_prev_course: string, strand_or_prev_course_short: string, applicant_type: string, reference: string, exam_date: string, exam_time: string, exam_date_start: string, exam_date_end: string, exam_time_start: string, exam_time_end: string, room_name: string, scores: list<array{domain: string, area_code: string, raw: string, max: int, converted: string, rating: string, pct: int, scale: string|null}>, overall_pct: int|null, recommended_course: string, recommended_course_code: string, counselor_comments: string, counselor_name: string}
+ * @phpstan-type ApplicantData array{id: int, name: string, family_name: string, first_name: string, middle_name: string, suffix: string, sex: string, gwa: string, gwa_original: string, gwa_scale: string, gwa_display: string, course_applied: string, course_applied_code: string, last_school_enrolled: string, last_school_short: string, strand: string, strand_or_prev_course: string, strand_or_prev_course_short: string, applicant_type: string, reference: string, exam_date: string, exam_time: string, exam_date_start: string, exam_date_end: string, exam_time_start: string, exam_time_end: string, room_name: string, scores: list<array{domain: string, area_code: string, raw: string, max: int, converted: string, rating: string, pct: int, scale: string|null}>, overall_pct: int|null, recommended_course: string, recommended_course_code: string, counselor_comments: string, counselor_name: string}
  */
 final class ResultSheetDataProvider
 {
@@ -68,7 +68,28 @@ final class ResultSheetDataProvider
             ->with('counselor')
             ->latest('id')
             ->first();
-
+        $strand = (string) ($attempt->strand ?? '');
+        $catalogSnapshot = $attempt->education_catalog_snapshot;
+        $attributableShs = $attempt->applicant_type === 'new'
+            && $attempt->education_catalog_choice === 'listed'
+            && (int) $attempt->education_catalog_entry_id > 0
+            && (int) $attempt->education_catalog_entry_version > 0
+            && (int) ($catalogSnapshot['id'] ?? 0) === (int) $attempt->education_catalog_entry_id
+            && (int) ($catalogSnapshot['version'] ?? 0) === (int) $attempt->education_catalog_entry_version
+            && ($catalogSnapshot['category'] ?? null) === 'strands'
+            && is_string($catalogSnapshot['acronym'] ?? null)
+            && trim($catalogSnapshot['acronym']) !== '';
+        $exactShsHistory = $attempt->applicant_type === 'new'
+            && ($attributableShs || (bool) config('education_catalogs.intake_enabled', false));
+        if ($attributableShs) {
+            $strand = $catalogSnapshot['acronym'];
+        } elseif ($attempt->applicant_type === 'new' && ! $exactShsHistory) {
+            $strandShort = TemplateShortValue::resolve($strand, 'history');
+            if ($strandShort['basis'] === 'mapped') {
+                $strand = $strandShort['value'];
+            }
+        }
+        $gwaInfo = GwaScaleNormalizer::fromAttempt($attempt);
         $baseData = [
             'id' => $attempt->id,
             'name' => trim(implode(' ', array_filter([
@@ -82,16 +103,10 @@ final class ResultSheetDataProvider
             'middle_name' => $identity?->middle_name ?? '',
             'suffix' => $identity?->suffix ?? '',
             'sex' => $identity?->sex ?? '',
-            ...(\Closure::fromCallable(static function () use ($attempt): array {
-                $gwaInfo = GwaScaleNormalizer::fromAttempt($attempt);
-
-                return [
-                    'gwa' => $gwaInfo['formatted_normalized'],
-                    'gwa_original' => $gwaInfo['formatted_original'],
-                    'gwa_scale' => $gwaInfo['gwa_scale_label'],
-                    'gwa_display' => $gwaInfo['formatted_combined'],
-                ];
-            }))(),
+            'gwa' => $gwaInfo['formatted_normalized'],
+            'gwa_original' => $gwaInfo['formatted_original'],
+            'gwa_scale' => $gwaInfo['gwa_scale_label'],
+            'gwa_display' => $gwaInfo['formatted_combined'],
             'course_applied' => $this->programName($attempt->program_preference_1_code),
             'course_applied_code' => (string) ($attempt->program_preference_1_code ?? ''),
             ...TemplateShortValue::fields(
@@ -99,8 +114,8 @@ final class ResultSheetDataProvider
                 $attempt->strand,
                 $attempt->applicant_type === 'new' ? 'history' : 'previous-course',
             ),
-            'strand' => (string) ($attempt->strand ?? ''),
-            'strand_or_prev_course' => (string) ($attempt->strand ?? $attempt->last_school_enrolled ?? ''),
+            'strand' => $strand,
+            'strand_or_prev_course' => $exactShsHistory ? $strand : (string) ($attempt->strand ?? $attempt->last_school_enrolled ?? ''),
             'applicant_type' => (string) ($attempt->applicant_type ?? ''),
             'reference' => $attempt->reference_code,
             'examinee_number' => ApplicantReference::paddedDigits($attempt->reference_code, $attempt->academicCycle) ?? (string) $attempt->reference_code,
@@ -119,6 +134,10 @@ final class ResultSheetDataProvider
             'counselor_comments' => (string) ($decision?->notes ?? ''),
             'counselor_name' => (string) ($decision?->counselor?->name ?? ''),
         ];
+        if ($exactShsHistory) {
+            $baseData['strand_or_prev_course_short'] = $strand;
+            $baseData['history_short'] = $strand;
+        }
 
         if ($resultSet !== null) {
             $templateFields = $this->templateFieldsForResultSet($resultSet);

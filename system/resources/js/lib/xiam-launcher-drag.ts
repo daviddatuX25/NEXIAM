@@ -48,9 +48,9 @@ function legacyPosition(value: string): XiamLauncherPosition | null {
     };
 }
 
-export function getPersistedPosition(key = STORAGE_KEY): XiamLauncherPosition {
+export function getPersistedPosition(): XiamLauncherPosition {
     try {
-        const value = window.localStorage.getItem(key);
+        const value = window.localStorage.getItem(STORAGE_KEY);
         if (value === null) {
             return { ...DEFAULT_POSITION };
         }
@@ -66,14 +66,14 @@ export function getPersistedPosition(key = STORAGE_KEY): XiamLauncherPosition {
     }
 }
 
-export function persistPosition(position: XiamLauncherPosition, key = STORAGE_KEY): void {
+export function persistPosition(position: XiamLauncherPosition): void {
     const normalized = normalizePosition(position);
     if (!normalized) {
         return;
     }
 
     try {
-        window.localStorage.setItem(key, JSON.stringify(normalized));
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
     } catch {
         // Storage can be unavailable in private or restricted browsing contexts.
     }
@@ -285,13 +285,11 @@ function clampLauncherCoordinates(
 
 export function createLauncherDragTracker({
     getElement,
-    storageKey = STORAGE_KEY,
     onDraggingChange,
     onMove,
     onSnap,
 }: {
     getElement: () => HTMLElement | null | undefined;
-    storageKey?: string;
     onDraggingChange: (isDragging: boolean) => void;
     onMove: (coordinates: { left: number; top: number }) => void;
     onSnap: (
@@ -327,9 +325,7 @@ export function createLauncherDragTracker({
         currentLeft = rect.left;
         currentTop = rect.top;
         isDragging = false;
-        if (typeof element?.setPointerCapture === 'function') {
-            element.setPointerCapture(event.pointerId);
-        }
+        element.setPointerCapture(event.pointerId);
     }
 
     function pointermove(event: PointerEvent): void {
@@ -366,12 +362,8 @@ export function createLauncherDragTracker({
         pointerId = null;
         isDragging = false;
         onDraggingChange(false);
-        if (
-            typeof element?.hasPointerCapture === 'function' &&
-            element.hasPointerCapture(event.pointerId)
-        ) {
-            element.releasePointerCapture(event.pointerId);
-        } else if (typeof element?.releasePointerCapture === 'function') {
+
+        if (element?.hasPointerCapture(event.pointerId)) {
             element.releasePointerCapture(event.pointerId);
         }
         if (!wasDragging || !shouldSnap || !element) {
@@ -381,7 +373,7 @@ export function createLauncherDragTracker({
         const rect = element.getBoundingClientRect();
         const result = snapToSide(currentLeft, currentTop, rect.width || 48);
         suppressNextClick = true;
-        persistPosition(result.position, storageKey);
+        persistPosition(result.position);
         onSnap(result.position, result.coordinates);
     }
 

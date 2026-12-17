@@ -7,6 +7,7 @@
     import * as Card from '@/Components/ui/card';
     import * as Dialog from '@/Components/ui/dialog';
     import { router } from '@inertiajs/svelte';
+    import { SvelteMap } from 'svelte/reactivity';
     import { Activity, AlertTriangle, Cpu, Loader2, ShieldAlert, ShieldCheck, Users, Wallet, X, Zap } from 'lucide-svelte';
 
     let {
@@ -40,9 +41,15 @@
     let stopReason = $state('');
     let providerStatus = $state('');
     let providerBusy = $state(false);
+    let syncingRates = $state(false);
+    let modelSearch = $state('');
+    let syncedTariffsOverride = $state(null);
+    const localTariffs = $derived(syncedTariffsOverride ?? model_tariffs ?? []);
     let discoveredModels = $state(provider_config?.discovered_models ?? []);
+    let tariffOpen = $state(false);
     let tariffModel = $state(null);
     let togglingTool = $state(null);
+    let formDirty = $state(false);
     let providerForm = $state({
         driver: provider_config?.active_driver ?? 'openai',
         base_url: provider_config?.base_url ?? '',
@@ -85,6 +92,13 @@
         return [...known, ...extra];
     });
     const todayUsd = $derived((Number(usage.cost_micro ?? 0) / 1_000_000).toFixed(4));
+    const guideContext = $derived({
+        isUmbrellaAdmin: is_umbrella_admin === true,
+        activeTab,
+        emergencyStopActive: model_info.emergency_stop === true,
+        applicantInquiryPaused: policy.applicant_inquiry_enabled === false,
+        modalOpen: providerOpen || stopOpen || extensionOpen,
+    });
 
     function postToggle(item, enabled = !item.enabled, lockForOffice = item.locked_by_admin) {
         togglingTool = item.id;
@@ -140,6 +154,28 @@
         }
     }
 
+    async function syncReferencePricing() {
+        syncingRates = true;
+        providerStatus = 'Syncing official provider pricing catalog…';
+        try {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+            const response = await fetch('/setup/ai-center/tariffs/sync', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf },
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.message ?? 'Pricing catalog sync failed.');
+            if (Array.isArray(result.tariffs)) {
+                syncedTariffsOverride = result.tariffs;
+            }
+            providerStatus = result.message ?? 'Synced official pricing catalog.';
+        } catch (error) {
+            providerStatus = error instanceof Error ? error.message : 'Pricing catalog sync failed.';
+        } finally {
+            syncingRates = false;
+        }
+    }
+
     function saveProvider(event) {
         event.preventDefault();
         router.post('/setup/ai-center/provider', { ...providerForm, discovered_models: discoveredModels }, {
@@ -151,41 +187,126 @@
     function selectModel(model) {
         providerForm.active_model_id = model.id;
         if (!model.has_tariff && !hasTariff(model.id, providerForm.driver)) {
-            tariffModel = model;
-            tariffForm = { ...tariffForm, model_id: model.id, provider_driver: providerForm.driver, name: model.name ?? model.id };
+            openTariffModal(model);
         }
+    }
+
+    function getTariff(modelId, driver) {
+        return localTariffs.find((tariff) => tariff.model_id === modelId && tariff.provider_driver === driver && tariff.is_active) ?? null;
     }
 
     function hasTariff(modelId, driver) {
         if (!modelId) return false;
         if (modelId.endsWith(':free') || providerForm.is_on_premises) return true;
-        return model_tariffs.some((tariff) => tariff.model_id === modelId && tariff.provider_driver === driver && tariff.is_active);
+        return getTariff(modelId, driver) !== null;
+    }
+
+    function openTariffModal(model) {
+        const existing = getTariff(model.id, providerForm.driver);
+        tariffModel = model;
+        tariffForm = {
+            model_id: model.id,
+            provider_driver: providerForm.driver,
+            name: existing?.name ?? model.name ?? model.id,
+            supports_tools: existing?.supports_tools ?? model.supports_tools ?? true,
+            context_window: existing?.context_window ?? model.context_window ?? 128000,
+            prompt_micro_per_token: existing?.prompt_micro_per_token ?? model.pricing?.prompt_micro_per_token ?? 0,
+            completion_micro_per_token: existing?.completion_micro_per_token ?? model.pricing?.completion_micro_per_token ?? 0,
+            cache_read_micro_per_token: existing?.cache_read_micro_per_token ?? model.pricing?.cache_read_micro_per_token ?? 0,
+            cache_write_micro_per_token: existing?.cache_write_micro_per_token ?? model.pricing?.cache_write_micro_per_token ?? 0,
+            reasoning_micro_per_token: existing?.reasoning_micro_per_token ?? model.pricing?.reasoning_micro_per_token ?? 0,
+            pricing_source: existing?.pricing_source ?? 'manual',
+        };
+        tariffOpen = true;
     }
 
     function checkCustomModelTariff(modelId) {
         if (!modelId || providerForm.is_on_premises || modelId.endsWith(':free') || hasTariff(modelId, providerForm.driver)) {
             return;
         }
-        tariffModel = { id: modelId, name: modelId };
-        tariffForm = { ...tariffForm, model_id: modelId, provider_driver: providerForm.driver, name: modelId };
+        openTariffModal({ id: modelId, name: modelId });
     }
 
     function saveTariff(event) {
         event.preventDefault();
         router.post('/setup/ai-center/tariffs', tariffForm, {
             preserveScroll: true,
-            onSuccess: () => { tariffModel = null; },
+            onSuccess: () => {
+                tariffOpen = false;
+                tariffModel = null;
+            },
         });
     }
 
+    function saveUnmeteredTariff() {
+        tariffForm = {
+            ...tariffForm,
+            prompt_micro_per_token: 0,
+            completion_micro_per_token: 0,
+            cache_read_micro_per_token: 0,
+            cache_write_micro_per_token: 0,
+            reasoning_micro_per_token: 0,
+            pricing_source: 'ask_quota_only',
+        };
+        router.post('/setup/ai-center/tariffs', tariffForm, {
+            preserveScroll: true,
+            onSuccess: () => {
+                tariffOpen = false;
+                tariffModel = null;
+            },
+        });
+    }
+
+    function microToUsd(micro) {
+        const val = Number(micro ?? 0);
+        return val > 0 ? Number((val / 1_000_000).toFixed(4)) : 0;
+    }
+
+    function formatRateSummary(model) {
+        const tariff = getTariff(model.id, providerForm.driver);
+        const prompt = tariff?.prompt_micro_per_token ?? model.pricing?.prompt_micro_per_token;
+        const completion = tariff?.completion_micro_per_token ?? model.pricing?.completion_micro_per_token;
+        if (model.id.endsWith(':free')) return 'Free';
+        if (prompt == null || completion == null) return null;
+        if (Number(prompt) === 0 && Number(completion) === 0) return '$0 / Unmetered';
+        return `$${Number(prompt).toFixed(2)} / $${Number(completion).toFixed(2)} per 1M`;
+    }
+
+    const driverModels = $derived.by(() => {
+        const merged = new SvelteMap();
+        for (const model of discoveredModels) {
+            merged.set(model.id, model);
+        }
+        for (const tariff of localTariffs) {
+            if (tariff.provider_driver === providerForm.driver && !merged.has(tariff.model_id)) {
+                merged.set(tariff.model_id, {
+                    id: tariff.model_id,
+                    name: tariff.name ?? tariff.model_id,
+                    supports_tools: tariff.supports_tools ?? true,
+                    context_window: tariff.context_window ?? 128000,
+                    has_tariff: true,
+                    pricing_source: tariff.pricing_source,
+                    pricing: {
+                        prompt_micro_per_token: tariff.prompt_micro_per_token,
+                        completion_micro_per_token: tariff.completion_micro_per_token,
+                    },
+                });
+            }
+        }
+        const query = modelSearch.trim().toLowerCase();
+        return [...merged.values()]
+            .filter((item) => !query || `${item.id} ${item.name ?? ''}`.toLowerCase().includes(query))
+            .slice(0, 30);
+    });
+
     function saveApplicantPolicy(event) {
         event.preventDefault();
-        router.post('/setup/ai-center/applicant-policy', applicantForm, { preserveScroll: true });
+        router.post('/setup/ai-center/applicant-policy', applicantForm, { preserveScroll: true, onSuccess: () => { formDirty = false; } });
     }
 
     function saveBudget(event) {
         event.preventDefault();
-        router.post('/setup/ai-center/budget', budgetForm, { preserveScroll: true });
+        router.post('/setup/ai-center/budget', budgetForm, { preserveScroll: true, onSuccess: () => { formDirty = false; } });
     }
 
     function reconcile(hold, action) {
@@ -206,8 +327,8 @@
 <svelte:head><title>AI Control Center · NEXIAM</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <main class="min-w-0 max-w-full space-y-6 overflow-x-clip p-4 sm:p-6">
-        <PageHeaderBar title="AI Control Center" description="A clear view of AI usage, office capabilities, and safety activity.">
+    <main class="min-w-0 max-w-full space-y-6 overflow-x-clip p-4 sm:p-6" data-xiam-surface="page:Setup/AiCenter">
+        <PageHeaderBar title="AI Control Center" tourKey="page:Setup/AiCenter" description="A clear view of AI usage, office capabilities, and safety activity." context={guideContext}>
             {#snippet actions()}
                 <div class="flex min-w-0 flex-wrap items-center gap-2">
                     <Badge variant="outline" class="min-h-8 px-3">{is_umbrella_admin ? 'Institutional Umbrella' : 'Office Governance'}</Badge>
@@ -222,19 +343,20 @@
         </PageHeaderBar>
 
         {#if !is_umbrella_admin}
-            <section class="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/30 p-4" aria-label="Campus AI status">
+            <section class="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/30 p-4" aria-label="Campus AI status" data-tour="setup-ai-center-campus-status" data-tour-spotlight>
                 {#if model_info.emergency_stop}<ShieldAlert class="size-5 text-destructive" />{:else}<ShieldCheck class="size-5 text-emerald-600" />{/if}
                 <strong>Campus Status</strong>
                 <span class="text-sm text-muted-foreground">Circuit Breaker: {model_info.emergency_stop ? 'Tripped' : 'Normal'} · Central Applicant AI: {policy.applicant_inquiry_enabled === false ? 'Paused' : 'Active'}</span>
             </section>
         {/if}
 
-        <nav class="grid grid-cols-1 gap-2 rounded-xl border border-border bg-muted/20 p-1 sm:grid-cols-3" aria-label="AI governance sections" role="tablist">
+        <nav class="grid grid-cols-1 gap-2 rounded-xl border border-border bg-muted/20 p-1 sm:grid-cols-3" aria-label="AI governance sections" role="tablist" data-tour="setup-ai-center-tabs" data-tour-spotlight>
             {#each tabs as tab (tab)}
                 <button type="button" role="tab" aria-selected={activeTab === tab} class={`min-h-11 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${activeTab === tab ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`} onclick={() => (activeTab = tab)}>{tab}</button>
             {/each}
         </nav>
 
+        <div data-tour="setup-ai-center-workspace" data-tour-spotlight class="min-w-0">
         {#if activeTab === 'Overview & Budgets'}
             <section class="min-w-0 space-y-5" aria-label="Overview and budgets">
                 <div class="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -246,19 +368,19 @@
 
                 {#if is_umbrella_admin}
                     <div class="grid min-w-0 gap-4 xl:grid-cols-2">
-                        <Card.Root class="min-w-0"><Card.Header><Card.Title class="flex items-center gap-1.5"><span>Central Applicant AI Governance</span><InfoPopover title="Applicant AI policy" content="Controls public and applicant-portal Xiam inquiries and reserves a dedicated daily ask pool so staff activity cannot exhaust applicant assistance." /></Card.Title><Card.Description>Manage public applicant inquiry and self-booking policy.</Card.Description></Card.Header><Card.Content><form class="space-y-4" onsubmit={saveApplicantPolicy}>
+                        <Card.Root class="min-w-0"><Card.Header><Card.Title class="flex items-center gap-1.5"><span>Central Applicant AI Governance</span><InfoPopover title="Applicant AI policy" content="Controls public and applicant-portal Xiam inquiries and reserves a dedicated daily ask pool so staff activity cannot exhaust applicant assistance." /></Card.Title><Card.Description>Manage public applicant inquiry and self-booking policy.</Card.Description></Card.Header><Card.Content><form class="space-y-4" data-walkthrough-dirty={formDirty ? 'true' : 'false'} oninput={() => (formDirty = true)} onchange={() => (formDirty = true)} onsubmit={saveApplicantPolicy}>
                             <label class="flex min-h-11 items-center justify-between gap-3 rounded-lg border p-3 text-sm"><span>Applicant inquiry enabled</span><input type="checkbox" bind:checked={applicantForm.applicant_inquiry_enabled} class="size-5 accent-primary" /></label>
                             <label class="flex min-h-11 items-center justify-between gap-3 rounded-lg border p-3 text-sm"><span>Applicant self-booking enabled</span><input type="checkbox" bind:checked={applicantForm.applicant_self_booking_enabled} class="size-5 accent-primary" /></label>
                             <label class="grid gap-1 text-sm"><span class="inline-flex items-center gap-1.5"><span>Ring-fenced applicant pool asks</span><InfoPopover title="Applicant pool reserve" content="Daily ask quota reserved exclusively for public/applicant inquiries so staff usage cannot exhaust applicant help." /></span><input type="number" min="0" bind:value={applicantForm.daily_applicant_pool_asks} class="min-h-11 w-full rounded-md border bg-background px-3" /></label>
                             <label class="grid gap-1 text-sm">Per-applicant daily ask limit<input type="number" min="0" bind:value={applicantForm.per_applicant_daily_ask_limit} class="min-h-11 w-full rounded-md border bg-background px-3" /></label>
                             <Button type="submit" class="min-h-11 w-full sm:w-auto">Save Applicant Policy</Button>
                         </form></Card.Content></Card.Root>
-                        <Card.Root class="min-w-0"><Card.Header><Card.Title class="flex items-center gap-1.5"><span>Office Pool Allocations</span><InfoPopover title="Fail-closed budget ceilings" content="Enforces daily ask and micro-USD ceilings across the institution and per office. Requests stop automatically once a ceiling is reached unless extended." /></Card.Title><Card.Description>Ask and cost ceilings for the institution and each office.</Card.Description></Card.Header><Card.Content><form class="space-y-4" onsubmit={saveBudget}>
+                        <Card.Root class="min-w-0"><Card.Header><Card.Title class="flex items-center gap-1.5"><span>Office Pool Allocations</span><InfoPopover title="Fail-closed budget ceilings" content="Enforces daily ask and USD spend ceilings across the institution and per office (enter 0 to disable spend caps and limit by daily asks only)." /></Card.Title><Card.Description>Ask and daily USD ceilings for the institution and each office.</Card.Description></Card.Header><Card.Content><form class="space-y-4" data-walkthrough-dirty={formDirty ? 'true' : 'false'} oninput={() => (formDirty = true)} onchange={() => (formDirty = true)} onsubmit={saveBudget}>
                             <label class="grid gap-1 text-sm">Institution daily ask ceiling<input type="number" min="0" bind:value={budgetForm.daily_institution_ask_ceiling} class="min-h-11 w-full rounded-md border bg-background px-3" /></label>
-                            <label class="grid gap-1 text-sm">Institution daily budget (micro-USD)<input type="number" min="0" bind:value={budgetForm.daily_institution_budget_micro} class="min-h-11 w-full rounded-md border bg-background px-3" /></label>
+                            <label class="grid gap-1 text-sm">Institution daily budget ($ USD · 0 = off)<input type="number" min="0" step="0.01" value={microToUsd(budgetForm.daily_institution_budget_micro)} oninput={(event) => (budgetForm.daily_institution_budget_micro = Math.max(0, Math.round(Number(event.currentTarget.value || 0) * 1_000_000)))} class="min-h-11 w-full rounded-md border bg-background px-3" /></label>
                             <label class="grid gap-1 text-sm">Per-staff daily ask limit<input type="number" min="0" bind:value={budgetForm.per_staff_daily_ask_limit} class="min-h-11 w-full rounded-md border bg-background px-3" /></label>
                             <div class="grid gap-3 sm:grid-cols-2">{#each ['guidance', 'registrar', 'program', 'admin'] as office (office)}<label class="grid min-w-0 gap-1 text-sm">{officeLabel(office)} pool asks<input type="number" min="0" value={budgetForm.office_ask_allocations[office] ?? 0} oninput={(event) => (budgetForm.office_ask_allocations[office] = Number(event.currentTarget.value))} class="min-h-11 w-full min-w-0 rounded-md border bg-background px-3" /></label>{/each}</div>
-                            <div class="grid gap-3 sm:grid-cols-2">{#each ['guidance', 'registrar', 'program', 'admin'] as office (office)}<label class="grid min-w-0 gap-1 text-sm">{officeLabel(office)} pool budget (micro-USD)<input type="number" min="0" value={budgetForm.office_budget_allocations_micro[office] ?? 0} oninput={(event) => (budgetForm.office_budget_allocations_micro[office] = Number(event.currentTarget.value))} class="min-h-11 w-full min-w-0 rounded-md border bg-background px-3" /></label>{/each}</div>
+                            <div class="grid gap-3 sm:grid-cols-2">{#each ['guidance', 'registrar', 'program', 'admin'] as office (office)}<label class="grid min-w-0 gap-1 text-sm">{officeLabel(office)} budget ($ USD)<input type="number" min="0" step="0.01" value={microToUsd(budgetForm.office_budget_allocations_micro[office])} oninput={(event) => (budgetForm.office_budget_allocations_micro[office] = Math.max(0, Math.round(Number(event.currentTarget.value || 0) * 1_000_000)))} class="min-h-11 w-full min-w-0 rounded-md border bg-background px-3" /></label>{/each}</div>
                             <Button type="submit" class="min-h-11 w-full sm:w-auto">Save Pool Allocations</Button>
                         </form></Card.Content></Card.Root>
                     </div>
@@ -305,6 +427,7 @@
                 </div>
             </section>
         {/if}
+        </div>
     </main>
 
     <Dialog.Root bind:open={providerOpen}>
@@ -319,7 +442,7 @@
                 </Button>
             </div>
             <div class="flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-6">
-                <form id="provider-form" class="space-y-6" onsubmit={saveProvider}>
+                <form id="provider-form" class="space-y-6" data-walkthrough-dirty="false" onsubmit={saveProvider}>
                     <div class="grid gap-6 md:grid-cols-2">
                         <!-- Left Column: Provider Connection -->
                         <div class="space-y-4">
@@ -353,14 +476,24 @@
                             {/if}
 
                             <div class="space-y-2 pt-1">
-                                <Button type="button" variant="outline" class="flex min-h-11 w-full items-center justify-center gap-2" disabled={providerBusy} onclick={discoverModels}>
-                                    {#if providerBusy}
-                                        <Loader2 class="size-4 animate-spin" />
-                                        <span>Discovering models…</span>
-                                    {:else}
-                                        <span>Discover Available Models</span>
-                                    {/if}
-                                </Button>
+                                <div class="grid gap-2 sm:grid-cols-2">
+                                    <Button type="button" variant="outline" class="flex min-h-11 w-full items-center justify-center gap-2" disabled={providerBusy || syncingRates} onclick={discoverModels}>
+                                        {#if providerBusy}
+                                            <Loader2 class="size-4 animate-spin" />
+                                            <span>Discovering…</span>
+                                        {:else}
+                                            <span>Discover Models</span>
+                                        {/if}
+                                    </Button>
+                                    <Button type="button" variant="outline" class="flex min-h-11 w-full items-center justify-center gap-2" disabled={providerBusy || syncingRates} onclick={syncReferencePricing}>
+                                        {#if syncingRates}
+                                            <Loader2 class="size-4 animate-spin" />
+                                            <span>Syncing…</span>
+                                        {:else}
+                                            <span>Sync Official Rates</span>
+                                        {/if}
+                                    </Button>
+                                </div>
                                 {#if providerStatus}
                                     <p class="text-xs text-muted-foreground" aria-live="polite">{providerStatus}</p>
                                 {/if}
@@ -377,45 +510,61 @@
                                 <div class="flex items-center justify-between gap-2">
                                     <label for="active-model-input" class="text-sm font-medium text-foreground">Primary Active Model ID *</label>
                                     {#if providerForm.active_model_id}
-                                        <span class="rounded bg-primary/10 px-2 py-0.5 font-mono text-xs text-primary">
-                                            {hasTariff(providerForm.active_model_id, providerForm.driver) || providerForm.is_on_premises ? '✓ Pricing ready' : '⚠ Tariff needed'}
-                                        </span>
+                                        {#if hasTariff(providerForm.active_model_id, providerForm.driver)}
+                                            <button type="button" class="rounded bg-primary/10 px-2 py-0.5 font-mono text-xs text-primary hover:bg-primary/20" onclick={() => openTariffModal({ id: providerForm.active_model_id, name: providerForm.active_model_id })}>
+                                                ✓ Pricing ready
+                                            </button>
+                                        {:else}
+                                            <button type="button" class="rounded bg-amber-500/15 px-2 py-0.5 font-mono text-xs text-amber-700 hover:bg-amber-500/25 dark:text-amber-300" onclick={() => openTariffModal({ id: providerForm.active_model_id, name: providerForm.active_model_id })}>
+                                                ⚠ Set pricing
+                                            </button>
+                                        {/if}
                                     {/if}
                                 </div>
                                 <input
                                     id="active-model-input"
                                     list="discovered-active-models"
                                     bind:value={providerForm.active_model_id}
-                                    placeholder="e.g. gpt-4o-mini, deepseek-chat, or custom model ID"
+                                    placeholder="e.g. gpt-4o-mini, gemini-2.5-flash, deepseek-chat"
                                     required
                                     class="min-h-11 w-full rounded-md border bg-background px-3 font-mono text-sm"
                                     onchange={(e) => {
                                         const val = e.currentTarget.value.trim();
-                                        const found = discoveredModels.find((candidate) => candidate.id === val);
+                                        const found = driverModels.find((candidate) => candidate.id === val);
                                         if (found) selectModel(found);
                                         else checkCustomModelTariff(val);
                                     }}
                                 />
                                 <datalist id="discovered-active-models">
-                                    {#each discoveredModels as model (model.id)}
-                                        <option value={model.id}>{model.name ?? model.id} ({model.has_tariff || hasTariff(model.id, providerForm.driver) ? 'Pricing ready' : 'Pricing required'})</option>
+                                    {#each driverModels as model (model.id)}
+                                        <option value={model.id}>{model.name ?? model.id} ({formatRateSummary(model) ?? 'Pricing needed'})</option>
                                     {/each}
                                 </datalist>
-                                <p class="text-xs text-muted-foreground">Type any custom model ID, or pick from discovered below.</p>
 
-                                {#if discoveredModels.length > 0}
-                                    <div class="pt-1">
-                                        <span class="text-xs font-medium text-muted-foreground">Discovered suggestions:</span>
-                                        <div class="mt-1.5 flex max-h-36 flex-wrap gap-1.5 overflow-y-auto p-1">
-                                            {#each discoveredModels.slice(0, 18) as model (model.id)}
-                                                <button
-                                                    type="button"
-                                                    class={`rounded-md border px-2 py-1 font-mono text-xs transition-colors ${providerForm.active_model_id === model.id ? 'border-primary bg-primary/15 font-semibold text-primary' : 'border-border bg-background text-foreground hover:bg-muted'}`}
-                                                    onclick={() => selectModel(model)}
-                                                >
-                                                    {model.id}
-                                                    {#if model.supports_tools}<span class="text-[10px] text-emerald-600">·tools</span>{/if}
-                                                </button>
+                                {#if driverModels.length > 0}
+                                    <div class="space-y-2 pt-1">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-xs font-medium text-muted-foreground">Models with rates for {providerForm.driver}:</span>
+                                            <input type="search" bind:value={modelSearch} placeholder="Filter models…" class="h-8 w-40 rounded-md border bg-background px-2 text-xs" />
+                                        </div>
+                                        <div class="max-h-40 space-y-1.5 overflow-y-auto pr-1">
+                                            {#each driverModels as model (model.id)}
+                                                {@const rateText = formatRateSummary(model)}
+                                                <div class={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${providerForm.active_model_id === model.id ? 'border-primary bg-primary/10' : 'border-border/70 bg-background'}`}>
+                                                    <div class="min-w-0 flex-1">
+                                                        <p class="truncate font-mono font-medium text-foreground">{model.id}</p>
+                                                        <p class="truncate text-[11px] text-muted-foreground">
+                                                            {rateText ?? 'Rate not set'}{model.supports_tools ? ' · tools' : ''}
+                                                        </p>
+                                                    </div>
+                                                    <div class="flex shrink-0 items-center gap-1">
+                                                        <button type="button" class="rounded border px-2 py-1 text-[11px] font-medium hover:bg-muted" onclick={() => selectModel(model)}>Primary</button>
+                                                        <button type="button" class="rounded border px-2 py-1 text-[11px] text-muted-foreground hover:bg-muted" onclick={() => (providerForm.fallback_model_id = model.id)}>Fallback</button>
+                                                        {#if !rateText && !providerForm.is_on_premises}
+                                                            <button type="button" class="rounded border border-amber-500/40 px-2 py-1 text-[11px] text-amber-700 hover:bg-amber-500/10 dark:text-amber-300" onclick={() => openTariffModal(model)}>Rate</button>
+                                                        {/if}
+                                                    </div>
+                                                </div>
                                             {/each}
                                         </div>
                                     </div>
@@ -426,9 +575,15 @@
                                 <div class="flex items-center justify-between gap-2">
                                     <label for="fallback-model-input" class="text-sm font-medium text-foreground">Fallback Model ID (Failover)</label>
                                     {#if providerForm.fallback_model_id}
-                                        <span class="rounded bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
-                                            {hasTariff(providerForm.fallback_model_id, providerForm.driver) || providerForm.is_on_premises ? '✓ Pricing ready' : '⚠ Tariff needed'}
-                                        </span>
+                                        {#if hasTariff(providerForm.fallback_model_id, providerForm.driver)}
+                                            <button type="button" class="rounded bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground hover:bg-muted/80" onclick={() => openTariffModal({ id: providerForm.fallback_model_id, name: providerForm.fallback_model_id })}>
+                                                ✓ Pricing ready
+                                            </button>
+                                        {:else}
+                                            <button type="button" class="rounded bg-amber-500/15 px-2 py-0.5 font-mono text-xs text-amber-700 hover:bg-amber-500/25 dark:text-amber-300" onclick={() => openTariffModal({ id: providerForm.fallback_model_id, name: providerForm.fallback_model_id })}>
+                                                ⚠ Set pricing
+                                            </button>
+                                        {/if}
                                     {/if}
                                 </div>
                                 <input
@@ -445,7 +600,7 @@
                                     }}
                                 />
                                 <datalist id="discovered-fallback-models">
-                                    {#each discoveredModels as model (model.id)}
+                                    {#each driverModels as model (model.id)}
                                         <option value={model.id}>{model.name ?? model.id}</option>
                                     {/each}
                                 </datalist>
@@ -467,38 +622,6 @@
                         </div>
                     </div>
                 </form>
-
-                {#if tariffModel}
-                    <div class="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 sm:p-5">
-                        <div class="mb-3">
-                            <h3 class="font-semibold text-foreground">Set Model Tariff: {tariffModel.name ?? tariffModel.id}</h3>
-                            <p class="break-words text-xs text-muted-foreground">This model requires an active pricing tariff before activation.</p>
-                        </div>
-                        <form id="tariff-form" class="grid gap-3 sm:grid-cols-3" onsubmit={saveTariff}>
-                            <label class="grid gap-1 text-xs font-medium text-foreground">Prompt micro-USD/token
-                                <input type="number" min="0" step="0.000001" bind:value={tariffForm.prompt_micro_per_token} class="min-h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm" />
-                            </label>
-                            <label class="grid gap-1 text-xs font-medium text-foreground">Completion micro-USD/token
-                                <input type="number" min="0" step="0.000001" bind:value={tariffForm.completion_micro_per_token} class="min-h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm" />
-                            </label>
-                            <label class="grid gap-1 text-xs font-medium text-foreground">Context window
-                                <input type="number" min="1" bind:value={tariffForm.context_window} class="min-h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm" />
-                            </label>
-                            <label class="grid gap-1 text-xs font-medium text-foreground">Cache read micro-USD
-                                <input type="number" min="0" step="0.000001" bind:value={tariffForm.cache_read_micro_per_token} class="min-h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm" />
-                            </label>
-                            <label class="grid gap-1 text-xs font-medium text-foreground">Cache write micro-USD
-                                <input type="number" min="0" step="0.000001" bind:value={tariffForm.cache_write_micro_per_token} class="min-h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm" />
-                            </label>
-                            <label class="grid gap-1 text-xs font-medium text-foreground">Reasoning micro-USD
-                                <input type="number" min="0" step="0.000001" bind:value={tariffForm.reasoning_micro_per_token} class="min-h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm" />
-                            </label>
-                            <div class="sm:col-span-3 pt-2">
-                                <Button type="submit" variant="secondary" class="min-h-10 w-full">Save Model Tariff</Button>
-                            </div>
-                        </form>
-                    </div>
-                {/if}
             </div>
 
             <!-- Pinned Footer -->
@@ -506,6 +629,65 @@
                 <Button type="button" variant="outline" class="min-h-10" onclick={() => (providerOpen = false)}>Cancel</Button>
                 <Button type="submit" form="provider-form" class="min-h-10">Save Provider Configuration</Button>
             </div>
+        </Dialog.Content>
+    </Dialog.Root>
+
+    <Dialog.Root bind:open={tariffOpen}>
+        <Dialog.Content class="sm:max-w-lg p-5 sm:p-6" showCloseButton={false}>
+            <Dialog.Header>
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <Dialog.Title class="text-lg font-semibold text-foreground">
+                            Model Pricing · {tariffModel?.name ?? tariffForm.model_id}
+                        </Dialog.Title>
+                        <Dialog.Description class="mt-1 text-xs text-muted-foreground">
+                            Enter official provider rates in <strong>USD per 1M tokens</strong> (e.g. <code>0.15</code> for $0.15/1M), or track asks without USD billing.
+                        </Dialog.Description>
+                    </div>
+                    <Button type="button" variant="ghost" size="sm" class="size-8 rounded-lg p-0" onclick={() => (tariffOpen = false)} aria-label="Close pricing dialog">
+                        <X class="size-4" />
+                    </Button>
+                </div>
+            </Dialog.Header>
+
+            <form id="tariff-form" class="mt-4 space-y-4" data-walkthrough-dirty="false" onsubmit={saveTariff}>
+                <div class="grid gap-3 sm:grid-cols-3">
+                    <label class="grid gap-1 text-xs font-medium text-foreground">Input ($ / 1M tokens)
+                        <input type="number" min="0" step="0.0001" placeholder="0.15" bind:value={tariffForm.prompt_micro_per_token} class="min-h-10 w-full rounded-md border bg-background px-3 text-sm" />
+                    </label>
+                    <label class="grid gap-1 text-xs font-medium text-foreground">Output ($ / 1M tokens)
+                        <input type="number" min="0" step="0.0001" placeholder="0.60" bind:value={tariffForm.completion_micro_per_token} class="min-h-10 w-full rounded-md border bg-background px-3 text-sm" />
+                    </label>
+                    <label class="grid gap-1 text-xs font-medium text-foreground">Context window
+                        <input type="number" min="1" bind:value={tariffForm.context_window} class="min-h-10 w-full rounded-md border bg-background px-3 text-sm" />
+                    </label>
+                </div>
+
+                <details class="rounded-lg border border-border/70 bg-muted/15 px-3 py-2">
+                    <summary class="cursor-pointer text-xs font-medium text-muted-foreground">Optional cache &amp; reasoning rates ($ / 1M tokens)</summary>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-3 pb-1">
+                        <label class="grid gap-1 text-xs font-medium text-foreground">Cache read ($/1M)
+                            <input type="number" min="0" step="0.0001" bind:value={tariffForm.cache_read_micro_per_token} class="min-h-10 w-full rounded-md border bg-background px-3 text-sm" />
+                        </label>
+                        <label class="grid gap-1 text-xs font-medium text-foreground">Cache write ($/1M)
+                            <input type="number" min="0" step="0.0001" bind:value={tariffForm.cache_write_micro_per_token} class="min-h-10 w-full rounded-md border bg-background px-3 text-sm" />
+                        </label>
+                        <label class="grid gap-1 text-xs font-medium text-foreground">Reasoning ($/1M)
+                            <input type="number" min="0" step="0.0001" bind:value={tariffForm.reasoning_micro_per_token} class="min-h-10 w-full rounded-md border bg-background px-3 text-sm" />
+                        </label>
+                    </div>
+                </details>
+
+                <Dialog.Footer class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
+                    <Button type="button" variant="outline" class="min-h-10" onclick={saveUnmeteredTariff}>
+                        Use $0 / Ask-Only Tracking
+                    </Button>
+                    <div class="flex flex-col-reverse gap-2 sm:flex-row">
+                        <Button type="button" variant="ghost" class="min-h-10" onclick={() => (tariffOpen = false)}>Cancel</Button>
+                        <Button type="submit" class="min-h-10">Save Pricing</Button>
+                    </div>
+                </Dialog.Footer>
+            </form>
         </Dialog.Content>
     </Dialog.Root>
 
@@ -541,7 +723,7 @@
                         {extensionTarget.name} · {officeLabel(extensionTarget.office)}
                     </Dialog.Description>
                 </Dialog.Header>
-                <form class="mt-4 space-y-4" onsubmit={grantExtension}>
+                <form class="mt-4 space-y-4" data-walkthrough-dirty="false" onsubmit={grantExtension}>
                     <label class="grid gap-1 text-sm font-medium text-foreground">Additional asks (1–500)
                         <input type="number" min="1" max="500" bind:value={extensionAmount} required class="min-h-11 w-full rounded-md border bg-background px-3 text-sm" />
                     </label>

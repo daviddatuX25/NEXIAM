@@ -61,10 +61,20 @@ final class ResolvedImportContract
         $rules = [];
         foreach (IntakeFieldKey::cases() as $fieldKey) {
             $policy = $policies->get($fieldKey->value);
-            $rules[$fieldKey->value] = $fieldKey->isSystemMandatory()
-                ? IntakeRequirementLevel::SystemMandatory
-                : ($policy?->requirement_level ?? $fieldKey->defaultLevel());
-            if ($policy !== null && ! $policy->is_active && ! $fieldKey->isSystemMandatory()) {
+            $isIntakeFloor = in_array($fieldKey, [
+                IntakeFieldKey::Strand,
+                IntakeFieldKey::CoursePreference1,
+                IntakeFieldKey::CoursePreference2,
+            ], true);
+            $rules[$fieldKey->value] = match (true) {
+                $isIntakeFloor => IntakeRequirementLevel::SystemMandatory,
+                $fieldKey === IntakeFieldKey::ContactEmail => IntakeRequirementLevel::Optional,
+                $fieldKey === IntakeFieldKey::CoursePreference3 => IntakeRequirementLevel::Disabled,
+                $fieldKey->isSystemMandatory() => IntakeRequirementLevel::SystemMandatory,
+                default => $policy?->requirement_level ?? $fieldKey->defaultLevel(),
+            };
+            if ($policy !== null && ! $policy->is_active && ! $fieldKey->isSystemMandatory() && ! $isIntakeFloor
+                && $fieldKey !== IntakeFieldKey::ContactEmail && $fieldKey !== IntakeFieldKey::CoursePreference3) {
                 $rules[$fieldKey->value] = IntakeRequirementLevel::Disabled;
             }
         }
@@ -185,8 +195,25 @@ final class ResolvedImportContract
 
         return new self(
             policyVersion: $version,
-            requiredFields: array_values(array_unique($required)),
-            optionalFields: array_values(array_unique($optional)),
+            requiredFields: array_values(array_unique([...array_diff($required, ['strand', 'last_school_enrolled']), 'citizenship', 'place_of_birth'])),
+            optionalFields: array_values(array_unique([
+                ...$optional,
+                'applicant_type',
+                'strand',
+                'last_school_enrolled',
+                'shs_completion_status',
+                'shs_school_address',
+                'shs_completion_month',
+                'shs_completion_year',
+                'prior_school_address',
+                'prior_attended_month',
+                'prior_attended_year',
+                'als_provider_name',
+                'als_provider_address',
+                'als_completion_month',
+                'als_completion_year',
+                'cultural_minority_group',
+            ])),
             aptitudeAreaCodeToId: $aptitudeAreas,
             aptitudeAreaCodeToMaxScore: $aptitudeAreaMaxScores,
             aptitudeAreasList: $aptitudeAreasList,

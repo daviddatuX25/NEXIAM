@@ -32,7 +32,7 @@ describe('TabFM common range authoring UI', () => {
                 dirty: true,
                 onContentChange,
                 onSave: vi.fn(async () => true),
-                onReset: vi.fn(),
+                onRecover: vi.fn(),
             },
         });
 
@@ -83,7 +83,7 @@ describe('TabFM common range authoring UI', () => {
                 dirty: true,
                 onContentChange,
                 onSave: vi.fn(async () => true),
-                onReset: vi.fn(),
+                onRecover: vi.fn(),
             },
         });
 
@@ -117,36 +117,23 @@ describe('TabFM common range authoring UI', () => {
         expect(updated.authoring?.preferred_strands).toEqual(['TVL-MARITIME']);
         expect(updated.authoring?.interests).toEqual(['riasec_i']);
     });
-    it('preserves reviewed numeric ranges when the profile tool changes advisory strand preferences', async () => {
-        const onContentChange = vi.fn();
-        const original = {
-            tiers: {
-                '1': { values: { gwa: 94 } }, '2': { values: { gwa: 87 } },
-                '3': { values: { gwa: 81 } }, '4': { values: { gwa: 78 } }, '5': { values: { gwa: 70 } },
-            },
-            authoring: { version: 1, ranges: { honors: {}, regular: {}, cutoff: {} }, preferred_strands: [], interests: [] },
-        };
-        const props = {
-            program: { code: 'BSIT' }, cycle: { code: 'SYN-CYCLE-2026' },
+    it('keeps recorded historical strand preferences readable without exposing a second relationship editor', () => {
+        render(TabFmBenchmarkCalibrator, { props: {
+            onContentChange: vi.fn(),
+            onSave: vi.fn(async () => true),
+            onReset: vi.fn(),
+            onRecover: vi.fn(),
+            program: { code: 'BSIT' },
+            cycle: { code: 'SYN-CYCLE-2026' },
             features: [{ key: 'gwa', label: 'GWA', logical_type: 'numeric', declared_unit: 'percent' }],
-            inputSchema: { subjects: [], activities: [] }, content: original, view: 'core',
-            version: 1, canEdit: true, dirty: true, onContentChange, onSave: vi.fn(), onReset: vi.fn(),
-        };
-        const { rerender } = render(TabFmBenchmarkCalibrator, { props });
-        await fireEvent.input(screen.getByLabelText('Common range · From'), { target: { value: '75' } });
-        await fireEvent.input(screen.getByLabelText('Common range · To'), { target: { value: '90' } });
-        await fireEvent.click(screen.getByRole('button', { name: 'Prepare examples' }));
-        await fireEvent.click(screen.getByRole('button', { name: 'Apply reviewed values to this draft' }));
-        const ranged = onContentChange.mock.calls[0][0];
-        await rerender({ ...props, content: ranged, view: 'profile' });
-        await fireEvent.click(screen.getByRole('button', { name: 'STEM', exact: true }));
-        const profiled = onContentChange.mock.calls[1][0];
-        expect(profiled.authoring.preferred_strands).toEqual(['STEM']);
-        expect(profiled.tiers['1'].values.gwa).toBe(90);
-        expect(profiled.tiers['2'].values.gwa).toBe(82.5);
-        expect(profiled.tiers['3'].values.gwa).toBe(75);
-        expect(profiled.tiers['4'].values.gwa).toBe(78);
-        expect(profiled.tiers['5'].values.gwa).toBe(70);
-        expect(profiled.authoring.ranges).toEqual(ranged.authoring.ranges);
+            content: {
+                tiers: { '1': { values: { gwa: 94 } }, '4': { values: { gwa: 78 } }, '5': { values: { gwa: 70 } } },
+                authoring: { version: 1, ranges: { honors: {}, regular: {}, cutoff: {} }, preferred_strands: ['TVL-MARITIME', 'STEM'], interests: [] },
+            },
+        } });
+        expect(screen.getByText('TVL-MARITIME')).toBeTruthy();
+        expect(screen.getByText('STEM', { selector: 'li' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'STEM' })).toBeNull();
+        expect(screen.getByLabelText('Common range · From')).toHaveProperty('disabled', true);
     });
 });

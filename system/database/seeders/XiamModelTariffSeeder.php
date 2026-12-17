@@ -40,37 +40,52 @@ final class XiamModelTariffSeeder extends Seeder
 
         foreach ([
             'gemini' => [
-                ['gemini-2.5-flash', 0.15, 0.60, 0.0375, 0, 0.60],
-                ['gemini-2.5-pro', 1.25, 10.00, 0.3125, 0, 10.00],
-                ['gemini-2.0-flash', 0.10, 0.40, 0.025, 0, 0],
+                ['gemini-2.5-flash', 0.15, 0.60, 0.0375, 0, 0.60, 1_048_576],
+                ['gemini-2.5-flash-lite', 0.10, 0.40, 0.025, 0, 0.40, 1_048_576],
+                ['gemini-2.5-pro', 1.25, 10.00, 0.3125, 0, 10.00, 1_048_576],
+                ['gemini-2.0-flash', 0.10, 0.40, 0.025, 0, 0, 1_048_576],
             ],
             'openai' => [
-                ['gpt-4o-mini', 0.15, 0.60, 0.075, 0, 0],
-                ['gpt-4o', 2.50, 10.00, 1.25, 0, 0],
+                ['gpt-4o-mini', 0.15, 0.60, 0.075, 0, 0, 128_000],
+                ['gpt-4o', 2.50, 10.00, 1.25, 0, 0, 128_000],
+                ['gpt-4.1-nano', 0.10, 0.40, 0.025, 0, 0, 1_047_576],
+                ['gpt-4.1-mini', 0.40, 1.60, 0.10, 0, 0, 1_047_576],
+                ['gpt-4.1', 2.00, 8.00, 0.50, 0, 0, 1_047_576],
+                ['o4-mini', 1.10, 4.40, 0.275, 0, 4.40, 200_000],
+                ['o3-mini', 1.10, 4.40, 0.55, 0, 4.40, 200_000],
             ],
             'deepseek' => [
-                ['deepseek-chat', 0.27, 1.10, 0.07, 0, 0],
-                ['deepseek-reasoner', 0.55, 2.19, 0.14, 0, 2.19],
+                ['deepseek-chat', 0.27, 1.10, 0.07, 0, 0, 64_000],
+                ['deepseek-reasoner', 0.55, 2.19, 0.14, 0, 2.19, 64_000],
             ],
             'openai-compatible' => [
-                ['deepseek-chat', 0.27, 1.10, 0.07, 0, 0],
-                ['deepseek-reasoner', 0.55, 2.19, 0.14, 0, 2.19],
-                ['gpt-4o-mini', 0.15, 0.60, 0.075, 0, 0],
+                ['deepseek-chat', 0.27, 1.10, 0.07, 0, 0, 64_000],
+                ['deepseek-reasoner', 0.55, 2.19, 0.14, 0, 2.19, 64_000],
+                ['gpt-4o-mini', 0.15, 0.60, 0.075, 0, 0, 128_000],
+                ['gpt-4.1-mini', 0.40, 1.60, 0.10, 0, 0, 1_047_576],
             ],
             'anthropic' => [
-                ['claude-sonnet-4-20250514', 3.00, 15.00, 0.30, 3.75, 0],
+                ['claude-sonnet-4-20250514', 3.00, 15.00, 0.30, 3.75, 0, 200_000],
+                ['claude-3-7-sonnet-latest', 3.00, 15.00, 0.30, 3.75, 0, 200_000],
+                ['claude-3-5-haiku-latest', 0.80, 4.00, 0.08, 1.00, 0, 200_000],
+            ],
+            'groq' => [
+                ['llama-3.3-70b-versatile', 0.59, 0.79, 0, 0, 0, 128_000],
+                ['llama-3.1-8b-instant', 0.05, 0.08, 0, 0, 0, 128_000],
             ],
             'openrouter' => [
-                ['google/gemini-2.5-flash', 0.15, 0.60, 0.0375, 0, 0],
-                ['deepseek/deepseek-chat', 0.27, 1.10, 0.07, 0, 0],
-                ['openai/gpt-4o-mini', 0.15, 0.60, 0.075, 0, 0],
+                ['google/gemini-2.5-flash', 0.15, 0.60, 0.0375, 0, 0, 1_048_576],
+                ['deepseek/deepseek-chat', 0.27, 1.10, 0.07, 0, 0, 64_000],
+                ['openai/gpt-4o-mini', 0.15, 0.60, 0.075, 0, 0, 128_000],
             ],
         ] as $driver => $models) {
-            foreach ($models as [$modelId, $prompt, $completion, $cacheRead, $cacheWrite, $reasoning]) {
+            foreach ($models as [$modelId, $prompt, $completion, $cacheRead, $cacheWrite, $reasoning, $contextWindow]) {
                 $tariffs[] = [
                     'model_id' => $modelId,
                     'provider_driver' => $driver,
                     'name' => $modelId,
+                    'supports_tools' => true,
+                    'context_window' => $contextWindow,
                     'prompt_micro_per_token' => $prompt,
                     'completion_micro_per_token' => $completion,
                     'cache_read_micro_per_token' => $cacheRead,

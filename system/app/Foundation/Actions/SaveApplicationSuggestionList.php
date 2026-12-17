@@ -2,6 +2,7 @@
 
 namespace App\Foundation\Actions;
 
+use App\Admission\Queries\EducationCatalogIntake;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
 use App\Models\Foundation\ApplicationSuggestionList;
@@ -18,7 +19,7 @@ final class SaveApplicationSuggestionList
         private readonly RecordAuditEvent $audit,
     ) {}
 
-    /** @param array{category: string, expected_revision: int|string, entries: list<array{label: string, aliases?: list<string>}>} $attributes */
+    /** @param array{category: string, expected_revision: int|string, entries: list<array{label: string, aliases?: list<string>, address?: string|null}>} $attributes */
     public function handle(array $attributes, ?User $actor): ApplicationSuggestionList
     {
         $institution = Institution::current();
@@ -27,7 +28,15 @@ final class SaveApplicationSuggestionList
         }
 
         $category = $attributes['category'];
-        $entries = $this->canonicalize($attributes['entries']);
+        if (
+            app(EducationCatalogIntake::class)->enabled()
+            && in_array($category, ['schools', 'shs', 'programs'], true)
+        ) {
+            throw ValidationException::withMessages([
+                'category' => 'This suggestion category is maintained through Education Catalogs.',
+            ]);
+        }
+        $entries = $this->canonicalize($attributes['entries'], $category);
         $payloadHash = hash('sha256', json_encode($entries, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
         return DB::transaction(function () use ($attributes, $actor, $institution, $category, $entries, $payloadHash): ApplicationSuggestionList {
@@ -62,10 +71,10 @@ final class SaveApplicationSuggestionList
         });
     }
 
-    /** @param array<array{label: string, aliases?: list<string>}> $entries
-     * @return list<array{label: string, aliases: list<string>}>
+    /** @param array<array{label: string, aliases?: list<string>, address?: string}> $entries
+     * @return list<array{label: string, aliases: list<string>, address?: string}>
      */
-    private function canonicalize(array $entries): array
+    private function canonicalize(array $entries, string $category): array
     {
         $result = [];
         $labels = [];
@@ -74,12 +83,26 @@ final class SaveApplicationSuggestionList
             if ($label === '') {
                 continue;
             }
+            $address = trim(preg_replace('/\s+/u', ' ', $entry['address'] ?? '') ?? ($entry['address'] ?? ''));
+            if ($address !== '' && ($category !== 'schools' || mb_strlen($address) > 500)) {
+                throw ValidationException::withMessages([
+                    'entries' => 'Only school suggestions may include an address, up to 500 characters.',
+                ]);
+            }
             $labelKey = mb_strtolower($label);
             if (! isset($labels[$labelKey])) {
                 $labels[$labelKey] = count($result);
                 $result[] = ['label' => $label, 'aliases' => []];
             }
             $index = $labels[$labelKey];
+            if ($address !== '' && isset($result[$index]['address']) && $result[$index]['address'] !== $address) {
+                throw ValidationException::withMessages([
+                    'entries' => 'Duplicate school names must use the same explicit address.',
+                ]);
+            }
+            if ($address !== '' && ! isset($result[$index]['address'])) {
+                $result[$index]['address'] = $address;
+            }
             $aliasKeys = array_fill_keys(array_map('mb_strtolower', $result[$index]['aliases']), true);
             $aliasKeys[$labelKey] = true;
             foreach ($entry['aliases'] ?? [] as $alias) {

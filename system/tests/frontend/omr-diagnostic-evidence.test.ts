@@ -1041,7 +1041,7 @@ afterEach(() => {
             originalScrollIntoView,
         );
     } else {
-        delete Element.prototype.scrollIntoView;
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
     }
     vi.unstubAllGlobals();
 });
@@ -1620,8 +1620,12 @@ function buildStencilPage(
 }
 
 describe('OMR stencil render contract', () => {
-    it('renders opaque white rectangular stencil cards with only the expected hole on sheet and queue', () => {
-        const item = buildReviewTestItem();
+    it('shows non-expected marks through the translucent cover and toggles both surfaces together', async () => {
+        const baseItem = buildReviewTestItem();
+        const item = {
+            ...baseItem,
+            machine: { ...baseItem.machine, state: 'ambiguous', selected_option: null, observed_options: ['B', 'C'] },
+        };
         const page = buildStencilPage([item]);
         const view = render(OmrDiagnosticEvidencePanel, {
             page,
@@ -1638,34 +1642,18 @@ describe('OMR stencil render contract', () => {
 
         for (const root of [sheetStencil!, queueStencil!]) {
             const card = root.querySelector('[data-omr-stencil-card]');
-            expect(card?.tagName.toLowerCase()).toBe('path');
             expect(card?.getAttribute('fill')).toBe('#ffffff');
-            expect(card?.getAttribute('fill-opacity')).toBe('1');
-            expect(card?.getAttribute('fill-rule')).toBe('evenodd');
-            expect(card?.getAttribute('stroke')).toBe('none');
-            expect(root.querySelectorAll('[data-omr-stencil-card]')).toHaveLength(
-                1,
-            );
-            expect(root.querySelectorAll('.stencil-card-border')).toHaveLength(
-                1,
-            );
-            expect(
-                root.querySelectorAll(
-                    '[data-omr-stencil-hole][data-option="B"]',
-                ),
-            ).toHaveLength(1);
-            expect(
-                root
-                    .querySelector('[data-omr-stencil-hole]')
-                    ?.getAttribute('fill'),
-            ).toBe('none');
-            expect(root.querySelector('.stencil-mask')).toBeNull();
-            expect(
-                root.querySelector(
-                    '.machine-fill, .candidate-hatch, .geometry-ring, .expected-ring',
-                ),
-            ).toBeNull();
+            expect(Number(card?.getAttribute('fill-opacity'))).toBeGreaterThan(0);
+            expect(Number(card?.getAttribute('fill-opacity'))).toBeLessThan(1);
+            expect(root.querySelector('[data-omr-stencil-hole][data-option="B"]')).not.toBeNull();
+            expect(root.querySelector('.stencil-card-border')).not.toBeNull();
         }
+        const toggle = view.getByRole('button', { name: 'Show other marks' });
+        expect(toggle.getAttribute('aria-pressed')).toBe('true');
+        await fireEvent.click(toggle);
+        expect(view.getByRole('button', { name: 'Show other marks' }).getAttribute('aria-pressed')).toBe('false');
+        expect(sheetStencil?.querySelector('[data-omr-stencil-card]')?.getAttribute('fill-opacity')).toBe('1');
+        expect(queueStencil?.querySelector('[data-omr-stencil-card]')?.getAttribute('fill-opacity')).toBe('1');
 
         const sheetPath =
             sheetStencil?.querySelector('[data-omr-stencil-card]')?.getAttribute('d') ??
@@ -1950,6 +1938,7 @@ describe('OMR stencil render contract', () => {
                 '[data-omr-sheet-stencil], [data-omr-bubble-stencil]',
             ),
         ).toBeNull();
+        expect(view.queryByRole('button', { name: /other marks/i })).toBeNull();
         expect(view.getByRole('button', { name: /Edit.*LOGIC_Q_001/ })).not.toBeNull();
         await fireEvent.click(
             view.getByRole('button', { name: /Edit.*LOGIC_Q_001/ }),
@@ -2067,6 +2056,7 @@ describe('OMR stencil render contract', () => {
                         '[data-omr-bubble-stencil]',
                     ),
                 ).toBeNull();
+                expect(view.queryByRole('button', { name: /other marks/i })).toBeNull();
                 if (blindReview) {
                     expect(view.container.textContent).toContain(
                         'Stencil is unavailable during blind review.',
@@ -2485,18 +2475,19 @@ describe('OmrDiagnosticEvidencePanel item review contract (OpenSpec 7.1-7.6)', (
     it('discloses current and historical reviews and protects against stale review saves', async () => {
         const itemHash = 'b'.repeat(64);
         const onSaveDecision = vi.fn();
+        const itemReview = {
+            revision: 2,
+            decision: 'set_option',
+            selected_option: 'C',
+            reason_code: 'poor_erasure',
+            note: 'Confirmed choice C after erase',
+            reviewer: { id: 8, display_name: 'Counselor Ramos' },
+            reviewed_at: '2026-09-05 11:00:00',
+            evidence_hash: itemHash,
+            stale: false,
+        };
         const reviewedItem = buildReviewTestItem({
-            review: {
-                revision: 2,
-                decision: 'set_option',
-                selected_option: 'C',
-                reason_code: 'poor_erasure',
-                note: 'Confirmed choice C after erase',
-                reviewer: { id: 8, display_name: 'Counselor Ramos' },
-                reviewed_at: '2026-09-05 11:00:00',
-                evidence_hash: itemHash,
-                stale: false,
-            },
+            review: itemReview,
             review_history: [
                 {
                     revision: 1,
@@ -2547,7 +2538,7 @@ describe('OmrDiagnosticEvidencePanel item review contract (OpenSpec 7.1-7.6)', (
                 evidence_hash: 'new_machine_hash'.padEnd(64, '0'),
             },
             review: {
-                ...reviewedItem.review,
+                ...itemReview,
                 evidence_hash: 'old_machine_hash'.padEnd(64, '0'),
             },
         });

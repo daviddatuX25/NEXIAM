@@ -20,6 +20,7 @@ from dotmap import DotMap
 import document_rectifier
 import marker_states
 import rectification_recovery
+import item_localization
 
 ENGINE_NAME = "OMRChecker"
 ENGINE_COMMIT = os.environ.get("OMRCHECKER_COMMIT", "")
@@ -33,6 +34,13 @@ SUPPORTED_REGISTRATION_MODES = frozenset({"fiducial_anchored", "document_bound"}
 SOURCE_HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 CLIENT_TARGET_RE = re.compile(r"^candidate:[0-9a-f]{64}$")
 LOCAL_SUPPORT_DELTA = 10.0
+PARTIAL_MAX_OPTIONS = 10
+PARTIAL_PEAKS_PER_OPTION = 12
+PARTIAL_MAX_HYPOTHESES = PARTIAL_MAX_OPTIONS * PARTIAL_PEAKS_PER_OPTION
+PARTIAL_MAX_ROWS_PER_IMAGE = 256
+PARTIAL_MAX_SEARCH_PX = 160
+PARTIAL_MAX_SCORE_SAMPLES = 8_000_000
+PARTIAL_MAX_SECONDS = 2.0
 
 
 def _contains_explicit_bubble_positions(value: object) -> bool:
@@ -883,14 +891,246 @@ def _row_fits_image(row: dict, dx: float, dy: float) -> bool:
         and (float(option["region"]["y"]) + dy / row["height"] + float(option["region"]["h"])) <= 1
         for option in row["options"]
     )
+def _ring_contrast_window(
+    gray: np.ndarray,
+    center_x: float,
+    center_y: float,
+    search: int,
+    minimum_radius: int,
+    maximum_radius: int,
+    contrast_tiles: dict[tuple[int, int, int, int], np.ndarray],
+) -> np.ndarray:
+    height, width = gray.shape[:2]
+    origin_x, origin_y = int(round(center_x)), int(round(center_y))
+    left = max(0, origin_x - search)
+    top = max(0, origin_y - search)
+    right = min(width, origin_x + search + 1)
+    bottom = min(height, origin_y + search + 1)
+    result = np.zeros((2 * search + 1, 2 * search + 1), dtype=np.float32)
+    tile_size = 64
+    first_tile_x, last_tile_x = left // tile_size, (right - 1) // tile_size
+    first_tile_y, last_tile_y = top // tile_size, (bottom - 1) // tile_size
+    for tile_y in range(first_tile_y, last_tile_y + 1):
+        for tile_x in range(first_tile_x, last_tile_x + 1):
+            sample_x, sample_y = tile_x * tile_size, tile_y * tile_size
+            _ring_contrast_at(
+                gray, sample_x, sample_y, minimum_radius, maximum_radius, contrast_tiles,
+            )
+            tile = contrast_tiles[(minimum_radius, maximum_radius, tile_x, tile_y)]
+            part_left, part_top = max(left, sample_x), max(top, sample_y)
+            part_right = min(right, sample_x + tile.shape[1])
+            part_bottom = min(bottom, sample_y + tile.shape[0])
+            result[
+                part_top - origin_y + search:part_bottom - origin_y + search,
+                part_left - origin_x + search:part_right - origin_x + search,
+            ] = tile[
+                part_top - sample_y:part_bottom - sample_y,
+                part_left - sample_x:part_right - sample_x,
+            ]
+    return result
 
 
-def register_item_geometry(
+def _partial_translation_candidates(
+    gray: np.ndarray,
+    deadline: float,
+    remaining_score_samples: int,
+    centers: list[tuple[float, float]],
+    diameter: float,
+    search: int,
+    contrast_tiles: dict[tuple[int, int, int, int], np.ndarray],
+) -> list[tuple[int, int, list[int], float]]:
+    """Find bounded deterministic translations from separated printed-circle anchors."""
+    if len(centers) < 3 or len(centers) > PARTIAL_MAX_OPTIONS:
+        return []
+    search = min(PARTIAL_MAX_SEARCH_PX, max(0, int(search)))
+    if search < 2 or len(centers) * (2 * search + 1) ** 2 > remaining_score_samples:
+        return []
+    height, width = gray.shape[:2]
+    minimum_radius = max(3, int(round(diameter * 0.35)))
+    maximum_radius = max(4, int(round(diameter * 0.54)))
+    kernel_radius = maximum_radius + 5
+    if any(
+        math.hypot(left[0] - right[0], left[1] - right[1]) <= diameter
+        for index, left in enumerate(centers)
+        for right in centers[index + 1:]
+    ):
+        return []
+    peak_radius = max(2, int(round(diameter * 0.45)))
+    peak_budget = PARTIAL_PEAKS_PER_OPTION
+    peaks: list[list[tuple[int, int, float]]] = []
+    y_offsets, x_offsets = np.ogrid[-search:search + 1, -search:search + 1]
+    radial_mask = (x_offsets * x_offsets + y_offsets * y_offsets) < (search - 1) ** 2
+    for center_x, center_y in centers:
+        if time.monotonic() >= deadline:
+            return []
+        score_map = _ring_contrast_window(
+            gray, center_x, center_y, search, minimum_radius, maximum_radius, contrast_tiles,
+        )
+        absolute_x = int(round(center_x)) + x_offsets
+        absolute_y = int(round(center_y)) + y_offsets
+        valid = radial_mask & (
+            (absolute_x >= kernel_radius) & (absolute_y >= kernel_radius)
+            & (absolute_x < width - kernel_radius) & (absolute_y < height - kernel_radius)
+        )
+        score_map[~valid] = 0.0
+        selected: list[tuple[int, int, float]] = []
+        for _ in range(peak_budget):
+            _, score, _, location = cv2.minMaxLoc(score_map)
+            if score < 8.0:
+                break
+            dx, dy = location[0] - search, location[1] - search
+            if math.hypot(dx, dy) >= search - 1:
+                break
+            selected.append((dx, dy, float(score)))
+            cv2.circle(score_map, location, peak_radius, -1.0, -1)
+        peaks.append(selected)
+
+    hypotheses = sorted(
+        {
+            (dx, dy)
+            for option_peaks in peaks
+            for dx, dy, _ in option_peaks
+        },
+        key=lambda shift: (shift[1], shift[0]),
+    )
+    if len(hypotheses) > PARTIAL_MAX_HYPOTHESES:
+        return []
+    evaluated: list[tuple[int, int, list[int], float, list[tuple[int, int]], float]] = []
+    for dx, dy in hypotheses:
+        matched = [
+            index for index, option_peaks in enumerate(peaks)
+            if any(abs(px - dx) <= 1 and abs(py - dy) <= 1 for px, py, _ in option_peaks)
+        ]
+        if len(matched) < 3:
+            continue
+        points = np.asarray(centers, dtype=np.float64)
+        direction = points[-1] - points[0]
+        span = float(np.linalg.norm(direction))
+        if span <= diameter:
+            continue
+        projected = (points - points[0]) @ (direction / span)
+        supported = projected[matched]
+        # Infer between verified endpoints, never beyond their physical support.
+        if float(supported.min()) > float(projected.min()) + 1.0 or float(supported.max()) < float(projected.max()) - 1.0:
+            continue
+        matched_peaks = [
+            next(
+                peak for peak in peaks[index]
+                if abs(peak[0] - dx) <= 1 and abs(peak[1] - dy) <= 1
+            )
+            for index in matched
+        ]
+        shifts = [(peak[0], peak[1]) for peak in matched_peaks]
+        leave_one_out = [
+            (
+                float(np.median([point[0] for point_idx, point in enumerate(shifts) if point_idx != omitted])),
+                float(np.median([point[1] for point_idx, point in enumerate(shifts) if point_idx != omitted])),
+            )
+            for omitted in range(len(shifts))
+        ]
+        errors = [
+            math.hypot(shifts[index][0] - fit[0], shifts[index][1] - fit[1])
+            for index, fit in enumerate(leave_one_out)
+        ]
+        if max(errors) > 1.0:
+            continue
+        score = sum(peak[2] for peak in matched_peaks)
+        # The suppressed peak footprint is a conservative localization envelope,
+        # not a calibrated probability or a claim of subpixel exactness.
+        uncertainty = float(peak_radius) + max(errors)
+        footprint = max(0.85 * diameter, kernel_radius) + uncertainty
+        if math.hypot(dx, dy) + uncertainty >= search:
+            continue
+        if any(
+            x + dx < footprint or y + dy < footprint
+            or x + dx >= width - footprint or y + dy >= height - footprint
+            for x, y in centers
+        ):
+            continue
+        evaluated.append((dx, dy, matched, score, shifts, uncertainty))
+
+    # Collapse neighboring pixels into basins before comparing alternatives.
+    basins: list[list[tuple[int, int, list[int], float, list[tuple[int, int]], float]]] = []
+    for candidate in sorted(evaluated, key=lambda value: (-len(value[2]), -value[3], value[1], value[0])):
+        basin = next(
+            (
+                group for group in basins
+                if math.hypot(candidate[0] - group[0][0], candidate[1] - group[0][1]) <= 2.0
+            ),
+            None,
+        )
+        if basin is None:
+            basins.append([candidate])
+        else:
+            basin.append(candidate)
+    basins.sort(
+        key=lambda group: (
+            -max(len(candidate[2]) for candidate in group),
+            -max(candidate[3] for candidate in group),
+            min(candidate[1] for candidate in group),
+            min(candidate[0] for candidate in group),
+        )
+    )
+    if not basins:
+        return []
+    best = max(basins[0], key=lambda value: (len(value[2]), value[3], -value[1], -value[0]))
+    best_count = len(best[2])
+    if len(basins) > 1 and max(len(candidate[2]) for candidate in basins[1]) >= best_count:
+        return []
+    return [(best[0], best[1], best[2], float(best[5]))]
+
+
+def _default_geometry_provenance(item: dict, status: str = "nominal") -> None:
+    item["geometry_provenance"] = [
+        {"status": status, "uncertainty_px": None}
+        for _ in item.get("options", [])
+    ]
+    item["_registration"] = {
+        "model": "nominal",
+        "matched_count": 0,
+        "inferred_count": len(item.get("options", [])),
+        "uncertainty_px": None,
+        "status": status,
+        "attempt_id": item.get("attempt_id"),
+        "image_hash": item.get("image_hash"),
+        "map_hash": item.get("map_hash"),
+        "page_no": item.get("page_no"),
+        "image_width": item.get("image_width"),
+        "image_height": item.get("image_height"),
+        "input_aligned": item.get("input_aligned"),
+        "frame_identity": item.get("frame_identity"),
+        "sampling_frame": "local_classifier",
+        "option_coordinate_frame": "aligned",
+        "geometry_review_required": False,
+    }
+
+
+def _mark_geometry_provenance(item: dict, matched: list[int], uncertainty_px: float | None = None) -> None:
+    options = item.get("options", [])
+    item["geometry_provenance"] = [
+        {
+            "status": "matched" if index in matched else "inferred",
+            "uncertainty_px": None if index in matched else uncertainty_px,
+        }
+        for index, _ in enumerate(options)
+    ]
+    item["_registration"] = {
+        **item.get("_registration", {}),
+        "model": "translation",
+        "matched_count": len(matched),
+        "inferred_count": len(options) - len(matched),
+        "uncertainty_px": uncertainty_px,
+        "status": "complete" if len(matched) == len(options) else "partial",
+        "geometry_review_required": len(matched) < len(options),
+    }
+
+
+def _propose_item_geometry(
     image: np.ndarray,
     items: list[dict],
     search_radius_mm: float = 5.0,
 ) -> list[dict]:
-    """Register bubble rows by competing whole-question constellation evidence."""
+    """Generate legacy nominal/coarse/partial/refined proposals, never final trust."""
     registered = [
         {
             **item,
@@ -905,11 +1145,19 @@ def register_item_geometry(
         if isinstance(item, dict) else item
         for item in items
     ]
+    for item in registered:
+        if isinstance(item, dict):
+            _default_geometry_provenance(item)
+
     if image is None or image.size == 0:
         return registered
     gray = image if image.ndim == 2 else cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     edges = cv2.Canny(cv2.GaussianBlur(gray, (3, 3), 0), 40, 120)
     height, width = gray.shape[:2]
+    for item in registered:
+        if isinstance(item, dict):
+            item["_registration"]["image_height"] = height
+            item["_registration"]["image_width"] = width
     mm_search_px = int(round(max(2.0, min(12.0, float(search_radius_mm))) * (width / 210.0)))
     rows = []
     for item_idx, item in enumerate(registered):
@@ -946,6 +1194,7 @@ def register_item_geometry(
                 "height": height,
                 "search": search,
                 "candidates": [],
+                "partial_candidate": None,
                 "shift": None,
             })
 
@@ -1019,11 +1268,26 @@ def register_item_geometry(
             }
             option["region"] = moved
             translated.append(moved)
-        centers_refined = refine_option_centers(
-            gray, row["options"], width, height, row["diameter"], row["search"],
-            claimed_centers=claimed_centers, owner_row_idx=row_idx,
-            contrast_tiles=contrast_tiles,
+        partial = row.get("partial_candidate")
+        use_partial_translation = (
+            partial is not None
+            and partial[0] == shift_x
+            and partial[1] == shift_y
         )
+        if use_partial_translation:
+            centers_refined = [
+                (
+                    (float(option["region"]["x"]) + float(option["region"]["w"]) / 2) * width,
+                    (float(option["region"]["y"]) + float(option["region"]["h"]) / 2) * height,
+                )
+                for option in row["options"]
+            ]
+        else:
+            centers_refined = refine_option_centers(
+                gray, row["options"], width, height, row["diameter"], row["search"],
+                claimed_centers=claimed_centers, owner_row_idx=row_idx,
+                contrast_tiles=contrast_tiles,
+            )
         if centers_refined is None:
             for option, orig_region in zip(row["options"], original_options):
                 option["region"] = orig_region
@@ -1047,6 +1311,25 @@ def register_item_geometry(
             option["region"] = region
         row["shift"] = (shift_x, shift_y)
         row["item"]["_geometry_registered"] = True
+        if use_partial_translation:
+            _mark_geometry_provenance(
+                row["item"], partial[2], partial[3],
+            )
+        else:
+            matched_indices = [
+                index for index, (center_x, center_y) in enumerate(centers_refined)
+                if _ring_contrast_at(
+                    gray, int(round(center_x)), int(round(center_y)),
+                    max(3, int(round(row["diameter"] * 0.35))),
+                    max(4, int(round(row["diameter"] * 0.54))),
+                    contrast_tiles,
+                ) >= 8.0
+            ]
+            _mark_geometry_provenance(row["item"], matched_indices, None)
+            row["item"]["_registration"]["model"] = "local_refinement"
+            row["item"]["_registration"]["geometry_review_required"] = len(matched_indices) < len(row["options"])
+        if use_partial_translation:
+            row["item"]["_registration"]["geometry_review_required"] = True
         row["item"]["region"] = region_union(translated)
         unassigned.discard(row_idx)
         planned_shifts.pop(row_idx, None)
@@ -1077,6 +1360,9 @@ def register_item_geometry(
             continue
         row["shift"] = (0.0, 0.0)
         row["item"]["_geometry_registered"] = True
+        _mark_geometry_provenance(
+            row["item"], list(range(len(row["options"]))), 0.0,
+        )
         row["item"]["region"] = region_union([option["region"] for option in row["options"]])
         unassigned.discard(row_idx)
         claimed_centers.extend(
@@ -1200,6 +1486,123 @@ def register_item_geometry(
                 for candidate in researched:
                     if _commit_row_candidate(row, candidate[0], candidate[1]):
                         break
+    partial_rows_considered = 0
+    partial_deadline = time.monotonic() + PARTIAL_MAX_SECONDS
+    remaining_score_samples = PARTIAL_MAX_SCORE_SAMPLES
+    for row in rows:
+        if row["shift"] is not None or row["candidates"]:
+            continue
+        work = len(row["centers"]) * (2 * row["search"] + 1) ** 2
+        if (
+            partial_rows_considered >= PARTIAL_MAX_ROWS_PER_IMAGE
+            or time.monotonic() >= partial_deadline
+            or work > remaining_score_samples
+        ):
+            break
+        partial_rows_considered += 1
+        for shift_x, shift_y, matched, uncertainty in _partial_translation_candidates(
+            gray, partial_deadline, remaining_score_samples, row["centers"],
+            row["diameter"], row["search"], contrast_tiles,
+        ):
+            if not _row_fits_image(row, shift_x, shift_y) or not _candidate_is_unclaimed(
+                row, shift_x, shift_y, claimed_centers, row["item_idx"],
+            ):
+                continue
+            row["partial_candidate"] = (shift_x, shift_y, matched, uncertainty)
+            if _commit_row_candidate(row, float(shift_x), float(shift_y)):
+                break
+        remaining_score_samples -= work
+    return registered
+
+
+def register_item_geometry(
+    image: np.ndarray,
+    items: list[dict],
+    search_radius_mm: float = 5.0,
+    *,
+    localization_context: dict | None = None,
+    localization_report: dict | None = None,
+    localization_reference_image: np.ndarray | None = None,
+    localization_regions: list[dict] | None = None,
+) -> list[dict]:
+    """Verify all proposal paths together before projecting legacy wire geometry."""
+    proposal_items = sorted(items, key=lambda item: str(item.get("native_label", "")))
+    legacy = _propose_item_geometry(image, proposal_items, search_radius_mm)
+    if image is None or image.size == 0:
+        by_label = {item["native_label"]: item for item in legacy}
+        return [by_label[item["native_label"]] for item in items]
+    proposals = []
+    for item in legacy:
+        model = item.get("_registration", {}).get("model", "nominal")
+        family = (
+            "partial" if item.get("_registration", {}).get("geometry_review_required")
+            else "local_refinement" if model == "local_refinement"
+            else "coarse" if model == "translation" else "nominal"
+        )
+        proposals.append({
+            "row_id": str(item["native_label"]), "family": family,
+            "centers_px": [
+                [(float(option["region"]["x"]) + float(option["region"]["w"]) / 2) * image.shape[1],
+                 (float(option["region"]["y"]) + float(option["region"]["h"]) / 2) * image.shape[0]]
+                for option in item["options"]
+            ],
+        })
+    bank = item_localization.discover_observations(
+        image, items, search_radius_mm, context=localization_context, proposals=proposals,
+    )
+    assignment = item_localization.verify_and_assign(
+        image, items, bank, context=localization_context,
+        reference_image=localization_reference_image, regions=localization_regions,
+    )
+    certificates = {record["certificate_id"]: record for record in assignment["certificates"]}
+    rows = {row["row_id"]: row for row in assignment["rows"]}
+    height, width = image.shape[:2]
+    registered = []
+    for original in items:
+        row = rows[str(original["native_label"])]
+        require(
+            [option["code"] for option in row["options"]] == [option["code"] for option in original["options"]],
+            "provider_output_invalid", "Localization changed the ordered option inventory.",
+        )
+        item = {**original, "region": dict(original["region"]), "options": []}
+        _default_geometry_provenance(item)
+        observed, uncertainties = [], []
+        for index, (prior, selected) in enumerate(zip(original["options"], row["options"])):
+            center_x, center_y = selected["center_px"]
+            region = prior["region"]
+            item["options"].append({**prior, "region": {
+                "x": center_x / width - float(region["w"]) / 2,
+                "y": center_y / height - float(region["h"]) / 2,
+                "w": float(region["w"]), "h": float(region["h"]),
+            }})
+            certificate = certificates[selected["certificate_id"]]
+            if selected["outcome"] == "observed":
+                observed.append(index)
+            uncertainty = certificate.get("localization_uncertainty_px")
+            if isinstance(uncertainty, (int, float)) and math.isfinite(uncertainty):
+                uncertainties.append(float(uncertainty))
+        uncertainty = max(uncertainties) if len(uncertainties) == len(item["options"]) and uncertainties else None
+        _mark_geometry_provenance(item, observed, uncertainty)
+        item["_geometry_registered"] = (
+            len(observed) == len(item["options"]) and bool(observed)
+            and not row["review_required"]
+        )
+        item["_registration"].update({
+            "model": "local_refinement" if observed else "nominal",
+            "geometry_review_required": not item["_geometry_registered"],
+            "image_width": width, "image_height": height,
+        })
+        item["region"] = region_union([option["region"] for option in item["options"]])
+        registered.append(item)
+    if localization_report is not None:
+        localization_report.update(assignment)
+        localization_report["observation_bank"] = bank
+        localization_report["maximum_displacement_px"] = bank["search_limits_px"]
+        localization_report["proposal_count"] = len(proposals)
+        localization_report["proposal_bank"] = bank.get("proposals", [])
+        localization_report["discovery_resources"] = bank.get("resources", {})
+        localization_report["rejected_hypotheses"] = bank.get("rejected_hypotheses", [])
+        localization_report["experimental_geometry_not_qualification"] = True
     return registered
 
 
@@ -1379,9 +1782,9 @@ def option_mark_evidence(
         diameter = min(float(region["w"]) * image_width, float(region["h"]) * image_height)
         center_x = (float(region["x"]) + float(region["w"]) / 2.0) * image_width
         center_y = (float(region["y"]) + float(region["h"]) / 2.0) * image_height
-        interior_radius = diameter * 0.27
-        paper_inner_radius = diameter * 0.68
-        paper_outer_radius = diameter * 0.85
+        interior_radius = diameter * item_localization.MARK_INTERIOR_RADIUS_FRACTION
+        paper_inner_radius = diameter * item_localization.MARK_PAPER_INNER_RADIUS_FRACTION
+        paper_outer_radius = diameter * item_localization.MARK_PAPER_OUTER_RADIUS_FRACTION
         left = max(0, int(np.floor(center_x - paper_outer_radius)))
         top = max(0, int(np.floor(center_y - paper_outer_radius)))
         right = min(image_width, int(np.ceil(center_x + paper_outer_radius)) + 1)
@@ -1490,6 +1893,8 @@ def detected_item_payload(
         "region": item["region"],
         "observed_options": observed_options,
         "option_observations": observations,
+        "geometry_provenance": item.get("geometry_provenance", []),
+        "_registration": item.get("_registration", {}),
         "issue_codes": issue_codes,
         "legacy_evidence_limited": False,
     }
@@ -2280,6 +2685,13 @@ def detect(
         state, selected, observed_options, item_issue_codes = classify_item_options(
             item, interior_evidence, white_threshold,
         )
+        if item.get("_registration", {}).get("geometry_review_required"):
+            state = "unreadable"
+            selected = None
+            item_issue_codes = list(dict.fromkeys([
+                *item_issue_codes,
+                "candidate_geometry_review_required",
+            ]))
         if selected is not None:
             mark_evidence[label] = {
                 "selected": selected,
@@ -2288,11 +2700,12 @@ def detect(
                 "engine_value": raw_value,
             }
         if state in {"ambiguous", "unreadable"}:
-            issues.append(issue(
-                "sheet_misaligned" if not item.get("_geometry_registered", False) else "ambiguous_mark",
-                "required",
-                item,
-            ))
+            issue_code = (
+                "candidate_geometry_review_required"
+                if item.get("_registration", {}).get("geometry_review_required")
+                else "sheet_misaligned" if not item.get("_geometry_registered", False) else "ambiguous_mark"
+            )
+            issues.append(issue(issue_code, "required", item))
         observations.append(
             detected_item_payload(
                 item, state, selected, observed_options, strengths, item_issue_codes,
@@ -2332,6 +2745,11 @@ def detect(
     aligned_height, aligned_width = aligned.shape[:2]
     if aligned_width != target_width or aligned_height != target_height:
         raise DetectionError("aligned_image_invalid", "Aligned image dimensions do not match target frame.", rectification=failure_rectification)
+    for item in registered_items:
+        if isinstance(item, dict):
+            item["_registration"]["page_no"] = manifest["expected_page_no"]
+            item["_registration"]["image_width"] = int(aligned_width)
+            item["_registration"]["image_height"] = int(aligned_height)
     field_block_shifts = [
         {
             "block": str(block.name),

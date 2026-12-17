@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace App\Assessment\Actions\Omr\Operational;
 
-use App\Admission\Support\CommandIdempotency;
-use App\Assessment\Actions\Omr\StartOmrPendingCaptureSet;
 use App\Assessment\Support\KitCompositionContext;
 use App\Assessment\Support\TestKitAcceptancePlan;
-use App\Assessment\Support\TestKitEligibility;
 use App\Assessment\Support\TestKitMockSession;
+use App\Assessment\Actions\Omr\StartOmrPendingCaptureSet;
+use App\Assessment\Support\TestKitEligibility;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
 use App\Foundation\Actions\RecordAuditEvent;
@@ -217,7 +216,7 @@ final class StartOmrDiagnosticRun
             if ($idempotencyKey === null || trim($idempotencyKey) === '') {
                 throw new RuntimeException('omr_mock_start_idempotency_key_required');
             }
-            $mockLaunchReceipt = app(CommandIdempotency::class)->claim(
+            $mockLaunchReceipt = app(\App\Admission\Support\CommandIdempotency::class)->claim(
                 $actor,
                 'omr.diagnostic.start.mock',
                 (string) $candidate->getKey(),
@@ -289,6 +288,8 @@ final class StartOmrDiagnosticRun
             $kitComposition,
             $mockPrepared,
             $diagnosticPurpose,
+            $instanceCount,
+            $patternMode,
             $idempotencyKey,
             $mockLaunchReceipt,
         ): OmrDiagnosticRun {

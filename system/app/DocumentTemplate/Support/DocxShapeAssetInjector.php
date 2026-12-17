@@ -99,6 +99,92 @@ final class DocxShapeAssetInjector
         return $success;
     }
 
+    /**
+     * @param  array<string,string>  $bindings
+     */
+    public static function injectIcatPhotoBindings(string $filledDocxPath, array $bindings): void
+    {
+        $allowed = [
+            'icat_photo_form_1a' => 'passport_photo_form_1a',
+            'icat_photo_form_1b' => 'passport_photo_form_1b',
+        ];
+        if ($bindings === [] || array_diff(array_keys($bindings), array_keys($allowed)) !== []) {
+            throw new \RuntimeException('icat_photo_bindings_invalid');
+        }
+
+        $totalBytes = 0;
+        foreach ($bindings as $bytes) {
+            $limit = min((int) config('document_storage.max_derivative_page_bytes', 0), (int) config('document_storage.max_derivative_total_bytes', 0));
+            if (! is_string($bytes) || strlen($bytes) < 1 || $limit < 1 || strlen($bytes) > $limit) {
+                throw new \RuntimeException('icat_photo_binding_invalid_image');
+            }
+            $totalBytes += strlen($bytes);
+            if ($totalBytes > (int) config('document_storage.max_derivative_total_bytes', 0)) {
+                throw new \RuntimeException('icat_photo_bindings_too_large');
+            }
+            $info = @getimagesizefromstring($bytes);
+            if (! is_array($info) || ($info['mime'] ?? null) !== 'image/png') {
+                throw new \RuntimeException('icat_photo_binding_invalid_image');
+            }
+        }
+
+        $zip = new ZipArchive;
+        if ($zip->open($filledDocxPath) !== true) {
+            throw new \RuntimeException('icat_photo_template_unavailable');
+        }
+        try {
+            $xml = $zip->getFromName('word/document.xml');
+            $relationships = $zip->getFromName('word/_rels/document.xml.rels');
+            $contentTypes = $zip->getFromName('[Content_Types].xml');
+            if (! is_string($xml) || ! is_string($relationships) || ! is_string($contentTypes)) {
+                throw new \RuntimeException('icat_photo_template_invalid');
+            }
+            $assetIndex = 0;
+            foreach ($bindings as $key => $bytes) {
+                $name = $allowed[$key];
+                preg_match_all('/<wp:anchor\b[^>]*>.*?<\/wp:anchor>/s', $xml, $matches, PREG_OFFSET_CAPTURE);
+                $found = [];
+                foreach ($matches[0] as [$shapeXml, $offset]) {
+                    if (preg_match('/<wp:docPr\b(?=[^>]*\bname="'.preg_quote($name, '/').'")[^>]*\/?\s*>/s', $shapeXml) === 1) {
+                        $found[] = [$shapeXml, $offset];
+                    }
+                }
+                if (count($found) !== 1) {
+                    throw new \RuntimeException('icat_photo_target_missing_or_duplicated');
+                }
+                [$shapeXml, $offset] = $found[0];
+                $shapeLength = strlen($shapeXml);
+                while ($zip->locateName('word/media/icat_photo_'.$assetIndex.'.png') !== false
+                    || preg_match('/\bId="rIdIcatPhoto'.$assetIndex.'"/', $relationships) === 1) {
+                    $assetIndex++;
+                }
+                $media = 'word/media/icat_photo_'.$assetIndex.'.png';
+                $relationshipId = 'rIdIcatPhoto'.$assetIndex;
+                if (! $zip->addFromString($media, $bytes)) {
+                    throw new \RuntimeException('icat_photo_media_write_failed');
+                }
+                $shapeXml = preg_replace('/(<\/a:(?:prstGeom|custGeom)>)(\s*<a:noFill\s*\/>)/', '$1', $shapeXml, 1) ?? $shapeXml;
+                $injected = self::injectImage($shapeXml, 'drawing', $relationshipId);
+                if ($injected === $shapeXml || ! str_contains($injected, 'r:embed="'.$relationshipId.'"')) {
+                    throw new \RuntimeException('icat_photo_shape_injection_failed');
+                }
+                $xml = substr_replace($xml, $injected, $offset, $shapeLength);
+                $relationships = self::appendRelationship($relationships, $relationshipId, basename($media));
+                $assetIndex++;
+            }
+            if (preg_match('/<Default\b(?=[^>]*\bExtension="png")(?=[^>]*\bContentType="image\/png")[^>]*\/>/i', $contentTypes) !== 1) {
+                $contentTypes = preg_replace('/<\/Types>/', '<Default Extension="png" ContentType="image/png"/></Types>', $contentTypes, 1) ?? $contentTypes;
+            }
+            if (! $zip->addFromString('word/document.xml', $xml)
+                || ! $zip->addFromString('word/_rels/document.xml.rels', $relationships)
+                || ! $zip->addFromString('[Content_Types].xml', $contentTypes)) {
+                throw new \RuntimeException('icat_photo_template_write_failed');
+            }
+        } finally {
+            $zip->close();
+        }
+    }
+
     public static function isAssetKey(string $key): bool
     {
         $normalizedKey = trim($key, "{} \t\n\r\0\x0B");

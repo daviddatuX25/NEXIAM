@@ -113,6 +113,7 @@ class ExamSession extends Model
         'closed_at',
         'notification_policy',
         'notification_policy_snapshot',
+        'published_schedule_snapshot',
     ];
 
     /**
@@ -134,6 +135,7 @@ class ExamSession extends Model
             'closed_at' => 'datetime',
             'notification_policy' => 'array',
             'notification_policy_snapshot' => 'array',
+            'published_schedule_snapshot' => 'array',
         ];
     }
 
@@ -187,7 +189,9 @@ class ExamSession extends Model
     public function scopeAutoAssignEligible(Builder $query, int $academicCycleId): Builder
     {
         return $query
-            ->distributionEligible($academicCycleId)
+            ->where('academic_cycle_id', $academicCycleId)
+            ->where('status', self::STATUS_DRAFT)
+            ->whereHas('room', fn (Builder $room): Builder => $room->where('is_active', true))
             ->where('auto_assign_enabled', true);
     }
 

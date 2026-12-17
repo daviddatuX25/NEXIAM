@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NEXIAM Production Operations Hub (OVH)</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #0b1014;
+            --card: #121a21;
+            --border: #24323f;
+            --text: #eef3f7;
+            --muted: #96a8b8;
+            --accent: #34d399;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 32px 20px;
+        }
+        .wrap { max-width: 980px; margin: 0 auto; }
+        h1 { margin: 0 0 6px; font-size: 1.75rem; }
+        p.sub { margin: 0 0 28px; color: var(--muted); }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 16px;
+        }
+        a.card {
+            display: block;
+            padding: 18px 20px;
+            border-radius: 12px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            text-decoration: none;
+            color: inherit;
+            transition: border-color 120ms ease, transform 120ms ease;
+        }
+        a.card:hover { border-color: var(--accent); transform: translateY(-2px); }
+        .badge {
+            display: inline-block;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--accent);
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+        .title { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; }
+        .desc { font-size: 0.9rem; color: var(--muted); line-height: 1.45; }
+        .note {
+            margin-top: 26px;
+            padding: 14px 16px;
+            border-radius: 10px;
+            background: #10171e;
+            border: 1px dashed var(--border);
+            color: var(--muted);
+            font-size: 0.86rem;
+            line-height: 1.5;
+        }
+        code { color: #e2e8f0; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>NEXIAM Production Operations Hub</h1>
+    <p class="sub">Self-contained on OVH VPS (<code>icat.ispsctagudin.online</code>) · Accessible privately via Tailscale.</p>
+
+    <div class="grid">
+        <a class="card" data-port="8090" href=":8090">
+            <div class="badge">Metrics &amp; Discord Alerts</div>
+            <div class="title">Beszel Server Monitor</div>
+            <div class="desc">CPU, RAM, Swap, Disk, Network &amp; per-container usage for OVH (and optional On-Prem mirror).</div>
+        </a>
+
+        <a class="card" data-port="8080" href=":8080">
+            <div class="badge">Live Logs</div>
+            <div class="title">Dozzle Log Explorer</div>
+            <div class="desc">Search &amp; stream real-time container logs for PHP-FPM, Queue, Scheduler, CMI Worker, Postgres, and Caddy.</div>
+        </a>
+
+        <a class="card" data-port="7890" href=":7890">
+            <div class="badge">HTTP Traffic Analytics</div>
+            <div class="title">GoAccess Live Traffic</div>
+            <div class="desc">Real-time Caddy HTTP traffic, requests/sec, bandwidth, top routes, 4xx/5xx spikes &amp; client IPs.</div>
+        </a>
+
+        <a class="card" data-port="8000" href=":8000">
+            <div class="badge">Crash Tracking + Discord</div>
+            <div class="title">GlitchTip (Self-Hosted Sentry)</div>
+            <div class="desc">Deduplicated PHP/Laravel exception traces with release tags and Discord webhook alerts.</div>
+        </a>
+
+        <a class="card" data-port="3001" href=":3001">
+            <div class="badge">Internal Checks + Discord</div>
+            <div class="title">Uptime Kuma</div>
+            <div class="desc">Continuous <code>/health</code>, <code>/up</code>, and SSL checks (pair with an external free ping in case OVH goes offline).</div>
+        </a>
+
+        <a class="card" href="https://icat.ispsctagudin.online/pulse" target="_blank" rel="noopener">
+            <div class="badge">Laravel In-App</div>
+            <div class="title">NEXIAM Pulse</div>
+            <div class="desc">Slow routes, slow SQL queries, CMI/queue jobs, and active users (superadmin login required).</div>
+        </a>
+    </div>
+
+    <div class="note">
+        <strong>Tip:</strong> All dashboards above bind strictly to OVH's private Tailscale interface (<code>100.x.y.z</code>) and are blocked from the public internet by UFW. Add one free external check (e.g. UptimeRobot -> Discord) watching <code>https://icat.ispsctagudin.online/health</code> for host-level outages.
+    </div>
+</div>
+<script>
+    document.querySelectorAll('a.card[data-port]').forEach((el) => {
+        const port = el.getAttribute('data-port');
+        if (port) {
+            el.href = `${window.location.protocol}//${window.location.hostname}:${port}`;
+        }
+    });
+</script>
+</body>
+</html>

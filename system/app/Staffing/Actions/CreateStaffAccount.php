@@ -8,6 +8,8 @@ use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Auth\StaffAuthenticationState;
 use App\Models\StaffProfile;
 use App\Models\User;
+use App\Staffing\Data\StaffIdentityData;
+use App\Staffing\Support\StaffAuthorityFence;
 use App\Staffing\Support\StaffRoleCeiling;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -19,6 +21,7 @@ class CreateStaffAccount
         private readonly StaffRoleCeiling $ceiling,
         private readonly CapabilityAuthorizer $authorizer,
         private readonly RecordAuditEvent $recordAuditEvent,
+        private readonly StaffAuthorityFence $authorityFence,
     ) {}
 
     /**
@@ -27,7 +30,7 @@ class CreateStaffAccount
      */
     public function handle(
         User $actor,
-        string $name,
+        StaffIdentityData $identity,
         ?string $email,
         array $roles,
         string $office,
@@ -57,6 +60,12 @@ class CreateStaffAccount
         if ($institutionId < 1) {
             throw new RuntimeException('Institution is required.');
         }
+        if ((int) ($actor->actorScope()->institutionId ?? 0) !== $institutionId) {
+            throw new RuntimeException('Staff accounts must be created within the actor institution.');
+        }
+        if ($identity instanceof StaffIdentityData && $identity->credentials !== null && ! $this->ceiling->isFullHr($actor)) {
+            throw new RuntimeException('Only HR may set professional credentials.');
+        }
 
         if (! $this->ceiling->isFullHr($actor)) {
             $actorOffice = $actor->actorScope()->office;
@@ -68,7 +77,32 @@ class CreateStaffAccount
         $programCodes = $office === 'program' ? ($programCodes ?? []) : [];
         $departmentId = null;
 
-        return DB::transaction(function () use ($actor, $name, $email, $roles, $office, $institutionId, $programCodes, $departmentId, $activeCycleCode): User {
+        $name = $identity->fullName();
+
+        return DB::transaction(function () use ($actor, $name, $identity, $email, $roles, $office, $institutionId, $programCodes, $departmentId, $activeCycleCode): User {
+            $fenced = $this->authorityFence->lock($actor);
+            $freshActor = $fenced['actor'];
+            if ($fenced['institution_id'] !== $institutionId || ! $this->ceiling->canManagePersonnel($freshActor)) {
+                throw new RuntimeException('Current same-institution personnel authority is required.');
+            }
+
+            $freshAllowed = $this->ceiling->assignableRoleHelpers($freshActor);
+            $freshSupportRole = StaffRoleCeiling::supportRoleForOffice($office);
+            if ($freshSupportRole !== null) {
+                $freshAllowed[] = $freshSupportRole;
+            }
+            foreach ($roles as $role) {
+                if (! in_array($role, $freshAllowed, true)) {
+                    throw new RuntimeException("Role helper [{$role}] is outside the actor ceiling.");
+                }
+            }
+            if ($identity->credentials !== null && ! $this->ceiling->isFullHr($freshActor)) {
+                throw new RuntimeException('Only HR may set professional credentials.');
+            }
+            if (! $this->ceiling->isFullHr($freshActor)
+                && $office !== $freshActor->actorScope()->office) {
+                throw new RuntimeException('Office support staff must be created in the actor office.');
+            }
             $canonicalEmail = is_string($email) ? mb_strtolower(trim($email)) : null;
             if ($canonicalEmail !== null && User::query()->whereRaw('LOWER(email) = ?', [$canonicalEmail])->lockForUpdate()->exists()) {
                 throw new RuntimeException('That email address is already in use.');
@@ -85,9 +119,10 @@ class CreateStaffAccount
                 'department_id' => $departmentId,
                 'office' => $office,
                 'program_codes' => $programCodes,
-                'active_cycle_code' => $activeCycleCode ?? $actor->actorScope()->activeCycleCode,
+                'active_cycle_code' => $activeCycleCode ?? $freshActor->actorScope()->activeCycleCode,
                 'status' => StaffProfile::STATUS_ACTIVE,
                 'deactivated_at' => null,
+                ...$identity->profileAttributes(),
             ]);
 
             StaffAuthenticationState::query()->create([
@@ -104,8 +139,8 @@ class CreateStaffAccount
                 'email' => $user->email,
                 'roles' => $roles,
                 'office' => $office,
-                'by_hr' => $this->authorizer->allows($actor, CapabilityCatalog::HR_STAFF_MANAGE),
-            ], (string) $actor->id);
+                'by_hr' => $this->authorizer->allows($freshActor, CapabilityCatalog::HR_STAFF_MANAGE),
+            ], (string) $freshActor->id);
 
             return $user->fresh(['staffProfile', 'roles']);
         });

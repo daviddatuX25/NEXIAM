@@ -3,6 +3,7 @@
 namespace App\AdmissionEngine\Jobs;
 
 use App\AdmissionEngine\Actions\PrecomputeAdmissionSupportSnapshot;
+use App\AdmissionEngine\Support\CmiBenchmarkContext;
 use App\Models\Admission\AdmissionAttempt;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -26,6 +27,9 @@ class PrecomputeApplicantCmiJob implements ShouldBeUnique, ShouldQueue
     public function handle(PrecomputeAdmissionSupportSnapshot $precompute): void
     {
         $attempt = AdmissionAttempt::query()->findOrFail($this->attemptId);
+        if (app(CmiBenchmarkContext::class)->recordedOnly($attempt)) {
+            return;
+        }
         $precompute->handle($attempt);
     }
 }

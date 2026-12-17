@@ -1,0 +1,9 @@
+schema: spec-driven
+created: 2026-09-21
+status: in-progress
+key: xiam-assistant-architecture-reset
+name: Xiam AI Assistant Architecture Reset
+governance:
+  architecture: docs/greenfield-foundation/architecture/ai-assistant-foundation/ARCHITECTURE-SPINE.md
+  plan: docs/greenfield-foundation/architecture/ai-assistant-foundation/ARCHITECTURE-RESET-PLAN.md
+  pre_production: true

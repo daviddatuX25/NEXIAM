@@ -248,6 +248,7 @@ class ProgramGovernanceDiscussionQuery
             'academic_cycle_id' => (int) $thread->academic_cycle_id,
             'topic' => $thread->topic,
             'subject' => $thread->subject,
+            'messages_url' => route('communications.messages.index', ['group' => 'governance', 'governance_id' => 'governance:'.$thread->id], false),
             'status' => $thread->status,
             'admission_benchmark_revision_id' => $thread->admission_benchmark_revision_id === null ? null : (int) $thread->admission_benchmark_revision_id,
             'quota_change_id' => $thread->quota_change_id === null ? null : (int) $thread->quota_change_id,

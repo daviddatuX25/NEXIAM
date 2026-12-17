@@ -605,3 +605,30 @@ test('actual enrolled stamps remove case rows before applicant and staff metadat
     expect(fn () => $query->selectedSummary((string) $thread->id, $fixture['applicant']))
         ->toThrow(HttpException::class);
 });
+
+test('unified inbox selects case and governance independently through the same activity boundary', function (): void {
+    $this->freezeTime();
+    ['thread' => $case, 'fixture' => $fixture] = createDirectConversationWithMessages($this, 'merged-case-governance@example.test', 1);
+    $actor = $fixture['phUser'];
+    $actor->givePermissionTo([
+        \App\Authorization\CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_BENCHMARK_READ,
+        \App\Authorization\CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_BENCHMARK_SEND,
+    ]);
+    $cycle = AcademicCycle::query()->findOrFail($fixture['attempt']->academic_cycle_id);
+    $governance = app(\App\Admission\Actions\OpenProgramGovernanceDiscussion::class)->handle(
+        $actor, $fixture['program'], $cycle, 'benchmark', 'Inbox benchmark context', 'merged-case-governance-open',
+    );
+    app(\App\Admission\Actions\SendProgramGovernanceMessage::class)->handle(
+        $governance, $actor, $fixture['program'], $cycle, 'Benchmark discussion message', 'merged-case-governance-send',
+    );
+    $groups = ['case_threads' => true, 'governance' => true, 'coordination' => false, 'offices' => false];
+    $query = app(\App\Admission\Queries\MessagesInboxQuery::class);
+    $first = $query->page($actor, $groups, [], 1);
+    $second = $query->page($actor, $groups, ['inbox_cursor' => $first['next_cursor']], 1);
+    expect(array_column($first['rows'], 'typed_id'))->toBe(['governance:'.$governance->id])
+        ->and(array_column($second['rows'], 'typed_id'))->toBe(['case_threads:'.$case->id])
+        ->and($second['rows'][0]['audience'])->toBe('With applicant')
+        ->and($second['rows'][0]['preview'])->toBe('Message 1')
+        ->and($second['rows'][0]['open_url'])->toContain('thread_id='.$case->id)
+        ->and($second['next_cursor'])->toBeNull();
+});

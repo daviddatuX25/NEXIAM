@@ -1,0 +1,5 @@
+direction: down
+program_quotas: {shape: sql_table; id: bigint {constraint: primary_key}; academic_cycle_id: bigint {constraint: foreign_key}; program_code: string; target_capacity: integer; enrolled_count: integer; lock_version: integer}
+admission_clearance_receipts: {shape: sql_table; id: bigint {constraint: primary_key}; admission_attempt_id: bigint {constraint: foreign_key}; clearance_status: string; receipt_number: string; confirmed_by_user_id: bigint; confirmed_at: timestamp}
+audit_events: {shape: sql_table; id: uuid {constraint: primary_key}; event_type: string; actor: string; payload: jsonb redacted; prev_hash: string SHA-256; event_hash: string SHA-256 chained; created_at: timestamp}
+# The source block shows these three tables without explicit relationship connectors. No FK edges are inferred.

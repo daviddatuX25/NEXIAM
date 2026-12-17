@@ -14,8 +14,10 @@ export function buildApplicantConsultationTour(c?: Readonly<Ctx>): TourDefinitio
         {
             id: 'welcome',
             phase: 'overview',
-            title: 'Welcome to Step 6: Release Day!',
-            text: "Mabuhay! You've made it to Step 6: Release Day! This is one of the most exciting milestones in your journey—it's when you meet with a guidance counselor to discuss your entrance test results, explore your strengths, and talk through your degree plans.",
+            title: 'Step 5: Release Day Scheduling',
+            titleFil: 'Step 5: Release Day Scheduling',
+            text: "Review the current scheduling status here. You can book only while booking is open; a recorded appointment stays available to review, including after completion.",
+            textFil: 'Kamusta! Kuya Xiam here. I-review dito ang current scheduling status mo. Pwede ka lang mag-book kapag open ang booking; ang naka-record na appointment ay mananatiling readable dito kahit pagkatapos ng encounter.',
             emotion: 'hi',
             speechMode: 'typewriter',
             target: { dataTour: 'release-schedule-header' },
@@ -24,28 +26,39 @@ export function buildApplicantConsultationTour(c?: Readonly<Ctx>): TourDefinitio
         {
             id: 'schedule-concept',
             phase: 'concept',
-            title: 'Your Consultation Appointment',
-            text: "The guidance office arranges appointments by batch so every student gets dedicated, one-on-one time with a counselor. Your scheduled date, time window, and campus venue will appear right below as soon as your session is published.",
+            title: c?.pageState === 'booking_open' ? 'Choose an Appointment' : 'Your Appointment Status',
+            titleFil: c?.pageState === 'booking_open' ? 'Pumili ng Appointment' : 'Status ng Appointment mo',
+            text: c?.pageState === 'booking_open'
+                ? 'If the calendar shows an available date and time, select it and review the details before confirming. If no dates are listed, check back later.'
+                : c?.hasAppointment
+                  ? 'Your recorded appointment date, time and venue appear here. Completed appointments remain readable; this page does not reopen booking after completion.'
+                  : 'This page explains whether scheduling is waiting to open, has no available sessions, or is unavailable for your account.',
+            textFil: c?.pageState === 'booking_open'
+                ? 'Kapag may available date at time sa calendar, piliin ito at i-review muna ang details bago mag-confirm. Kung walang nakalistang dates, mag-check ulit later.'
+                : c?.hasAppointment
+                  ? 'Makikita rito ang naka-record mong appointment date, time, at venue. Nananatiling readable ang completed appointments; hindi na magbubukas ulit ang booking dito kapag tapos na.'
+                  : 'Ipapakita sa page na ito kung naghihintay pa mag-open ang scheduling, kung walang available sessions, o kung hindi ito available sa account mo.',
             emotion: 'thinking',
             speechMode: 'typewriter',
-            target: { dataTour: 'release-schedule-content' },
+            target: { dataTour: 'release-schedule-appointment' },
             advance: { kind: 'next', destination: { kind: 'step', stepId: 'preparation-concept' } },
         },
         {
             id: 'preparation-concept',
             phase: 'workflow',
-            title: 'What to Expect in Your Session',
-            text: "Please don't feel nervous! Your counseling encounter is a friendly, supportive conversation. You and your counselor will review your aptitude highlights, discuss which college majors fit your strengths best, and prepare you for Step 7: Admission Clearance. You're almost there!",
+            title: 'Appointment and Outcome Are Separate',
+            titleFil: 'Magkahiwalay ang Appointment at Outcome',
+            text: "Open Release Day to review your recorded outcome. A completed appointment does not by itself mean your result PDF is available or your admission clearance is confirmed. Follow only the current instructions shown on those pages.",
+            textFil: 'Buksan ang Release Day para makita ang naka-record mong outcome. Ang completed appointment ay hindi awtomatikong nangangahulugang available na ang result PDF o confirmed na ang admission clearance mo. Sundan lang ang current instructions sa mga page na iyon.',
             emotion: 'celebrating',
             speechMode: 'typewriter',
-            target: { dataTour: 'release-schedule-content' },
             advance: { kind: 'next', destination: done },
         },
     ];
 
     return {
         id: 'applicant-consultation',
-        revision: 1,
+        revision: 4,
         title: 'Your Release Day Appointment',
         domain: 'applicant',
         persona: 'applicant-mentor',

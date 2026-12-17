@@ -30,6 +30,9 @@ final class ConsultationPolicyDefinition extends AbstractSetupDomainDefinition
 
     public function summaryMetric(Institution $institution): string
     {
+        if (! config('jitsi.online_consultation_enabled', false)) {
+            return 'Online consultation disabled';
+        }
         $policy = $this->effectivePolicy($institution);
 
         if ($policy === null || ! in_array($policy->normal_method, [ConsultationPolicy::METHOD_F2F, ConsultationPolicy::METHOD_ONLINE], true)) {
@@ -41,6 +44,16 @@ final class ConsultationPolicyDefinition extends AbstractSetupDomainDefinition
 
     public function checks(Institution $institution): array
     {
+        if (! config('jitsi.online_consultation_enabled', false)) {
+            return [[
+                'label' => 'Online consultation disabled',
+                'passed' => true,
+                'severity' => 'important',
+                'detail' => 'Online consultation is disabled for this deployment.',
+                'action_href' => null,
+                'action_label' => null,
+            ]];
+        }
         $policy = $this->effectivePolicy($institution);
         $configured = $policy !== null
             && in_array($policy->normal_method, [ConsultationPolicy::METHOD_F2F, ConsultationPolicy::METHOD_ONLINE], true);

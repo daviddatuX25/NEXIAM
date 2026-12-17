@@ -238,7 +238,7 @@ final class StaffVoucherSlipSurface implements DocumentSurfaceInterface
         }
         $width = $dimensions['width_mm'] - ($marginMm * 2);
         $height = $dimensions['height_mm'] - ($marginMm * 2) - 10;
-        $cardCount = max(1, min(4, $cardCount));
+        $cardCount = max(1, min(6, $cardCount));
         $cards = '';
         for ($index = 0; $index < $cardCount; $index++) {
             if ($index % 2 === 0) {

@@ -32,39 +32,20 @@ test('program head and dean cannot access examination monitoring', function (): 
     }
 });
 
-test('actor without examination management capability is forbidden even with historical duty', function (): void {
+test('actor without examination management capability or proctor duty is forbidden', function (): void {
     seedE2Foundation();
     $actor = User::query()->where('email', config('seed.hr.email'))->firstOrFail();
-    $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
-    $room = Room::query()->where('code', 'RM-101')->firstOrFail();
-    $session = ExamSession::query()->create([
-        'academic_cycle_id' => $cycle->id,
-        'room_id' => $room->id,
-        'code' => 'EX-MON-HISTORICAL-DUTY',
-        'starts_at' => now()->subHours(2),
-        'effective_end_at' => now()->addMinutes(30),
-        'status' => ExamSession::STATUS_PUBLISHED,
-    ]);
-    ProctorDuty::query()->create([
-        'exam_session_id' => $session->id,
-        'user_id' => $actor->id,
-        'status' => ProctorDuty::STATUS_ACTIVE,
-        'idempotency_key' => 'mon-access-historical-duty',
-        'assigned_at' => now(),
-    ]);
 
     $this->actingAs($actor)
         ->withSession(staffSession($actor))
         ->get('/exams/monitoring')
         ->assertForbidden();
-
-    expect(ProctorDuty::query()->where('exam_session_id', $session->id)->where('user_id', $actor->id)->exists())
-        ->toBeTrue();
 });
 
-test('unassigned test administrator can access examination monitoring', function (): void {
+test('active proctor and test administrator can access examination monitoring', function (): void {
     seedE2Foundation();
     $guidance = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
+    $proctor = User::query()->where('email', 'registrar.clerk@nexiam.test')->firstOrFail();
     $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
     $room = Room::query()->where('code', 'RM-101')->firstOrFail();
     $session = ExamSession::query()->create([
@@ -76,12 +57,24 @@ test('unassigned test administrator can access examination monitoring', function
         'status' => ExamSession::STATUS_PUBLISHED,
     ]);
 
+    ProctorDuty::query()->create([
+        'exam_session_id' => $session->id,
+        'user_id' => $proctor->id,
+        'status' => ProctorDuty::STATUS_ACTIVE,
+        'idempotency_key' => 'mon-access-duty',
+        'assigned_at' => now(),
+    ]);
+
+    $this->actingAs($proctor)
+        ->withSession(staffSession($proctor))
+        ->get('/exams/monitoring')
+        ->assertOk();
+
     $this->actingAs($guidance)
         ->withSession(staffSession($guidance))
         ->get('/exams/monitoring')
         ->assertOk();
 });
-
 test('monitoring endpoints hide sessions from another institution', function (): void {
     seedE2Foundation();
     $guidance = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();

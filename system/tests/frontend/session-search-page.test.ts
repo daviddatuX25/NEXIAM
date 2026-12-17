@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
     routerVisit: vi.fn(),
     routerGet: vi.fn(),
     routerPost: vi.fn(),
+    routerPatch: vi.fn(),
     routerOn: vi.fn(),
 }));
 
@@ -35,6 +36,7 @@ vi.mock('@inertiajs/svelte', async (importOriginal) => {
             visit: (...args: unknown[]) => mocks.routerVisit(...args),
             get: (...args: unknown[]) => mocks.routerGet(...args),
             post: (...args: unknown[]) => mocks.routerPost(...args),
+            patch: (...args: unknown[]) => mocks.routerPatch(...args),
             on: (...args: unknown[]) => mocks.routerOn(...args),
         },
     };
@@ -1123,5 +1125,108 @@ describe('Examination scheduling search', () => {
         expect(
             view.queryByRole('button', { name: /View Waitlist/i }),
         ).toBeNull();
+    });
+
+    it('opens and closes reservation without global route helper and exposes auto-assign on open-for-reservation drafts', async () => {
+        const base = pageProps().sessions[0];
+        const previousRoute = (globalThis as Record<string, unknown>).route;
+        delete (globalThis as Record<string, unknown>).route;
+
+        try {
+            const view = render(ExaminationIndex, {
+                props: pageProps({
+                    sessions: [
+                        {
+                            ...base,
+                            id: 31,
+                            code: 'DRAFT-STAFF',
+                            status: 'draft',
+                            booking_mode: 'staff_only',
+                            auto_assign_enabled: false,
+                            version: 4,
+                        },
+                        {
+                            ...base,
+                            id: 32,
+                            code: 'DRAFT-HYBRID',
+                            status: 'draft',
+                            booking_mode: 'open_for_reservation',
+                            auto_assign_enabled: true,
+                            version: 7,
+                        },
+                    ],
+                }),
+            });
+
+            await fireEvent.click(view.getByRole('button', { name: 'Table' }));
+
+            const table = view.container.querySelector('table')!;
+            const rows = within(table).getAllByRole('row').slice(1);
+            const hybridRow = rows.find((row) => row.textContent?.includes('DRAFT-HYBRID'));
+            const staffRow = rows.find((row) => row.textContent?.includes('DRAFT-STAFF'));
+            expect(hybridRow).toBeTruthy();
+            expect(staffRow).toBeTruthy();
+            expect(hybridRow!.textContent).toContain('Open for reservation');
+            expect(hybridRow!.textContent).toContain('Auto-Assign: ON');
+
+            const staffMenuTrigger = within(staffRow!).getByRole('button', { name: /actions/i });
+            await fireEvent.click(staffMenuTrigger);
+            const openReservationItem = await view.findByRole('menuitem', { name: 'Open Reservation' });
+            await fireEvent.click(openReservationItem);
+
+            expect(mocks.routerPost).toHaveBeenCalledWith(
+                '/exams/sessions/31/open-reservation',
+                { expected_version: 4 },
+                { preserveScroll: true },
+            );
+
+            const hybridMenuTrigger = within(hybridRow!).getByRole('button', { name: /actions/i });
+            await fireEvent.click(hybridMenuTrigger);
+            const disableAutoAssignItem = await view.findByRole('menuitem', { name: 'Disable Auto-Assign' });
+            await fireEvent.click(disableAutoAssignItem);
+
+            expect(mocks.routerPatch).toHaveBeenCalledWith(
+                '/exams/sessions/32/toggle-auto-assign',
+                {},
+                { preserveScroll: true },
+            );
+
+            await fireEvent.click(hybridMenuTrigger);
+            const closeReservationItem = await view.findByRole('menuitem', { name: 'Close Reservation (Staff Only)' });
+            await fireEvent.click(closeReservationItem);
+
+            expect(mocks.routerPost).toHaveBeenCalledWith(
+                '/exams/sessions/32/close-reservation',
+                { expected_version: 7 },
+                { preserveScroll: true },
+            );
+
+            // Switch back to Calendar view and verify Select all + Bulk Open Reservation work visibly
+            await fireEvent.click(view.getByRole('button', { name: 'Calendar' }));
+            await fireEvent.click(view.getByRole('checkbox', { name: 'Select all visible sessions' }));
+            await fireEvent.click(view.getByRole('button', { name: 'Bulk Open Reservation' }));
+
+            expect(mocks.routerPost).toHaveBeenCalledWith(
+                '/exams/sessions/bulk-booking-mode',
+                { session_ids: [31, 32], booking_mode: 'open_for_reservation' },
+                expect.objectContaining({ preserveScroll: true }),
+            );
+        } finally {
+            if (previousRoute !== undefined) {
+                (globalThis as Record<string, unknown>).route = previousRoute;
+            }
+        }
+    });
+
+    it('renders action error banner when reservation validation fails on index', () => {
+        const view = render(ExaminationIndex, {
+            props: pageProps({
+                errors: {
+                    open_reservation: 'Stale exam session version.',
+                },
+            }),
+        });
+
+        expect(view.getByRole('alert').textContent).toContain('Stale exam session version.');
     });
 });

@@ -74,9 +74,11 @@
 </script>
 
 <StaffLayout {breadcrumbs}>
+    <div class="min-w-0" data-xiam-surface="page:Setup/OmrConfiguration/Pairs/Create">
     <PageHeaderBar
         title="Activate Template–Booklet Pair"
         description="Link an answer-sheet template with a question booklet and activate the pairing for test administration."
+        tourKey="page:Setup/OmrConfiguration/Pairs/Create"
         {breadcrumbs}
     />
 
@@ -202,5 +204,6 @@
             </div>
         </div>
     {/if}
-</div>
+    </div>
+    </div>
 </StaffLayout>

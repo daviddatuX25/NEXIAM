@@ -10,11 +10,9 @@ use App\Assessment\Actions\Omr\SaveAuthoredBookletVersion;
 use App\Assessment\Actions\Omr\SaveAuthoredTemplateDraft;
 use App\Assessment\Actions\Omr\SolveOmrTemplateLayout;
 use App\Assessment\Actions\Omr\TestCaptureOmrTemplate;
-use App\Assessment\Omr\Canonical\OmrCanonicalSheetPageResolver;
 use App\Assessment\Omr\Layout\OmrTemplateLayoutException;
 use App\Assessment\Omr\NativeBundle;
 use App\Assessment\Omr\OmrCapturePolicy;
-use App\Assessment\Omr\OmrRegistrationMode;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
 use App\Http\Controllers\Controller;
@@ -556,7 +554,7 @@ class OmrConfigurationController extends Controller
     ) {
         $this->requireAssessment($authorizer, $request);
         $pageNo = max(1, $request->integer('page', 1));
-        $isUploadedOrDocumentBound = $version->registration_mode === OmrRegistrationMode::DocumentBound
+        $isUploadedOrDocumentBound = $version->registration_mode === \App\Assessment\Omr\OmrRegistrationMode::DocumentBound
             || data_get($version->authoring_manifest, 'source_kind') === 'uploaded_original';
 
         if ($isUploadedOrDocumentBound) {
@@ -571,7 +569,7 @@ class OmrConfigurationController extends Controller
                     );
                 }
             }
-            $resolver = app(OmrCanonicalSheetPageResolver::class);
+            $resolver = app(\App\Assessment\Omr\Canonical\OmrCanonicalSheetPageResolver::class);
             $asset = $resolver->pageAssetForVersion($version, $pageNo);
             if ($asset !== null) {
                 return $resolver->inlineResponse($asset, 'answer-sheet-'.$version->template->code.'-v'.$version->version.'-p'.$pageNo);
@@ -582,7 +580,7 @@ class OmrConfigurationController extends Controller
             $templateJson = NativeBundle::loadForVersion($version)->template;
             $bytes = app(RenderBundlePdf::class)->renderTemplate($templateJson, $version->print_overlay_json);
         } catch (\Throwable $exception) {
-            $resolver = app(OmrCanonicalSheetPageResolver::class);
+            $resolver = app(\App\Assessment\Omr\Canonical\OmrCanonicalSheetPageResolver::class);
             $asset = $resolver->pageAssetForVersion($version, $pageNo);
             if ($asset !== null) {
                 return $resolver->inlineResponse($asset, 'answer-sheet-'.$version->template->code.'-v'.$version->version.'-p'.$pageNo);

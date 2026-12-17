@@ -18,7 +18,7 @@ const steps = [
     { id: 'exam_scheduling', label: 'Exam Scheduling', href: '/applicant/schedule', status: 'current' },
     { id: 'exam_monitoring', label: 'Exam Day', href: '/applicant/exam-day', status: 'upcoming' },
     { id: 'scoring', label: 'Exam Scoring', href: '/applicant/exam-scoring', status: 'done' },
-    { id: 'release_scheduling', label: 'Release Scheduling', href: '/applicant/release-schedule', status: 'current' },
+    { id: 'release_scheduling', label: 'Release Day Scheduling', href: '/applicant/release-schedule', status: 'current' },
     {
         id: 'release_encounter',
         label: 'Release Day',
@@ -61,65 +61,59 @@ function renderPortal(encounterStatus = 'action', schedulingStatus = 'current', 
     });
 }
 
-describe('applicant portal merged release milestone', () => {
-    it('keeps canonical detail destinations while merging release scheduling into the encounter', () => {
+describe('applicant portal release journey', () => {
+    it('keeps release scheduling and Release Day as separate canonical details', () => {
         renderPortal();
 
         const links = screen.getAllByRole('link', { name: /^View details:/ });
-        expect(links).toHaveLength(6);
+        expect(links).toHaveLength(7);
         expect(
             links.map((link) => [
                 link.getAttribute('aria-label'),
                 new URL(link.getAttribute('href') ?? '', window.location.href).pathname,
             ]),
         ).toEqual(
-            steps.filter((step) => step.id !== 'release_scheduling').map((step) => [
-                `View details: ${step.id === 'release_encounter' ? 'Release of Results' : step.label}`,
+            steps.map((step) => [
+                `View details: ${step.label}`,
                 step.href,
             ]),
         );
+        expect(screen.getByRole('heading', { name: 'Release of Results' })).toBeTruthy();
+        expect(screen.getByRole('heading', { name: /Release Day$/ })).toBeTruthy();
     });
 
-    it('keeps each left-rail status visible without rendering nested result or program actions', () => {
+    it('does not render nested result or program data on Home', () => {
         const view = renderPortal();
 
-        expect(screen.getAllByText('Completed')).toHaveLength(2);
-        expect(screen.getAllByText('Current step')).toHaveLength(1);
-        expect(screen.getByText('Upcoming')).toBeTruthy();
-        expect(screen.getByText('Action needed')).toBeTruthy();
-        expect(screen.getByText('In progress automatically')).toBeTruthy();
         expect(view.queryByText('98.5')).toBeNull();
         expect(screen.queryByRole('link', { name: 'Choose a program' })).toBeNull();
-        expect(screen.getAllByRole('link', { name: /^View details:/ })).toHaveLength(6);
     });
 
-    it('checks the merged release milestone after the confirmed decision without a pending scheduling node', () => {
+    it('keeps scheduling separate after the confirmed decision without implying scheduling is complete', () => {
         renderPortal('done', 'upcoming');
-        const release = screen.getByRole('link', { name: 'View details: Release of Results' }).closest('li')!;
-        expect(release.textContent).toContain('Released');
+        const release = screen.getByRole('link', { name: 'View details: Release Day' }).closest('li')!;
         expect(release.textContent).toContain('Completed');
         expect(release.textContent).not.toContain('Upcoming');
-        expect(screen.queryByRole('link', { name: 'View details: Release Scheduling' })).toBeNull();
+        expect(screen.getByRole('link', { name: 'View details: Release Day Scheduling' })).toBeTruthy();
     });
 
     it('keeps booking reachable before the encounter without marking an assigned appointment released', () => {
         renderPortal('upcoming', 'current');
-        expect(new URL(screen.getByRole('link', { name: 'View details: Release of Results' }).getAttribute('href')!, window.location.href).pathname).toBe('/applicant/release-schedule');
-        expect(screen.queryByText('Released')).toBeNull();
+        expect(new URL(screen.getByRole('link', { name: 'View details: Release Day Scheduling' }).getAttribute('href')!, window.location.href).pathname).toBe('/applicant/release-schedule');
     });
 
     it('does not complete release merely because scheduling is complete', () => {
         renderPortal('current', 'done');
-        const release = screen.getByRole('link', { name: 'View details: Release of Results' }).closest('li')!;
+        const release = screen.getByRole('link', { name: 'View details: Release Day' }).closest('li')!;
         expect(release.textContent).toContain('Current step');
         expect(release.textContent).not.toContain('Completed');
-        expect(screen.queryByText('Released')).toBeNull();
     });
     it('labels the completed Home destination as My Results when the server resolves a safe or pending copy', () => {
         renderPortal('done', 'upcoming', true);
 
         const link = screen.getByRole('link', { name: 'View My Results' });
         expect(new URL(link.getAttribute('href') ?? '', window.location.href).pathname).toBe('/applicant/results');
+        expect(screen.getByRole('link', { name: 'View details: Release Day Scheduling' })).toBeTruthy();
     });
     it('thanks applicants only when clearance confirmation marks the final step done', async () => {
         const view = renderPortal('done', 'upcoming', false, 'done');

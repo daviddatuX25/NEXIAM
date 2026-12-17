@@ -170,7 +170,7 @@
         }
     }
 </script>
-<nav aria-label="Assessment setup stages" class="border-border bg-card flex flex-wrap gap-2 rounded-xl border p-2">
+<nav aria-label="Assessment setup stages" class="border-border bg-card flex flex-wrap gap-2 rounded-xl border p-2" data-tour="norm-package-stage-nav" data-tour-spotlight>
     {#if instrumentHref}
         <Link href={`${instrumentEditHref}?stage=subtests`} class="text-muted-foreground inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-muted hover:text-foreground">
             <ArrowLeft class="h-4 w-4" /><Layers class="h-4 w-4" />1. Subtests & Items
@@ -195,8 +195,8 @@
     </div>
 {/if}
 
-<form class="space-y-6" onsubmit={submit}>
-    <section class="border-border bg-card space-y-5 rounded-xl border p-4 sm:p-6" aria-labelledby="identity-heading">
+<form class="space-y-6" data-walkthrough-dirty={form.isDirty || form.processing || Object.values(sampleRawScores).some((value) => String(value ?? '').trim() !== '') ? 'true' : 'false'} onsubmit={submit}>
+    <section class="border-border bg-card space-y-5 rounded-xl border p-4 sm:p-6" aria-labelledby="identity-heading" data-tour="norm-package-identity" data-tour-spotlight>
         <div>
             <h2 id="identity-heading" class="flex items-center gap-1.5 font-semibold">
                 <span>Package and source identity</span>
@@ -258,7 +258,7 @@
         </div>
     </section>
 
-    <section class="border-border bg-card space-y-5 rounded-xl border p-4 sm:p-6" aria-labelledby="tables-heading">
+    <section class="border-border bg-card space-y-5 rounded-xl border p-4 sm:p-6" aria-labelledby="tables-heading" data-tour="norm-package-tables-section" data-tour-spotlight>
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
                 <h2 id="tables-heading" class="flex items-center gap-1.5 font-semibold">

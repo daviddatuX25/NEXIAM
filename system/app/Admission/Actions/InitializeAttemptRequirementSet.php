@@ -3,6 +3,8 @@
 namespace App\Admission\Actions;
 
 use App\Admission\Support\AttemptRequirementChecklistBoundary;
+use App\Admission\Support\AdmissionDocumentWorkflow;
+use App\Admission\Support\AttemptRequirementDefinitions;
 use App\Admission\Support\CommandIdempotency;
 use App\Authorization\CapabilityCatalog;
 use App\Foundation\Actions\RecordAuditEvent;
@@ -85,13 +87,7 @@ class InitializeAttemptRequirementSet
                 throw new RuntimeException('Historical requirement sets require explicit reconciliation before a new set can be initialized.');
             }
 
-            $requirements = IntakeRequirement::query()
-                ->where('institution_id', $lockedAttempt->institution_id)
-                ->active()
-                ->forTrack($track)
-                ->orderBy('sort_order')
-                ->orderBy('id')
-                ->get();
+            $requirements = app(AttemptRequirementDefinitions::class)->forAttempt($lockedAttempt);
 
             if ($requirements->isEmpty()) {
                 throw new RuntimeException('No active intake requirements apply to the resolved applicant classification.');
@@ -116,6 +112,9 @@ class InitializeAttemptRequirementSet
                     'is_mandatory' => (bool) $requirement->is_mandatory,
                     'sort_order' => (int) ($requirement->sort_order ?? 100),
                 ]);
+            }
+            if (\App\Support\Media\DocumentStorageMode::enabled()) {
+                app(AdmissionDocumentWorkflow::class)->freezeAttemptRequirementItems($lockedAttempt, $set, $set->items()->get());
             }
 
             $lockedAttempt->forceFill(['version' => ((int) $lockedAttempt->version) + 1])->save();

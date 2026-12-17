@@ -6,6 +6,9 @@
   import { Printer, CheckSquare, ArrowLeft, RotateCw, AlertCircle } from 'lucide-svelte';
   import { router } from '@inertiajs/svelte';
   import { onMount, onDestroy } from 'svelte';
+  import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+  import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+  import { resolvePageGuide } from '@/lib/walkthrough/page-guides';
 
   let {
     session = {},
@@ -18,7 +21,9 @@
 
   let previews = $state(pdfPreviews.map((p) => ({ ...p })));
   let showMarkDialog = $state(false);
+  let tourOpen = $state(false);
   let pollTimer = null;
+  const guideDefinition = resolvePageGuide('Release/ResultSheetBulk', '/release/print/sessions/0/preview', {});
 
   const paperWidth = { a4: 210, legal: 216, letter: 216 }[paper_size] ?? 210;
   const breadcrumbs = [
@@ -76,15 +81,23 @@
 <svelte:head><title>Result sheet stack · Release</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-4 p-4 sm:p-6">
-    <div class="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+  <div class="min-w-0 space-y-4 p-4 sm:p-6" data-xiam-surface="page:Release/ResultSheetBulk">
+    <div class="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs" data-tour="release-bulk-sheet-toolbar" data-tour-spotlight>
       <div>
         <h2 class="text-sm font-semibold text-foreground">Result Sheet Stack Preview</h2>
         <p class="text-xs text-muted-foreground">
           {previews.length || sheetsHtml.length} sheet(s) · {paper_size.toUpperCase()} · exact PDF representation
         </p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2" data-tour="release-bulk-sheet-print-action" data-tour-spotlight>
+        <TourTriggerGlyph
+          tourKey="page:Release/ResultSheetBulk"
+          pageKey="page:Release/ResultSheetBulk"
+          revision={guideDefinition?.revision ?? 1}
+          label="Bulk result sheets guide"
+          location="in the stack preview toolbar"
+          onclick={() => (tourOpen = true)}
+        />
         <Button variant="outline" size="sm" class="min-h-10 gap-1.5" onclick={() => router.visit('/release')}>
           <ArrowLeft class="size-4" />Back to release
         </Button>
@@ -94,6 +107,7 @@
       </div>
     </div>
 
+    <div data-tour="release-bulk-sheet-preview" data-tour-spotlight>
     {#if template_error}
       <div class="rounded-xl border border-destructive/50 bg-destructive/10 p-6 text-destructive">{template_error}</div>
     {:else if previews.length > 0}
@@ -127,6 +141,7 @@
     {:else}
       <p class="text-sm text-muted-foreground">No sheets selected.</p>
     {/if}
+    </div>
   </div>
 
   <MarkPrintedDialog
@@ -134,6 +149,13 @@
     documentIds={document_ids}
     count={document_ids.length || previews.length || sheetsHtml.length}
     onmarked={() => router.reload()}
+  />
+  <XiamNpcDialog
+    tourKey="page:Release/ResultSheetBulk"
+    pageKey="page:Release/ResultSheetBulk"
+    definition={guideDefinition}
+    canAskAi={false}
+    bind:open={tourOpen}
   />
 </StaffLayout>
 

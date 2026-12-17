@@ -62,12 +62,12 @@ describe('Case discussion audience navigation', () => {
             props: {
                 page_state: 'ready', role, ph_program,
                 attempt: { id: 20, name: 'Test Applicant', reference_code: 'APP-20', cycle_code: 'SYN-CYCLE-2026' },
-                support: { preferences: [], readiness: {}, score_profile: { results: [] } },
+                support: { preferences: [], readiness: {}, score_profile: { series: [] } },
                 ph_record: { tier: 'A' },
             },
         });
 
-        await fireEvent.click(await screen.findByRole('button', { name: 'Staff discussion', exact: true }));
+        await fireEvent.click(await screen.findByRole('button', { name: 'Staff discussion' }));
 
         expect(mocks.get).toHaveBeenCalledWith(expected, {}, { preserveState: true, preserveScroll: true });
     });

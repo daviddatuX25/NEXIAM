@@ -408,6 +408,8 @@ final class OmrCheckerDetection implements OmrDetectionPort, OmrLayoutVerificati
             candidateTargetId: is_string($payload['candidate_target_id'] ?? null) ? $payload['candidate_target_id'] : null,
             expectedPageNo: is_int($payload['expected_page_no'] ?? null) ? $payload['expected_page_no'] : null,
             sourceImage: is_array($payload['source_image'] ?? null) ? $payload['source_image'] : null,
+            registeredItems: is_array($payload['registered_items'] ?? null) ? $payload['registered_items'] : [],
+            registration: is_array($payload['_registration'] ?? null) ? $payload['_registration'] : null,
         );
         $timings = (array) ($payload['timings'] ?? []);
 

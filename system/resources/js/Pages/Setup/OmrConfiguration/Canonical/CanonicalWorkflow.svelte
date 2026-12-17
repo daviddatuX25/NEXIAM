@@ -406,7 +406,6 @@
     }
 </script>
 
-<svelte:head><title>{draft.name} · Answer Sheet Studio</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
     {#if kit_context}
@@ -419,7 +418,26 @@
             </Button>
         </div>
     {/if}
-    <div class={kit_context ? 'flex h-[calc(100vh-6.5rem)] w-full flex-col overflow-hidden' : 'flex h-[calc(100vh-3.5rem)] w-full flex-col overflow-hidden'}>
+    <div data-xiam-surface="page:Setup/OmrConfiguration/Canonical/CanonicalWorkflow" class="min-w-0">
+    <div>
+        <PageHeaderBar
+            class="shrink-0 px-4 py-2"
+            tourKey="page:Setup/OmrConfiguration/Canonical/CanonicalWorkflow"
+            description="Design, map, and verify an Answer Sheet."
+            context={{ activeStage, busy, readOnly: !draft.can_edit }}
+        >
+            {#snippet title()}
+                <h1
+                    class="text-foreground text-lg font-semibold tracking-tight"
+                    data-tour="omr-canonical-workflow-overview"
+                    data-tour-spotlight
+                >
+                    Answer Sheet Studio
+                </h1>
+            {/snippet}
+        </PageHeaderBar>
+    </div>
+    <div data-tour="omr-canonical-workflow-workspace" data-tour-spotlight class={kit_context ? 'flex h-[calc(100vh-9.5rem)] w-full flex-col overflow-hidden' : 'flex h-[calc(100vh-6.5rem)] w-full flex-col overflow-hidden'}>
         {#if activeStage === 'blank_print'}
             <div class="mx-auto w-full max-w-5xl space-y-6 overflow-y-auto p-6">
                 <BlankInstancePrintPanel
@@ -452,5 +470,6 @@
                 }}
             />
         {/if}
+    </div>
     </div>
 </StaffLayout>

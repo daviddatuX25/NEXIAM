@@ -10,16 +10,21 @@ use App\Staffing\Actions\SyncStaffRoles;
 use Database\Seeders\CapabilityCatalogSeeder;
 use Spatie\Permission\PermissionRegistrar;
 
-test('admin lead sees eligible cross-office staff without HR account mutation rights', function (): void {
+test('admin lead acts as MIS superadmin with HR umbrella while keeping sensitive exam booklet content & break-glass excluded', function (): void {
     seedE2Foundation();
     $admin = User::query()->where('email', 'admin.lead@nexiam.test')->firstOrFail();
     $counselor = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
     $registrar = User::query()->where('email', 'registrar.admin@nexiam.test')->firstOrFail();
 
+    expect($admin->hasPermissionTo(CapabilityCatalog::HR_STAFF_MANAGE))->toBeTrue()
+        ->and($admin->hasPermissionTo(CapabilityCatalog::SETUP_ROOMS_MANAGE))->toBeTrue()
+        ->and($admin->hasPermissionTo(CapabilityCatalog::GUIDANCE_BOOKLET_CONTENT))->toBeFalse()
+        ->and($admin->hasPermissionTo(CapabilityCatalog::BREAK_GLASS_SUPPORT))->toBeFalse();
+
     $this->actingAs($admin)->get('/staff/personnel')->assertOk()->assertInertia(fn ($page) => $page
         ->component('Staff/Personnel/Index')
-        ->where('can_manage_personnel', false)
-        ->where('can_full_hr', false)
+        ->where('can_manage_personnel', true)
+        ->where('can_full_hr', true)
         ->where('can_delegate_setup', true)
         ->where('offices', [
             ['value' => 'admin', 'label' => 'Admin Office'],
@@ -29,15 +34,20 @@ test('admin lead sees eligible cross-office staff without HR account mutation ri
         ])
         ->where('users.data', fn ($rows) => collect($rows)->contains(fn ($row) => (int) $row['id'] === $counselor->id
             && $row['can_delegate_setup'] === true
-            && $row['can_manage_user'] === false
-            && $row['can_issue_voucher'] === false))
-        ->where('users.data', fn ($rows) => collect($rows)->contains(fn ($row) => (int) $row['id'] === $registrar->id
-            && $row['can_delegate_setup'] === true
-            && $row['can_manage_user'] === false
-            && $row['can_issue_voucher'] === false)));
+            && $row['can_manage_user'] === true
+            && $row['can_issue_voucher'] === true)));
 
-    $this->actingAs($admin)->post('/staff/personnel', [])->assertForbidden();
-    $this->actingAs($admin)->post("/staff/personnel/{$counselor->id}/deactivate", [])->assertForbidden();
+    $this->actingAs($admin)
+        ->get('/staff/personnel?search='.urlencode($registrar->email))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('users.data', fn ($rows) => collect($rows)->contains(fn ($row) => (int) $row['id'] === $registrar->id
+                && $row['can_delegate_setup'] === true
+                && $row['can_manage_user'] === true
+                && $row['can_issue_voucher'] === true)));
+
+    // Payload validation fires instead of 403 because MIS superadmin now holds HR staff management.
+    $this->actingAs($admin)->post('/staff/personnel', [])->assertSessionHasErrors();
 });
 
 test('setup delegation grants idempotently, survives capability resync, and revokes cleanly', function (): void {
@@ -151,7 +161,7 @@ test('setup delegation grants and updates granular setup scopes', function (): v
     $this->actingAs($recipient)->get('/setup/cycles')->assertOk();
     $this->actingAs($recipient)->get('/setup/rooms')->assertOk();
     $this->actingAs($recipient)->get('/setup/programs')->assertForbidden();
-    $this->actingAs($admin)->get('/staff/personnel')->assertOk()->assertInertia(fn ($page) => $page
+    $this->actingAs($admin)->get('/staff/personnel?search='.urlencode($recipient->email))->assertOk()->assertInertia(fn ($page) => $page
         ->where('users.data', fn ($rows) => collect($rows)->contains(
             fn ($row) => (int) $row['id'] === $recipient->id
                 && $row['setup_scopes'] === ['cycles', 'rooms'],

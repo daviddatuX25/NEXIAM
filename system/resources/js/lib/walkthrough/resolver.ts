@@ -15,7 +15,6 @@ import type {
     TourDestination,
     TourFactory,
     TourNotice,
-    TourStep,
     TourTarget,
     TourValue,
 } from './types';
@@ -107,7 +106,9 @@ export function resolveTour<C extends TourContextBase = any>(
         if (!info?.included) continue;
 
         const resolvedTitle = evaluateValue(step.title, ctx) ?? '';
+        const resolvedTitleFil = evaluateValue(step.titleFil, ctx);
         const resolvedText = evaluateValue(step.text, ctx) ?? '';
+        const resolvedTextFil = evaluateValue(step.textFil, ctx);
         const resolvedNotice: TourNotice | null =
             evaluateValue(step.notice, ctx) ?? null;
         const resolvedTarget: TourTarget | null =
@@ -124,9 +125,11 @@ export function resolveTour<C extends TourContextBase = any>(
             for (const opt of step.advance.options) {
                 if (opt.when && !opt.when(ctx)) continue;
                 const label = evaluateValue(opt.label, ctx) ?? '';
+                const labelFil = evaluateValue(opt.labelFil, ctx);
                 validOptions.push({
                     id: opt.id,
                     label,
+                    ...(labelFil ? { labelFil } : {}),
                     destination: resolveDestination(opt.destination),
                 });
             }
@@ -146,11 +149,20 @@ export function resolveTour<C extends TourContextBase = any>(
             }
         }
 
+        const resolvedNarrationText = step.narrationText !== undefined
+            ? evaluateValue(step.narrationText, ctx)
+            : undefined;
+        const resolvedNarrationTextFil = step.narrationTextFil !== undefined
+            ? evaluateValue(step.narrationTextFil, ctx)
+            : undefined;
+
         resolvedSteps.push({
             id: step.id,
             phase: step.phase ?? 'action',
             title: resolvedTitle,
+            ...(resolvedTitleFil ? { titleFil: resolvedTitleFil } : {}),
             text: resolvedText,
+            ...(resolvedTextFil ? { textFil: resolvedTextFil } : {}),
             emotion: resolveStepEmotion(
                 step.emotion,
                 step.phase,
@@ -158,6 +170,9 @@ export function resolveTour<C extends TourContextBase = any>(
             ),
             personaOverride: step.personaOverride,
             speechMode: step.speechMode ?? 'typewriter',
+            ...(step.narrationLocale && { narrationLocale: step.narrationLocale }),
+            ...(resolvedNarrationText ? { narrationText: resolvedNarrationText } : {}),
+            ...(resolvedNarrationTextFil ? { narrationTextFil: resolvedNarrationTextFil } : {}),
             notice: resolvedNotice,
             target: resolvedTarget,
             advance: resolvedAdvance,

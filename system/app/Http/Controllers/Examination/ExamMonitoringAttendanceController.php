@@ -187,7 +187,7 @@ class ExamMonitoringAttendanceController extends Controller
         $attendanceOutcome = $contextAssignment?->attendanceRecord?->outcome;
         $ineligibleReason = null;
         if (! $attempt->isExamEligible()) {
-            $ineligibleReason = 'Ineligible: Applicant admission attempt is not yet accepted.';
+            $ineligibleReason = 'Ineligible: Applicant is not eligible for exam participation.';
         } elseif ($anySubmission) {
             $ineligibleReason = 'Ineligible: Applicant has already submitted an exam paper in another session.';
         } elseif ($alreadyInSession) {

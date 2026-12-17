@@ -4,6 +4,7 @@
   import { Button } from '@/Components/ui/button';
   import { router } from '@inertiajs/svelte';
   import { formatDate, formatTime, formatTimeRange } from '@/lib/date-utils.js';
+  import { displayApplicationNumber } from '@/lib/application-number';
   import {
     Sparkles,
     Check,
@@ -670,7 +671,7 @@
                       </span>
                       <div class="min-w-0">
                         <div class="flex items-center gap-1.5 truncate">
-                          <span class="font-bold text-foreground text-[11px]">{candidate.reference_code}</span>
+                          <span class="font-bold text-foreground text-[11px]">{displayApplicationNumber(candidate.reference_code)}</span>
                           <span class="font-medium text-foreground text-[11px]">{candidate.name}</span>
                         </div>
                         <div class="text-[10px] text-muted-foreground truncate">

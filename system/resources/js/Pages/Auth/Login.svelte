@@ -20,6 +20,7 @@
         ShieldCheck,
     } from 'lucide-svelte';
     import { classifyLoginQr } from '@/lib/login-qr-classifier.js';
+    import ManualPageGuideTrigger from '@/Components/kit/Walkthrough/ManualPageGuideTrigger.svelte';
     const page = usePage();
     const demo = page.props.demo ?? null;
     const form = useForm({
@@ -124,16 +125,21 @@
 </svelte:head>
 
 <GuestLayout>
+    <div data-xiam-surface="page:Auth/Login">
     <Card.Root
         variant="glass"
         class="border-border/60 border shadow-xl backdrop-blur-xl"
     >
         <Card.Header>
-            <div
-                class="text-muted-foreground mb-2 flex items-center gap-2 text-xs font-semibold tracking-[0.16em] uppercase"
-            >
-                <ShieldCheck class="text-primary size-4" aria-hidden="true" />
-                <span>Institutional Staff Access</span>
+            <div data-tour="auth-login-header" data-tour-spotlight>
+            <div class="flex items-center justify-between gap-2">
+                <div
+                    class="text-muted-foreground mb-2 flex items-center gap-2 text-xs font-semibold tracking-[0.16em] uppercase"
+                >
+                    <ShieldCheck class="text-primary size-4" aria-hidden="true" />
+                    <span>Institutional Staff Access</span>
+                </div>
+                <ManualPageGuideTrigger tourKey="page:Auth/Login" label="Staff Sign In guide" location="beside the Staff Portal heading" />
             </div>
             <Card.Title class="text-2xl font-bold tracking-tight"
                 >Staff Portal</Card.Title
@@ -142,6 +148,7 @@
                 Authorized examination administration, grading, and admissions
                 governance
             </Card.Description>
+            </div>
         </Card.Header>
         <Card.Content>
             {#if sessionExpired}
@@ -164,6 +171,7 @@
                     </div>
                 </div>
             {/if}
+            <div data-tour="auth-login-methods" data-tour-spotlight>
             <a
                 href="/auth/google/redirect"
                 class="border-border/60 bg-background hover:bg-muted/60 flex h-11 w-full items-center justify-center gap-3 rounded-lg border text-sm font-semibold shadow-xs transition-colors"
@@ -193,6 +201,7 @@
                 </svg>
                 Continue with Google
             </a>
+            </div>
 
             <div class="relative my-4">
                 <div class="absolute inset-0 flex items-center">
@@ -205,7 +214,7 @@
                 </div>
             </div>
 
-            <form onsubmit={submit} class="space-y-4">
+            <form onsubmit={submit} data-walkthrough-dirty={form.isDirty || form.processing ? 'true' : 'false'} class="space-y-4">
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
                         <Label for="email">Email</Label>
@@ -394,6 +403,8 @@
         </Card.Content>
         <Card.Footer class="block">
             <div
+                data-tour="auth-login-links"
+                data-tour-spotlight
                 class="border-border/40 mt-6 space-y-2 border-t pt-4 text-center"
             >
                 {#if lastPortalHint === 'applicant'}
@@ -442,4 +453,5 @@
             </Dialog.Footer>
         </Dialog.Content>
     </Dialog.Root>
+    </div>
 </GuestLayout>

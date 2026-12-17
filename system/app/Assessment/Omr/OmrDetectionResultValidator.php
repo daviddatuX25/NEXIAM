@@ -169,7 +169,11 @@ final class OmrDetectionResultValidator
             }
         }
 
-        $errors = [...$errors, ...$this->validateItemCoverage($request, $success, $allowConfidence)];
+        $errors = [
+            ...$errors,
+            ...$this->validateItemCoverage($request, $success, $allowConfidence),
+            ...$this->validateRegisteredItems($request, $success),
+        ];
 
         foreach ($success->issues as $issue) {
             if (! OmrDetectionIssue::isKnownCode($issue->code)) {
@@ -194,6 +198,133 @@ final class OmrDetectionResultValidator
 
         return $errors;
     }
+
+    /** @return list<string> */
+    private function validateRegisteredItems(OmrDetectionRequest $request, OmrDetectionSuccess $success): array
+    {
+        if ($success->registeredItems === [] && $success->registration === null) {
+            return [];
+        }
+
+        $errors = [];
+        if (! array_is_list($success->registeredItems)
+            || ($success->registration !== null && ! is_array($success->registration))) {
+            return ['registered geometry metadata is malformed'];
+        }
+        $expected = [];
+        foreach ($request->items as $geometry) {
+            $expected[strtoupper($geometry->areaCode).'_Q_'.$geometry->questionNo] = $geometry;
+        }
+        $aligned = $success->alignedImage;
+        $width = is_array($aligned) ? ($aligned['width'] ?? null) : null;
+        $height = is_array($aligned) ? ($aligned['height'] ?? null) : null;
+        $seen = [];
+        $matchedCount = 0;
+        $inferredCount = 0;
+        foreach ($success->registeredItems as $entry) {
+            if (! is_array($entry)
+                || ! is_string($entry['area_code'] ?? null)
+                || ! is_int($entry['question_no'] ?? null)
+                || ! is_int($entry['position'] ?? null)
+                || ! is_string($entry['native_label'] ?? null)
+                || ! is_array($entry['options'] ?? null)
+                || ! array_is_list($entry['options'])
+                || ! is_array($entry['geometry_provenance'] ?? null)
+                || ! array_is_list($entry['geometry_provenance'])) {
+                $errors[] = 'registered item geometry is malformed';
+                continue;
+            }
+            $key = strtoupper($entry['area_code']).'_Q_'.$entry['question_no'];
+            $geometry = $expected[$key] ?? null;
+            if ($geometry === null || isset($seen[$key])) {
+                $errors[] = 'registered item geometry identity is unknown or duplicated';
+                continue;
+            }
+            $seen[$key] = true;
+            $registration = is_array($entry['_registration'] ?? null)
+                ? $entry['_registration']
+                : (is_array($entry['registration'] ?? null) ? $entry['registration'] : null);
+            if ($entry['position'] !== $geometry->position
+                || $entry['native_label'] !== $geometry->nativeLabel
+                || ! is_array($registration)
+                || ($registration['page_no'] ?? null) !== $request->pageNo
+                || ($registration['image_width'] ?? null) !== $width
+                || ($registration['image_height'] ?? null) !== $height) {
+                $errors[] = "registered item {$key} identity or aligned-frame dimensions do not match request";
+            }
+            if (count($entry['options']) !== count($geometry->options)
+                || count($entry['geometry_provenance']) !== count($geometry->options)) {
+                $errors[] = "registered item {$key} option geometry is incomplete";
+                continue;
+            }
+            $rowMatched = 0;
+            $rowInferred = 0;
+            $hasInferred = false;
+            foreach ($geometry->options as $index => $expectedOption) {
+                $option = $entry['options'][$index] ?? null;
+                $provenance = $entry['geometry_provenance'][$index] ?? null;
+                $status = is_array($provenance) ? ($provenance['status'] ?? null) : null;
+                if (! is_array($option)
+                    || ! is_array($option['region'] ?? null)
+                    || ! $this->isRawNormalizedRegion($option['region'])
+                    || abs((float) $option['region']['w'] - $expectedOption->region->w) > 0.000001
+                    || abs((float) $option['region']['h'] - $expectedOption->region->h) > 0.000001
+                    || ($option['code'] ?? null) !== $expectedOption->code
+                    || ! is_array($provenance)
+                    || ! in_array($status, ['matched', 'inferred', 'nominal'], true)
+                    || (($provenance['uncertainty_px'] ?? null) !== null
+                        && ((! is_int($provenance['uncertainty_px']) && ! is_float($provenance['uncertainty_px']))
+                            || ! is_finite((float) $provenance['uncertainty_px'])
+                            || (float) $provenance['uncertainty_px'] < 0.0))) {
+                    $errors[] = "registered item {$key} contains invalid option geometry provenance";
+                    continue;
+                }
+                $rowMatched += $status === 'matched' ? 1 : 0;
+                $rowInferred += $status === 'matched' ? 0 : 1;
+                $hasInferred = $hasInferred || $status === 'inferred';
+            }
+            if (! is_array($registration)
+                || ! in_array($registration['model'] ?? null, ['translation', 'local_refinement', 'nominal'], true)
+                || ! in_array($registration['status'] ?? null, ['complete', 'partial', 'nominal'], true)
+                || ($registration['matched_count'] ?? null) !== $rowMatched
+                || ($registration['inferred_count'] ?? null) !== $rowInferred
+                || ($registration['sampling_frame'] ?? 'local_classifier') !== 'local_classifier'
+                || ($registration['option_coordinate_frame'] ?? 'aligned') !== 'aligned'
+                || (($registration['geometry_review_required'] ?? false) !== $hasInferred)) {
+                $errors[] = "registered item {$key} registration summary metadata is invalid";
+            }
+            $matchedCount += $rowMatched;
+            $inferredCount += $rowInferred;
+        }
+        $global = $success->registration;
+        if (count($seen) !== count($expected)
+            || ($global !== null
+                && (($global['matched_count'] ?? null) !== $matchedCount
+                    || ($global['inferred_count'] ?? null) !== $inferredCount))) {
+            $errors[] = 'registered item geometry coverage or aggregate counts do not match request';
+        }
+
+        return $errors;
+    }
+
+    /** @param array<string, mixed> $region */
+    private function isRawNormalizedRegion(array $region): bool
+    {
+        foreach (['x', 'y', 'w', 'h'] as $key) {
+            if ((! is_int($region[$key] ?? null) && ! is_float($region[$key] ?? null))
+                || ! is_finite((float) $region[$key])) {
+                return false;
+            }
+        }
+
+        return $region['x'] >= 0.0
+            && $region['y'] >= 0.0
+            && $region['w'] > 0.0
+            && $region['h'] > 0.0
+            && $region['x'] + $region['w'] <= 1.0000001
+            && $region['y'] + $region['h'] <= 1.0000001;
+    }
+
 
     /** @return list<string> */
     private function validateItemCoverage(OmrDetectionRequest $request, OmrDetectionSuccess $success, bool $allowConfidence): array
@@ -505,10 +636,7 @@ final class OmrDetectionResultValidator
     }
 
     /**
-     * Amends the success so a required `sheet_misaligned` issue is present:
-     * the provider's own required issue is retained; otherwise one is derived
-     * from the geometry gate so review can fail closed without a fabricated
-     * answer proposal.
+     * Amends the success so a required `sheet_misaligned` issue is present.
      */
     private function withRequiredMisalignment(OmrDetectionSuccess $success): OmrDetectionSuccess
     {
@@ -549,11 +677,14 @@ final class OmrDetectionResultValidator
             imageWidth: $success->imageWidth,
             imageHeight: $success->imageHeight,
             birthdateProposal: $success->birthdateProposal,
+            rectification: $success->rectification,
             registrationMode: $success->registrationMode,
             templateVersionId: $success->templateVersionId,
             candidateTargetId: $success->candidateTargetId,
             expectedPageNo: $success->expectedPageNo,
             sourceImage: $success->sourceImage,
+            registeredItems: $success->registeredItems,
+            registration: $success->registration,
         );
     }
 

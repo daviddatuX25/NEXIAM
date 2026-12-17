@@ -32,7 +32,7 @@ class CommunicationTemplateRegistry
                 'name' => 'Application Submission Receipt',
                 'description' => 'Sent to applicants immediately upon submitting their admission application.',
                 'default_email_subject' => 'Application Received — {{application_no}}',
-                'default_email_body' => '<p>Dear <strong>{{applicant_name}}</strong>,</p><p>Thank you for submitting your application to <strong>{{institution_name}}</strong>. Your application reference code is <strong style="color: #1e40af;">{{application_no}}</strong> for the <strong>{{preferred_program}}</strong> program.</p><p>You may monitor the status of your application anytime by signing in to the Applicant Portal using your access key and date of birth.</p>',
+                'default_email_body' => '<p>Dear <strong>{{applicant_name}}</strong>,</p><p>Thank you for submitting your application to <strong>{{institution_name}}</strong>. Your application number is <strong style="color: #1e40af;">{{application_no}}</strong> for the <strong>{{preferred_program}}</strong> program.</p><p>You may monitor the status of your application anytime by signing in to the Applicant Portal using your access key and date of birth.</p>',
                 'default_in_app_title' => 'Application Received',
                 'default_in_app_body' => 'Your application {{application_no}} has been submitted successfully.',
                 'default_action_label' => 'Open Applicant Portal',
@@ -54,7 +54,7 @@ class CommunicationTemplateRegistry
                 'channels' => ['in_app'],
                 'tokens' => [
                     ['token' => '{{applicant_name}}', 'label' => 'Applicant Name', 'sample' => 'Maria Santos'],
-                    ['token' => '{{application_no}}', 'label' => 'Application Reference Code', 'sample' => 'AY26-00812'],
+                    ['token' => '{{application_no}}', 'label' => 'Application Number', 'sample' => 'AY26-00812'],
                     ['token' => '{{preferred_program}}', 'label' => 'Preferred Program', 'sample' => 'BS Computer Science'],
                     ['token' => '{{queue_url}}', 'label' => 'Admissions Queue URL', 'sample' => 'http://localhost:18000/admissions'],
                 ],
@@ -73,7 +73,7 @@ class CommunicationTemplateRegistry
                 'channels' => ['in_app', 'mail'],
                 'tokens' => [
                     ['token' => '{{applicant_name}}', 'label' => 'Applicant Name', 'sample' => 'Maria Santos'],
-                    ['token' => '{{application_no}}', 'label' => 'Application Reference Code', 'sample' => 'AY26-00812'],
+                    ['token' => '{{application_no}}', 'label' => 'Application Number', 'sample' => 'AY26-00812'],
                     ['token' => '{{preferred_program}}', 'label' => 'Admitted Program', 'sample' => 'BS Computer Science'],
                     ['token' => '{{institution_name}}', 'label' => 'Institution Name', 'sample' => 'Central State University'],
                     ['token' => '{{portal_url}}', 'label' => 'Portal URL', 'sample' => 'http://localhost:18000/applicant/login'],
@@ -93,7 +93,7 @@ class CommunicationTemplateRegistry
                 'channels' => ['in_app', 'mail'],
                 'tokens' => [
                     ['token' => '{{applicant_name}}', 'label' => 'Applicant Name', 'sample' => 'Maria Santos'],
-                    ['token' => '{{application_no}}', 'label' => 'Application Reference Code', 'sample' => 'AY26-00812'],
+                    ['token' => '{{application_no}}', 'label' => 'Application Number', 'sample' => 'AY26-00812'],
                     ['token' => '{{institution_name}}', 'label' => 'Institution Name', 'sample' => 'Central State University'],
                     ['token' => '{{portal_url}}', 'label' => 'Portal URL', 'sample' => 'http://localhost:18000/applicant/login'],
                 ],
@@ -112,7 +112,7 @@ class CommunicationTemplateRegistry
                 'channels' => ['in_app', 'mail'],
                 'tokens' => [
                     ['token' => '{{applicant_name}}', 'label' => 'Applicant Name', 'sample' => 'Maria Santos'],
-                    ['token' => '{{application_no}}', 'label' => 'Application Reference Code', 'sample' => 'AY26-00812'],
+                    ['token' => '{{application_no}}', 'label' => 'Application Number', 'sample' => 'AY26-00812'],
                     ['token' => '{{correction_notes}}', 'label' => 'Correction Notes', 'sample' => 'Please re-upload a clear copy of your Form 138 (Grade 12 Report Card).'],
                     ['token' => '{{institution_name}}', 'label' => 'Institution Name', 'sample' => 'Central State University'],
                     ['token' => '{{portal_url}}', 'label' => 'Portal URL', 'sample' => 'http://localhost:18000/applicant/login'],
@@ -200,15 +200,15 @@ class CommunicationTemplateRegistry
                 'name' => 'Examination Schedule & Permit',
                 'description' => 'Sent to candidates when their examination session schedule is published.',
                 'default_email_subject' => 'Examination Schedule — {{session_code}}',
-                'default_email_body' => '<p>Dear <strong>{{applicant_name}}</strong>,</p><p>Your entrance examination schedule for <strong>{{institution_name}}</strong> has been confirmed.</p><p><strong>Session Code:</strong> {{session_code}}<br><strong>Date:</strong> {{exam_date}}<br><strong>Time:</strong> {{exam_time}}<br><strong>Venue / Room:</strong> {{room_name}} ({{building}})<br><strong>Assigned Seat:</strong> {{seat_number}}</p><p>Sign in to the Applicant Portal to download your Examination Permit. Bring your printed permit and a valid photo ID on your examination day.</p>',
+                'default_email_body' => '<p>Dear <strong>{{applicant_name}}</strong>,</p><p>Your entrance examination schedule for <strong>{{institution_name}}</strong> has been confirmed.</p><p><strong>Session Code:</strong> {{session_code}}<br><strong>Date:</strong> {{exam_date}}<br><strong>Time:</strong> {{exam_time}}<br><strong>Venue / Room:</strong> {{room_name}}</p><p>Sign in to the Applicant Portal to download your Examination Permit. Bring your printed permit and a valid photo ID on your examination day.</p>',
                 'default_in_app_title' => 'Examination Schedule Confirmed',
-                'default_in_app_body' => 'Your exam session has been scheduled for {{exam_date}} at {{room_name}}. Seat: {{seat_number}}.',
+                'default_in_app_body' => 'Your exam session has been scheduled for {{exam_date}} at {{room_name}}.',
                 'default_action_label' => 'View Examination Permit',
                 'default_action_route' => 'applicant.schedule',
                 'channels' => ['in_app', 'mail'],
                 'tokens' => [
                     ['token' => '{{applicant_name}}', 'label' => 'Applicant Name', 'sample' => 'Maria Santos'],
-                    ['token' => '{{application_no}}', 'label' => 'Application Reference Code', 'sample' => 'AY26-00812'],
+                    ['token' => '{{application_no}}', 'label' => 'Application Number', 'sample' => 'AY26-00812'],
                     ['token' => '{{session_code}}', 'label' => 'Session Code', 'sample' => 'EXAM-2026-001'],
                     ['token' => '{{exam_date}}', 'label' => 'Exam Date', 'sample' => 'October 12, 2026'],
                     ['token' => '{{exam_time}}', 'label' => 'Exam Time', 'sample' => '8:00 AM'],
@@ -341,7 +341,7 @@ class CommunicationTemplateRegistry
                 'channels' => ['in_app', 'mail'],
                 'tokens' => [
                     ['token' => '{{applicant_name}}', 'label' => 'Applicant Name', 'sample' => 'Maria Santos'],
-                    ['token' => '{{application_no}}', 'label' => 'Application Reference Code', 'sample' => 'AY26-00812'],
+                    ['token' => '{{application_no}}', 'label' => 'Application Number', 'sample' => 'AY26-00812'],
                     ['token' => '{{institution_name}}', 'label' => 'Institution Name', 'sample' => 'Central State University'],
                     ['token' => '{{portal_url}}', 'label' => 'Portal URL', 'sample' => 'http://localhost:18000/applicant/login'],
                 ],
@@ -676,7 +676,7 @@ class CommunicationTemplateRegistry
     {
         return [
             ['token' => '{{applicant_name}}', 'label' => 'Applicant Name', 'sample' => 'Maria Santos'],
-            ['token' => '{{application_no}}', 'label' => 'Application Reference Code', 'sample' => 'AY26-00812'],
+            ['token' => '{{application_no}}', 'label' => 'Application Number', 'sample' => 'AY26-00812'],
             ['token' => '{{preferred_program}}', 'label' => 'Preferred Program', 'sample' => 'BS Computer Science'],
             ['token' => '{{submission_date}}', 'label' => 'Submission Date', 'sample' => 'October 4, 2026'],
             ['token' => '{{institution_name}}', 'label' => 'Institution Name', 'sample' => 'Central State University'],

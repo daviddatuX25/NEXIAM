@@ -9,32 +9,48 @@ use App\Models\Admission\ApplicantIdentity;
 use App\Models\Notifications\PushSubscription;
 use App\Models\User;
 use App\Notifications\Services\WebPushService;
+use App\Notifications\Support\WebPushDestinationPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class PushSubscriptionController extends Controller
 {
-    public function __construct(private readonly WebPushService $webPush) {}
+    public function __construct(
+        private readonly WebPushService $webPush,
+        private readonly WebPushDestinationPolicy $destinationPolicy,
+    ) {}
 
     public function vapidKey(): JsonResponse
     {
         try {
-            return response()->json([
-                'public_key' => $this->webPush->vapidPublicKey(),
-            ]);
-        } catch (\RuntimeException $exception) {
-            return response()->json(['error' => $exception->getMessage()], 503);
+            $publicKey = $this->webPush->vapidPublicKey();
+        } catch (\RuntimeException) {
+            return response()->json(['message' => 'Push notifications are unavailable.'], 503);
         }
+
+        return response()->json(['public_key' => $publicKey]);
     }
 
     public function store(Request $request): JsonResponse
     {
+        try {
+            $this->webPush->vapidPublicKey();
+        } catch (\RuntimeException) {
+            return response()->json(['message' => 'Push notifications are unavailable.'], 503);
+        }
+
         $validated = $request->validate([
-            'endpoint' => ['required', 'string', 'url', 'starts_with:https://'],
+            'endpoint' => ['required', 'string', 'url'],
             'p256dh' => ['required', 'string'],
             'auth' => ['required', 'string'],
             'device_label' => ['nullable', 'string', 'max:120'],
         ]);
+        if (! $this->destinationPolicy->accepts($validated['endpoint'])) {
+            throw ValidationException::withMessages([
+                'endpoint' => ['The endpoint is not an approved push destination.'],
+            ]);
+        }
 
         $user = $request->user();
         abort_unless($user instanceof User, 401);
@@ -68,6 +84,24 @@ class PushSubscriptionController extends Controller
         ]);
     }
 
+    public function destroyCurrent(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'endpoint' => ['required', 'string', 'url', 'starts_with:https://'],
+        ]);
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+        $recipient = $this->resolveRecipient($user);
+
+        PushSubscription::query()
+            ->forRecipient($recipient)
+            ->where('endpoint_hash', hash('sha256', $validated['endpoint']))
+            ->active()
+            ->update(['revoked_at' => now()]);
+
+        return response()->json(['status' => 'revoked']);
+    }
+
     public function destroy(Request $request, string $id): JsonResponse
     {
         $user = $request->user();
@@ -92,7 +126,7 @@ class PushSubscriptionController extends Controller
 
     private function resolveRecipient(User $user): User|ApplicantIdentity
     {
-        $applicantIdentity = $user->applicantAccount?->applicantIdentity;
+        $applicantIdentity = $user->applicantAccount?->identity;
         if ($applicantIdentity !== null) {
             return $applicantIdentity;
         }

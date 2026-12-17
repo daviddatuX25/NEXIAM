@@ -121,19 +121,25 @@
 <svelte:head><title>Seating Arrangements · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/SeatingArrangements/Index">
         <PageHeaderBar
-            title="Seating Arrangements"
+            tourKey="page:Setup/SeatingArrangements/Index"
             description="Create and maintain reusable seating layouts and desk arrangements for examination venues."
+            context={{ page_state, arrangements: rows, filters: { search, status } }}
         >
+            {#snippet title()}
+                <h1 data-tour="setup-seating-arrangements-heading" data-tour-spotlight class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">Seating Arrangements</h1>
+            {/snippet}
             {#snippet actions()}
-                <Link href="/setup/seating-arrangements/create">
-                    <Button class="min-h-11 gap-2"><Plus class="h-4 w-4" /><span class="hidden sm:inline">Create arrangement</span></Button>
-                </Link>
+                <div data-tour="setup-seating-arrangements-actions" data-tour-spotlight>
+                    <Link href="/setup/seating-arrangements/create">
+                        <Button class="min-h-11 gap-2"><Plus class="h-4 w-4" /><span class="hidden sm:inline">Create arrangement</span></Button>
+                    </Link>
+                </div>
             {/snippet}
         </PageHeaderBar>
 
-        <div class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2 space-y-3">
+        <div class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2 space-y-3" data-tour="setup-seating-arrangements-filters" data-tour-spotlight>
             <div class="flex flex-col gap-3 md:flex-row md:items-start">
                 <div class="relative w-full md:min-w-[280px] md:flex-1">
                     <label for="seating-search" class="sr-only">Search seating arrangements</label>
@@ -188,6 +194,7 @@
                 </div>
         </div>
         <ActiveFilterChips chips={activeFilterChips} onRemove={clearFilter} onClearAll={clearAllFilters} />
+        </div>
 
         {#if page_state === 'denied'}
             <div class="border-border bg-card rounded-xl border p-6 text-sm text-muted-foreground" role="status">

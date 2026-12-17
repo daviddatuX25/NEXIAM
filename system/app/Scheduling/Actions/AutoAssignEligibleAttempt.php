@@ -9,6 +9,7 @@ use App\Models\Consultation\ConsultationAssignment;
 use App\Models\Consultation\ConsultationSession;
 use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamSession;
+use App\Models\Foundation\ApplicationWindow;
 use App\Models\StaffProfile;
 use App\Models\User;
 use App\Notifications\NotificationIntent;
@@ -36,13 +37,21 @@ final class AutoAssignEligibleAttempt
      *     assignment: ExamAssignment|ConsultationAssignment|null,
      * }
      */
-    public function handle(string $domain, AdmissionAttempt $attempt, User $actor): array
+    public function handle(string $domain, AdmissionAttempt $attempt, User|string $actor): array
     {
         if (! in_array($domain, [AssignmentInvariant::DOMAIN_EXAM, AssignmentInvariant::DOMAIN_CONSULTATION], true)) {
             throw new InvalidArgumentException("Unsupported domain [{$domain}].");
         }
 
         return $this->planningMutex->run($domain, (int) $attempt->academic_cycle_id, function () use ($domain, $attempt, $actor): array {
+            $lockedWindow = null;
+            if ($domain === AssignmentInvariant::DOMAIN_EXAM && $attempt->application_window_id !== null) {
+                $lockedWindow = ApplicationWindow::query()
+                    ->whereKey($attempt->application_window_id)
+                    ->lockForUpdate()
+                    ->first();
+            }
+
             if ($domain === AssignmentInvariant::DOMAIN_EXAM) {
                 $sessions = ExamSession::query()
                     ->forPracticeSet($attempt->practice_fixture_set_id)
@@ -91,6 +100,13 @@ final class AutoAssignEligibleAttempt
                     return ['assigned' => false, 'reason' => 'already_assigned', 'session' => null, 'assignment' => null];
                 }
             } else {
+                if ($lockedWindow !== null && (int) $lockedAttempt->application_window_id === (int) $lockedWindow->id) {
+                    $lockedAttempt->setRelation('applicationWindow', $lockedWindow);
+                } elseif ($lockedAttempt->application_window_id !== null) {
+                    $lockedAttempt->setRelation('applicationWindow', ApplicationWindow::query()
+                        ->whereKey($lockedAttempt->application_window_id)
+                        ->first());
+                }
                 if (! $lockedAttempt->isExamEligible()) {
                     return ['assigned' => false, 'reason' => 'ineligible', 'session' => null, 'assignment' => null];
                 }
@@ -141,10 +157,14 @@ final class AutoAssignEligibleAttempt
             }
 
             if ($domain === AssignmentInvariant::DOMAIN_EXAM) {
+                $actorRef = $actor instanceof User ? (string) $actor->id : $actor;
+                $actorSource = $actor instanceof User ? 'staff' : 'automation';
+
                 $assignment = ExamAssignment::query()->create([
                     'exam_session_id' => $targetSession->id,
                     'admission_attempt_id' => $lockedAttempt->id,
                     'status' => ExamAssignment::STATUS_ASSIGNED,
+                    ...ExamAssignment::optInAuthorizationAttributes($lockedAttempt),
                     'source' => ExamAssignment::SOURCE_STAFF_ASSIGNED,
                     'origin' => ExamAssignment::ORIGIN_CONTINUOUS,
                     'version' => 1,
@@ -157,8 +177,12 @@ final class AutoAssignEligibleAttempt
                     'exam_session_id' => $targetSession->id,
                     'attempt_id' => $lockedAttempt->id,
                     'origin' => ExamAssignment::ORIGIN_CONTINUOUS,
-                ], (string) $actor->id);
+                    'actor_source' => $actorSource,
+                ], $actorRef);
             } else {
+                if (! $actor instanceof User) {
+                    throw new InvalidArgumentException('Consultation auto-assignment requires a staff user actor.');
+                }
                 $assignment = ConsultationAssignment::query()->create([
                     'consultation_session_id' => $targetSession->id,
                     'admission_attempt_id' => $lockedAttempt->id,

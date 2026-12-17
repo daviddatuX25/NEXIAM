@@ -111,12 +111,12 @@ final class ReportHtmlContextFiller
     }
 
     /**
-     * Keeps a hidden width placeholder for DomPDF's page-script callback.
+     * Keeps a width marker for DomPDF to fill after pagination is known.
      */
     private static function paginationMarker(string $key): string
     {
         $field = in_array($key, self::PAGE_NUMBER_ALIASES, true) ? 'page_i' : 'page_all';
 
-        return '<span data-nexiam-page-footer="'.$field.'">1</span>';
+        return '<span class="nexiam-page-footer-'.$field.'" style="padding-right:0em">&nbsp;</span>';
     }
 }

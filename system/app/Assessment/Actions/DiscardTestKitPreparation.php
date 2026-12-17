@@ -24,7 +24,7 @@ final class DiscardTestKitPreparation
     ) {}
 
     /**
-     * @param  array{preparation_id:int,expected_revision:int,idempotency_key:string}  $input
+     * @param array{preparation_id:int,expected_revision:int,idempotency_key:string} $input
      */
     public function handle(User $actor, int $testKitId, array $input): TestKitPreparation
     {

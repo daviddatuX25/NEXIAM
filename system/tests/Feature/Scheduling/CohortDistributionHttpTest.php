@@ -512,7 +512,7 @@ test('exam session toggle auto assign flips state and enforces authorization and
 
     expect($publishedSession->fresh()->auto_assign_enabled)->toBeFalse();
 
-    // Non-staff_only session cannot be toggled
+    // Open-for-reservation draft session CAN also toggle auto_assign_enabled
     $openSession = ExamSession::factory()
         ->for($this->cycle, 'academicCycle')
         ->for($this->room)
@@ -528,9 +528,9 @@ test('exam session toggle auto assign flips state and enforces authorization and
         ->from('/exams/sessions')
         ->patch(route('exams.sessions.toggle-auto-assign', $openSession))
         ->assertRedirect('/exams/sessions')
-        ->assertSessionHasErrors(['auto_assign']);
+        ->assertSessionHas('status', 'Auto-assign updated.');
 
-    expect($openSession->fresh()->auto_assign_enabled)->toBeFalse();
+    expect($openSession->fresh()->auto_assign_enabled)->toBeTrue();
 });
 
 test('consultation session toggle auto assign flips state and enforces authorization and draft staff-only guards', function (): void {

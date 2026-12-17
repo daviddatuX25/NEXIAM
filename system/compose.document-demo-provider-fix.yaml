@@ -1,0 +1,52 @@
+# Targeted live overlay: provider egress and the approved PHP-only mail fixes.
+# Keep the incumbent private source/build mounts and all other runtime overlays.
+services:
+    app:
+        networks:
+            - document_demo_private
+            - document_demo_egress
+        volumes:
+            - type: bind
+              source: ./app/Admission/Actions/IssueApplicantAccessChallenge.php
+              target: /var/www/html/app/Admission/Actions/IssueApplicantAccessChallenge.php
+              read_only: true
+              bind:
+                  create_host_path: false
+            - type: bind
+              source: ./app/Admission/Mail/ApplicantAccessCredentialMail.php
+              target: /var/www/html/app/Admission/Mail/ApplicantAccessCredentialMail.php
+              read_only: true
+              bind:
+                  create_host_path: false
+            - type: bind
+              source: ./app/Notifications/Templates/CommunicationTemplateRegistry.php
+              target: /var/www/html/app/Notifications/Templates/CommunicationTemplateRegistry.php
+              read_only: true
+              bind:
+                  create_host_path: false
+    queue:
+        networks:
+            - document_demo_private
+            - document_demo_egress
+        volumes:
+            - type: bind
+              source: ./app/Admission/Actions/IssueApplicantAccessChallenge.php
+              target: /var/www/html/app/Admission/Actions/IssueApplicantAccessChallenge.php
+              read_only: true
+              bind:
+                  create_host_path: false
+            - type: bind
+              source: ./app/Admission/Mail/ApplicantAccessCredentialMail.php
+              target: /var/www/html/app/Admission/Mail/ApplicantAccessCredentialMail.php
+              read_only: true
+              bind:
+                  create_host_path: false
+            - type: bind
+              source: ./app/Notifications/Templates/CommunicationTemplateRegistry.php
+              target: /var/www/html/app/Notifications/Templates/CommunicationTemplateRegistry.php
+              read_only: true
+              bind:
+                  create_host_path: false
+    document-maintenance:
+        networks:
+            - document_demo_private

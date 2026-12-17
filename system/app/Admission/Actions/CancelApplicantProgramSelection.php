@@ -8,10 +8,9 @@ use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\ProgramSelection;
 use App\Models\User;
-use App\Scheduling\AssignmentPlanningMutex;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
-
+use App\Scheduling\AssignmentPlanningMutex;
 /**
  * D-090: reasoned pre-enrolling cancellation of the standing selection.
  * Releases the quota reservation; the applicant may select again while

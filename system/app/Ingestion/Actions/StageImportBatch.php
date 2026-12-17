@@ -2,6 +2,8 @@
 
 namespace App\Ingestion\Actions;
 
+use App\Admission\Enums\ApplicantStatusDeclarationResponse;
+use App\Admission\Support\AdmissionEducationFields;
 use App\Admission\Support\ApplicantReference;
 use App\Admission\Support\ApplicantReferenceResolver;
 use App\Authorization\CapabilityAuthorizer;
@@ -15,6 +17,7 @@ use App\Models\Examination\ExamSession;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Institution;
 use App\Models\Ingestion\ImportBatch;
+use App\Models\Foundation\Program;
 use App\Models\Ingestion\ImportBatchRow;
 use App\Models\User;
 use Brick\Math\BigDecimal;
@@ -350,6 +353,13 @@ class StageImportBatch
 
                 continue;
             }
+            if (in_array($normalizedKey, ['course_preference_3', 'program_preference_3_code', 'third_choice', '3rd_choice'], true)) {
+                if ($importType !== ImportBatch::TYPE_SCORES_ONLY && is_scalar($val) && trim((string) $val) !== '') {
+                    $errors[] = 'Third program preference is no longer accepted for active intake.';
+                }
+
+                continue;
+            }
             $normalized[$normalizedKey] = is_string($val) ? trim($val) : $val;
         }
         foreach ($contract->unsupportedScoreCodes as $unsupportedScoreCode) {
@@ -362,9 +372,68 @@ class StageImportBatch
         // Required demographic checks (unless scores_only mode)
         if ($importType !== ImportBatch::TYPE_SCORES_ONLY) {
             foreach ($contract->requiredFields as $field) {
+                if (in_array($field, ['citizenship', 'place_of_birth', ...AdmissionEducationFields::EDUCATION_FIELDS], true)) {
+                    continue;
+                }
                 $val = $normalized[$field] ?? null;
                 if ($val === null || trim((string) $val) === '') {
                     $errors[] = "Missing required field: {$field}";
+                }
+            }
+        }
+        if ($importType !== ImportBatch::TYPE_SCORES_ONLY) {
+            $normalized['applicant_type'] = strtolower(trim((string) ($normalized['applicant_type'] ?? 'new')));
+            try {
+                AdmissionEducationFields::validateNew($normalized);
+                $normalized = array_replace($normalized, AdmissionEducationFields::snapshot($normalized));
+            } catch (\Illuminate\Validation\ValidationException $exception) {
+                foreach ($exception->errors() as $messages) {
+                    foreach ($messages as $message) {
+                        $errors[] = $message;
+                    }
+                }
+            }
+            $firstChoice = trim((string) ($normalized['course_preference_1'] ?? ''));
+            $secondChoice = trim((string) ($normalized['course_preference_2'] ?? ''));
+            if ($firstChoice === '' || $secondChoice === '') {
+                $errors[] = 'Two program preferences are required.';
+            } elseif ($firstChoice === $secondChoice) {
+                $errors[] = 'Program preferences must be distinct.';
+            } else {
+                $offeredCount = Program::query()
+                    ->where('institution_id', $institutionId)
+                    ->where('is_active', true)
+                    ->where('is_admission_offered', true)
+                    ->whereIn('code', [$firstChoice, $secondChoice])
+                    ->count();
+                if ($offeredCount !== 2) {
+                    $errors[] = 'Both program preferences must be active and offered at this institution.';
+                }
+            }
+            $lrn = $normalized['lrn'] ?? null;
+            if ($lrn !== null && trim((string) $lrn) !== '') {
+                if (! is_string($lrn) || ! preg_match('/\A[0-9]{12}\z/', $lrn)) {
+                    $errors[] = 'LRN must be supplied as a 12-digit string.';
+                }
+            }
+            $campusOptions = ['Sta. Maria', 'Narvacan', 'Santiago', 'Main Campus', 'Cervantes', 'Candon'];
+            $campus = $normalized['campus_preference_2'] ?? null;
+            if ($campus !== null && trim((string) $campus) !== '' && ! in_array($campus, $campusOptions, true)) {
+                $errors[] = 'Invalid second campus preference.';
+            }
+            $primaryCampus = $normalized['campus_preference_1'] ?? null;
+            if ($primaryCampus !== null && trim((string) $primaryCampus) !== '' && $primaryCampus !== 'Tagudin') {
+                $errors[] = 'The processing campus is fixed to Tagudin.';
+            }
+            foreach ([
+                'place_of_birth' => 255,
+                'citizenship' => 100,
+                'religion' => 100,
+            ] as $field => $maxLength) {
+                $value = $normalized[$field] ?? null;
+                if ($value !== null && trim((string) $value) !== ''
+                    && (! is_string($value) || mb_strlen($value) > $maxLength)) {
+                    $errors[] = "{$field} must be text no longer than {$maxLength} characters.";
                 }
             }
         }
@@ -413,6 +482,36 @@ class StageImportBatch
         // Email validation if present
         if (! empty($normalized['contact_email']) && ! filter_var($normalized['contact_email'], FILTER_VALIDATE_EMAIL)) {
             $errors[] = 'Invalid email address format: '.$normalized['contact_email'];
+        }
+        // Status declaration fields validation (Required for applicant-bearing imports)
+        if ($importType !== ImportBatch::TYPE_SCORES_ONLY) {
+            foreach ([
+                'indigenous_peoples_status',
+                'pwd_status',
+                'solo_parent_status',
+                'four_ps_status',
+            ] as $declarationField) {
+                $raw = $normalized[$declarationField] ?? null;
+                if (! is_string($raw) || trim($raw) === '') {
+                    $errors[] = "Missing required response for {$declarationField}: choose yes, no, or prefer_not_to_disclose.";
+                } elseif (in_array(strtolower(trim($raw)), ApplicantStatusDeclarationResponse::values(), true)) {
+                    $normalized[$declarationField] = strtolower(trim($raw));
+                } else {
+                    $errors[] = "Invalid value for {$declarationField}: must be yes, no, or prefer_not_to_disclose.";
+                }
+            }
+
+            $culturalGroup = $normalized['cultural_minority_group'] ?? null;
+            if ($culturalGroup !== null && ! is_string($culturalGroup)) {
+                $errors[] = 'Invalid value for cultural_minority_group: enter text up to 255 characters.';
+                $culturalGroup = null;
+            } elseif (is_string($culturalGroup) && mb_strlen(trim($culturalGroup)) > 255) {
+                $errors[] = 'Invalid value for cultural_minority_group: enter text up to 255 characters.';
+            }
+            $normalized['cultural_minority_group'] = ApplicantStatusDeclarationResponse::normalizeCulturalMinorityGroup(
+                $normalized['indigenous_peoples_status'] ?? null,
+                is_string($culturalGroup) ? $culturalGroup : null,
+            );
         }
 
         // Score validation applies to every score-bearing import mode.

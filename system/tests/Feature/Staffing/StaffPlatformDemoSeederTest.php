@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 use App\Models\Auth\StaffAuthenticationState;
 use App\Models\Foundation\Department;
+use App\Models\ResultSheetSignatoryAssignment;
 use App\Models\StaffProfile;
 use App\Models\User;
+use App\ResultSheet\Enums\ResultSheetSignatoryPosition;
 use Database\Seeders\DepartmentSeeder;
+use Database\Seeders\ResultSheetSignatoryAssignmentSeeder;
 use Database\Seeders\StaffIdentitySeeder;
 use Database\Seeders\StaffPlatformOverhaulDemoSeeder;
 
@@ -65,4 +68,35 @@ it('preserves an existing confirmed factor when demo identities are reseeded', f
 
     expect($state->two_factor_secret)->toBe($originalSecret)
         ->and($state->two_factor_confirmed_at->equalTo($originalConfirmation))->toBeTrue();
+});
+
+it('seeds Raveena Galope as the Guidance Counselor signer without changing access', function (): void {
+    seedE2Foundation();
+
+    $counselor = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
+    $passwordHash = $counselor->password;
+    $authentication = StaffAuthenticationState::query()->where('user_id', $counselor->id)->firstOrFail();
+    $factorSecret = $authentication->two_factor_secret;
+    $factorConfirmedAt = $authentication->two_factor_confirmed_at;
+
+    (new StaffIdentitySeeder)->run();
+    (new ResultSheetSignatoryAssignmentSeeder)->run();
+
+    $counselor->refresh();
+    $profile = $counselor->staffProfile;
+    $assignment = ResultSheetSignatoryAssignment::query()
+        ->where('institution_id', $profile->institution_id)
+        ->where('role_key', ResultSheetSignatoryPosition::GuidanceCounselor->value)
+        ->firstOrFail();
+
+    expect($counselor->name)->toBe('Raveena Galope')
+        ->and($profile->first_name)->toBe('Raveena')
+        ->and($profile->middle_name)->toBeNull()
+        ->and($profile->last_name)->toBe('Galope')
+        ->and($profile->suffix)->toBeNull()
+        ->and($profile->credentials)->toBe('RGC, RPm')
+        ->and((int) $assignment->user_id)->toBe((int) $counselor->id)
+        ->and($counselor->fresh()->password)->toBe($passwordHash)
+        ->and($authentication->fresh()->two_factor_secret)->toBe($factorSecret)
+        ->and($authentication->fresh()->two_factor_confirmed_at?->toDateTimeString())->toBe($factorConfirmedAt?->toDateTimeString());
 });

@@ -86,6 +86,8 @@
 
 <section
     aria-labelledby="opening-alert-heading"
+    data-tour={available ? 'apply-opening-alerts' : undefined}
+    data-tour-spotlight={available ? '' : undefined}
     class="border-border/70 bg-background/70 mt-5 space-y-4 rounded-xl border p-4 sm:p-5"
 >
     <div class="space-y-1">

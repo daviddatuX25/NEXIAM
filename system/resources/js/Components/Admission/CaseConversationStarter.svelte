@@ -9,6 +9,7 @@
     import { Textarea } from '@/Components/ui/textarea';
     import { governanceRoute, governanceRequest, governanceError, isUncertainCommandOutcome } from '@/lib/governanceRequests';
     import { newIdempotencyKey } from '@/lib/utils';
+    import { displayApplicationNumber } from '@/lib/application-number';
 
     let {
         programs = [],
@@ -22,6 +23,7 @@
         destination = 'messages',
         destinationUrl = '',
         disabled = false,
+        onNavigationStateChange = () => {},
     } = $props();
 
     let dialogOpen = $state(false);
@@ -75,6 +77,10 @@
             ? 'applicant_support'
             : 'internal_ph_guidance',
     );
+    $effect(() => {
+        const state = { source: 'case-start', locked: Boolean(submitting || pendingOpening || subject.trim() || body.trim() || abandonConfirmation) };
+        untrack(() => onNavigationStateChange(state));
+    });
 
     $effect(() => {
         const choices = programs ?? [];
@@ -414,7 +420,7 @@
             <DialogTitle>Start conversation</DialogTitle>
             <DialogDescription>
                 {#if attempt}
-                    Start a conversation about {attempt.name ?? attempt.reference_code ?? 'this applicant'}. The two audiences remain separate.
+                    Start a conversation about {attempt.name ?? (attempt.reference_code ? displayApplicationNumber(attempt.reference_code) : 'this applicant')}. The two audiences remain separate.
                 {:else}
                     Choose an academic program and eligible applicant before writing. The two audiences remain separate.
                 {/if}
@@ -450,7 +456,7 @@
                     <Label>Applicant</Label>
                     <p class="rounded-md border border-border bg-muted/30 px-3 py-2 text-sm">
                         <span class="font-medium">{attempt.name ?? 'Applicant'}</span>
-                        {#if attempt.reference_code}<span class="ml-2 font-mono text-xs text-muted-foreground">{attempt.reference_code}</span>{/if}
+                        {#if attempt.reference_code}<span class="ml-2 font-mono text-xs text-muted-foreground">{displayApplicationNumber(attempt.reference_code)}</span>{/if}
                     </p>
                 </div>
             {:else}
@@ -461,7 +467,7 @@
                             id="case-conversation-applicant-search"
                             bind:value={searchText}
                             disabled={locked || discoveryBusy || !selectedProgram || !applicantLookupUrl}
-                            placeholder="Search by applicant name or reference"
+                            placeholder="Search by applicant name or application number"
                             onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); findApplicants(); } }}
                         />
                         <Button type="button" variant="outline" disabled={locked || discoveryBusy || !selectedProgram || !applicantLookupUrl} onclick={findApplicants}>
@@ -481,7 +487,7 @@
                             >
                                 <option value="">Select an applicant…</option>
                                 {#each applicants as applicant (applicant.id)}
-                                    <option value={applicant.id}>{applicant.name} · {applicant.reference_code}</option>
+                                    <option value={applicant.id}>{applicant.name} · {displayApplicationNumber(applicant.reference_code)}</option>
                                 {/each}
                             </select>
                             {#if hasMoreApplicants}

@@ -9,6 +9,7 @@ use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\ApplicantOfficeInquiry;
 use App\Models\Admission\ApplicantOfficeInquiryMessage;
+use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Operation;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -19,10 +20,16 @@ use Throwable;
 final class CreateApplicantOfficeInquiry
 {
     /**
-     * @return array{inquiry_id: string, message_id: string, sequence: string, office: string, status: string, receipt_id: string, replayed: bool}
+     * @return array{inquiry_id: string, message_id: string, sequence: string, office: string, status: string, receipt_id: string, replayed: bool, predecessor_inquiry_id?: string}
      */
-    public static function handle(User $actor, string $office, string $subject, string $body, string $idempotencyKey): array
-    {
+    public static function handle(
+        User $actor,
+        string $office,
+        string $subject,
+        string $body,
+        string $idempotencyKey,
+        ?int $predecessorInquiryId = null,
+    ): array {
         try {
             $access = app(ApplicantOfficeInquiryAccess::class);
             $attempt = $access->applicantAttempt($actor);
@@ -34,14 +41,31 @@ final class CreateApplicantOfficeInquiry
                 throw ValidationException::withMessages(['office' => 'Choose Registrar or Guidance.']);
             }
 
-            return DB::transaction(function () use ($access, $attempt, $actor, $office, $subject, $body, $idempotencyKey): array {
+            return DB::transaction(function () use ($access, $attempt, $actor, $office, $subject, $body, $idempotencyKey, $predecessorInquiryId): array {
                 $lockedAttempt = AdmissionAttempt::query()->whereKey($attempt->getKey())->lockForUpdate()->first();
                 $freshActor = $access->actor($actor);
                 $ownAttempt = $access->applicantAttempt($freshActor);
                 if ($lockedAttempt === null || (string) $ownAttempt->getKey() !== (string) $lockedAttempt->getKey()) {
                     throw new RuntimeException('office_inquiry_not_found');
                 }
-
+                $predecessor = null;
+                if ($predecessorInquiryId !== null) {
+                    $predecessor = ApplicantOfficeInquiry::query()->whereKey($predecessorInquiryId)->lockForUpdate()->first();
+                    if ($predecessor === null) {
+                        throw new RuntimeException('office_inquiry_not_found');
+                    }
+                    $access->assertRead($freshActor, $predecessor);
+                    if ($predecessor->status !== ApplicantOfficeInquiry::STATUS_CLOSED) {
+                        throw new RuntimeException('office_inquiry_conflict');
+                    }
+                    if ((string) $predecessor->admission_attempt_id !== (string) $lockedAttempt->getKey()
+                        || (string) $predecessor->applicant_identity_id !== (string) $lockedAttempt->applicant_identity_id
+                        || (string) $predecessor->institution_id !== (string) $lockedAttempt->institution_id
+                        || (string) $predecessor->academic_cycle_id !== (string) $lockedAttempt->academic_cycle_id
+                        || (string) $predecessor->office !== $office) {
+                        throw new RuntimeException('office_inquiry_not_found');
+                    }
+                }
                 $command = 'admission.office-inquiry.create';
                 $aggregate = 'attempt:'.$lockedAttempt->getKey();
                 $prior = Operation::query()
@@ -57,20 +81,24 @@ final class CreateApplicantOfficeInquiry
                         throw new RuntimeException('office_inquiry_not_found');
                     }
                     $access->assertRead($freshActor, $inquiry);
-                } else {
-                    $availableAttempt = $access->assertMayCreate($freshActor, $office);
-                    if ((string) $availableAttempt->getKey() !== (string) $lockedAttempt->getKey()) {
-                        throw new RuntimeException('office_inquiry_not_found');
+                    $storedPredecessorId = $inquiry->predecessor_inquiry_id === null ? null : (string) $inquiry->predecessor_inquiry_id;
+                    $requestedPredecessorId = $predecessorInquiryId === null ? null : (string) $predecessorInquiryId;
+                    if ($storedPredecessorId !== $requestedPredecessorId) {
+                        throw new RuntimeException('office_inquiry_conflict');
                     }
                 }
 
+                $requestPayload = [
+                    'attempt_id' => (string) $lockedAttempt->getKey(),
+                    'office_digest' => hash('sha256', $office),
+                    'subject_digest' => hash('sha256', $subject),
+                    'body_digest' => hash('sha256', $body),
+                ];
+                if ($predecessorInquiryId !== null) {
+                    $requestPayload['predecessor_inquiry_id'] = (string) $predecessorInquiryId;
+                }
                 try {
-                    $operation = app(CommandIdempotency::class)->claim($freshActor, $command, $aggregate, [
-                        'attempt_id' => (string) $lockedAttempt->getKey(),
-                        'office_digest' => hash('sha256', $office),
-                        'subject_digest' => hash('sha256', $subject),
-                        'body_digest' => hash('sha256', $body),
-                    ], $idempotencyKey);
+                    $operation = app(CommandIdempotency::class)->claim($freshActor, $command, $aggregate, $requestPayload, $idempotencyKey);
                 } catch (RuntimeException $exception) {
                     if ($exception->getMessage() === 'Idempotency key was already used with a different request payload.') {
                         throw new RuntimeException('office_inquiry_conflict');
@@ -90,6 +118,11 @@ final class CreateApplicantOfficeInquiry
                     return self::receipt($inquiry, $message, $operation);
                 }
 
+                $availableAttempt = $access->assertMayCreate($freshActor, $office);
+                if ((string) $availableAttempt->getKey() !== (string) $lockedAttempt->getKey()) {
+                    throw new RuntimeException('office_inquiry_not_found');
+                }
+
                 $inquiry = ApplicantOfficeInquiry::query()->create([
                     'institution_id' => $lockedAttempt->institution_id,
                     'academic_cycle_id' => $lockedAttempt->academic_cycle_id,
@@ -97,9 +130,10 @@ final class CreateApplicantOfficeInquiry
                     'applicant_identity_id' => $lockedAttempt->applicant_identity_id,
                     'office' => $office,
                     'subject' => $subject,
-                    'status' => 'open',
+                    'status' => ApplicantOfficeInquiry::STATUS_OPEN,
                     'latest_message_sequence' => 1,
                     'created_by_user_id' => $freshActor->getKey(),
+                    'predecessor_inquiry_id' => $predecessor?->getKey(),
                 ]);
                 $message = ApplicantOfficeInquiryMessage::query()->create([
                     'applicant_office_inquiry_id' => $inquiry->getKey(),
@@ -111,11 +145,15 @@ final class CreateApplicantOfficeInquiry
                 ]);
 
                 $audit = app(RecordAuditEvent::class);
-                $audit->handle('admission.office_inquiry.opened', [
+                $openedPayload = [
                     'inquiry_id' => (string) $inquiry->getKey(),
                     'attempt_id' => (string) $lockedAttempt->getKey(),
                     'office' => $office,
-                ], (string) $freshActor->getKey());
+                ];
+                if ($predecessor !== null) {
+                    $openedPayload['predecessor_inquiry_id'] = (string) $predecessor->getKey();
+                }
+                $audit->handle('admission.office_inquiry.opened', $openedPayload, (string) $freshActor->getKey());
                 $audit->handle('admission.office_inquiry.message_sent', [
                     'inquiry_id' => (string) $inquiry->getKey(),
                     'message_id' => (string) $message->getKey(),
@@ -164,16 +202,14 @@ final class CreateApplicantOfficeInquiry
             }
 
             $context = $access->preApplicationContext();
-            if ($context === null) {
+            if ($context === null || ! in_array($office, array_column($context['destinations'], 'code'), true)) {
                 throw new RuntimeException('office_inquiry_destination_unavailable');
             }
             $institution = $context['institution'];
             $cycle = $context['cycle'];
-            if ($access->officeStaffForCycle((int) $institution->id, $cycle, $office)->isEmpty()) {
-                throw new RuntimeException('office_inquiry_destination_unavailable');
-            }
 
             return DB::transaction(function () use ($access, $institution, $cycle, $deviceTokenHash, $office, $subject, $body, $idempotencyKey): array {
+                AcademicCycle::query()->whereKey($cycle->getKey())->lockForUpdate()->firstOrFail();
                 $principalNamespace = 'guest:'.$deviceTokenHash;
                 $command = 'admission.office-inquiry.create-pre-application';
                 $aggregate = 'cycle:'.$cycle->getKey();
@@ -193,7 +229,6 @@ final class CreateApplicantOfficeInquiry
                         ->where('academic_cycle_id', $cycle->getKey())
                         ->where('guest_token_hash', $deviceTokenHash)
                         ->where('status', 'open')
-                        ->lockForUpdate()
                         ->count();
                     if ($openCount >= ApplicantOfficeInquiryAccess::MAX_OPEN_PRE_APPLICATION_INQUIRIES) {
                         throw ValidationException::withMessages([
@@ -293,18 +328,23 @@ final class CreateApplicantOfficeInquiry
     }
 
     /**
-     * @return array{inquiry_id: string, message_id: string, sequence: string, office: string, status: string, receipt_id: string, replayed: bool}
+     * @return array{inquiry_id: string, message_id: string, sequence: string, office: string, status: string, receipt_id: string, replayed: bool, predecessor_inquiry_id?: string}
      */
     private static function receipt(ApplicantOfficeInquiry $inquiry, ApplicantOfficeInquiryMessage $message, Operation $operation): array
     {
-        return [
+        $receipt = [
             'inquiry_id' => (string) $inquiry->getKey(),
             'message_id' => (string) $message->getKey(),
             'sequence' => (string) $message->sequence,
             'office' => (string) $inquiry->office,
-            'status' => 'open',
+            'status' => ApplicantOfficeInquiry::STATUS_OPEN,
             'receipt_id' => (string) $operation->getKey(),
             'replayed' => ! $operation->wasRecentlyCreated,
         ];
+        if ($inquiry->predecessor_inquiry_id !== null) {
+            $receipt['predecessor_inquiry_id'] = (string) $inquiry->predecessor_inquiry_id;
+        }
+
+        return $receipt;
     }
 }

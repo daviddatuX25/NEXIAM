@@ -245,6 +245,24 @@
     let evidencePerPage = $state(25);
     let evidenceTab = $state('aligned');
     let evidenceRequestGeneration = 0;
+    const walkthroughBlocked = $derived.by(
+        () =>
+            lifecycleBusy ||
+            isHydrating ||
+            Boolean(run && !isTerminalRunStatus(run.status)) ||
+            Boolean(run && hasResumablePhysicalChallenge(run)) ||
+            evidenceModalOpen ||
+            evidenceLoading ||
+            guideModalOpen ||
+            busyFlags.digital ||
+            busyFlags.compile ||
+            busyFlags.challenge ||
+            busyFlags.print ||
+            busyFlags.capture ||
+            busyFlags.review ||
+            busyFlags.discard,
+    );
+
     const evidenceReviewReasons = [
         {
             code: 'faint_or_partial_mark',
@@ -1604,6 +1622,7 @@
 
 <div
     class="text-foreground [&_input]:border-input [&_input]:bg-background [&_input]:text-foreground space-y-4"
+    data-walkthrough-blocker={walkthroughBlocked ? 'true' : 'false'}
 >
     <div>
         <h2 class="text-foreground text-sm font-bold">

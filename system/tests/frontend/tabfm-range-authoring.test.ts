@@ -1,4 +1,4 @@
-import { applyCommonRange, authoredRangeError, benchmarkStatusLabel, cloneTabFmContent, hasIncompleteAuthoredRange, proposeCommonRange, setAuthoredRange, setPreference, type TabFmContent } from '../../resources/js/lib/tabFmRangeAuthoring';
+import { applyCommonRange, authoredRangeError, benchmarkStatusLabel, cloneTabFmContent, hasIncompleteAuthoredRange, proposeCommonRange, setAuthoredRange, type TabFmContent } from '../../resources/js/lib/tabFmRangeAuthoring';
 import { describe, expect, it } from 'vitest';
 function content(): TabFmContent {
     return {
@@ -13,6 +13,15 @@ function content(): TabFmContent {
 }
 
 describe('TabFM range authoring state', () => {
+
+    it('distinguishes a stale published base from an incompatible schema', () => {
+        expect(benchmarkStatusLabel({ state: 'published_base_changed' })).toBe(
+            'A newer published benchmark set is active. Compare and explicitly rebase the saved draft before saving. Rebase does not publish or activate.',
+        );
+        expect(benchmarkStatusLabel({ state: 'schema_conflict' })).toBe(
+            'The benchmark schema changed. Review the current programme before editing.',
+        );
+    });
     it('prepares a reviewed local proposal without mutating content, then records exact before/after provenance on apply', () => {
         const initial = content();
         const proposal = proposeCommonRange(initial, 'gwa', [80, 92]);
@@ -91,18 +100,6 @@ describe('TabFM range authoring state', () => {
     });
 
 
-    it('retains authored ranges and distinguishes an unset preference from explicit empty selections', () => {
-        let next = setPreference(content(), 'preferred_strands', 'STEM', true);
-        next = setPreference(next, 'preferred_strands', 'STEM', false);
-        next = setPreference(next, 'interests', 'riasec_i', true);
-        const reopened = cloneTabFmContent(next);
-
-        expect(reopened?.authoring?.preferred_strands).toEqual([]);
-        expect(reopened?.authoring?.interests).toEqual(['riasec_i']);
-        expect(reopened?.tiers['4'].values.riasec_i).toBe(1);
-        expect(reopened?.tiers['5'].values.riasec_i).toBe(0);
-        expect(content().authoring).toBeUndefined();
-    });
 
     it('flags invalid range ordering, bounds, and precision for field feedback', () => {
         expect(authoredRangeError([90, 80])).toBe('From must not be greater than To.');

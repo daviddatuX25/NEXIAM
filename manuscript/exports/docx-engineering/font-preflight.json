@@ -1,0 +1,30 @@
+{
+  "source_docx": "googled_drive_nexiam_template.original.docx",
+  "source_sha256": "92a02b56cc66573ff77fb7f703b707f229e00a11edf801cb6169e1933b44f3bc",
+  "inspected_pdf": "preview/NEXIAM-formatting-trial-02.pdf",
+  "footer_request": {
+    "parts": ["word/footer1.xml", "word/footer3.xml"],
+    "text": "Bachelor of Science in Information Technology",
+    "ascii_family": "Edwardian Script ITC",
+    "hAnsi_family": "Edwardian Script ITC",
+    "size_half_points": 32,
+    "size_points": 16,
+    "embedded_font_parts_present": false
+  },
+  "local_font_preflight": {
+    "Edwardian Script ITC": {"exact_family_installed": false, "fontconfig_match": "Noto Sans", "fontconfig_file": "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"},
+    "Times New Roman": {"fontconfig_match": "Times New Roman", "fontconfig_file": "/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf"},
+    "Arial": {"fontconfig_match": "Arial", "fontconfig_file": "/usr/share/fonts/truetype/msttcorefonts/Arial.ttf"},
+    "Calibri": {"fontconfig_match": "Carlito"},
+    "Cambria": {"fontconfig_match": "Caladea"}
+  },
+  "observed_pdf_font_evidence": {
+    "method": "pdffonts plus pdftohtml XML inspection of existing preview pages 11-12",
+    "page_11_footer_family": "NotoSerif",
+    "font_is_subset_embedded": true,
+    "note": "Actual LibreOffice PDF footer font differs from both requested Edwardian and the generic fontconfig match. Fontconfig is a preflight, not proof of renderer selection. No Edwardian font appears in pdffonts."
+  },
+  "decision": "Preserve original DOCX footer definitions. Permit provisional local PDF review with explicit footer substitution warning. Do not replace the intended font or install a proprietary font. Verify the same legally available font and rendered footer on final Word workstation.",
+  "cross_editor_parity_verified": false,
+  "changes_to_document_fonts": false
+}

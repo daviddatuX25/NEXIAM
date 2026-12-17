@@ -1,0 +1,535 @@
+{
+  "domain": "communications",
+  "prefix": "COM",
+  "title": "Notifications and case messaging",
+  "routes": [
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "case-conversations/{thread}",
+      "name": "case-conversations.show",
+      "action": "App\\Http\\Controllers\\Admission\\CaseConversationController@show",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:record.thread.participate"
+      ],
+      "path": null,
+      "route_id": "R0051",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "case-conversations/{thread}/messages",
+      "name": "case-conversations.messages.store",
+      "action": "App\\Http\\Controllers\\Admission\\CaseConversationController@sendMessage",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:record.thread.participate"
+      ],
+      "path": null,
+      "route_id": "R0052",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "case-conversations/{thread}/read",
+      "name": "case-conversations.read",
+      "action": "App\\Http\\Controllers\\Admission\\CaseConversationController@markRead",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:record.thread.participate"
+      ],
+      "path": null,
+      "route_id": "R0053",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "notifications",
+      "name": "notifications.index",
+      "action": "App\\Http\\Controllers\\Notifications\\NotificationController@index",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:notify.read.own"
+      ],
+      "path": null,
+      "route_id": "R0193",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "notifications/read-all",
+      "name": "notifications.read-all",
+      "action": "App\\Http\\Controllers\\Notifications\\NotificationController@readAll",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:notify.read.own"
+      ],
+      "path": null,
+      "route_id": "R0194",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "notifications/unread-count",
+      "name": "notifications.unread-count",
+      "action": "App\\Http\\Controllers\\Notifications\\NotificationController@unreadCount",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:notify.read.own"
+      ],
+      "path": null,
+      "route_id": "R0195",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "notifications/{delivery}/read",
+      "name": "notifications.read",
+      "action": "App\\Http\\Controllers\\Notifications\\NotificationController@markRead",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:notify.read.own"
+      ],
+      "path": null,
+      "route_id": "R0196",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/cycles/{cycle}/notifications",
+      "name": "setup.cycles.notifications.edit",
+      "action": "App\\Http\\Controllers\\Setup\\CycleNotificationPolicyController@edit",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0265",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/cycles/{cycle}/notifications/admissions",
+      "name": "setup.cycles.notifications.admissions",
+      "action": "App\\Http\\Controllers\\Setup\\CycleNotificationPolicyController@updateAdmissions",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0266",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/cycles/{cycle}/notifications/examination",
+      "name": "setup.cycles.notifications.examination",
+      "action": "App\\Http\\Controllers\\Setup\\CycleNotificationPolicyController@updateExamination",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0267",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/notifications",
+      "name": "setup.notifications",
+      "action": "App\\Http\\Controllers\\Setup\\NotificationSetupController@index",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0312",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/notifications/admissions",
+      "name": "setup.notifications.admissions",
+      "action": "App\\Http\\Controllers\\Setup\\NotificationAdmissionsDeskController@show",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0313",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/notifications/admissions",
+      "name": "setup.notifications.admissions.update",
+      "action": "App\\Http\\Controllers\\Setup\\NotificationAdmissionsDeskController@update",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0314",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/notifications/admissions/templates/{slug}",
+      "name": "setup.notifications.admissions.templates.studio",
+      "action": "App\\Http\\Controllers\\Setup\\AdmissionsCommunicationTemplateController@studio",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0315",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/notifications/controls",
+      "name": "setup.notifications.controls.update",
+      "action": "App\\Http\\Controllers\\Setup\\NotificationSetupController@updateControls",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0316",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/notifications/examination",
+      "name": "setup.notifications.examination",
+      "action": "App\\Http\\Controllers\\Setup\\NotificationExaminationDeskController@show",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0317",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/notifications/examination",
+      "name": "setup.notifications.examination.update",
+      "action": "App\\Http\\Controllers\\Setup\\NotificationExaminationDeskController@update",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0318",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/notifications/examination/templates/{slug}",
+      "name": "setup.notifications.examination.templates.studio",
+      "action": "App\\Http\\Controllers\\Setup\\ExaminationCommunicationTemplateController@studio",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0319",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/notifications/occurrences",
+      "name": "setup.notifications.occurrences",
+      "action": "App\\Http\\Controllers\\Setup\\NotificationSetupController@occurrences",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0320",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/notifications/occurrences/{occurrence}",
+      "name": "setup.notifications.occurrences.show",
+      "action": "App\\Http\\Controllers\\Setup\\NotificationSetupController@showOccurrence",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0321",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/notifications/occurrences/{occurrence}/deliveries/{delivery}/retry",
+      "name": "setup.notifications.occurrences.deliveries.retry",
+      "action": "App\\Http\\Controllers\\Setup\\NotificationSetupController@retryDelivery",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0322",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/notifications/results",
+      "name": "setup.notifications.results",
+      "action": "App\\Http\\Controllers\\Setup\\NotificationResultsDeskController@show",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0323",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/notifications/results",
+      "name": "setup.notifications.results.update",
+      "action": "App\\Http\\Controllers\\Setup\\NotificationResultsDeskController@update",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0324",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/notifications/results/templates/{slug}",
+      "name": "setup.notifications.results.templates.studio",
+      "action": "App\\Http\\Controllers\\Setup\\ResultsCommunicationTemplateController@studio",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0325",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/notifications/{domain}/templates/{slug}/drafts",
+      "name": "setup.notifications.templates.drafts.store",
+      "action": "App\\Http\\Controllers\\Setup\\NoticeDocumentStudioController@storeDraft",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0326",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/notifications/{domain}/templates/{slug}/drafts/{draft}",
+      "name": "setup.notifications.templates.drafts.update",
+      "action": "App\\Http\\Controllers\\Setup\\NoticeDocumentStudioController@updateDraft",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0327",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "setup/notifications/{domain}/templates/{slug}/drafts/{draft}",
+      "name": "setup.notifications.templates.drafts.destroy",
+      "action": "App\\Http\\Controllers\\Setup\\NoticeDocumentStudioController@discardDraft",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0328",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/notifications/{domain}/templates/{slug}/edit",
+      "name": "setup.notifications.templates.edit",
+      "action": "App\\Http\\Controllers\\Setup\\NoticeDocumentStudioController@studio",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0329",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/notifications/{domain}/templates/{slug}/editor-state",
+      "name": "setup.notifications.templates.editor-state",
+      "action": "App\\Http\\Controllers\\Setup\\NoticeDocumentStudioController@editorState",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0330",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/notifications/{domain}/templates/{slug}/import",
+      "name": "setup.notifications.templates.import",
+      "action": "App\\Http\\Controllers\\Setup\\NoticeDocumentStudioController@importDocument",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0331",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/notifications/{domain}/templates/{slug}/import-review",
+      "name": "setup.notifications.templates.import-review",
+      "action": "App\\Http\\Controllers\\Setup\\NoticeDocumentStudioController@reviewImport",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0332",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/notifications/{domain}/templates/{slug}/preview",
+      "name": "setup.notifications.templates.preview",
+      "action": "App\\Http\\Controllers\\Setup\\NoticeDocumentStudioController@preview",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0333",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/notifications/{domain}/templates/{slug}/publish",
+      "name": "setup.notifications.templates.publish",
+      "action": "App\\Http\\Controllers\\Setup\\NoticeDocumentStudioController@publish",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0334",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/notifications/{domain}/templates/{slug}/test-mail",
+      "name": "setup.notifications.templates.test-mail",
+      "action": "App\\Http\\Controllers\\Setup\\NoticeDocumentStudioController@testMail",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0335",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/programs/{program:code}/applicants/{attempt}/support-conversations",
+      "name": "case-conversations.applicant.open",
+      "action": "App\\Http\\Controllers\\Admission\\CaseConversationController@openSupport",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:program.head.message"
+      ],
+      "path": null,
+      "route_id": "R0507",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "threads/{thread}/messages",
+      "name": "threads.messages.store",
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:record.thread.participate"
+      ],
+      "path": "routes/web.php:1239",
+      "route_id": "R0516",
+      "audit_domain": "communications"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "threads/{thread}/read",
+      "name": "threads.read",
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:record.thread.participate"
+      ],
+      "path": "routes/web.php:1257",
+      "route_id": "R0517",
+      "audit_domain": "communications"
+    }
+  ]
+}

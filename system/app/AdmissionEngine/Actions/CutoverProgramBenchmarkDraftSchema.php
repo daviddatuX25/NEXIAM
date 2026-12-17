@@ -83,6 +83,9 @@ final readonly class CutoverProgramBenchmarkDraftSchema
             $draft = AdmissionBenchmarkDraft::query()
                 ->where('institution_id', $lockedProgram->institution_id)->where('program_id', $lockedProgram->id)
                 ->where('academic_cycle_id', $lockedCycle->id)->lockForUpdate()->first();
+            if ($draft !== null && ($draft->draft_protocol ?? 'legacy') !== 'legacy') {
+                throw new RuntimeException('Schema cutover cannot mutate a draft using a different version protocol.');
+            }
             $dropped = array_values(array_diff($base->features->pluck('feature_key')->all(), [...BenchmarkInputSchema::canonicalAptitudeCodes(), 'gwa']));
             if ($historical && ($draft === null || (int) $draft->current_version === 0)) {
                 if ($expectedVersion !== 0) {

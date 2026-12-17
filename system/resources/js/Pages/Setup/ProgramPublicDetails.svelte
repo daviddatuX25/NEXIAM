@@ -1,5 +1,8 @@
 <script lang="ts">
     import ProgramProfileEditor from '@/Components/Communications/ProgramProfileEditor.svelte';
+    import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+    import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+    import { resolveSetupPublicDetailsGuide } from '@/lib/walkthrough/tours/setup-program-governance';
     import { csrfHeaders, newIdempotencyKey } from '@/lib/utils.js';
     import { success as toastSuccess, error as toastError } from '@/lib/toast.js';
     import { router } from '@inertiajs/svelte';
@@ -36,6 +39,14 @@
     let serverErrors = $state<Record<string, string>>({});
     let isSaving = $state(false);
     let isPublishing = $state(false);
+    let guideOpen = $state(false);
+    const guideDefinition = $derived(
+        resolveSetupPublicDetailsGuide({
+            revision,
+            publishedRevision,
+            canPublish,
+        }),
+    );
     let pendingCommand: { signature: string; requestId: string } | null = null;
     const pendingPhotoRequests = new Map<string, string>();
 
@@ -201,6 +212,26 @@
     }
 </script>
 
+<div
+    data-xiam-surface="page:Setup/ProgramPublicDetails"
+    data-walkthrough-blocker={isSaving || isPublishing ? 'true' : 'false'}
+>
+    <div class="fixed top-20 right-4 z-30 sm:right-6">
+        <TourTriggerGlyph
+            tourKey={guideDefinition.id}
+            revision={guideDefinition.revision}
+            pageKey="page:Setup/ProgramPublicDetails"
+            label="Show Me: Public Program Details Guide"
+            location="at the top right of the editor"
+            onclick={() => (guideOpen = true)}
+        />
+    </div>
+    <XiamNpcDialog
+        tourKey={guideDefinition.id}
+        pageKey="page:Setup/ProgramPublicDetails"
+        definition={guideDefinition}
+        bind:open={guideOpen}
+    />
 <ProgramProfileEditor
     program={program}
     bind:profile
@@ -217,3 +248,4 @@
     onremovephoto={removePhoto}
     onpublish={() => submitCommand('publish')}
 />
+</div>

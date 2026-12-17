@@ -8,6 +8,7 @@
         RefreshCw,
         ShieldCheck,
     } from 'lucide-svelte';
+    import VoucherPrintLayoutToggle from './VoucherPrintLayoutToggle.svelte';
 
     let { targets = [], canIssueNonExpiring = false } = $props();
     let open = $state(false);
@@ -22,6 +23,7 @@
     let lastReplace = $state(false);
     let operationId = $state('');
     let receiptRows = $state([]);
+    let printLayout = $state('grouped');
     let objectUrl = $state(null);
 
     const eligibleRows = $derived(
@@ -38,6 +40,7 @@
         replaceExisting = false;
         lastReplace = false;
         receiptRows = [];
+        printLayout = 'grouped';
         operationId = '';
         error = '';
         open = true;
@@ -70,7 +73,8 @@
             )
         )
             return;
-        if (!isRetry && (replaceMode || !operationId)) operationId = crypto.randomUUID();
+        if (!isRetry && (replaceMode || !operationId))
+            operationId = crypto.randomUUID();
         lastReplace = replaceMode;
         busy = true;
         error = '';
@@ -188,6 +192,7 @@
         if (objectUrl) URL.revokeObjectURL(objectUrl);
         objectUrl = null;
         receiptRows = [];
+        printLayout = 'grouped';
         operationId = '';
         open = false;
     }
@@ -295,7 +300,8 @@
                                 class="mt-1"
                             /><span
                                 >Replace existing vouchers (reissue credentials
-                                and invalidate prior QR codes or pending setup attempts)</span
+                                and invalidate prior QR codes or pending setup
+                                attempts)</span
                             ></label
                         >
                         <label class="flex items-start gap-2 text-sm"
@@ -424,20 +430,31 @@
                     {/each}
                 </div>
                 {#if revealedRows.length > 0}
-                    <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+                    <div class="mt-4">
+                        <VoucherPrintLayoutToggle
+                            bind:layout={printLayout}
+                            disabled={busy}
+                        />
+                    </div>
+                    <div class="mt-3 flex flex-col gap-2 sm:flex-row">
                         <Button
                             type="button"
-                            onclick={() => printGrid('html')}
+                            onclick={() => printGrid('html', printLayout)}
                             disabled={busy}
-                            ><Printer class="mr-2 size-4" />Print grouped slips</Button
+                            ><Printer class="mr-2 size-4" />{printLayout ===
+                            'combined'
+                                ? 'Print combined slips'
+                                : 'Print grouped slips'}</Button
                         >
                         <Button
                             type="button"
                             variant="outline"
-                            onclick={() => printGrid('pdf')}
+                            onclick={() => printGrid('pdf', printLayout)}
                             disabled={busy}
-                            ><Download class="mr-2 size-4" />Download grouped
-                            PDF</Button
+                            ><Download class="mr-2 size-4" />{printLayout ===
+                            'combined'
+                                ? 'Download combined PDF'
+                                : 'Download grouped PDF'}</Button
                         >
                         <Button
                             type="button"

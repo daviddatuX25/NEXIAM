@@ -30,6 +30,9 @@ final class OnlineConsultationDetailQuery
     public function forGuidance(AdmissionAttempt $attempt, User $actor): array
     {
         $hidden = ['visible' => false, 'can_start' => false, 'reason' => null, 'exception_mode' => false, 'encounter_url' => null];
+        if (! config('jitsi.online_consultation_enabled', false)) {
+            return $hidden;
+        }
         $decision = $this->authorizer->decideFresh($actor, CapabilityCatalog::GUIDANCE_CONSULTATION_DECIDE, [
             'institution_id' => (int) $attempt->institution_id,
             'office' => 'guidance',

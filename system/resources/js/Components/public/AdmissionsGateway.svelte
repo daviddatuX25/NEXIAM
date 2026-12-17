@@ -3,11 +3,15 @@
         ArrowRight,
         CalendarDays,
         KeyRound,
+        PlayCircle,
         ShieldCheck,
     } from 'lucide-svelte';
     import { Link } from '@inertiajs/svelte';
+    import * as Dialog from '@/Components/ui/dialog';
     import { reveal } from '@/lib/motion.js';
     import { publicApplyCtaLabel } from '@/lib/public-application-cta';
+    import { ADMISSION_TUTORIAL_VIDEO_SRC } from '@/lib/public-media';
+    import AdmissionTutorialPlayer from '@/Components/public/AdmissionTutorialPlayer.svelte';
 
     let {
         activeSeason = null,
@@ -15,6 +19,8 @@
         openingAlertsAvailable = false,
         intakeOpen = null,
     } = $props();
+    let tutorialOpen = $state(false);
+
     const publicIntakeOpen = $derived(
         typeof intakeOpen === 'boolean'
             ? intakeOpen
@@ -38,7 +44,11 @@
     <div
         class="border-primary/20 overflow-hidden rounded-[1.5rem] border bg-[linear-gradient(135deg,oklch(0.95_0.04_145),oklch(0.89_0.07_150))] p-6 shadow-[0_28px_80px_-44px_oklch(0.32_0.12_150_/_0.6)] sm:p-8 lg:p-10 dark:bg-[linear-gradient(135deg,oklch(0.24_0.06_150),oklch(0.18_0.05_155))]"
     >
-        <div class="grid gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-end">
+        <div
+            data-tour="home-admissions"
+            data-tour-spotlight
+            class="-m-2 grid scroll-mt-28 gap-8 rounded-2xl p-2 lg:grid-cols-[1.05fr_0.95fr] lg:items-end lg:gap-10"
+        >
             <div>
                 <p
                     class="text-primary text-xs font-bold tracking-[0.22em] uppercase"
@@ -68,6 +78,19 @@
                             : 'The next admissions window will appear here when applications open.'}
                     </p>
                 {/if}
+                <div class="mt-4">
+                    <button
+                        type="button"
+                        onclick={() => (tutorialOpen = true)}
+                        class="border-primary/25 bg-background/70 text-foreground hover:border-primary/50 hover:text-primary focus-visible:ring-ring inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus-visible:ring-2 focus-visible:outline-none"
+                    >
+                        <PlayCircle class="text-primary size-4 shrink-0" />
+                        <span>View admission tutorial</span>
+                        <span class="text-muted-foreground font-normal">
+                            · 1:32
+                        </span>
+                    </button>
+                </div>
             </div>
 
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
@@ -155,4 +178,32 @@
             </div>
         </div>
     </div>
+
+    <Dialog.Root bind:open={tutorialOpen}>
+        <Dialog.Content class="max-w-3xl p-4 sm:max-w-3xl sm:p-6">
+            <div class="pr-8">
+                <Dialog.Header>
+                    <Dialog.Title
+                        >How ISPSC Tagudin admissions work</Dialog.Title
+                    >
+                    <Dialog.Description>
+                        A quick stage-by-stage guide covering your online
+                        application, email updates, ICAT schedule, results, and
+                        enrollment clearance.
+                    </Dialog.Description>
+                </Dialog.Header>
+            </div>
+            <div class="mt-2">
+                {#if tutorialOpen}
+                    <AdmissionTutorialPlayer
+                        title="How ISPSC Tagudin admissions work"
+                        autoplay={true}
+                        active={tutorialOpen}
+                        muted={false}
+                        fallbackSrc={ADMISSION_TUTORIAL_VIDEO_SRC}
+                    />
+                {/if}
+            </div>
+        </Dialog.Content>
+    </Dialog.Root>
 </section>

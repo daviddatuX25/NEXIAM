@@ -6,6 +6,7 @@
     import * as Card from '@/Components/ui/card';
     import { PinInput } from '@/Components/ui/pin-input';
     import { router, useForm } from '@inertiajs/svelte';
+    import ManualPageGuideTrigger from '@/Components/kit/Walkthrough/ManualPageGuideTrigger.svelte';
     import {
         Check,
         Clipboard,
@@ -233,12 +234,14 @@
 </svelte:head>
 
 <GuestLayout maxWidth="max-w-xl">
+    <div data-xiam-surface="page:Staff/AccountSetup">
     <Card.Root
         variant="glass"
         class="border-border/60 border shadow-xl backdrop-blur-xl"
     >
         <Card.Header>
-            <div class="flex items-center gap-3">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
                 <div
                     class="bg-primary/10 text-primary flex size-11 items-center justify-center rounded-full"
                 >
@@ -260,6 +263,8 @@
                         {/if}
                     </Card.Description>
                 </div>
+                </div>
+                <ManualPageGuideTrigger tourKey="page:Staff/AccountSetup" label="Staff Account Setup guide" location="beside the account setup heading" />
             </div>
             {#if phase === 'email_required'}
                 <p
@@ -724,4 +729,5 @@
             {/if}
         </Card.Content>
     </Card.Root>
+    </div>
 </GuestLayout>

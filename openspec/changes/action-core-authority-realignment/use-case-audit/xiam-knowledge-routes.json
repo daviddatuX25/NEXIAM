@@ -1,0 +1,441 @@
+{
+  "domain": "xiam-knowledge",
+  "prefix": "XIA",
+  "title": "Knowledge governance and Xiam assistant workflows",
+  "routes": [
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "knowledge",
+      "name": "knowledge.index",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@index",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0181",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "knowledge",
+      "name": "knowledge.store",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@store",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0182",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "knowledge/create",
+      "name": "knowledge.create",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@create",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0183",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "knowledge/{source}",
+      "name": "knowledge.show",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@show",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0184",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "knowledge/{source}/approve",
+      "name": "knowledge.approve",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@approve",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0185",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "knowledge/{source}/cross-office",
+      "name": "knowledge.cross-office",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@establishCrossOffice",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0186",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "knowledge/{source}/extract",
+      "name": "knowledge.extract",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@extract",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0187",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "knowledge/{source}/publish",
+      "name": "knowledge.publish",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@publish",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0188",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "knowledge/{source}/revoke",
+      "name": "knowledge.revoke",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@revoke",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0189",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/ai-center",
+      "name": "setup.ai-center",
+      "action": "App\\Http\\Controllers\\Setup\\AiControlCenterController@index",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0247",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/ai-center/emergency-stop",
+      "name": "setup.ai-center.emergency-stop",
+      "action": "App\\Http\\Controllers\\Setup\\AiControlCenterController@toggleEmergencyStop",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0248",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/ai-center/tools/toggle",
+      "name": "setup.ai-center.tools.toggle",
+      "action": "App\\Http\\Controllers\\Setup\\AiControlCenterController@toggleTool",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0249",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/policies",
+      "name": "setup.policies.index",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@index",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0399",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/policies",
+      "name": "setup.policies.store",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@store",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0400",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/policies/create",
+      "name": "setup.policies.create",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@create",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0401",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/policies/{source}",
+      "name": "setup.policies.show",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@show",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0402",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/policies/{source}/approve",
+      "name": "setup.policies.approve",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@approve",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0403",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/policies/{source}/cross-office",
+      "name": "setup.policies.cross-office",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@establishCrossOffice",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0404",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/policies/{source}/extract",
+      "name": "setup.policies.extract",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@extract",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0405",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/policies/{source}/publish",
+      "name": "setup.policies.publish",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@publish",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0406",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/policies/{source}/revoke",
+      "name": "setup.policies.revoke",
+      "action": "App\\Http\\Controllers\\Knowledge\\KnowledgeSourceController@revoke",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0407",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "xiam/conversations/clear",
+      "name": "xiam.conversations.clear",
+      "action": "App\\Http\\Controllers\\Xiam\\XiamConversationController@clear",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0527",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "xiam/conversations/{conversation}/snapshot",
+      "name": "xiam.conversations.snapshot",
+      "action": "App\\Http\\Controllers\\Xiam\\XiamConversationController@snapshot",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0528",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "xiam/conversations/{conversation}/stream",
+      "name": "xiam.conversations.stream",
+      "action": "App\\Http\\Controllers\\Xiam\\XiamConversationController@stream",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0529",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "xiam/emergency-stop",
+      "name": "xiam.emergency-stop",
+      "action": "App\\Http\\Controllers\\Xiam\\XiamRunController@emergencyStop",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0530",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "xiam/proposals/{proposal}/cancel",
+      "name": "xiam.proposals.cancel",
+      "action": "App\\Http\\Controllers\\Xiam\\XiamProposalController@cancel",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0531",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "xiam/proposals/{proposal}/confirm",
+      "name": "xiam.proposals.confirm",
+      "action": "App\\Http\\Controllers\\Xiam\\XiamProposalController@confirm",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0532",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "xiam/runs/{run}/cancel",
+      "name": "xiam.runs.cancel",
+      "action": "App\\Http\\Controllers\\Xiam\\XiamRunController@cancel",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0533",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "xiam/skills/invoke",
+      "name": "xiam.skills.invoke",
+      "action": "App\\Http\\Controllers\\Xiam\\XiamSkillController@invoke",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0534",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "xiam/skills/start",
+      "name": "xiam.skills.start",
+      "action": "App\\Http\\Controllers\\Xiam\\XiamSkillController@start",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0535",
+      "audit_domain": "xiam-knowledge"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "xiam/turns",
+      "name": "xiam.turns.store",
+      "action": "App\\Http\\Controllers\\Xiam\\XiamTurnController@store",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0536",
+      "audit_domain": "xiam-knowledge"
+    }
+  ]
+}

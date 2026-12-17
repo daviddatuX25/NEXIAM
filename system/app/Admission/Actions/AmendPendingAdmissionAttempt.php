@@ -2,9 +2,14 @@
 
 namespace App\Admission\Actions;
 
+use App\Admission\Support\AdmissionDocumentWorkflow;
+use App\Admission\Support\EducationCatalogCorrectionIdentity;
 use App\Admission\Support\SyncApplicantIdentity;
+use App\Admission\Support\AdmissionEducationFields;
+use App\Admission\Enums\ApplicantStatusDeclarationResponse;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Admission\AdmissionAttempt;
+use App\Models\Foundation\IntakeRequirementPolicyCondition;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -26,7 +31,9 @@ class AmendPendingAdmissionAttempt
     public function handle(AdmissionAttempt $attempt, User $actor, int $expectedVersion, array $changes): AdmissionAttempt
     {
         return DB::transaction(function () use ($attempt, $actor, $expectedVersion, $changes): AdmissionAttempt {
+            app(EducationCatalogCorrectionIdentity::class)->lockInstitutionFence($attempt, $changes, $actor, applicantOwned: true);
             $attempt = AdmissionAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
+            $beforeDocumentFacts = $attempt->only(['applicant_type', ...IntakeRequirementPolicyCondition::ALLOWED_FIELDS]);
 
             if ((int) $attempt->version !== $expectedVersion) {
                 throw new RuntimeException('Stale admission attempt version.');
@@ -43,6 +50,7 @@ class AmendPendingAdmissionAttempt
                     'An examination session has already been assigned. Changes now require registrar authority.',
                 );
             }
+            AdmissionEducationFields::validateChanges($attempt, $changes);
 
             $identityResult = $this->syncIdentity->handle($attempt, $changes, allowBirthdate: false);
 
@@ -52,21 +60,54 @@ class AmendPendingAdmissionAttempt
                 'applicant_type',
                 'program_preference_1_code',
                 'program_preference_2_code',
-                'program_preference_3_code',
                 'address_line',
                 'city',
                 'province',
                 'zip_code',
+                'campus_preference_2',
                 'last_school_enrolled',
                 'strand',
+                'lrn',
+                'place_of_birth',
+                'citizenship',
+                'religion',
+                'indigenous_peoples_status',
+                'cultural_minority_group',
+                'pwd_status',
+                'solo_parent_status',
+                ...AdmissionEducationFields::NEW_FIELDS,
+                'education_catalog_entry_id',
+                'education_catalog_entry_version',
+                'education_catalog_choice',
+                'four_ps_status',
             ];
 
             $payload = ['version' => $attempt->version + 1];
             $changed = [];
             foreach ($fillable as $field) {
-                if (array_key_exists($field, $changes) && $changes[$field] !== null) {
-                    $payload[$field] = $changes[$field];
+                if (array_key_exists($field, $changes)) {
+                    $val = $changes[$field] === '' ? null : $changes[$field];
+                    $payload[$field] = $val;
                     $changed[] = $field;
+                }
+            }
+            $effectiveDeclaration = array_key_exists('indigenous_peoples_status', $payload)
+                ? $payload['indigenous_peoples_status']
+                : $attempt->indigenous_peoples_status;
+            $requestedGroup = array_key_exists('cultural_minority_group', $payload)
+                ? $payload['cultural_minority_group']
+                : $attempt->cultural_minority_group;
+            $normalizedGroup = ApplicantStatusDeclarationResponse::normalizeCulturalMinorityGroup($effectiveDeclaration, $requestedGroup);
+            if (array_key_exists('cultural_minority_group', $payload) || $normalizedGroup !== $attempt->cultural_minority_group) {
+                $payload['cultural_minority_group'] = $normalizedGroup;
+                if (! in_array('cultural_minority_group', $changed, true)) {
+                    $changed[] = 'cultural_minority_group';
+                }
+            }
+            foreach (['lrn', 'place_of_birth', 'citizenship', 'religion'] as $snapshotField) {
+                if (array_key_exists($snapshotField, $identityResult['changed'])) {
+                    $payload[$snapshotField] = $identityResult['after'][$snapshotField];
+                    $changed[] = $snapshotField;
                 }
             }
 
@@ -82,6 +123,11 @@ class AmendPendingAdmissionAttempt
             if (isset($payload['program_preference_1_code'])) {
                 $payload['preferred_program_code'] = $payload['program_preference_1_code'];
             }
+            $catalogIdentityChanges = app(EducationCatalogCorrectionIdentity::class)->resolve($attempt, $payload);
+            if ($catalogIdentityChanges !== []) {
+                $payload = array_replace($payload, $catalogIdentityChanges);
+                $changed = [...$changed, ...array_keys($catalogIdentityChanges)];
+            }
 
             if ($identityResult['changed'] === [] && $changed === []) {
                 throw new RuntimeException('No fields to update.');
@@ -89,6 +135,14 @@ class AmendPendingAdmissionAttempt
 
             $attempt->fill($payload);
             $attempt->save();
+            if (\App\Support\Media\DocumentStorageMode::enabled()) {
+                app(AdmissionDocumentWorkflow::class)->invalidateReferencedFacts(
+                    $attempt,
+                    $beforeDocumentFacts,
+                    $attempt->only(['applicant_type', ...IntakeRequirementPolicyCondition::ALLOWED_FIELDS]),
+                    $actor,
+                );
+            }
 
             // Audited, but not a loud queue flag — pending self-fix is quiet by product rule.
             $auditPayload = [

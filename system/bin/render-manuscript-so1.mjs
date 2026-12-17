@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -11,13 +10,7 @@ const d2 = process.env.D2_BIN || path.join(process.env.HOME || '', '.local', 'bi
 const figures = [
   'figure_3_1_evidence_to_process_mapping',
   'figure_3_2_current_state_flowchart',
-  'figure_activity_diagram_lifecycle',
 ];
-const registryPath = path.join(repositoryRoot, 'system', 'resources', 'manuscript-diagrams.json');
-const registry = JSON.parse(await readFile(registryPath, 'utf8'));
-for (const asset of registry.assets) {
-  figures.push(path.basename(asset.fileName, path.extname(asset.fileName)));
-}
 
 for (const figure of figures) {
   const source = path.join(figureDirectory, `${figure}.d2`);

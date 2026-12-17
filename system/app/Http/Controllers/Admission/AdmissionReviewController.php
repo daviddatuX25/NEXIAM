@@ -8,6 +8,7 @@ use App\Admission\Actions\EnsureAttemptRequirementChecklist;
 use App\Admission\Actions\PunchInAdmissionAttempt;
 use App\Admission\Actions\RequestApplicationCorrection;
 use App\Admission\Queries\IntakeCatalogQuery;
+use App\Admission\Queries\EducationCatalogIntake;
 use App\Admission\Queries\ListAdmissionAttemptsQuery;
 use App\Admission\Queries\ShowAdmissionAttemptQuery;
 use App\Admission\Support\AttemptProgramFacts;
@@ -305,6 +306,7 @@ class AdmissionReviewController extends Controller
         IntakeCatalogQuery $catalog,
         CapabilityAuthorizer $authorizer,
         ApplicationSuggestionListsQuery $suggestions,
+        EducationCatalogIntake $educationCatalogIntake,
     ): Response {
         $user = $request->user();
         abort_unless($user instanceof User && $authorizer->allows($user, CapabilityCatalog::REGISTRAR_APPLICATIONS_CORRECT), 403);
@@ -317,6 +319,8 @@ class AdmissionReviewController extends Controller
             ->first();
 
         $catalogData = $catalog->forInstitution((int) $institution->id);
+        $educationCatalogs = $educationCatalogIntake->forApplicantIntake((int) $institution->id);
+        $intakeSuggestions = $suggestions->forPublic((int) $institution->getKey());
         $requirements = IntakeRequirement::query()
             ->where('institution_id', $institution->id)
             ->active()
@@ -336,7 +340,11 @@ class AdmissionReviewController extends Controller
         return Inertia::render('Admission/Create', [
             'page_state' => 'ready',
             'programs' => $catalogData['programs'],
-            'intake_suggestions' => $suggestions->forPublic((int) $institution->getKey()),
+            'intake_suggestions' => $intakeSuggestions,
+            'education_catalogs' => $educationCatalogs,
+            'education_catalog_options_url' => route('apply.education-options'),
+            'school_suggestions_url' => route('apply.school-suggestions'),
+            'school_suggestions_next_cursor' => $intakeSuggestions['schools_next_cursor'],
             'requirements' => $requirements,
             'can_verify_documents' => $authorizer->allows($user, CapabilityCatalog::REGISTRAR_DOCUMENTS_VERIFY),
             'application_conflict' => $request->session()->get('application_conflict'),
@@ -371,11 +379,18 @@ class AdmissionReviewController extends Controller
             ->where('status', 'published')
             ->first();
 
+        $validated = $request->validated();
+        if (($validated['status'] ?? AdmissionAttempt::STATUS_PENDING) === AdmissionAttempt::STATUS_ACCEPTED) {
+            abort_unless($authorizer->decideFresh($user, CapabilityCatalog::REGISTRAR_APPLICATIONS_ACCEPT, [
+                'institution_id' => $institutionId,
+                'office' => 'registrar',
+            ])->allowed, 403);
+        }
         $result = $punchIn->handle(
             $institution,
             $cycle,
             $window,
-            $request->validated(),
+            $validated,
             $user,
         );
 
@@ -394,6 +409,7 @@ class AdmissionReviewController extends Controller
         ShowAdmissionAttemptQuery $showAttempt,
         IntakeCatalogQuery $catalog,
         ApplicationSuggestionListsQuery $suggestions,
+        EducationCatalogIntake $educationCatalogIntake,
     ): Response|RedirectResponse {
         $user = $request->user();
         abort_unless($user instanceof User && $authorizer->allows($user, CapabilityCatalog::REGISTRAR_APPLICATIONS_VIEW), 403);
@@ -428,6 +444,12 @@ class AdmissionReviewController extends Controller
         }
 
         $catalogData = $catalog->forInstitution((int) $attempt->institution_id);
+        $educationCatalogs = $educationCatalogIntake->forApplicantIntake(
+            (int) $attempt->institution_id,
+            (string) $attempt->applicant_type,
+            $attempt->education_catalog_entry_id === null ? null : (int) $attempt->education_catalog_entry_id,
+        );
+        $intakeSuggestions = $suggestions->forPublic((int) $attempt->institution_id);
         $attemptProjection = $showAttempt->handle($attempt, $user);
         unset($attemptProjection['document_checklist']);
 
@@ -435,7 +457,11 @@ class AdmissionReviewController extends Controller
             'page_state' => 'ready',
             'attempt' => $attemptProjection,
             'programs' => $catalogData['programs'],
-            'intake_suggestions' => $suggestions->forPublic((int) $attempt->institution_id),
+            'intake_suggestions' => $intakeSuggestions,
+            'education_catalogs' => $educationCatalogs,
+            'education_catalog_options_url' => route('apply.education-options'),
+            'school_suggestions_url' => route('apply.school-suggestions'),
+            'school_suggestions_next_cursor' => $intakeSuggestions['schools_next_cursor'],
             'grade_fields' => [],
             'expected_version' => (int) $attempt->version,
             'capabilities' => [

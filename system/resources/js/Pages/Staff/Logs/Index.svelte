@@ -15,6 +15,7 @@
   import * as Table from '@/Components/ui/table';
   import * as Select from '@/Components/ui/select';
   import { router } from '@inertiajs/svelte';
+  import { formatManilaDateTime } from '@/lib/date-utils.js';
   import {
     Download,
     Search,
@@ -337,9 +338,7 @@
   }
 
   function formatDate(value) {
-    if (!value) return '—';
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString();
+    return formatManilaDateTime(value);
   }
 
   function statusClass(status) {
@@ -360,6 +359,14 @@
         return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300';
     }
   }
+
+  const logsGuideContext = $derived({
+    canSupervise: Boolean(audit?.can_supervise),
+    hasPresence: Boolean(presence),
+    activeTab: activeTab === 'presence' ? 'presence' : 'audit',
+    viewScope: filterScope,
+    canExport: Boolean(can_export_audit),
+  });
 </script>
 
 <svelte:head>
@@ -367,10 +374,13 @@
 </svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-6 p-4 sm:p-6 lg:p-8">
+  <div class="min-w-0 space-y-6 p-4 sm:p-6 lg:p-8" data-xiam-surface="page:Staff/Logs/Index">
+    <div data-tour="logs-header" data-tour-spotlight>
     <PageHeaderBar
       title={audit.can_supervise ? "Audit & Staff Presence" : "My Activity Trail"}
       description={audit.can_supervise ? "Review scoped security events, stored audit hashes, and staff workstation activity." : "Review your personal activity trail and recorded actions across the platform."}
+      tourKey="page:Staff/Logs/Index"
+      context={logsGuideContext}
     >
       {#snippet actions()}
         {#if can_export_audit}
@@ -387,26 +397,28 @@
         {/if}
       {/snippet}
     </PageHeaderBar>
+    </div>
+    <p class="text-sm text-muted-foreground" data-tour="logs-timezone-notice" data-tour-spotlight>Times and date filters use Manila time (UTC+08:00).</p>
 
     {#if presence}
     <!-- Telemetry Cards -->
     <section aria-label="Active Staff Presence & Devices" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      <BentoCard class="flex items-center gap-3 p-4">
-        <span class="rounded-xl bg-emerald-500/10 p-2 text-emerald-700"><Radio class="size-5" /></span>
-        <div><p class="text-xs text-muted-foreground">Online Now</p><p class="text-2xl font-bold">{presence.summary?.online_staff ?? 0}</p></div>
+      <BentoCard accent="success" icon={Radio} class="flex items-center gap-3 p-4">
+        <span class="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-2 text-emerald-700 dark:text-emerald-400"><Radio class="size-5" /></span>
+        <div><p class="text-xs text-muted-foreground">Online Now</p><p class="font-mono text-2xl font-bold tabular-nums">{presence.summary?.online_staff ?? 0}</p></div>
       </BentoCard>
-      <BentoCard class="flex items-center gap-3 p-4">
-        <span class="rounded-xl bg-amber-500/10 p-2 text-amber-700"><Clock3 class="size-5" /></span>
-        <div><p class="text-xs text-muted-foreground">Recent (30m)</p><p class="text-2xl font-bold">{presence.summary?.recent_staff ?? 0}</p></div>
+      <BentoCard accent="warning" icon={Clock3} class="flex items-center gap-3 p-4">
+        <span class="rounded-xl border border-amber-500/20 bg-amber-500/10 p-2 text-amber-700 dark:text-amber-400"><Clock3 class="size-5" /></span>
+        <div><p class="text-xs text-muted-foreground">Recent (30m)</p><p class="font-mono text-2xl font-bold tabular-nums">{presence.summary?.recent_staff ?? 0}</p></div>
       </BentoCard>
-      <BentoCard class="flex items-center gap-3 p-4">
-        <span class="rounded-xl bg-primary/10 p-2 text-primary"><Users class="size-5" /></span>
-        <div class="min-w-0"><p class="text-xs text-muted-foreground">Active Sessions</p><p class="text-2xl font-bold">{presence.summary?.active_sessions ?? 0}</p><p class="truncate text-[11px] text-muted-foreground">{presence.scope?.label ?? ''}</p></div>
+      <BentoCard accent="primary" icon={Users} class="flex items-center gap-3 p-4">
+        <span class="rounded-xl border border-primary/20 bg-primary/10 p-2 text-primary"><Users class="size-5" /></span>
+        <div class="min-w-0"><p class="text-xs text-muted-foreground">Active Sessions</p><p class="font-mono text-2xl font-bold tabular-nums">{presence.summary?.active_sessions ?? 0}</p><p class="truncate text-[11px] text-muted-foreground">{presence.scope?.label ?? ''}</p></div>
       </BentoCard>
     </section>
 
     <!-- Top View Tabs -->
-    <div class="flex flex-wrap gap-2 border-b border-border" role="tablist" aria-label="Audit and presence views">
+    <div class="flex flex-wrap gap-2 border-b border-border" role="tablist" aria-label="Audit and presence views" data-tour="logs-view-tabs" data-tour-spotlight>
       <button
         type="button"
         role="tab"

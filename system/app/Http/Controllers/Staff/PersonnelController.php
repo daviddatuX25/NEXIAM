@@ -15,9 +15,11 @@ use App\Http\Requests\Staff\StoreStaffAccountRequest;
 use App\Http\Requests\Staff\UpdateStaffAccountRequest;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Program;
+use App\Models\ResultSheetSignatoryAssignment;
 use App\Models\Staffing\InstitutionalSetupDelegation;
 use App\Models\StaffProfile;
 use App\Models\User;
+use App\ResultSheet\Enums\ResultSheetSignatoryPosition;
 use App\Staffing\Actions\ActivateStaffAccount;
 use App\Staffing\Actions\CreateStaffAccount;
 use App\Staffing\Actions\DeactivateStaffAccount;
@@ -27,6 +29,7 @@ use App\Staffing\Actions\RequireStaffMfa;
 use App\Staffing\Actions\ResetStaffAccountForSetup;
 use App\Staffing\Actions\SyncStaffRoles;
 use App\Staffing\Actions\UpdateStaffAssignment;
+use App\Staffing\Data\StaffIdentityData;
 use App\Staffing\Queries\StaffAccountReadiness;
 use App\Staffing\Support\EligibleSetupRecipients;
 use App\Staffing\Support\EligibleTaRecipients;
@@ -241,6 +244,11 @@ class PersonnelController extends Controller
                 return [
                     'id' => $user->id,
                     'name' => $user->name,
+                    'first_name' => $user->staffProfile?->first_name,
+                    'middle_name' => $user->staffProfile?->middle_name,
+                    'last_name' => $user->staffProfile?->last_name,
+                    'suffix' => $user->staffProfile?->suffix,
+                    'credentials' => $user->staffProfile?->credentials,
                     'email' => $user->email,
                     'status' => $user->staffProfile?->status ?? 'active',
                     'onboarding_state' => $onboardingState,
@@ -433,7 +441,7 @@ class PersonnelController extends Controller
         try {
             $create->handle(
                 $actor,
-                $request->input('name'),
+                StaffIdentityData::fromArray($request->safe()->only(['first_name', 'middle_name', 'last_name', 'suffix', 'credentials'])),
                 $request->input('email'),
                 $roles,
                 $office,
@@ -453,6 +461,7 @@ class PersonnelController extends Controller
         $actor = $request->user();
         abort_unless($actor !== null && $ceiling->canManagePersonnel($actor), 403);
         abort_unless($user->staffProfile !== null, 404);
+        abort_unless((int) $actor->actorScope()->institutionId === (int) $user->staffProfile->institution_id, 403);
 
         if (! $ceiling->canManageUser($actor, $user)) {
             abort(403);
@@ -465,12 +474,50 @@ class PersonnelController extends Controller
         $isSupport = collect($currentRoles)->contains(fn (string $r) => $ceiling->isSupportRole($r));
         $authenticationState = $user->authenticationState;
         $hasConfirmedMfa = $authenticationState?->hasConfirmedTwoFactor() ?? false;
+        $signatoryProps = [];
+        if ($isHr) {
+            $institutionId = (int) $user->staffProfile->institution_id;
+            $ownerMap = array_fill_keys(ResultSheetSignatoryPosition::values(), null);
+            $ownerNames = [];
+            $assignments = ResultSheetSignatoryAssignment::query()
+                ->where('institution_id', $institutionId)
+                ->with(['user.staffProfile'])
+                ->get();
+            foreach ($assignments as $assignment) {
+                $key = $assignment->role_key->value;
+                $ownerMap[$key] = (int) $assignment->user_id;
+                $ownerProfile = $assignment->user?->staffProfile;
+                $ownerNames[$key] = $ownerProfile?->isActive()
+                    && trim((string) $ownerProfile->first_name) !== ''
+                    && trim((string) $ownerProfile->last_name) !== ''
+                    ? $ownerProfile->fullName()
+                    : null;
+            }
+            $signatoryProps = [
+                'signatory_positions' => collect(ResultSheetSignatoryPosition::cases())
+                    ->map(fn (ResultSheetSignatoryPosition $position): array => [
+                        'key' => $position->value,
+                        'label' => $position->label(),
+                        'user_id' => $ownerMap[$position->value],
+                        'user_name' => $ownerNames[$position->value] ?? null,
+                    ])->values()->all(),
+                'selected_signatory_positions' => collect($ownerMap)
+                    ->filter(fn (?int $ownerId): bool => $ownerId === (int) $user->id)
+                    ->keys()->values()->all(),
+                'signatory_assignment_version' => hash('sha256', json_encode($ownerMap, JSON_THROW_ON_ERROR)),
+            ];
+        }
 
         return Inertia::render('Staff/Personnel/Edit', [
             'page_state' => 'ready',
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
+                'first_name' => $user->staffProfile->first_name,
+                'middle_name' => $user->staffProfile->middle_name,
+                'last_name' => $user->staffProfile->last_name,
+                'suffix' => $user->staffProfile->suffix,
+                'credentials' => $user->staffProfile->credentials,
                 'email' => $user->email,
                 'email_pending' => $user->email === null && ! $authenticationState?->activation_completed_at,
                 'status' => $user->staffProfile->status,
@@ -490,6 +537,7 @@ class PersonnelController extends Controller
                 'display_name' => $display[$name] ?? $name,
             ])->values(),
             'can_full_hr' => $isHr,
+            ...$signatoryProps,
             'is_support' => $isSupport,
             'can_reset_password' => $ceiling->canResetPassword($actor, $user),
             'available_programs' => Program::query()
@@ -510,20 +558,28 @@ class PersonnelController extends Controller
         StaffRoleCeiling $ceiling,
     ): RedirectResponse {
         $actor = $request->user();
+        $validated = $request->validated();
         $office = $ceiling->resolveUpdateOffice($actor, $request->input('office'), $user->staffProfile?->office);
-        [$roles, $rolesChanged] = $ceiling->resolveUpdateRoles($actor, $user, $request->validated(), $office);
+        [$roles, $rolesChanged] = $ceiling->resolveUpdateRoles($actor, $user, $validated, $office);
+        $identity = array_key_exists('first_name', $validated)
+            ? StaffIdentityData::fromArray(array_intersect_key($validated, array_flip(['first_name', 'middle_name', 'last_name', 'suffix'])))
+            : null;
 
         try {
-            DB::transaction(function () use ($request, $actor, $user, $update, $syncRoles, $office, $roles, $rolesChanged): void {
+            DB::transaction(function () use ($validated, $actor, $user, $update, $syncRoles, $office, $roles, $rolesChanged, $identity): void {
                 $update->handle(
-                    $actor,
-                    $user,
-                    $request->input('name'),
-                    $request->input('email'),
-                    $office,
-                    $request->input('program_codes'),
+                    actor: $actor,
+                    target: $user,
+                    email: $validated['email'] ?? null,
+                    office: $office,
+                    programCodes: $validated['program_codes'] ?? null,
+                    identity: $identity,
+                    signatoryRoles: array_key_exists('signatory_positions', $validated) ? $validated['signatory_positions'] : null,
+                    expectedSignatoryAssignments: $validated['signatory_assignment_version'] ?? null,
+                    credentials: $validated['credentials'] ?? null,
+                    credentialsProvided: array_key_exists('credentials', $validated),
                 );
-                if ($request->has('roles') || $rolesChanged) {
+                if (array_key_exists('roles', $validated) || $rolesChanged) {
                     $syncRoles->handle($actor, $user->fresh(), $roles);
                 }
             });

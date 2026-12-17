@@ -31,3 +31,27 @@
 - [x] 4.4 Browser-verify desktop and mobile populated/empty/preview states, media fallback, navigation, CTAs, dark mode, reduced motion, no horizontal overflow, and zero new console errors.
 - [x] 4.5 Update this change's `HANDOFF.md` with simulated asset replacement inventory, seeded credentials, URLs, reset commands, and verification evidence.
 - [x] 4.6 Update the master reference checkpoint with the approved institutional-public-experience change and its interim simulated-content limitation.
+
+## 5. Founder-approved targeted homepage refinement (2026-10-05)
+
+The founder approved this revision across proposal, design, specs, and tasks. It supersedes the original Explore Programs primary-action preference without redesigning the delivered homepage. Historical completed tasks above describe the earlier cut; unchecked tasks below are not shipped behavior.
+
+- [x] 5.1 Revise proposal, design, both deltas, and acceptance story/legacy disposition for the targeted refinement. Preserve surrounding homepage sections and existing domain/authentication behavior.
+- [x] 5.2 Update `system/resources/js/Layouts/HomeLayout.svelte` and `system/resources/js/Pages/Home.svelte`: applicant Apply is the only prominent CTA; Staff Portal is a plain desktop/mobile navigation link only; remove staff promotion and `Access key + birthdate` helper wording from homepage content while preserving applicant sign-in instructions and destination behavior.
+- [x] 5.3 Add an explicit public variant to `system/resources/js/Components/kit/PreferencesMenu.svelte` and use it in `HomeLayout.svelte`: shared light/dark/automatic theme and 100/115/125-percent scale, no public staff inactivity/browser-alert or sound controls, unchanged staff defaults, keyboard dismissal, and fitting 320px/enlarged-scale popover.
+- [x] 5.4 Refine `system/resources/js/Components/public/ProgramExplorer.svelte` into compact cards in up to two balanced native horizontal rows on desktop and mobile. First starts at first course, second at last; repeat continuously in opposite scroll directions with inert/aria-hidden visual copies. Per final founder correction, show no scrolling controls: hover/hold/touch/focus pauses the affected row, release/leave resumes after scrolling settles, and native touch/keyboard plus desktop wheel/Shift+wheel provides manual movement. Preserve reduced-motion behavior, cleanup, full names, catalog order, and empty/single/non-overflow states.
+- [x] 5.5 In `ProgramExplorer.svelte`, support optional supplied decorative course-image metadata beneath a legible theme-aware gradient, lazy loading, and missing/failed-image fallback. Reuse existing configured program metadata convention; no invented imagery or dependency changes.
+- [x] 5.6 Update `system/app/PublicSite/Queries/PublicHomeProjection.php` and homepage consumers to reuse existing `/apply` intake eligibility and academic-year label. Remove visible semester/date-range badges; display `Applications for A.Y. {academic year} are now open.` only for eligible intake, otherwise neutral academic-year wording or no badge. Preserve all submission/window rules and authoritative closed-route behavior.
+- [x] 5.7 Update affected existing consumer-visible contract tests for intake truth and public/staff preferences isolation. Per founder request, no further test expansion: prioritize direct frontend edits and actual desktop/mobile smoke for continuously repeating opposite-direction rows, control-free hover/hold/wheel/manual behavior, theme/scale, reduced motion, and media/empty fallbacks. Do not claim a visual pass from tests alone.
+- [x] 5.8 After implementation smoke proof, update HANDOFF and master checkpoint with observed evidence, unchanged or revised demo seed/reset prerequisites, and feature routes; no fabricated asset, credential, or completion claim.
+- [x] 5.9 Hide course-row scrollbar chrome without disabling native or automatic scrolling, per final founder request; verify production CSS and moving scroll positions before committing.
+
+## 6. Founder correction: unobtrusive homepage navigation (2026-10-05)
+
+Section 6 supersedes the staff-link/public-preferences behavior in historical completed tasks 5.2–5.3.
+
+- [x] 6.1 Record founder decision, legacy disposition, acceptance states, and unchanged public/domain scope in proposal, design, and homepage delta.
+- [x] 6.2 Remove desktop/mobile Staff Portal links and preferences trigger from `HomeLayout.svelte`; retain Apply, Applicant Portal, institutional navigation, and surrounding content.
+- [x] 6.3 Apply homepage-only auto theme, enabled gesture-gated sound, and 100% app scale without persisting over staff settings; restore state on unmount. Remove the unused public variant from `PreferencesMenu.svelte` while preserving staff controls.
+- [x] 6.4 Run affected frontend regressions and production build; exercise actual desktop/mobile homepage, OS appearance changes, stored-preference isolation, and navigation-away restoration. Update HANDOFF and master checkpoint with observed evidence and unchanged seed/reset prerequisites.
+- [x] 6.5 Per founder follow-up, replace desktop/mobile navbar Apply pill corners with the shared button theme's `rounded-lg`; production browser observed 7px corners and retained 44px desktop touch target.

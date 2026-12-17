@@ -218,20 +218,41 @@
 </script>
 
 <StaffLayout {breadcrumbs}>
+    <div class="min-w-0" data-xiam-surface="page:Setup/OmrConfiguration/Templates/Show">
+    <div data-tour="omr-template-detail-header" data-tour-spotlight>
     <PageHeaderBar
         title={template.name ?? 'Template'}
+        tourKey="page:Setup/OmrConfiguration/Templates/Show"
         description={`${template.code ?? ''}${template.is_synthetic ? ' · synthetic template' : ''}`}
+        context={{
+            editorOpen: sheetOpenVersionId !== null,
+            retirementOpen: Boolean(confirming),
+            saving: sheetSaving || retiring || copyingVersionId !== null,
+        }}
     >
         {#snippet actions()}
-            <Button asChild size="sm">
-                <Link href="/setup/exam-materials/answer-sheets"
-                    >Answer Sheet Studio</Link
-                >
-            </Button>
+            <div data-tour="omr-template-detail-actions" data-tour-spotlight>
+                <Button asChild size="sm">
+                    <Link href="/setup/exam-materials/answer-sheets"
+                        >Answer Sheet Studio</Link
+                    >
+                </Button>
+            </div>
         {/snippet}
     </PageHeaderBar>
+    </div>
 
-    <section class="space-y-6 p-6">
+    <section
+        class="space-y-6 p-6"
+        data-walkthrough-blocker={sheetOpenVersionId !== null ||
+            sheetSaving ||
+            testOpenVersionId !== null ||
+            confirming !== null ||
+            retiring ||
+            copyingVersionId !== null
+            ? 'true'
+            : 'false'}
+    >
         {#if serverError}
             <div
                 class="border-destructive/50 bg-destructive/10 text-destructive flex items-center gap-2 rounded-lg border p-3 text-sm"
@@ -244,7 +265,11 @@
         <!-- Main Versions Management -->
         <div>
             <div class="flex items-center justify-between">
-                <h2 class="text-foreground text-base font-semibold">
+                <h2
+                    class="text-foreground text-base font-semibold"
+                    data-tour="omr-template-version-history"
+                    data-tour-spotlight
+                >
                     Template versions
                 </h2>
                 <Badge variant="secondary" class="text-xs"
@@ -388,6 +413,7 @@
                             {#if confirming?.kind === 'template_version' && confirming.id === version.id}
                                 <div
                                     class="border-destructive/40 bg-destructive/10 text-destructive mt-4 rounded-lg border p-4 text-xs"
+                                    data-walkthrough-blocker="true"
                                 >
                                     <p class="font-semibold">
                                         Retire template version v{version.version}?
@@ -697,4 +723,5 @@
             {/if}
         </div>
     </section>
+    </div>
 </StaffLayout>

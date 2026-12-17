@@ -112,7 +112,7 @@ final class ExamSessionAttendanceSurface implements DocumentSurfaceInterface
     {
         return [
             ['key' => 'seat_number', 'label' => 'Seat'],
-            ['key' => 'reference_code', 'label' => 'Reference'],
+            ['key' => 'reference_code', 'label' => 'Application No.'],
             ['key' => 'applicant_name', 'label' => 'Examinee Name'],
             ['key' => 'sex', 'label' => 'Sex'],
             ['key' => 'program_code', 'label' => 'Program Choice'],

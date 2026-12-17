@@ -28,6 +28,11 @@ final class ApplicantCapabilityGrants
             CapabilityCatalog::RECORD_THREAD_PARTICIPATE,
             CapabilityCatalog::NOTIFY_READ_OWN,
             CapabilityCatalog::APPLICANT_OFFICE_INQUIRY_USE,
+            ...(\App\Support\Media\DocumentStorageMode::enabled() ? [
+                CapabilityCatalog::APPLICANT_DOCUMENTS_UPLOAD,
+                CapabilityCatalog::APPLICANT_DOCUMENTS_REPLACE,
+                CapabilityCatalog::APPLICANT_DOCUMENTS_VIEW,
+            ] : []),
         ];
     }
 

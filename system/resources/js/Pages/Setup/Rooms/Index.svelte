@@ -10,7 +10,7 @@
     import SimplePagination from '@/Components/kit/SimplePagination.svelte';
     import { ArrowDown, ArrowUp, ArrowUpDown, Building2, ChevronDown, Eye, Pencil, Plus, Search, Sparkles, X } from 'lucide-svelte';
 
-    let { rooms, filters = {}, kind_counts = {}, enable_seating_arrangements = false, can_manage_seating_policy = false, exam_feature_policy_version = 1, errors = {}, space_kinds = [] } = $props();
+    let { rooms, filters = {}, kind_counts = {}, enable_seating_arrangements = false, can_manage_seating_policy = false, can_create_rooms = false, can_toggle_room_status = false, exam_feature_policy_version = 1, errors = {}, space_kinds = [] } = $props();
     const fallbackSpaceKinds = [
         { value: 'room', label: 'Exam rooms', short_label: 'Exam Room', badge_variant: 'secondary', badge_class: '' },
         { value: 'assembly_venue', label: 'Assembly venues', short_label: 'Assembly Venue', badge_variant: 'outline', badge_class: 'border-blue-500/30 text-blue-600 dark:text-blue-400' },
@@ -127,18 +127,30 @@
 <svelte:head><title>{enable_seating_arrangements ? 'Rooms &amp; Seating' : 'Campus Venues &amp; Exam Rooms'} · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/Rooms/Index">
         <PageHeaderBar
-            title={enable_seating_arrangements ? 'Rooms & Seating' : 'Campus Venues & Exam Rooms'}
+            tourKey="page:Setup/Rooms/Index"
             description={enable_seating_arrangements
-                ? 'Manage examination venues, room capacities, and default seating arrangements configured for test administrations.'
-                : 'Manage examination venues, room capacities, and institutional service locations.'}
+                ? 'Review campus spaces, room capacities, locations, and assigned-seating availability for new sessions.'
+                : 'Review campus spaces, room capacities, and locations. Sessions use room capacity when assigned seating is unavailable.'}
+            context={{ rooms, filters: { search, kind: selectedKind, status }, enable_seating_arrangements }}
         >
-            {#snippet actions()}<Link href="/setup/rooms/create"
-                    ><Button class="min-h-11 gap-2"
-                        ><Plus class="h-4 w-4" />Add room</Button
-                    ></Link
-                >{/snippet}
+            {#snippet title()}
+                <h1 class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl" data-tour="setup-rooms-heading" data-tour-spotlight>
+                    {enable_seating_arrangements ? 'Rooms & Seating' : 'Campus Venues & Exam Rooms'}
+                </h1>
+            {/snippet}
+            {#snippet actions()}
+                {#if can_create_rooms}
+                    <div data-tour="setup-rooms-actions" data-tour-spotlight>
+                        <Link href="/setup/rooms/create"
+                            ><Button class="min-h-11 gap-2"
+                                ><Plus class="h-4 w-4" />Add room</Button
+                            ></Link
+                        >
+                    </div>
+                {/if}
+            {/snippet}
         </PageHeaderBar>
 
         {#if can_manage_seating_policy}
@@ -174,7 +186,7 @@
             <p class="text-destructive text-sm" role="alert">{errors.policy}</p>
         {/if}
 
-        <div class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2 space-y-3">
+        <div class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2 space-y-3" data-tour="setup-rooms-search-filters" data-tour-spotlight>
             <div class="flex flex-col gap-3 md:flex-row md:items-start">
                 <div class="relative w-full md:min-w-[280px] md:flex-1">
                     <label for="room-search" class="sr-only">Search spaces</label>
@@ -318,10 +330,14 @@
                                                 href: `/setup/rooms/${room.id}`,
                                                 icon: Eye,
                                             },
-                                            {
-                                                label: room.is_active ? 'Deactivate' : 'Activate',
-                                                onclick: () => toggleRoom(room),
-                                            },
+                                            ...(can_toggle_room_status
+                                                ? [
+                                                      {
+                                                          label: room.is_active ? 'Deactivate' : 'Activate',
+                                                          onclick: () => toggleRoom(room),
+                                                      },
+                                                  ]
+                                                : []),
                                         ]}
                                     />
                                 </Table.Cell>

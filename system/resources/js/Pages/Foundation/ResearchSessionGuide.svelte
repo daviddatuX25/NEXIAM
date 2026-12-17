@@ -1,6 +1,7 @@
 <script>
   import { Button } from '@/Components/ui/button';
   import DemoReferenceViewer from './DemoReferenceViewer.svelte';
+  import ManualPageGuideTrigger from '@/Components/kit/Walkthrough/ManualPageGuideTrigger.svelte';
   import { safeMarkdownHtml } from '@/lib/safeMarkdownHtml';
   import { router } from '@inertiajs/svelte';
   import { ArrowLeft, ArrowRight, BookOpen, ClipboardList, FileText } from 'lucide-svelte';
@@ -58,13 +59,16 @@
   <meta name="description" content="Read the source-bound research session instructions for your assigned participant role." />
 </svelte:head>
 
-<div class="min-h-screen bg-slate-950 text-slate-100">
+<div class="min-h-screen bg-slate-950 text-slate-100" data-xiam-surface="page:Foundation/ResearchSessionGuide">
   <main class="mx-auto w-full max-w-5xl px-4 py-6 sm:px-7 sm:py-10 lg:px-10">
     <header class="border-b border-slate-800 pb-6">
-      <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between" data-tour="research-session-header" data-tour-spotlight>
         <div class="min-w-0">
           <p class="text-xs font-semibold uppercase tracking-[0.16em] text-blue-300">Research session</p>
-          <h1 class="mt-2 break-words text-3xl font-semibold tracking-tight text-white sm:text-4xl">{participant?.title ?? 'Session guide'}</h1>
+          <div class="mt-2 flex items-center gap-3">
+            <h1 class="break-words text-3xl font-semibold tracking-tight text-white sm:text-4xl">{participant?.title ?? 'Session guide'}</h1>
+            <ManualPageGuideTrigger tourKey="page:Foundation/ResearchSessionGuide" label="Research Session Guide" location="beside the session heading" />
+          </div>
           <p class="mt-3 max-w-3xl text-sm leading-6 text-slate-300">Read the assigned instructions before using the separately provided research workspace. This guide does not change access or record responses.</p>
         </div>
         <div class="w-full shrink-0 sm:w-64">
@@ -76,13 +80,14 @@
           </select>
         </div>
       </div>
-      <div class="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Research guide sections">
+      <div class="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Research guide sections" data-tour="research-session-tabs" data-tour-spotlight>
         <button type="button" aria-pressed={section === 'before'} class={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${section === 'before' ? 'border-blue-400/50 bg-blue-500/15 text-blue-100' : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'}`} onclick={() => (section = 'before')}><BookOpen class="size-4" aria-hidden="true" /> Before</button>
         <button type="button" aria-pressed={section === 'tasks'} class={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${section === 'tasks' ? 'border-blue-400/50 bg-blue-500/15 text-blue-100' : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'}`} onclick={() => (section = 'tasks')}><ClipboardList class="size-4" aria-hidden="true" /> Tasks</button>
         <button type="button" aria-pressed={section === 'after'} class={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${section === 'after' ? 'border-blue-400/50 bg-blue-500/15 text-blue-100' : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'}`} onclick={() => (section = 'after')}><FileText class="size-4" aria-hidden="true" /> After</button>
       </div>
     </header>
 
+    <div data-tour="research-session-content" data-tour-spotlight>
     {#if section === 'before'}
       <section class="mt-6 space-y-4" aria-labelledby="before-heading">
         <h2 id="before-heading" class="text-xl font-semibold text-white">Before you begin</h2>
@@ -151,6 +156,7 @@
         <p class="text-xs leading-5 text-slate-500">{questionnaire?.note ?? ''}</p>
       </section>
     {/if}
+    </div>
   </main>
 </div>
 

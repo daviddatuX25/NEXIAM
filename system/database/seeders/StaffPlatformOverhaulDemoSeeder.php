@@ -23,7 +23,7 @@ final class StaffPlatformOverhaulDemoSeeder extends Seeder
     /** @var list<array{email: string, name: string, role: string, office: string, factor: 'enrolled'|'pending'|'exempt', department: ?string, programs: list<string>}> */
     private const PERSONAS = [
         ['email' => 'staff.hr@nexiam.test', 'name' => 'Staff Platform HR Administrator', 'role' => 'hr_administrator', 'office' => 'admin', 'factor' => 'enrolled', 'department' => null, 'programs' => []],
-        ['email' => 'staff.guidance@nexiam.test', 'name' => 'Staff Platform Guidance Counselor · Test Administrator', 'role' => 'guidance_counselor', 'office' => 'guidance', 'factor' => 'enrolled', 'department' => null, 'programs' => []],
+        ['email' => 'staff.guidance@nexiam.test', 'name' => 'Mara Santos', 'role' => 'guidance_counselor', 'office' => 'guidance', 'factor' => 'enrolled', 'department' => null, 'programs' => []],
         ['email' => 'staff.clerk@nexiam.test', 'name' => 'Staff Platform Guidance Clerk · Test Administrator · Delegated', 'role' => 'guidance_clerk', 'office' => 'guidance', 'factor' => 'enrolled', 'department' => null, 'programs' => []],
         ['email' => 'staff.regclerk@nexiam.test', 'name' => 'Staff Platform Registrar Clerk', 'role' => 'registrar_clerk', 'office' => 'registrar', 'factor' => 'pending', 'department' => null, 'programs' => []],
         ['email' => 'staff.dean@nexiam.test', 'name' => 'Staff Platform Dean CAS', 'role' => 'program_head', 'office' => 'program', 'factor' => 'exempt', 'department' => 'CAS', 'programs' => ['BSIT', 'BA-EL', 'BA-Psych', 'BSMath', 'BASS']],
@@ -72,6 +72,13 @@ final class StaffPlatformOverhaulDemoSeeder extends Seeder
                     'active_cycle_code' => $cycle->code,
                     'status' => StaffProfile::STATUS_ACTIVE,
                     'deactivated_at' => null,
+                    ...($persona['email'] === 'staff.guidance@nexiam.test' ? [
+                        'first_name' => 'Mara',
+                        'middle_name' => null,
+                        'last_name' => 'Santos',
+                        'suffix' => null,
+                        'credentials' => 'RGC, RPm',
+                    ] : []),
                 ],
             );
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Setup;
 
+use App\Admission\Queries\AdmissionDocumentSurfaceQuery;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
 use App\Http\Controllers\Controller;
@@ -17,6 +18,7 @@ use App\Setup\Actions\CreateDocumentRequirement;
 use App\Setup\Actions\SetDocumentRequirementActive;
 use App\Setup\Actions\UpdateDocumentRequirement;
 use App\Setup\Queries\ListDocumentRequirementsQuery;
+use App\Support\Media\DocumentStorageMode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -102,17 +104,40 @@ class IntakeRequirementController extends Controller
         $this->requireDocumentRequirementSetup($authorizer, $request);
         abort_unless((int) $requirement->institution_id === (int) Institution::current()->id, 404);
 
+        $requirement->loadMissing(['currentPolicy.conditions']);
+        $currPolicy = $requirement->currentPolicy;
+        $canManageSample = DocumentStorageMode::enabled()
+            && $authorizer->decideFresh($request->user(), CapabilityCatalog::REGISTRAR_REQUIREMENTS_SAMPLE_MANAGE, [
+                'institution_id' => (int) $requirement->institution_id,
+                'office' => 'registrar',
+            ])->allowed;
+
         return Inertia::render('Setup/Requirements/Edit', [
             'requirement' => [
                 'id' => $requirement->id,
                 'code' => $requirement->code,
                 'label' => $requirement->label,
+                'details_plain_text' => $requirement->details_plain_text ?? '',
                 'applicant_track' => $requirement->applicant_track,
                 'item_kind' => $requirement->item_kind,
                 'is_mandatory' => $requirement->is_mandatory,
                 'is_active' => $requirement->is_active,
                 'sort_order' => $requirement->sort_order,
                 'version' => $requirement->version,
+                'online_submission_enabled' => (bool) ($currPolicy?->online_submission_enabled ?? false),
+                'show_optional_upload_on_apply' => (bool) ($currPolicy?->show_optional_upload_on_apply ?? false),
+                'include_photo_on_official_form' => (bool) ($currPolicy?->include_photo_on_official_form ?? false),
+                'condition_mode' => $currPolicy?->condition_mode ?? 'ALL',
+                'conditions' => $currPolicy?->conditions->map(fn ($c) => [
+                    'field_key' => $c->field_key,
+                    'equals_value' => $c->equals_value,
+                ])->values()->all() ?? [],
+                'expected_policy_revision' => $currPolicy?->revision,
+                'can_manage_sample' => $canManageSample,
+                'allow_synthetic_sample_content' => DocumentStorageMode::allowsSyntheticSampleContent(),
+                'sample' => $canManageSample ? app(AdmissionDocumentSurfaceQuery::class)->sample($requirement) : null,
+                'sample_attach_url' => $canManageSample ? route('setup.requirements.sample.attach', ['requirement' => $requirement->getKey()]) : null,
+                'sample_withdraw_url' => $canManageSample ? route('setup.requirements.sample.withdraw', ['requirement' => $requirement->getKey()]) : null,
             ],
             'tracks' => IntakeRequirement::trackOptions(),
             'kinds' => IntakeRequirement::kindOptions(),

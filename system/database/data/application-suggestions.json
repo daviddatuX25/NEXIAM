@@ -1,13 +1,14 @@
 {
   "metadata": {
-    "catalogVersion": "2026-10-18.region-i.2",
+    "catalogVersion": "2026-10-27.region-i.3",
     "reviewedAt": "2026-10-18",
     "scope": "Reviewed Region I school-name snapshots and partial course suggestions; never an eligibility allowlist or current accreditation registry.",
     "coverage": {
       "schools": "Original curated aliases plus DepEd Region I public enrollment names (LIS as of 2023-01-10), the supplied private-school PDF (2025-07-01), and all 153 observed HEIDA Region I directory rows (accessed 2026-10-18). Equivalent display names are merged; historical/current completeness is not guaranteed.",
       "programs": "Original source-backed course examples plus the 12 titles observed in HEIDA's Region I program filter. A partial title list, not a national program/major catalogue or an institution-offering mapping.",
       "legacyShs": "Selected historical K–12 tracks, strands, TVL sectors, and specialization examples; not a school-offering or active-qualification list.",
-      "currentShs": "Strengthened SHS tracks and elective clusters as published for SY 2026–27; not a list of available electives at any particular school."
+      "currentShs": "Strengthened SHS tracks and elective clusters as published for SY 2026–27; not a list of available electives at any particular school.",
+      "culturalGroups": "Starter self-description suggestions for Northern Luzon/CAR, not exhaustive or an authoritative cultural classification; unlisted groups and applicant-entered names remain valid."
     },
     "behavior": "Freeform applicant text remains valid and is not replaced or canonicalized by suggestions; standard request middleware may trim surrounding whitespace.",
     "runtime": "Reviewed local seeder sources; application runtime reads saved database lists without external requests.",
@@ -28,6 +29,9 @@
       ],
       "programs": [
         {"revision": 1, "hash": "5be6a1e02eb72a20cfeaa05c45666bd4f09007c43df24e6901a0d25842fa4e8a"}
+      ],
+      "cultural_groups": [
+        {"revision": 1, "hash": "7710c5a15e605f890877bb077492df230ce3a7716bb164a2005360a1b7011197"}
       ]
     }
   },
@@ -843,6 +847,80 @@
         "sourceUrl": "https://legacy.ched.gov.ph/wp-content/uploads/2017/10/CMO-48-s-2017.pdf",
         "sourceAsOf": "2017 PSG example; reviewed 2026-10-08",
         "sourceVersion": "CHED CMO 48, s. 2017"
+      }
+    ],
+    "cultural_groups": [
+      {
+        "key": "cg-bago",
+        "label": "Bago",
+        "aliases": [],
+        "category": "cultural_groups"
+      },
+      {
+        "key": "cg-kankanaey",
+        "label": "Kankanaey",
+        "aliases": ["Kankana-ey", "Kankanai", "Kankanay"],
+        "category": "cultural_groups"
+      },
+      {
+        "key": "cg-tingguian",
+        "label": "Tingguian",
+        "aliases": ["Itneg", "Tinguian"],
+        "category": "cultural_groups"
+      },
+      {
+        "key": "cg-ibaloi",
+        "label": "Ibaloi",
+        "aliases": ["Ibaloy", "Nabaloi"],
+        "category": "cultural_groups"
+      },
+      {
+        "key": "cg-isneg",
+        "label": "Isneg",
+        "aliases": ["Isnag"],
+        "category": "cultural_groups"
+      },
+      {
+        "key": "cg-bontoc",
+        "label": "Bontoc",
+        "aliases": ["Bontok"],
+        "category": "cultural_groups"
+      },
+      {
+        "key": "cg-kalinga",
+        "label": "Kalinga",
+        "aliases": [],
+        "category": "cultural_groups"
+      },
+      {
+        "key": "cg-ifugao",
+        "label": "Ifugao",
+        "aliases": [],
+        "category": "cultural_groups"
+      },
+      {
+        "key": "cg-kalanguya",
+        "label": "Kalanguya",
+        "aliases": [],
+        "category": "cultural_groups"
+      },
+      {
+        "key": "cg-agta",
+        "label": "Agta",
+        "aliases": [],
+        "category": "cultural_groups"
+      },
+      {
+        "key": "cg-bugkalot",
+        "label": "Bugkalot",
+        "aliases": [],
+        "category": "cultural_groups"
+      },
+      {
+        "key": "cg-gaddang",
+        "label": "Gaddang",
+        "aliases": ["Ga'dang"],
+        "category": "cultural_groups"
       }
     ]
   }

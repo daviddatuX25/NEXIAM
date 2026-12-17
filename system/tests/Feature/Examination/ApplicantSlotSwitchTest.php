@@ -204,7 +204,7 @@ test('allows switching consultation release day slots when draft', function (): 
         'expected_assignment_version' => $assignment->version,
         'idempotency_key' => 'test-switch-consult-1',
     ])->assertRedirect(route('applicant.consultation'))
-        ->assertSessionHas('status', 'Release Day appointment changed.');
+        ->assertSessionHas('status', 'Appointment changed.');
 
     $replacement = ConsultationAssignment::query()
         ->where('admission_attempt_id', $attempt->id)

@@ -7,9 +7,9 @@ use App\Assessment\Actions\RecordScores;
 use App\Assessment\Queries\ApprovedTestInstrumentSelectionQuery;
 use App\Assessment\Support\GradingRoster;
 use App\Assessment\Support\IndividualResultMutationFence;
-use App\Assessment\Support\ScoreBaseline;
 use App\Assessment\Support\ScoreConverter;
 use App\Assessment\Support\ScoringSessionContextResolver;
+use App\Assessment\Support\ScoreBaseline;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
 use App\Http\Controllers\Controller;
@@ -29,7 +29,6 @@ use App\Models\Examination\ExamSession;
 use App\Models\Foundation\AptitudeArea;
 use App\Models\Foundation\Institution;
 use App\Testing\PracticeWorkspace;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -49,7 +48,7 @@ class GradingScoreController extends Controller
         ApprovedTestInstrumentSelectionQuery $kitSelections,
         ScoreConverter $scoreConverter,
         ScoreBaseline $baselines,
-    ): Response|JsonResponse {
+    ): Response|\Illuminate\Http\JsonResponse {
         $sessionModel = $contexts->fromRoute($request);
         $gradingSession = $sessionModel instanceof GradingSession
             ? $sessionModel
@@ -522,7 +521,7 @@ class GradingScoreController extends Controller
         CapabilityAuthorizer $authorizer,
         ScoringSessionContextResolver $contexts,
         ScoreBaseline $baselines,
-    ): RedirectResponse|JsonResponse {
+    ): RedirectResponse|\Illuminate\Http\JsonResponse {
         $sessionModel = $contexts->fromRoute($request);
         $gradingSession = $sessionModel instanceof GradingSession
             ? $sessionModel

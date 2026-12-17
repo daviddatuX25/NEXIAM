@@ -1,7 +1,5 @@
 <?php
 
-use App\Models\User;
-
 test('clean applicant access key login redirects directly to applicant.portal and stamps applicant surface', function (): void {
     seedE2Foundation();
     $submission = submitSyntheticApplicant('clean.login@example.test');
@@ -68,7 +66,7 @@ test('applicant voucher login purges stale staff session markers', function (): 
 });
 test('valid staff sessions recover from the applicant dashboard before projection', function (): void {
     seedE2Foundation();
-    $staff = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
+    $staff = \App\Models\User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
     $staff->authenticationState()->update([
         'two_factor_secret' => null,
         'two_factor_confirmed_at' => null,

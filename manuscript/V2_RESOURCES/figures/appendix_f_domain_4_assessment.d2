@@ -1,0 +1,13 @@
+direction: down
+test_instruments: {shape: sql_table; id: bigint {constraint: primary_key}; code: string; title: string; item_count: integer}
+assessment_norm_packages: {shape: sql_table; id: bigint {constraint: primary_key}; institution_id: bigint {constraint: foreign_key}; name: string; is_active: boolean}
+test_instrument_versions: {shape: sql_table; id: bigint {constraint: primary_key}; test_instrument_id: bigint {constraint: foreign_key}; version_number: integer; subtest_structure: jsonb}
+assessment_norm_package_versions: {shape: sql_table; id: bigint {constraint: primary_key}; norm_package_id: bigint {constraint: foreign_key}; conversion_rules: jsonb; is_frozen: boolean}
+test_kits: {shape: sql_table; id: bigint {constraint: primary_key}; test_instrument_version_id: bigint {constraint: foreign_key}; norm_package_version_id: bigint {constraint: foreign_key}; kit_code: string; scoring_mode: string; is_locked: boolean}
+assessment_raw_result_revisions: {shape: sql_table; id: bigint {constraint: primary_key}; admission_attempt_id: bigint {constraint: foreign_key}; test_kit_id: bigint {constraint: foreign_key}; raw_subtest_scores: jsonb; converted_stanines: jsonb; converted_percentiles: jsonb; scored_by_user_id: bigint; is_finalized: boolean; finalized_at: timestamp}
+test_instruments.id -> test_instrument_versions.test_instrument_id: "1 : *"
+assessment_norm_packages.id -> assessment_norm_package_versions.norm_package_id: "1 : *"
+test_instrument_versions.id -> test_kits.test_instrument_version_id: "1 : * (source sketch)"
+assessment_norm_package_versions.id -> test_kits.norm_package_version_id: "1 : * (source sketch)"
+test_kits.id -> assessment_raw_result_revisions.test_kit_id: "source sketch: 1 : *"
+# admission_attempt_id and scored_by_user_id are shown without matching entities in this domain block.

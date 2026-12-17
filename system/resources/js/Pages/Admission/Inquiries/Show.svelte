@@ -4,4 +4,6 @@
     let props = $props();
 </script>
 
-<Index {...props} />
+<div class="min-w-0" data-xiam-surface="page:Admission/Inquiries/Show">
+    <Index {...props} />
+</div>

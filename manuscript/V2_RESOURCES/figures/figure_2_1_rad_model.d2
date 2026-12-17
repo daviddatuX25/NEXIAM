@@ -1,0 +1,13 @@
+direction: down
+
+requirements: "Requirements Planning\nProcess inquiry and system requirements"
+user_design: "User Design\nWorkflows, data structures, and interface prototypes"
+rapid_construction: "Rapid Construction\nApplication engineering and system integration\nResearcher code review, testing, and revision"
+cutover: "Cutover\nDeployment milestone\nRole-based simulation and TAM evaluation"
+
+requirements -> user_design
+user_design -> rapid_construction
+rapid_construction -> cutover
+rapid_construction -> user_design: "Iterative design refinement" {
+  style.stroke-dash: 4
+}

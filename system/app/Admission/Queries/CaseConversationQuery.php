@@ -348,22 +348,17 @@ final class CaseConversationQuery
         $freshActor = User::query()->find($actor->id);
         $profile = $freshActor?->staffProfile()->first();
         $actorScope = $freshActor?->actorScope();
-        $programCodes = $actorScope?->programCodes ?? [];
+        $isSuperadmin = $freshActor !== null && $freshActor->isInstitutionalSuperadmin();
+        $programCodes = $freshActor?->scopedProgramCodesForAcademicSurface() ?? [];
         $institutionId = $profile?->institution_id;
-        $cycleCode = $actorScope?->activeCycleCode;
-        $cycle = $institutionId === null || ! is_string($cycleCode) || $cycleCode === ''
-            ? null
-            : AcademicCycle::query()
-                ->where('institution_id', $institutionId)
-                ->where('code', $cycleCode)
-                ->where('is_active', true)
-                ->first();
+        $cycle = $freshActor?->resolvedActiveCycle();
+        $cycleCode = $cycle?->code;
 
         if ($freshActor === null
             || $profile === null
             || ! $profile->isActive()
             || $profile->deactivated_at !== null
-            || $actorScope?->office !== 'program'
+            || ($actorScope?->office !== 'program' && ! $isSuperadmin)
             || $programCodes === []
             || $cycle === null
             || (int) $cycle->institution_id !== (int) $institutionId
@@ -520,6 +515,7 @@ final class CaseConversationQuery
         $freshProgram = Program::query()->find($program->id);
         $freshActor = User::query()->find($actor->id);
         $actorScope = $freshActor?->actorScope();
+        $isSuperadmin = $freshActor !== null && $freshActor->isInstitutionalSuperadmin();
         $cycle = $freshProgram === null
             ? null
             : AcademicCycle::query()
@@ -530,8 +526,9 @@ final class CaseConversationQuery
         if ($freshProgram === null
             || ! $freshProgram->is_active
             || $actorScope === null
-            || ! in_array($freshProgram->code, $actorScope->programCodes, true)
-            || $actorScope->activeCycleCode !== $cycleCode
+            || $actorScope->institutionId === null
+            || (int) $actorScope->institutionId !== (int) $freshProgram->institution_id
+            || (! $isSuperadmin && (! in_array($freshProgram->code, $actorScope->programCodes, true) || $actorScope->activeCycleCode !== $cycleCode))
             || $cycle === null
             || (int) $cycle->institution_id !== (int) $freshProgram->institution_id) {
             abort(404, 'Thread collection not found.');

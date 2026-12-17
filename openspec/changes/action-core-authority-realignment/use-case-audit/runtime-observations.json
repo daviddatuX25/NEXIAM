@@ -1,0 +1,407 @@
+{
+  "observed_at": "2026-10-05T01:41:42.440Z",
+  "origin": "http://127.0.0.1:18000",
+  "actor": "Existing synthetic Guidance Counselor browser session; no credential values recorded",
+  "scope": "Read-only entry-page navigation; no forms submitted, fixture refreshes, provider requests, notifications, or pipeline transitions executed",
+  "results": [
+    {
+      "path": "/staff/profile",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/staff/profile",
+      "title": "My Profile - NEXIAM",
+      "headings": [
+        "Profile Information",
+        "Your staff avatar",
+        "Campus Office Details",
+        "Change Password"
+      ],
+      "hasInertiaRoot": true,
+      "passwordFields": 3
+    },
+    {
+      "path": "/setup",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/setup",
+      "title": "Setup - NEXIAM",
+      "headings": [
+        "System Setup",
+        "Exam preparation",
+        "Institutional setup",
+        "Xiam"
+      ],
+      "hasInertiaRoot": true,
+      "passwordFields": 0
+    },
+    {
+      "path": "/admissions",
+      "status": 403,
+      "finalUrl": "http://127.0.0.1:18000/admissions",
+      "title": "Forbidden",
+      "headings": [
+        "403"
+      ],
+      "hasInertiaRoot": false,
+      "passwordFields": 0
+    },
+    {
+      "path": "/exams/sessions",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/exams/sessions",
+      "title": "Exam Scheduling - NEXIAM",
+      "headings": [
+        "Exam Scheduling",
+        "Xiam"
+      ],
+      "hasInertiaRoot": true,
+      "passwordFields": 0
+    },
+    {
+      "path": "/exams/monitoring",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/exams/monitoring",
+      "title": "Exam Monitoring - NEXIAM",
+      "headings": [
+        "Exam Monitoring",
+        "Xiam"
+      ],
+      "hasInertiaRoot": true,
+      "passwordFields": 0
+    },
+    {
+      "path": "/grading",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/grading",
+      "title": "Scoring - NEXIAM",
+      "headings": [
+        "Scoring",
+        "Xiam"
+      ],
+      "hasInertiaRoot": true,
+      "passwordFields": 0
+    },
+    {
+      "path": "/setup/exam-materials",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/setup/exam-materials",
+      "title": "Laravel",
+      "headings": [],
+      "hasInertiaRoot": true,
+      "passwordFields": 0
+    },
+    {
+      "path": "/grading/omr",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/grading/omr",
+      "title": "Answer Sheet Scanner - NEXIAM",
+      "headings": [
+        "Answer Sheet Scanner",
+        "Capture the paper",
+        "Xiam"
+      ],
+      "hasInertiaRoot": true,
+      "passwordFields": 0
+    },
+    {
+      "path": "/release",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/release",
+      "title": "Result Documents & Printing - NEXIAM",
+      "headings": [
+        "Result Documents & Printing",
+        "Active Print Template",
+        "Examination sessions",
+        "Xiam"
+      ],
+      "hasInertiaRoot": true,
+      "passwordFields": 0
+    },
+    {
+      "path": "/consultation",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/consultation",
+      "title": "Consultation - NEXIAM",
+      "headings": [
+        "Consultation & Counselling",
+        "Xiam"
+      ],
+      "hasInertiaRoot": true,
+      "passwordFields": 0
+    },
+    {
+      "path": "/consultation/sessions",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/consultation/sessions",
+      "title": "Consultation Scheduling - NEXIAM",
+      "headings": [
+        "Consultation Scheduling",
+        "Xiam"
+      ],
+      "hasInertiaRoot": true,
+      "passwordFields": 0
+    },
+    {
+      "path": "/setup/admission-support",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/setup/admission-support",
+      "title": "Admission Decision Support - NEXIAM",
+      "headings": [
+        "Admission Decision Support & Models",
+        "Registered Model Studios",
+        "Benchmark Sets & Cryptographic Provenance",
+        "Xiam"
+      ],
+      "hasInertiaRoot": true,
+      "passwordFields": 0
+    },
+    {
+      "path": "/setup/quotas",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/setup/quotas",
+      "title": "Quotas - NEXIAM",
+      "headings": [
+        "Program quotas",
+        "Current quotas · 2025-2026 1st Semester",
+        "BA-EL · quota",
+        "Xiam"
+      ],
+      "hasInertiaRoot": true,
+      "passwordFields": 0
+    },
+    {
+      "path": "/registrar/enrollment-eligibility",
+      "status": 403,
+      "finalUrl": "http://127.0.0.1:18000/registrar/enrollment-eligibility",
+      "title": "Forbidden",
+      "headings": [
+        "403"
+      ],
+      "hasInertiaRoot": false,
+      "passwordFields": 0
+    },
+    {
+      "path": "/reports",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/reports",
+      "title": "Reports & Analytics - NEXIAM",
+      "headings": [
+        "Reports & Analytics Hub",
+        "Xiam"
+      ],
+      "hasInertiaRoot": true,
+      "passwordFields": 0
+    },
+    {
+      "path": "/notifications",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/notifications",
+      "title": "Notifications - NEXIAM",
+      "headings": [
+        "Notifications",
+        "Xiam"
+      ],
+      "hasInertiaRoot": true,
+      "passwordFields": 0
+    },
+    {
+      "path": "/imports",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/imports",
+      "title": "Import Hub - NEXIAM",
+      "headings": [
+        "Import Hub",
+        "Start with your spreadsheet",
+        "Xiam"
+      ],
+      "hasInertiaRoot": true,
+      "passwordFields": 0
+    },
+    {
+      "path": "/knowledge",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/knowledge",
+      "title": "Xiam Knowledge & Rules - NEXIAM",
+      "headings": [
+        "Xiam Knowledge & Rules"
+      ],
+      "hasInertiaRoot": true,
+      "passwordFields": 0
+    },
+    {
+      "path": "/demo",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/demo",
+      "title": "Master Presentation & Demo Guide · NEXIAM Capstone",
+      "headings": [
+        "Master Demo Guide",
+        "Demo Command Deck",
+        "Stage 1: Institutional Setup & Season Readiness",
+        "Stage 2: Application Intake & Registrar Review"
+      ],
+      "hasInertiaRoot": true,
+      "passwordFields": 0
+    }
+  ],
+  "errors": [
+    {
+      "type": "requestfailed",
+      "text": "GET http://127.0.0.1:18000/assets/xiam/emotions/v2/frames/idle-blink.png: net::ERR_ABORTED",
+      "location": "http://127.0.0.1:18000/assets/xiam/emotions/v2/frames/idle-blink.png"
+    },
+    {
+      "type": "requestfailed",
+      "text": "GET http://127.0.0.1:18000/build/assets/ExamMaterials-BP_pOGCg.js: net::ERR_CONNECTION_RESET",
+      "location": "http://127.0.0.1:18000/build/assets/ExamMaterials-BP_pOGCg.js"
+    },
+    {
+      "type": "requestfailed",
+      "text": "GET http://127.0.0.1:18000/build/assets/svelte-head-DNFAVl_-.js: net::ERR_CONNECTION_RESET",
+      "location": "http://127.0.0.1:18000/build/assets/svelte-head-DNFAVl_-.js"
+    },
+    {
+      "type": "requestfailed",
+      "text": "GET http://127.0.0.1:18000/build/assets/PageHeaderBar-Dagir5mb.js: net::ERR_SOCKET_NOT_CONNECTED",
+      "location": "http://127.0.0.1:18000/build/assets/PageHeaderBar-Dagir5mb.js"
+    },
+    {
+      "type": "requestfailed",
+      "text": "GET http://127.0.0.1:18000/build/assets/snippet-Cab9p9t4.js: net::ERR_SOCKET_NOT_CONNECTED",
+      "location": "http://127.0.0.1:18000/build/assets/snippet-Cab9p9t4.js"
+    },
+    {
+      "type": "pageerror",
+      "text": "TypeError: Failed to fetch dynamically imported module: http://127.0.0.1:18000/build/assets/ExamMaterials-BP_pOGCg.js",
+      "location": "http://127.0.0.1:18000/build/assets/app-Dq5sTKh3.js:99:15834"
+    },
+    {
+      "type": "requestfailed",
+      "text": "GET http://127.0.0.1:18000/assets/xiam/emotions/v2/frames/idle-blink.png: net::ERR_ABORTED",
+      "location": "http://127.0.0.1:18000/assets/xiam/emotions/v2/frames/idle-blink.png"
+    }
+  ],
+  "limits": [
+    "HTTP 200 alone is not a rendering or workflow pass.",
+    "Admissions and registrar eligibility returned403 for this Guidance principal; this is observed denial, not proof of the entire permission matrix.",
+    "Exam-materials entry returned200 but module fetch failed and no heading rendered during this observation.",
+    "Physical OMR, print attestation, media sessions, provider behavior, state mutations, replay, and concurrency were not exercised."
+  ],
+  "guest_results": [
+    {
+      "path": "/",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/",
+      "title": "Ilocos Sur Polytechnic State College — Welcome",
+      "headings": [
+        "Find your next beginning.",
+        "Learn close to what matters.",
+        "Programs that make room for your questions."
+      ],
+      "hasInertiaRoot": true
+    },
+    {
+      "path": "/apply",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/apply",
+      "title": "NEXIAM - Staff Login",
+      "headings": [
+        "Admission application",
+        "Personal information",
+        "Academic background"
+      ],
+      "hasInertiaRoot": true
+    },
+    {
+      "path": "/login",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/login",
+      "title": "NEXIAM - Staff Login",
+      "headings": [],
+      "hasInertiaRoot": true
+    },
+    {
+      "path": "/applicant/login",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/applicant/login",
+      "title": "NEXIAM - Staff Login",
+      "headings": [],
+      "hasInertiaRoot": true
+    },
+    {
+      "path": "/capstone/demo-guide",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/capstone/demo-guide",
+      "title": "Master Presentation & Demo Guide · NEXIAM Capstone",
+      "headings": [
+        "Master Demo Guide",
+        "Stage 1: Institutional Setup & Season Readiness",
+        "Stage 2: Application Intake & Registrar Review"
+      ],
+      "hasInertiaRoot": true
+    },
+    {
+      "path": "/demo",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/login",
+      "title": "NEXIAM - Staff Login",
+      "headings": [],
+      "hasInertiaRoot": true
+    },
+    {
+      "path": "/truss",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/truss",
+      "title": "Laravel Truss: Database Structure",
+      "headings": [],
+      "hasInertiaRoot": false
+    },
+    {
+      "path": "/up",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:18000/up",
+      "title": "Laravel",
+      "headings": [
+        "Application up"
+      ],
+      "hasInertiaRoot": false
+    },
+    {
+      "path": "/storage/audit-nonexistent-file",
+      "status": 403,
+      "finalUrl": "http://127.0.0.1:18000/storage/audit-nonexistent-file",
+      "title": "Forbidden",
+      "headings": [
+        "403"
+      ],
+      "hasInertiaRoot": false
+    }
+  ],
+  "public_browse_scenario": {
+    "observed_at": "2026-10-05T01:46:40.457Z",
+    "actor": "Guest",
+    "steps": [
+      "Open public homepage",
+      "Choose Explore programs anchor",
+      "Choose a program card Start with this path link"
+    ],
+    "anchor": {
+      "hash": "#programs",
+      "programSection": 84.4375,
+      "hasCards": true
+    },
+    "result": {
+      "url": "http://127.0.0.1:18000/apply",
+      "heading": "Admission application",
+      "hasAdmissionForm": true,
+      "hasProgrammeQuery": false
+    },
+    "limit": "No application was submitted; browsing does not exercise admission validation, identity creation, or eligibility."
+  },
+  "asset_followup": {
+    "method": "HEAD",
+    "path": "/build/assets/ExamMaterials-BP_pOGCg.js",
+    "observed_at": "2026-10-05T01:51:26.434Z",
+    "status": 200,
+    "contentType": "application/javascript",
+    "contentLength": 10336,
+    "limit": "The asset responded successfully on a later request; this does not rerun or certify the exam-materials page, diagnose the prior transport failure, or prove all module paths."
+  }
+}

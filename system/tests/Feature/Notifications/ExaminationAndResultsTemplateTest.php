@@ -58,7 +58,7 @@ function scopedNoticeState(): array
 
 test('guidance counselor opens compact examination desk with canonical metadata not synthetic notice copy', function (): void {
     $this->actingAs($this->actor)->get(route('setup.notifications.examination'))->assertOk()
-        ->assertInertia(fn ($page) => $page->component('Setup/Notifications/Examination')->has('notices', 6)
+        ->assertInertia(fn ($page) => $page->component('Setup/Notifications/Examination')->has('notices', 7)
             ->where('notices', function ($notices): bool {
                 $publication = collect($notices)->firstWhere('slug', 'session-published');
 
@@ -69,10 +69,10 @@ test('guidance counselor opens compact examination desk with canonical metadata 
             }));
 });
 
-test('explicit examination lifecycle provisions six active families and direct family pages do not mutate', function (): void {
+test('explicit examination lifecycle provisions seven families and direct family pages do not mutate', function (): void {
     $templates = CommunicationTemplate::query()->where('domain', 'examination');
-    expect($templates->count())->toBe(6)->and($templates->pluck('slug')->all())->toEqualCanonicalizing([
-        'session-published', 'reminder', 'session-cancelled', 'session-unpublished', 'slot-reserved', 'session-completed',
+    expect($templates->count())->toBe(7)->and($templates->pluck('slug')->all())->toEqualCanonicalizing([
+        'session-published', 'reminder', 'session-cancelled', 'session-unpublished', 'slot-reserved', 'proctor-duty-assigned', 'session-completed',
     ]);
     $before = CommunicationTemplateDraft::query()->count();
     $this->actingAs($this->actor)->get('/setup/notifications/examination/templates/reminder')->assertOk()
@@ -123,6 +123,27 @@ test('release authorized guidance sees all Results families without an obsolete 
     $releaseOnly = noticeScopedStaff(CapabilityCatalog::GUIDANCE_RESULTS_RELEASE);
     $this->actingAs($releaseOnly)->get('/setup/notifications/results/templates/released-online')->assertOk();
     $this->getJson('/setup/notifications/results/templates/released-online/editor-state')->assertOk();
+});
+
+test('deferred online consultation hides its notice while preserving online result notices', function (): void {
+    $this->withoutVite();
+    config(['jitsi.online_consultation_enabled' => false]);
+    $this->actingAs($this->actor)->get(route('setup.notifications.results'))->assertOk()
+        ->assertInertia(fn ($page) => $page->where('notices', function ($notices): bool {
+            $slugs = collect($notices)->pluck('slug');
+
+            return ! $slugs->contains('consultation-online-invited')
+                && $slugs->contains('released-online')
+                && $slugs->contains('consultation-reserved');
+        }));
+
+    expect(CommunicationTemplate::query()->where('domain', 'results')
+        ->where('slug', 'consultation-online-invited')->exists())->toBeTrue();
+
+    config(['jitsi.online_consultation_enabled' => true]);
+    $this->get(route('setup.notifications.results'))->assertOk()
+        ->assertInertia(fn ($page) => $page->where('notices', fn ($notices): bool => collect($notices)
+            ->pluck('slug')->contains('consultation-online-invited')));
 });
 
 test('outsider without capability cannot access Results family metadata', function (): void {

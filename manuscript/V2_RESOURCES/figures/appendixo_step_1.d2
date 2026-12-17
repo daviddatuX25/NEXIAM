@@ -1,0 +1,14 @@
+direction: down
+style.font-size: 20
+applicant: {label: "APPLICANT\nSubmit online form + SHS credentials"; shape: rectangle}
+platform: {label: "NEXIAM PLATFORM\nValidate demographic fields; store intake documents"; shape: rectangle}
+queue: {label: "REGISTRAR OFFICE\nInspect credentials; verify SHS GWA / strand"; shape: rectangle}
+correction: {label: "Issue correction / approve"; shape: diamond}
+noa: {label: "NEXIAM PLATFORM\nGenerate unique NOA number; commit application status"; shape: rectangle}
+notice: {label: "APPLICANT\nReceive NOA number + confirmation notice"; shape: rectangle}
+applicant -> platform: Form + credentials
+platform -> queue: Populate review queue
+queue -> correction: Review
+correction -> platform: Correction (as indicated)
+correction -> noa: Approve
+noa -> notice: NOA + confirmation

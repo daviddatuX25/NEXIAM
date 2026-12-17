@@ -67,7 +67,7 @@ final class ApplicantOfficeInquiryNotice
                 'subject' => 'New office inquiry message',
                 'body' => 'A new message is available in your office inquiry.',
                 'action_label' => 'View inquiry',
-                'action_url' => route($recipient instanceof ApplicantIdentity ? 'applicant.inquiries.show' : 'staff.inquiries.show', ['inquiry' => $inquiry->id], false),
+                'action_url' => route($recipient instanceof ApplicantIdentity ? 'applicant.inquiries.show' : 'communications.messages.show', ['inquiry' => $inquiry->id], false),
             ], [NotificationDelivery::CHANNEL_IN_APP]);
             $deliveries = $this->dispatcher->dispatch($intent, $this->eventId($inquiry, $message), [$recipient], [NotificationDelivery::CHANNEL_IN_APP]);
             NotificationIntentDispatcher::enqueueAfterCommit($deliveries);
@@ -97,8 +97,8 @@ final class ApplicantOfficeInquiryNotice
             $intent = NotificationIntent::v1(self::EVENT, self::TEMPLATE, [
                 'inquiry_id' => (string) $inquiry->id,
                 'message_id' => (string) $message->id,
-                'attempt_id' => (string) ($inquiry->admission_attempt_id ?? ''),
-                'identity_id' => (string) ($inquiry->applicant_identity_id ?? ''),
+                'attempt_id' => $inquiry->admission_attempt_id === null ? null : (string) $inquiry->admission_attempt_id,
+                'identity_id' => $inquiry->applicant_identity_id === null ? null : (string) $inquiry->applicant_identity_id,
                 'institution_id' => (string) $inquiry->institution_id,
                 'academic_cycle_id' => (string) $inquiry->academic_cycle_id,
                 'office' => (string) $inquiry->office,
@@ -106,7 +106,7 @@ final class ApplicantOfficeInquiryNotice
                 'subject' => 'New pre-application inquiry message',
                 'body' => 'A prospective applicant sent a message to your office queue.',
                 'action_label' => 'View inquiry',
-                'action_url' => route('staff.inquiries.show', ['inquiry' => $inquiry->id], false),
+                'action_url' => route('communications.messages.show', ['inquiry' => $inquiry->id], false),
             ], [NotificationDelivery::CHANNEL_IN_APP]);
             $deliveries = $this->dispatcher->dispatch($intent, $this->eventId($inquiry, $message), [$recipient], [NotificationDelivery::CHANNEL_IN_APP]);
             NotificationIntentDispatcher::enqueueAfterCommit($deliveries);
@@ -115,7 +115,7 @@ final class ApplicantOfficeInquiryNotice
 
     public function isCurrent(NotificationDelivery $delivery): bool
     {
-        if (! app()->environment(['local', 'testing']) || $delivery->event_type !== self::EVENT
+        if ($delivery->event_type !== self::EVENT
             || $delivery->template_key !== self::TEMPLATE || (int) $delivery->event_version !== 1
             || $delivery->channel !== NotificationDelivery::CHANNEL_IN_APP) {
             return false;

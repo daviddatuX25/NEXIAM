@@ -1,42 +1,114 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OMR_CAMERA_PROTOCOL_VERSION, type OmrCameraSourceConfig, type OmrCameraSourceEvent, type OmrCaptureOperation } from '../../resources/js/lib/omrCaptureProtocol';
-import { createOmrNativePeer, type OmrCameraSignal } from '../../resources/js/lib/omrCameraMedia';
+import { createOmrNativePeer, type OmrCameraSignal, type OmrPeerConnection } from '../../resources/js/lib/omrCameraMedia';
 import { createLocalOmrCameraSource, createOmrPhoneSensorClient, createPairedPhoneCameraSource, joinPairedPhoneSession, type OmrCameraEndpoints } from '../../resources/js/lib/omrCameraSource';
 
-type PeerHarness = RTCPeerConnection & {
+class TestMediaStreamTrack extends EventTarget implements MediaStreamTrack {
+    contentHint = '';
+    enabled = true;
+    readonly id: string;
+    readonly kind: string;
+    readonly label = 'Test camera track';
+    readonly muted = false;
+    onended: MediaStreamTrack['onended'] = null;
+    onmute: MediaStreamTrack['onmute'] = null;
+    onunmute: MediaStreamTrack['onunmute'] = null;
+    readonly readyState: MediaStreamTrackState = 'live';
+
+    constructor(kind: string, id = `test-track-${kind}`) {
+        super();
+        this.kind = kind;
+        this.id = id;
+    }
+
+    applyConstraints(): Promise<void> { return Promise.resolve(); }
+    clone(): MediaStreamTrack { return new TestMediaStreamTrack(this.kind, `${this.id}-clone`); }
+    getCapabilities(): MediaTrackCapabilities { return {}; }
+    getConstraints(): MediaTrackConstraints { return {}; }
+    getSettings(): MediaTrackSettings { return {}; }
+    stop(): void {}
+}
+
+class TestMediaStream extends EventTarget implements MediaStream {
+    readonly active = true;
+    readonly id = 'test-media-stream';
+    onaddtrack: MediaStream['onaddtrack'] = null;
+    onremovetrack: MediaStream['onremovetrack'] = null;
+
+    constructor(private readonly tracks: MediaStreamTrack[] = []) { super(); }
+
+    addTrack(track: MediaStreamTrack): void { this.tracks.push(track); }
+    clone(): MediaStream { return new TestMediaStream(this.tracks); }
+    getAudioTracks(): MediaStreamTrack[] { return this.tracks.filter((track) => track.kind === 'audio'); }
+    getTrackById(trackId: string): MediaStreamTrack | null { return this.tracks.find((track) => track.id === trackId) ?? null; }
+    getTracks(): MediaStreamTrack[] { return [...this.tracks]; }
+    getVideoTracks(): MediaStreamTrack[] { return this.tracks.filter((track) => track.kind === 'video'); }
+    removeTrack(track: MediaStreamTrack): void { this.tracks.splice(this.tracks.indexOf(track), 1); }
+}
+class TestRtpSender implements RTCRtpSender {
+    readonly dtmf = null;
+    readonly track: MediaStreamTrack;
+    transform: RTCRtpTransform | null = null;
+    readonly transport = null;
+
+    constructor(track: MediaStreamTrack) {
+        this.track = track;
+    }
+
+    getParameters(): RTCRtpSendParameters {
+        throw new Error('The test sender does not negotiate parameters.');
+    }
+
+    getStats(): Promise<RTCStatsReport> {
+        return Promise.reject(new Error('The test sender does not collect statistics.'));
+    }
+
+    replaceTrack(): Promise<void> { return Promise.resolve(); }
+    setParameters(): Promise<void> { return Promise.resolve(); }
+    setStreams(): void {}
+}
+
+
+type PeerHarness = OmrPeerConnection & {
     calls: string[];
     remote: RTCSessionDescriptionInit | null;
     local: RTCSessionDescriptionInit | null;
     addedIce: RTCIceCandidateInit[];
-    emitTrack(trackKind: string): void;
+    emitTrack(trackKind: string, includeStream?: boolean): void;
 };
 
 function peerHarness(): PeerHarness {
-    const peer = {
-        connectionState: 'new',
-        remoteDescription: null,
-        localDescription: null,
+    let connectionState: RTCPeerConnectionState = 'new';
+    let remoteDescription: RTCSessionDescriptionInit | null = null;
+    let localDescription: RTCSessionDescriptionInit | null = null;
+    const peer: PeerHarness = {
+        get connectionState() { return connectionState; },
+        get remoteDescription() { return remoteDescription; },
+        get localDescription() { return localDescription; },
         onicecandidate: null,
         ontrack: null,
         onconnectionstatechange: null,
-        calls: [] as string[],
-        remote: null as RTCSessionDescriptionInit | null,
-        local: null as RTCSessionDescriptionInit | null,
-        addedIce: [] as RTCIceCandidateInit[],
-        async createOffer() { this.calls.push('createOffer'); return { type: 'offer', sdp: 'offer' } as RTCSessionDescriptionInit; },
-        async createAnswer() { this.calls.push('createAnswer'); return { type: 'answer', sdp: 'answer' } as RTCSessionDescriptionInit; },
-        async setLocalDescription(description: RTCSessionDescriptionInit) { this.calls.push('setLocal'); this.local = description; this.localDescription = description; },
-        async setRemoteDescription(description: RTCSessionDescriptionInit) { this.calls.push('setRemote'); this.remote = description; this.remoteDescription = description; },
-        async addIceCandidate(candidate: RTCIceCandidateInit) { this.calls.push('addIce'); this.addedIce.push(candidate); },
-        addTransceiver() { this.calls.push('transceiver'); return {} as RTCRtpTransceiver; },
-        close() { this.calls.push('close'); this.connectionState = 'closed'; },
-        emitTrack(trackKind: string) {
-            const track = { kind: trackKind } as MediaStreamTrack;
-            this.ontrack?.({ track, streams: [{} as MediaStream] } as unknown as RTCTrackEvent);
+        calls: [],
+        remote: null,
+        local: null,
+        addedIce: [],
+        async createOffer() { this.calls.push('createOffer'); return { type: 'offer', sdp: 'offer' }; },
+        async createAnswer() { this.calls.push('createAnswer'); return { type: 'answer', sdp: 'answer' }; },
+        async setLocalDescription(description) { this.calls.push('setLocal'); this.local = description; localDescription = description; },
+        async setRemoteDescription(description) { this.calls.push('setRemote'); this.remote = description; remoteDescription = description; },
+        async addIceCandidate(candidate) { this.calls.push('addIce'); this.addedIce.push(candidate); },
+        addTransceiver() { this.calls.push('transceiver'); },
+        addTrack(track) { this.calls.push('addTrack'); return new TestRtpSender(track); },
+        close() { this.calls.push('close'); connectionState = 'closed'; },
+        emitTrack(trackKind, includeStream = true) {
+            const track = new TestMediaStreamTrack(trackKind);
+            const streams = includeStream ? [new TestMediaStream([track])] : [];
+            this.ontrack?.(Object.assign(new Event('track'), { track, streams }));
         },
     };
-    return peer as unknown as PeerHarness;
+    vi.stubGlobal('MediaStream', TestMediaStream);
+    return peer;
 }
 
 const candidate: RTCIceCandidateInit = { candidate: 'candidate:phone', sdpMid: '0', sdpMLineIndex: 0 };
@@ -58,6 +130,7 @@ afterEach(() => {
     vi.restoreAllMocks();
     vi.clearAllTimers();
     vi.useRealTimers();
+    vi.unstubAllGlobals();
 });
 
 describe('native paired camera media and HTTP source behavior', () => {
@@ -113,7 +186,7 @@ describe('native paired camera media and HTTP source behavior', () => {
         });
         pc.emitTrack('audio');
         expect(onPreview).not.toHaveBeenCalled();
-        pc.emitTrack('video');
+        pc.emitTrack('video', false);
         expect(onPreview).toHaveBeenCalledTimes(1);
         source.close();
         source.close();
@@ -121,31 +194,38 @@ describe('native paired camera media and HTTP source behavior', () => {
     });
 
     it('joins only through projected URLs and binds scoped node credentials and staff generation to subsequent requests', async () => {
-        const response = {
-            ok: true,
-            status: 200,
-            json: async () => ({ pairing_id: 'pair-1', node_id: 'node-1', node_token: 'opaque-node-token', generation: 9, controller_generation: 4, protocol_version: OMR_CAMERA_PROTOCOL_VERSION, endpoints: projectedEndpoints, ice_servers: [] }),
-        } as Response;
-        const fetcher = vi.fn(async () => response);
+        const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({ pairing_id: 'pair-1', node_id: 'node-1', node_token: 'opaque-node-token', generation: 9, controller_generation: 4, protocol_version: OMR_CAMERA_PROTOCOL_VERSION, endpoints: projectedEndpoints, ice_servers: [] }), { status: 200 }));
         const joined = await joinPairedPhoneSession(projectedEndpoints.join, 'A1B2C3', { fetcher, staffGeneration: 'staff-session-7' });
 
         expect(joined).toMatchObject({ pairingId: 'pair-1', nodeId: 'node-1', nodeToken: 'opaque-node-token', generation: 9 });
         expect(fetcher).toHaveBeenCalledWith(projectedEndpoints.join, expect.objectContaining({ method: 'POST', credentials: 'same-origin', redirect: 'error' }));
-        const request = fetcher.mock.calls[0]?.[1] as RequestInit;
+        const request = fetcher.mock.calls[0]?.[1];
+        expect(request).toBeDefined();
+        if (!request) {
+            throw new Error('Join request must include Fetch options.');
+        }
         const headers = new Headers(request.headers);
         expect(headers.get('X-Staff-Generation')).toBe('staff-session-7');
         expect(headers.get('Content-Type')).toBe('application/json');
         expect(JSON.parse(String(request.body))).toMatchObject({ pair_code: 'A1B2C3', protocol_version: OMR_CAMERA_PROTOCOL_VERSION });
         const sensorClient = createOmrPhoneSensorClient(joined, { fetcher, staffGeneration: 'staff-session-7' });
         await sensorClient.poll(0, 0);
-        const scopedRequest = fetcher.mock.calls[1]?.[1] as RequestInit;
+        const scopedRequest = fetcher.mock.calls[1]?.[1];
+        expect(scopedRequest).toBeDefined();
+        if (!scopedRequest) {
+            throw new Error('Sensor poll request must include Fetch options.');
+        }
         const scopedHeaders = new Headers(scopedRequest.headers);
         expect(scopedHeaders.get('X-Omr-Camera-Role')).toBe('node');
         expect(scopedHeaders.get('X-Omr-Camera-Token')).toBe('opaque-node-token');
         expect(scopedHeaders.get('X-Omr-Camera-Generation')).toBe('9');
         expect(scopedHeaders.get('X-Staff-Generation')).toBe('staff-session-7');
         await sensorClient.sendSignal(ice);
-        const signalingRequest = fetcher.mock.calls[2]?.[1] as RequestInit;
+        const signalingRequest = fetcher.mock.calls[2]?.[1];
+        expect(signalingRequest).toBeDefined();
+        if (!signalingRequest) {
+            throw new Error('Signaling request must include Fetch options.');
+        }
         expect(JSON.parse(String(signalingRequest.body)).generation).toBe(4);
         expect(new Headers(signalingRequest.headers).get('X-Omr-Camera-Generation')).toBe('9');
         await expect(sensorClient.sendSignal({ ...ice, generation: 9 })).rejects.toThrow(/controller generation/);

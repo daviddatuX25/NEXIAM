@@ -1,7 +1,7 @@
 <script>
     import { Button } from '@/Components/ui/button';
     import { Badge } from '@/Components/ui/badge';
-    import { ChevronDown, ChevronUp, SlidersHorizontal, Info, ScrollText, CheckCircle2, AlertTriangle, ExternalLink } from 'lucide-svelte';
+    import { ChevronDown, ChevronUp, SlidersHorizontal, Info, ScrollText, CheckCircle2, AlertTriangle } from 'lucide-svelte';
 
     let {
         vocationalProfile = null,
@@ -22,15 +22,21 @@
         applicantEvidence?.strand ?? vocationalProfile?.applicant_strand ?? null
     );
 
-    const applicantType = $derived(
-        applicantEvidence?.applicant_type ?? vocationalProfile?.applicant_type ?? 'new'
-    );
-
-    const isTransferee = $derived(applicantType === 'transferee');
-
-    const cmoUrl = $derived(programTarget?.cmo_url || 'https://ched.gov.ph/ched-memorandum-orders/');
-    const cmoShort = $derived(programTarget?.cmo_short || programTarget?.cmo_reference?.split('(')[0]?.trim() || 'CHED CMO Reference');
+    const applicantType = $derived(applicantEvidence?.applicant_type ?? vocationalProfile?.applicant_type ?? null);
+    const nonShsPathway = $derived(applicantType === 'transferee' || applicantType === 'als');
     const alignment = $derived.by(() => {
+        if (nonShsPathway) {
+            return {
+                status: 'not_applicable',
+                label: applicantType === 'transferee' ? 'Previous college coursework' : 'ALS — not applicable',
+                variant: 'outline',
+                colorClass: 'border-border text-muted-foreground bg-muted/20',
+                summary: applicantType === 'transferee'
+                    ? 'SHS strand comparisons do not apply to previous college coursework. Credit equivalency is not assessed here.'
+                    : 'SHS strand comparisons do not establish an ALS equivalent. No education rating or penalty is inferred.',
+                cmoReference: null, domainFocus: null, priorityStrands: [], applicantStrand,
+            };
+        }
         if (!programTarget) {
             return {
                 status: 'uncalibrated',
@@ -39,6 +45,7 @@
                 colorClass: 'border-border text-muted-foreground bg-muted/20',
                 summary: 'Curriculum benchmark is not defined for this program.',
                 cmoReference: null,
+                domainFocus: null,
                 priorityStrands: [],
                 applicantStrand,
             };
@@ -48,23 +55,6 @@
             ? programTarget.priority_strands
             : (programTarget.cgp_strand_alignment ? programTarget.cgp_strand_alignment.split(' / ').map((s) => s.trim().replace(/\s*\(.*\)/, '')) : []);
 
-        if (isTransferee) {
-            const priorProgram = applicantStrand && typeof applicantStrand === 'string' && applicantStrand.trim() !== ''
-                ? applicantStrand.trim()
-                : null;
-
-            return {
-                status: 'transferee_articulation',
-                label: 'Transferee Credit',
-                variant: 'secondary',
-                colorClass: 'text-blue-700 dark:text-blue-300 border-blue-500/40 bg-blue-500/10',
-                summary: 'Subject credit equivalency and residency are evaluated by the receiving department via official TOR (SHS bridging does not apply).',
-                cmoReference: programTarget.cmo_reference ?? null,
-                priorityStrands,
-                applicantStrand: priorProgram,
-            };
-        }
-
         if (!applicantStrand || typeof applicantStrand !== 'string' || applicantStrand.trim() === '') {
             return {
                 status: 'not_recorded',
@@ -73,6 +63,7 @@
                 colorClass: 'border-border text-muted-foreground bg-muted/30',
                 summary: 'Applicant Senior High School strand was not recorded on this application attempt.',
                 cmoReference: programTarget.cmo_reference ?? null,
+                domainFocus: programTarget.domain_focus ?? null,
                 priorityStrands,
                 applicantStrand: null,
             };
@@ -104,6 +95,7 @@
                 colorClass: 'text-emerald-700 dark:text-emerald-300 border-emerald-500/40 bg-emerald-500/10',
                 summary: `Applicant graduated strand (${applicantStrand}) directly satisfies the CHED CMO priority curriculum alignment for ${programCode}.`,
                 cmoReference: programTarget.cmo_reference ?? null,
+                domainFocus: programTarget.domain_focus ?? null,
                 priorityStrands,
                 applicantStrand,
             };
@@ -117,6 +109,7 @@
                 colorClass: 'text-blue-700 dark:text-blue-300 border-blue-500/40 bg-blue-500/10',
                 summary: 'Applicant completed General Academic Strand (GAS); eligible for admission with standard institutional course orientation.',
                 cmoReference: programTarget.cmo_reference ?? null,
+                domainFocus: programTarget.domain_focus ?? null,
                 priorityStrands,
                 applicantStrand,
             };
@@ -124,134 +117,151 @@
 
         return {
             status: 'bridging_recommended',
-            label: 'Bridging Recommended',
+            label: 'Non-Traditional Strand · Bridging Recommended',
             variant: 'outline',
             colorClass: 'text-amber-700 dark:text-amber-300 border-amber-500/40 bg-amber-500/10',
             summary: `Applicant graduated from a non-aligned strand (${applicantStrand}). Cross-strand admission is accommodated under university policy; bridging foundation units may be assigned by the academic department.`,
             cmoReference: programTarget.cmo_reference ?? null,
+            domainFocus: programTarget.domain_focus ?? null,
             priorityStrands,
             applicantStrand,
         };
     });
 </script>
 
-<section class="min-w-0 rounded-lg border border-border/50 bg-background/50 p-3 space-y-2.5" aria-label="CHED Curriculum & Strand Alignment">
-    <div class="border-b border-border/40 pb-2">
-        <div class="flex flex-wrap items-start justify-between gap-2">
-            <h3 class="text-sm font-semibold text-foreground flex items-center gap-1.5 min-w-0">
-                <ScrollText class="size-4 shrink-0 text-primary" />
-                <span class="truncate">
-                    {#if selectedProgram}
-                        Curriculum Fit: {programCode}
-                    {:else}
-                        CHED Curriculum &amp; Strand Alignment
-                    {/if}
-                </span>
+<section class="min-w-0 rounded-lg border border-border/50 bg-background/50 p-4 space-y-4" aria-label={nonShsPathway ? 'Education background reference' : 'CHED Curriculum & Strand Alignment'}>
+    <div class="border-b border-border/40 pb-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                <ScrollText class="size-4 text-primary" />
+                {#if selectedProgram}
+                    {nonShsPathway ? 'Education background reference' : 'CHED Curriculum & Strand Alignment'}: {programName} ({programCode})
+                {:else}
+                    CHED Curriculum &amp; Strand Alignment
+                {/if}
             </h3>
-            <Badge variant={alignment.variant} class="text-[11px] font-semibold shrink-0 {alignment.colorClass}">
+            <Badge variant={alignment.variant} class="text-xs font-semibold {alignment.colorClass}">
                 {alignment.label}
             </Badge>
         </div>
-        {#if selectedProgram && programName && programName !== programCode}
-            <p class="mt-0.5 text-xs font-medium text-foreground/90 break-words">{programName}</p>
-        {/if}
-        {#if alignment.cmoReference}
-            <a href={cmoUrl} target="_blank" rel="noopener noreferrer" class="mt-0.5 inline-flex items-center gap-1 text-[11px] text-primary underline-offset-2 hover:underline" title={programTarget?.cmo_reference}>
-                {cmoShort}<ExternalLink class="size-3" aria-hidden="true" />
-            </a>
-        {:else}
-            <p class="mt-0.5 text-[11px] text-muted-foreground">Evaluated under CHED CMO and DepEd Career Guidance (CGP) frameworks.</p>
-        {/if}
+        <p class="mt-1 text-xs text-muted-foreground">
+            {#if nonShsPathway}Recorded background only. No education equivalence or admission decision is made here.{:else}Evaluated for selected program context ({programCode || 'None'}) under CHED Policies, Standards and Guidelines (CMO) and DepEd Career Guidance (CGP) frameworks.{/if}
+        </p>
     </div>
 
-    <!-- Compact 2-Row Credential Matrix -->
-    <div class="rounded-lg border border-border/60 bg-card divide-y divide-border/40 text-xs">
-        <div class="flex items-start justify-between gap-3 px-3 py-2">
-            <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground shrink-0">
-                {isTransferee ? 'Prior Degree' : 'Applicant SHS'}
-            </span>
-            <div class="text-right min-w-0">
-                {#if alignment.applicantStrand}
-                    <span class="font-semibold text-foreground break-words">{alignment.applicantStrand}</span>
-                {:else}
-                    <span class="italic text-muted-foreground">Not recorded</span>
-                {/if}
-            </div>
+    <!-- Active Selection Context Prompt -->
+    {#if programCode}
+        <div class="rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+            <span>{nonShsPathway ? 'Selected course' : 'Evaluating selected context'}: <strong class="text-foreground">{programName} ({programCode})</strong></span>
+            <span class="text-[11px] italic">{nonShsPathway ? 'Course context only; no credit evaluation' : 'Select any program in the list to evaluate alignment'}</span>
         </div>
-        <div class="flex items-start justify-between gap-3 px-3 py-2">
-            <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground shrink-0">
-                {isTransferee ? 'Evaluation Basis' : 'Priority Strands'}
-            </span>
-            <div class="flex flex-wrap justify-end gap-1 min-w-0">
-                {#if isTransferee}
-                    <Badge variant="outline" class="text-[11px] font-medium">TOR Credit Equivalency</Badge>
-                {:else if alignment.priorityStrands.length > 0}
-                    {#each alignment.priorityStrands as strand (strand)}
-                        <Badge variant="secondary" class="font-semibold text-[11px] px-2 py-0">{strand}</Badge>
+    {/if}
+
+    <!-- Comparison Cards -->
+    <div class="grid gap-3 sm:grid-cols-2">
+        <!-- Applicant Completed Strand -->
+        <div class="rounded-xl border border-border/70 bg-card p-4 space-y-2">
+            <p class="text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground">{nonShsPathway ? (applicantType === 'transferee' ? 'Previous college course' : 'Recorded ALS background') : 'Applicant Completed Strand'}</p>
+            {#if alignment.applicantStrand}
+                <p class="text-base font-bold text-foreground">{alignment.applicantStrand}</p>
+                <Badge variant="outline" class="text-[10px]">Intake Credential on File</Badge>
+            {:else}
+                <p class="text-sm italic text-muted-foreground">Not recorded on this application attempt</p>
+            {/if}
+        </div>
+
+        <!-- Program CHED Priority Strands -->
+        <div class="rounded-xl border border-border/70 bg-card p-4 space-y-2">
+            <p class="text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground">{nonShsPathway ? 'Selected course' : 'CHED CMO Priority Strands'}</p>
+            {#if nonShsPathway}
+                <p class="text-sm text-foreground">{programName} ({programCode})</p>
+            {:else if alignment.priorityStrands.length > 0}
+                <div class="flex flex-wrap gap-1.5">
+                    {#each alignment.priorityStrands as strand}
+                        <Badge variant="secondary" class="font-semibold text-xs">{strand}</Badge>
                     {/each}
-                {:else}
-                    <span class="italic text-muted-foreground">Open track</span>
-                {/if}
-            </div>
+                </div>
+            {:else}
+                <p class="text-sm italic text-muted-foreground">No specific priority strand constraint</p>
+            {/if}
+            {#if alignment.cmoReference}
+                <p class="text-xs text-muted-foreground pt-1">{alignment.cmoReference}</p>
+            {/if}
         </div>
     </div>
 
-    <!-- Compact Policy Finding -->
-    <div class="rounded-lg border p-3 {alignment.colorClass}">
+    <!-- Alignment Policy Summary -->
+    <div class="rounded-xl border p-4 {alignment.colorClass}">
         <div class="flex items-center gap-1.5 mb-1">
             {#if alignment.status === 'directly_aligned'}
-                <CheckCircle2 class="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            {:else if alignment.status === 'transferee_articulation' || alignment.status === 'general_academic'}
-                <Info class="size-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                <CheckCircle2 class="size-4 text-emerald-600 dark:text-emerald-400" />
+            {:else if nonShsPathway}
+                <Info class="size-4 text-muted-foreground" />
             {:else}
-                <AlertTriangle class="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <AlertTriangle class="size-4 text-amber-600 dark:text-amber-400" />
             {/if}
-            <h4 class="text-[11px] font-bold uppercase tracking-wider">Advising &amp; Admission Policy Finding</h4>
+            <h4 class="text-xs font-bold uppercase tracking-wider">{nonShsPathway ? 'Recorded education reference' : 'Advising & Admission Policy Finding'}</h4>
         </div>
-        <p class="text-xs leading-relaxed">{alignment.summary}</p>
+        <p class="text-sm leading-relaxed">{alignment.summary}</p>
+        {#if alignment.domainFocus}
+            <p class="mt-2 text-xs border-t border-border/30 pt-2 font-medium">Domain focus: {alignment.domainFocus}</p>
+        {/if}
     </div>
 
-    <!-- Compact Footer Actions & Regulatory Disclosure -->
-    <div class="space-y-2 border-t border-border/40 pt-2">
-        <div class="flex items-center justify-between gap-2">
-            <button
-                type="button"
-                class="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
-                onclick={() => { infoOpen = !infoOpen; }}
-                aria-expanded={infoOpen}
-            >
-                <Info class="size-3 text-primary" />
-                <span>Regulatory Baseline (BR-024)</span>
-                {#if infoOpen}
-                    <ChevronUp class="size-3" />
-                {:else}
-                    <ChevronDown class="size-3" />
-                {/if}
-            </button>
-            {#if typeof onOpenSupplementalEvidence === 'function'}
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    class="h-7 gap-1 px-2.5 text-[11px] font-semibold"
-                    onclick={onOpenSupplementalEvidence}
-                >
-                    <SlidersHorizontal class="size-3" />
-                    Record Notes
-                </Button>
+    <!-- Optional Counselor Note Action -->
+    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 pt-3">
+        <span class="text-xs text-muted-foreground">{nonShsPathway ? 'Recorded background only; no equivalence, rating or admission decision.' : 'Non-binding guidance finding; does not alter entrance exam percentiles.'}</span>
+        {#if typeof onOpenSupplementalEvidence === 'function'}
+        <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            class="gap-1.5 text-xs font-semibold"
+            onclick={onOpenSupplementalEvidence}
+        >
+            <SlidersHorizontal class="size-3.5" />
+            Record Consultation Notes
+        </Button>
+        {/if}
+    </div>
+
+    <!-- Regulatory Reference Disclosure -->
+    {#if !nonShsPathway}
+    <div class="border-t border-border/40 pt-2">
+        <button
+            type="button"
+            class="flex w-full items-center justify-between py-1 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+            onclick={() => { infoOpen = !infoOpen; }}
+            aria-expanded={infoOpen}
+        >
+            <span class="inline-flex items-center gap-1.5">
+                <Info class="size-3.5 text-primary" />
+                About CHED CMO Curriculum &amp; Strand Alignment (BR-024)
+            </span>
+            {#if infoOpen}
+                <ChevronUp class="size-3.5" />
+            {:else}
+                <ChevronDown class="size-3.5" />
             {/if}
-        </div>
+        </button>
 
         {#if infoOpen}
-            <div class="space-y-1.5 rounded-md bg-muted/40 p-2.5 text-[11px] text-muted-foreground">
+            <div class="mt-2 space-y-2 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
                 <p>
                     <strong class="text-foreground">Regulatory Baseline:</strong>
-                    Aligned with <em>CHED Policies, Standards, and Guidelines (CMOs)</em> and <em>DepEd Career Guidance Program (CGP)</em> pathways.
+                    Aligned with <em>Commission on Higher Education (CHED) Policies, Standards, and Guidelines (PSGs/CMOs)</em> and <em>Department of Education (DepEd) Career Guidance Program (CGP)</em> curriculum pathways.
                 </p>
-                <p class="border-t border-border/30 pt-1 text-[10px]">
-                    <strong>Advisory Nature (BR-024):</strong> Curriculum alignment informs academic advising and potential bridging or credit transfer; it does not alter entrance exam percentiles.
+                {#if alignment.cmoReference}
+                    <p>
+                        <strong class="text-foreground">{programCode} Benchmark:</strong>
+                        Anchored to <em>{alignment.cmoReference}</em>{#if alignment.domainFocus} ({alignment.domainFocus}){/if}.
+                    </p>
+                {/if}
+                <p class="border-t border-border/30 pt-1.5 text-[11px] text-muted-foreground/80">
+                    <strong>Advisory Nature (BR-024):</strong> Senior High School strand alignment informs academic advising, potential bridging requirements, and curriculum suitability. It does not disqualify candidates with qualifying entrance exam scores.
                 </p>
             </div>
         {/if}
     </div>
+    {/if}
 </section>

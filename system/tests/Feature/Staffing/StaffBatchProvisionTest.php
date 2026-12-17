@@ -46,14 +46,16 @@ test('HR can batch-provision new personnel with instant activation vouchers and 
         recipients: [
             [
                 'operation_id' => $opId1,
-                'name' => 'Elena Rostova',
+                'first_name' => 'Elena',
+                'last_name' => 'Rostova',
                 'office' => 'program',
                 'roles' => ['program_head'],
                 'program_codes' => ['BSIT'],
             ],
             [
                 'operation_id' => $opId2,
-                'name' => 'Marcus Vance',
+                'first_name' => 'Marcus',
+                'last_name' => 'Vance',
                 'office' => 'registrar',
                 'roles' => ['registrar_clerk'],
                 'program_codes' => [],
@@ -110,7 +112,8 @@ test('batch provisioning replay returns already_committed without creating dupli
         recipients: [
             [
                 'operation_id' => $opId,
-                'name' => 'Duplicate Safe Staff',
+                'first_name' => 'Duplicate',
+                'last_name' => 'Safe Staff',
                 'office' => 'guidance',
                 'roles' => ['guidance_support_staff'],
             ],
@@ -128,7 +131,8 @@ test('batch provisioning replay returns already_committed without creating dupli
         recipients: [
             [
                 'operation_id' => $opId,
-                'name' => 'Duplicate Safe Staff',
+                'first_name' => 'Duplicate',
+                'last_name' => 'Safe Staff',
                 'office' => 'guidance',
                 'roles' => ['guidance_support_staff'],
             ],
@@ -154,13 +158,15 @@ test('HTTP endpoint fast-provisions multiple staff rows sharing the same role he
         'recipients' => [
             [
                 'operation_id' => (string) Str::uuid(),
-                'name' => 'Api Fast Staff',
+                'first_name' => 'Api',
+                'last_name' => 'Fast Staff',
                 'office' => 'registrar',
                 'roles' => ['registrar_clerk'],
             ],
             [
                 'operation_id' => (string) Str::uuid(),
-                'name' => 'Api Fast Staff Two',
+                'first_name' => 'Api',
+                'last_name' => 'Fast Staff Two',
                 'office' => 'registrar',
                 'roles' => ['registrar_clerk'],
             ],
@@ -226,9 +232,9 @@ test('batch savepoints roll back voucher and audit failures while successful sib
         voucherMode: 'standard_24h',
         operationId: $batchId,
         recipients: [
-            ['operation_id' => $voucherFailureId, 'name' => 'Voucher Failure Row', 'office' => 'guidance', 'roles' => ['guidance_support_staff']],
-            ['operation_id' => $auditFailureId, 'name' => 'Audit Failure Row', 'office' => 'registrar', 'roles' => ['registrar_clerk']],
-            ['operation_id' => $successId, 'name' => 'Successful Sibling Row', 'office' => 'guidance', 'roles' => ['guidance_support_staff']],
+            ['operation_id' => $voucherFailureId, 'first_name' => 'Voucher', 'last_name' => 'Failure Row', 'office' => 'guidance', 'roles' => ['guidance_support_staff']],
+            ['operation_id' => $auditFailureId, 'first_name' => 'Audit', 'last_name' => 'Failure Row', 'office' => 'registrar', 'roles' => ['registrar_clerk']],
+            ['operation_id' => $successId, 'first_name' => 'Successful', 'last_name' => 'Sibling Row', 'office' => 'guidance', 'roles' => ['guidance_support_staff']],
         ],
     );
 
@@ -270,7 +276,8 @@ test('batch replay binds actor, institution, purpose, cycle, mode, and recipient
     $batchOperationId = (string) Str::uuid();
     $recipient = [
         'operation_id' => $rowOperationId,
-        'name' => 'Replay Binding Recipient',
+        'first_name' => 'Replay',
+        'last_name' => 'Binding Recipient',
         'office' => 'guidance',
         'roles' => ['guidance_support_staff'],
     ];
@@ -279,13 +286,13 @@ test('batch replay binds actor, institution, purpose, cycle, mode, and recipient
     expect($created['rows'][0]['status'])->toBe('issued');
 
     $changes = [
-        ['cycle' => $alternateCycle->code, 'mode' => 'standard_24h', 'name' => $recipient['name'], 'batch_id' => $batchOperationId],
-        ['cycle' => $cycle->code, 'mode' => 'extended_7d', 'name' => $recipient['name'], 'batch_id' => (string) Str::uuid()],
-        ['cycle' => $cycle->code, 'mode' => 'standard_24h', 'name' => 'Changed Recipient Payload', 'batch_id' => (string) Str::uuid()],
+        ['cycle' => $alternateCycle->code, 'mode' => 'standard_24h', 'first_name' => $recipient['first_name'], 'batch_id' => $batchOperationId],
+        ['cycle' => $cycle->code, 'mode' => 'extended_7d', 'first_name' => $recipient['first_name'], 'batch_id' => (string) Str::uuid()],
+        ['cycle' => $cycle->code, 'mode' => 'standard_24h', 'first_name' => 'Changed', 'batch_id' => (string) Str::uuid()],
     ];
 
     foreach ($changes as $change) {
-        $changedRecipient = [...$recipient, 'name' => $change['name']];
+        $changedRecipient = [...$recipient, 'first_name' => $change['first_name']];
         $conflicted = $action->handle(
             $hr,
             $change['cycle'],
@@ -351,11 +358,11 @@ test('batch provisioning validates catalog, office, assignment, and name boundar
         voucherMode: 'standard_24h',
         operationId: (string) Str::uuid(),
         recipients: [
-            ['operation_id' => (string) Str::uuid(), 'name' => 'Wrong Office Role', 'office' => 'guidance', 'roles' => ['registrar_clerk']],
-            ['operation_id' => (string) Str::uuid(), 'name' => 'Invalid Catalog Role', 'office' => 'admin', 'roles' => ['dean']],
-            ['operation_id' => (string) Str::uuid(), 'name' => 'Invalid Program Assignment', 'office' => 'program', 'roles' => ['program_head'], 'program_codes' => ['NOT-A-PROGRAM']],
-            ['operation_id' => (string) Str::uuid(), 'name' => '  A  ', 'office' => 'guidance', 'roles' => ['guidance_support_staff']],
-            ['operation_id' => (string) Str::uuid(), 'name' => 'Valid Mixed Row', 'office' => 'guidance', 'roles' => ['guidance_support_staff']],
+            ['operation_id' => (string) Str::uuid(), 'first_name' => 'Wrong', 'last_name' => 'Office Role', 'office' => 'guidance', 'roles' => ['registrar_clerk']],
+            ['operation_id' => (string) Str::uuid(), 'first_name' => 'Invalid', 'last_name' => 'Catalog Role', 'office' => 'admin', 'roles' => ['dean']],
+            ['operation_id' => (string) Str::uuid(), 'first_name' => 'Invalid', 'last_name' => 'Program Assignment', 'office' => 'program', 'roles' => ['program_head'], 'program_codes' => ['NOT-A-PROGRAM']],
+            ['operation_id' => (string) Str::uuid(), 'first_name' => '  ', 'last_name' => 'A', 'office' => 'guidance', 'roles' => ['guidance_support_staff']],
+            ['operation_id' => (string) Str::uuid(), 'first_name' => 'Valid', 'last_name' => 'Mixed Row', 'office' => 'guidance', 'roles' => ['guidance_support_staff']],
         ],
     );
 
@@ -387,7 +394,8 @@ test('fast provision rechecks active actor after the institution lock', function
         operationId: (string) Str::uuid(),
         recipients: [[
             'operation_id' => (string) Str::uuid(),
-            'name' => 'Stale Actor Must Not Provision',
+            'first_name' => 'Stale Actor',
+            'last_name' => 'Must Not Provision',
             'office' => 'guidance',
             'roles' => ['guidance_support_staff'],
         ]],
@@ -418,7 +426,8 @@ test('HTTP batch provisioning rejects foreign cycles and unsupported custom expi
     ]);
     $recipient = [
         'operation_id' => (string) Str::uuid(),
-        'name' => 'Rejected HTTP Recipient',
+        'first_name' => 'Rejected HTTP',
+        'last_name' => 'Recipient',
         'office' => 'guidance',
         'roles' => ['guidance_support_staff'],
     ];

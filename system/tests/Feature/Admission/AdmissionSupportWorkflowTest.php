@@ -18,6 +18,7 @@ use App\Admission\Support\AttemptProgramFacts;
 use App\Admission\Support\QuotaReservation;
 use App\Admission\Support\SelectionGuard;
 use App\Consultation\Queries\ConsultationAdmissionSupportQuery;
+use App\Consultation\Queries\ConsultationDashboardQuery;
 use App\Models\Admission\AdmissionClearanceReceipt;
 use App\Models\Admission\EnrollmentStamp;
 use App\Models\Admission\ProgramDecline;
@@ -681,6 +682,24 @@ test('same QR resolves different actor-specific destination menus; no-destinatio
     // No-capability actor gets no destinations (no applicant data leaks).
     $outsider = User::factory()->create(['email' => 'qr-outsider@example.test']);
     expect($menuQuery->for($attempt, $outsider))->toBe([]);
+});
+
+test('consultation dashboard groups schedule by session with stats', function (): void {
+    [$attempt, , $guidance, $registrar] = buildReleasedAdvisedAttempt($this, 'dash@example.test');
+
+    $dashboard = app(ConsultationDashboardQuery::class)->for('SYN-CYCLE-2026');
+
+    expect($dashboard['stats'])->toHaveKeys(['today_scheduled', 'pending_advise', 'not_yet_scheduled', 'sessions_open', 'sessions_closed'])
+        ->and($dashboard['today_schedule'])->toBeArray();
+
+    // One scheduled applicant (the released attempt) may appear in today's
+    // schedule only when it has a consultation session assignment — which the
+    // journey helper does not create, so the attempt lands in not-yet-scheduled
+    // only when result-ready + not advised is false (it IS advised) → excluded.
+    // Contract: no fabricated per-applicant rows; grouping is session-based.
+    foreach ($dashboard['today_schedule'] as $session) {
+        expect($session)->toHaveKeys(['id', 'scheduled_at', 'room', 'applicants']);
+    }
 });
 
 test('Tier B protected record persists audit before serialization', function (): void {

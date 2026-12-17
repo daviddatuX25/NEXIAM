@@ -1,0 +1,331 @@
+{
+  "domain": "operations",
+  "prefix": "OPS",
+  "title": "Developer demo operations, background commands, and system maintenance",
+  "routes": [
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "_boost/browser-logs",
+      "name": "boost.browser-logs",
+      "action": "Closure",
+      "middleware": [],
+      "path": "vendor/laravel/boost/src/BoostServiceProvider.php:98",
+      "route_id": "R0002",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "_inertia/devtools/entries",
+      "name": null,
+      "action": "Inertia\\DevTools\\Http\\EntriesController@index",
+      "middleware": [
+        "Inertia\\DevTools\\Http\\PreventPreviousUrlTracking",
+        "web",
+        "Inertia\\DevTools\\Http\\Authorize"
+      ],
+      "path": null,
+      "route_id": "R0003",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "_inertia/devtools/entries/{id}",
+      "name": null,
+      "action": "Inertia\\DevTools\\Http\\EntriesController@show",
+      "middleware": [
+        "Inertia\\DevTools\\Http\\PreventPreviousUrlTracking",
+        "web",
+        "Inertia\\DevTools\\Http\\Authorize"
+      ],
+      "path": null,
+      "route_id": "R0004",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "capstone/client-brief",
+      "name": "capstone.client-brief",
+      "action": "Closure",
+      "middleware": [
+        "web"
+      ],
+      "path": "routes/web.php:1371",
+      "route_id": "R0043",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "capstone/demo-guide",
+      "name": "capstone.demo-guide",
+      "action": "App\\Http\\Controllers\\Foundation\\DemoGuideController@index",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0044",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "capstone/docs/state",
+      "name": "capstone.docs.state",
+      "action": "App\\Http\\Controllers\\Foundation\\DocsStateController@index",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0045",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "capstone/docs/state",
+      "name": "capstone.docs.state.store",
+      "action": "App\\Http\\Controllers\\Foundation\\DocsStateController@store",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0046",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "capstone/glossary",
+      "name": "capstone.glossary",
+      "action": "App\\Http\\Controllers\\Foundation\\GlossaryController",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0047",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "capstone/office-guide",
+      "name": "capstone.office-guide",
+      "action": "Closure",
+      "middleware": [
+        "web"
+      ],
+      "path": "routes/web.php:1372",
+      "route_id": "R0048",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "capstone/prototype",
+      "name": "capstone.prototype",
+      "action": "Closure",
+      "middleware": [
+        "web"
+      ],
+      "path": "routes/web.php:1373",
+      "route_id": "R0049",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "capstone/status",
+      "name": "capstone.status",
+      "action": "App\\Http\\Controllers\\Foundation\\StatusController",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0050",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "demo",
+      "name": "demo.index",
+      "action": "App\\Http\\Controllers\\Foundation\\DemoStageController@index",
+      "middleware": [
+        "web",
+        "auth",
+        "App\\Http\\Middleware\\EnsureDemoEnvironment",
+        "capability:demo.stage.control"
+      ],
+      "path": null,
+      "route_id": "R0088",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "demo/sessions/{sessionCode}/warp",
+      "name": "demo.sessions.warp",
+      "action": "App\\Http\\Controllers\\Foundation\\DemoStageController@warp",
+      "middleware": [
+        "web",
+        "auth",
+        "App\\Http\\Middleware\\EnsureDemoEnvironment",
+        "capability:demo.stage.control"
+      ],
+      "path": null,
+      "route_id": "R0089",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "demo/stages/{stage}/activate",
+      "name": "demo.stages.activate",
+      "action": "App\\Http\\Controllers\\Foundation\\DemoStageController@activate",
+      "middleware": [
+        "web",
+        "auth",
+        "App\\Http\\Middleware\\EnsureDemoEnvironment",
+        "capability:demo.stage.control"
+      ],
+      "path": null,
+      "route_id": "R0090",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "foundation/capability-probe",
+      "name": "foundation.capability-probe",
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:foundation.probe"
+      ],
+      "path": "routes/web.php:1327",
+      "route_id": "R0124",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "health",
+      "name": "health",
+      "action": "App\\Http\\Controllers\\HealthController",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0170",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "storage/{path}",
+      "name": "storage.local",
+      "action": "Closure",
+      "middleware": [],
+      "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+      "route_id": "R0514",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "storage/{path}",
+      "name": "storage.local.upload",
+      "action": "Closure",
+      "middleware": [],
+      "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+      "route_id": "R0515",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "truss",
+      "name": "truss.index",
+      "action": "AlbertoArena\\Truss\\Http\\Controllers\\IndexController",
+      "middleware": [
+        "web",
+        "AlbertoArena\\Truss\\Http\\Middleware\\Authorize"
+      ],
+      "path": null,
+      "route_id": "R0518",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "truss/api/schema",
+      "name": "truss.api.schema",
+      "action": "AlbertoArena\\Truss\\Http\\Controllers\\SchemaApiController",
+      "middleware": [
+        "web",
+        "AlbertoArena\\Truss\\Http\\Middleware\\Authorize"
+      ],
+      "path": null,
+      "route_id": "R0519",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "truss/assets/{file}",
+      "name": "truss.asset",
+      "action": "AlbertoArena\\Truss\\Http\\Controllers\\AssetController",
+      "middleware": [
+        "web",
+        "AlbertoArena\\Truss\\Http\\Middleware\\Authorize"
+      ],
+      "path": null,
+      "route_id": "R0520",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "truss/theme.css",
+      "name": "truss.theme",
+      "action": "AlbertoArena\\Truss\\Http\\Controllers\\ThemeController",
+      "middleware": [
+        "web",
+        "AlbertoArena\\Truss\\Http\\Middleware\\Authorize"
+      ],
+      "path": null,
+      "route_id": "R0521",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "ui-kit",
+      "name": "ui-kit.gallery",
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": "routes/web.php:1316",
+      "route_id": "R0525",
+      "audit_domain": "operations"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "up",
+      "name": null,
+      "action": "Closure",
+      "middleware": [],
+      "path": "vendor/laravel/framework/src/Illuminate/Foundation/Configuration/ApplicationBuilder.php:224",
+      "route_id": "R0526",
+      "audit_domain": "operations"
+    }
+  ]
+}

@@ -26,6 +26,7 @@ export interface NormalizedOption {
     threshold_delta: number | null;
     threshold_status: string | null;
     crop_png_base64: string | null;
+    geometry_provenance: Record<string, unknown> | null;
 }
 
 export interface NormalizedDetected {
@@ -58,6 +59,7 @@ export type OmrReviewDecision =
 export interface OmrReviewReason {
     code: string;
     label: string;
+    requires_note: boolean;
 }
 
 /** Exact write contract accepted by the item review endpoint. */
@@ -132,6 +134,9 @@ export interface NormalizedItem {
     parent_version: number | string | null;
     item_revision: number | null;
     reviewable: boolean;
+    recommended_review_reason: string;
+    crop_status: 'available' | 'unavailable' | string;
+    crop_provenance: Record<string, unknown> | null;
     label: string;
 }
 
@@ -239,6 +244,7 @@ export interface EvidencePage {
     status?: string | null;
     review_note_max: number;
     review_reasons: OmrReviewReason[];
+    recommended_review_reason: string;
     groups: EvidencePageGroup[];
     items: Record<string, unknown>[];
     lazy_asset_urls: Record<string, string | null>;
@@ -489,6 +495,7 @@ export function normalizeEvidencePage(raw: unknown): EvidencePage | null {
             code: stringOr(reason.code, '') ?? '',
             label:
                 stringOr(reason.label ?? reason.name ?? reason.code, '') ?? '',
+            requires_note: reason.requires_note === true,
         }))
         .filter((reason) => reason.code !== '' && reason.label !== '');
     return {
@@ -527,6 +534,11 @@ export function normalizeEvidencePage(raw: unknown): EvidencePage | null {
             Math.max(1, numberOr(source.review_note_max, 500) ?? 500),
         ),
         review_reasons: reviewReasons,
+        recommended_review_reason:
+            stringOr(
+                source.recommended_review_reason,
+                'manual_visual_review',
+            ) ?? 'manual_visual_review',
         groups,
         items,
         lazy_asset_urls: Object.fromEntries(
@@ -610,6 +622,9 @@ export function normalizeItem(item: UnknownRecord): NormalizedItem {
             threshold_delta: floatOr(option.threshold_delta, null),
             threshold_status: stringOr(option.threshold_status, null),
             crop_png_base64: null,
+            geometry_provenance: isRecord(option.geometry_provenance)
+                ? (option.geometry_provenance as Record<string, unknown>)
+                : null,
         };
     });
     const nativeLabel = stringOr(
@@ -643,10 +658,47 @@ export function normalizeItem(item: UnknownRecord): NormalizedItem {
         : geometry && isRecord(geometry.crop_source)
           ? (geometry.crop_source as UnknownRecord)
           : null;
+    const rawCropProvenance = isRecord(item.crop_provenance ?? geometry?.crop_provenance)
+        ? ((item.crop_provenance ?? geometry?.crop_provenance) as UnknownRecord)
+        : null;
+    const rawCropAsset = isRecord(rawCropProvenance?.page_asset)
+        ? (rawCropProvenance.page_asset as UnknownRecord)
+        : null;
+    const captureId = numberOr(item.capture_id, null);
+    const hasActualRegisteredGeometry =
+        rawCropProvenance !== null &&
+        rawCropProvenance.attempt_id != null &&
+        (captureId === null ||
+            numberOr(rawCropProvenance.capture_id, null) === captureId) &&
+        numberOr(rawCropProvenance.page_no, null) ===
+            numberOr(item.page_no ?? item.page, 1) &&
+        rawCropProvenance.frame === 'aligned' &&
+        rawCropProvenance.geometry_source === 'detector_registered_items' &&
+        normalizeHash(rawCropProvenance.source_image_hash) !== null &&
+        normalizeHash(rawCropProvenance.aligned_image_hash) !== null &&
+        normalizeHash(rawCropProvenance.map_hash) !== null &&
+        normalizeHash(rawCropAsset?.sha256) ===
+            normalizeHash(rawCropProvenance.aligned_image_hash) &&
+        (numberOr(rawCropAsset?.width, 0) ?? 0) > 0 &&
+        (numberOr(rawCropAsset?.height, 0) ?? 0) > 0 &&
+        options.length > 0 &&
+        options.every(
+            (option) =>
+                option.region !== null &&
+                ['matched', 'inferred'].includes(
+                    String(option.geometry_provenance?.status),
+                ),
+        );
+    const cropProvenance = hasActualRegisteredGeometry
+        ? (rawCropProvenance as Record<string, unknown>)
+        : null;
+    const cropStatus = (item.crop_status ?? geometry?.crop_status) === 'available' && cropProvenance !== null
+        ? 'available'
+        : 'unavailable';
     const provenance = {
         asset,
         page_asset: pageAsset,
-        crop_source: cropSource,
+        crop_source: cropStatus === 'available' ? cropSource : null,
         geometry_manifest_hash: stringOr(
             item.geometry_manifest_hash ?? geometry?.geometry_manifest_hash,
             null,
@@ -690,6 +742,13 @@ export function normalizeItem(item: UnknownRecord): NormalizedItem {
         parent_version: numberOr(item.parent_version ?? item.version, null),
         item_revision: itemRevision,
         reviewable: item.reviewable === true,
+        recommended_review_reason:
+            stringOr(
+                review?.reason_code ?? item.recommended_review_reason,
+                'manual_visual_review',
+            ) ?? 'manual_visual_review',
+        crop_status: cropStatus,
+        crop_provenance: cropProvenance,
         label,
     };
 }

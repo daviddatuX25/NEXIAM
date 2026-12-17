@@ -4,9 +4,13 @@ use App\Models\Foundation\AuditEvent;
 use App\Models\Foundation\Department;
 use App\Models\Foundation\Institution;
 use App\Models\Foundation\Room;
+use App\Authorization\CapabilityCatalog;
+use App\Foundation\Actions\RecordAuditEvent;
+use App\Models\StaffProfile;
 use App\Models\User;
 use Database\Seeders\DepartmentOfficeLocationSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Permission\PermissionRegistrar;
 
 test('authorized staff can view colleges and departments setup workspace', function (): void {
     seedE2Foundation();
@@ -94,6 +98,96 @@ test('admin can update college details and toggle active status', function (): v
         ->assertRedirect();
 
     expect($dept->fresh()->is_active)->toBeFalse();
+});
+
+test('department Dean changes and activation serialize staff assignment facts', function (): void {
+    seedE2Foundation();
+
+    $admin = User::query()->where('email', 'admin.lead@nexiam.test')->firstOrFail();
+    $previousDean = User::factory()->create();
+    $nextDean = User::factory()->create();
+    $institution = Institution::query()->where('code', 'SYN-INST-001')->firstOrFail();
+    foreach ([$previousDean, $nextDean] as $dean) {
+        $dean->assignRole('program_head');
+        StaffProfile::query()->create([
+            'user_id' => $dean->id, 'institution_id' => $institution->id,
+            'office' => 'program', 'status' => StaffProfile::STATUS_ACTIVE,
+            'active_cycle_code' => 'SYN-CYCLE-2026', 'program_codes' => [],
+        ]);
+    }
+    $previousDepartmentId = $previousDean->staffProfile->department_id;
+
+    $this->actingAs($admin)->post(route('setup.departments.store'), [
+        'code' => 'FENCED-DEAN',
+        'name' => 'Fenced Dean Department',
+        'dean_user_id' => $previousDean->id,
+        'is_active' => true,
+    ])->assertRedirect();
+
+    $department = Department::query()->where('institution_id', $institution->id)->where('code', 'FENCED-DEAN')->firstOrFail();
+    expect((int) $department->dean_user_id)->toBe((int) $previousDean->id)
+        ->and((int) $previousDean->fresh('staffProfile')->staffProfile->department_id)->toBe((int) $department->id);
+
+    $this->actingAs($admin)->put(route('setup.departments.update', $department->id), [
+        'name' => 'Fenced Dean Department',
+        'dean_user_id' => $nextDean->id,
+        'is_active' => true,
+    ])->assertRedirect();
+
+    expect((int) $department->fresh()->dean_user_id)->toBe((int) $nextDean->id)
+        ->and($previousDean->fresh('staffProfile')->staffProfile->department_id)->toBe($previousDepartmentId)
+        ->and((int) $nextDean->fresh('staffProfile')->staffProfile->department_id)->toBe((int) $department->id);
+
+    $this->actingAs($admin)->post(route('setup.departments.toggle', $department->id))->assertRedirect();
+    expect($department->fresh()->is_active)->toBeFalse()
+        ->and(Department::query()->whereKey($department->id)->where('dean_user_id', $nextDean->id)->where('is_active', true)->exists())->toBeFalse();
+});
+
+test('department write rechecks a preloaded actors Setup capability after the institution fence', function (): void {
+    seedE2Foundation();
+
+    $staleAdmin = User::query()
+        ->with(['roles', 'permissions', 'staffProfile'])
+        ->where('email', 'admin.lead@nexiam.test')
+        ->firstOrFail();
+    $changedAdmin = User::query()->findOrFail($staleAdmin->getKey());
+    $changedAdmin->removeRole('institutional_admin');
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    expect($staleAdmin->hasPermissionTo(CapabilityCatalog::SETUP_PROGRAMS_MANAGE))->toBeTrue();
+    $this->actingAs($staleAdmin)->post(route('setup.departments.store'), [
+        'code' => 'STALE-AUTHORITY',
+        'name' => 'Stale Authority Department',
+        'is_active' => true,
+    ])->assertForbidden();
+    expect(Department::query()->where('code', 'STALE-AUTHORITY')->exists())->toBeFalse();
+});
+
+test('department Dean profile assignment rolls back when audit persistence fails', function (): void {
+    seedE2Foundation();
+
+    $admin = User::query()->where('email', 'admin.lead@nexiam.test')->firstOrFail();
+    $dean = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
+    $institution = Institution::query()->where('code', 'SYN-INST-001')->firstOrFail();
+    $departmentId = $dean->staffProfile->department_id;
+    $this->withoutExceptionHandling();
+    $this->app->instance(
+        RecordAuditEvent::class,
+        Mockery::mock(RecordAuditEvent::class)
+            ->shouldReceive('handle')
+            ->once()
+            ->andThrow(new RuntimeException('synthetic-audit-failure'))
+            ->getMock(),
+    );
+
+    expect(fn () => $this->actingAs($admin)->post(route('setup.departments.store'), [
+        'code' => 'FENCED-ROLLBACK',
+        'name' => 'Fenced Rollback Department',
+        'dean_user_id' => $dean->id,
+        'is_active' => true,
+    ]))->toThrow(RuntimeException::class, 'synthetic-audit-failure')
+        ->and(Department::query()->where('institution_id', $institution->id)->where('code', 'FENCED-ROLLBACK')->exists())->toBeFalse()
+        ->and($dean->fresh('staffProfile')->staffProfile->department_id)->toBe($departmentId);
 });
 test('department office can be configured from the institution room catalog', function (): void {
     seedE2Foundation();

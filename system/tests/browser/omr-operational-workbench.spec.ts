@@ -119,7 +119,7 @@ async function findExactOneApplicantNumber(page: Page): Promise<string> {
     for (const candidate of ['APP-2026-00001', 'APP-2026-00002']) {
         try {
             await page.goto(
-                `/scoring/omr?applicant_number=${encodeURIComponent(candidate)}`,
+                `/grading/omr?applicant_number=${encodeURIComponent(candidate)}`,
             );
             if (await waitForWorkbench(page, 6_000)) {
                 return candidate;
@@ -142,7 +142,7 @@ async function findMissingSubmissionApplicantNumber(
     ]) {
         try {
             await page.goto(
-                `/scoring/omr?applicant_number=${encodeURIComponent(candidate)}`,
+                `/grading/omr?applicant_number=${encodeURIComponent(candidate)}`,
             );
             const alert = page.locator('section[role="alert"]');
             if ((await alert.count()) > 0) {
@@ -165,12 +165,12 @@ async function findPendingCaptureByRecoveryCode(
 ): Promise<string | null> {
     for (let id = 1; id <= 10; id += 1) {
         try {
-            await page.goto(`/scoring/omr?pending_capture=${id}`);
+            await page.goto(`/grading/omr?pending_capture=${id}`);
             const alert = page.locator('section[role="alert"]');
             if ((await alert.count()) > 0) {
                 const text = await alert.textContent();
                 if (text && text.toLowerCase().includes(code.toLowerCase())) {
-                    return `/scoring/omr?pending_capture=${id}`;
+                    return `/grading/omr?pending_capture=${id}`;
                 }
             }
         } catch {
@@ -528,7 +528,7 @@ test.describe('OMR operational workbench hosts', () => {
         // Desktop viewport
         await page.setViewportSize(DESKTOP_VIEWPORT);
         await page.goto(
-            `/scoring/omr?applicant_number=${encodeURIComponent(applicantNumber)}`,
+            `/grading/omr?applicant_number=${encodeURIComponent(applicantNumber)}`,
         );
 
         const adopted = await waitForWorkbench(page, 20_000);
@@ -576,10 +576,10 @@ test.describe('OMR operational workbench hosts', () => {
         // Desktop viewport
         await page.setViewportSize(DESKTOP_VIEWPORT);
         await page.goto(
-            '/scoring/omr?applicant_number=APP-DOES-NOT-EXIST-99999',
+            '/grading/omr?applicant_number=APP-DOES-NOT-EXIST-99999',
         );
 
-        await expect(page).toHaveURL((url) => url.pathname === '/scoring/omr');
+        await expect(page).toHaveURL((url) => url.pathname === '/grading/omr');
         await expect(page.locator('[data-omr-diagnostic-banner]')).toHaveCount(
             0,
         );
@@ -619,7 +619,7 @@ test.describe('OMR operational workbench hosts', () => {
             await page.goto(ambiguousUrl);
         } else {
             // If no active ambiguous pending capture in DB, verify selection UI on generic scanner
-            await page.goto('/scoring/omr');
+            await page.goto('/grading/omr');
         }
 
         const candidateHeading = page.getByRole('heading', {
@@ -665,7 +665,7 @@ test.describe('OMR operational workbench hosts', () => {
         // Desktop viewport
         await page.setViewportSize(DESKTOP_VIEWPORT);
         await page.goto(
-            `/scoring/omr?applicant_number=${encodeURIComponent(missingApplicant)}`,
+            `/grading/omr?applicant_number=${encodeURIComponent(missingApplicant)}`,
         );
 
         const recoverySection = page.locator('section[role="alert"]');
@@ -741,7 +741,7 @@ test.describe('OMR operational workbench hosts', () => {
             await expect(page.locator('#display-code')).toHaveCount(0);
         } else {
             // Check scanner root upholds QR provenance
-            await page.goto('/scoring/omr');
+            await page.goto('/grading/omr');
             await expect(page.locator('body')).toContainText(/qr/i);
         }
     });

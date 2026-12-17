@@ -5,6 +5,7 @@
      */
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
     import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
+    import ResponsiveSessionActions from '@/Components/kit/ResponsiveSessionActions.svelte';
     import PrintDocumentsSlot from '@/Components/DocumentTemplate/PrintDocumentsSlot.svelte';
     import { Checkbox } from '@/Components/ui/checkbox';
     import { Badge } from '@/Components/ui/badge';
@@ -32,6 +33,7 @@
     import { applySearchFocus } from '@/lib/search-focus';
     import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.svelte';
     import { tick } from 'svelte';
+    import { formatManilaScheduleDateTime } from '@/lib/date-utils.js';
     let {
         session,
         assigned_applicants = [],
@@ -46,6 +48,7 @@
         errors = {},
         focus_assignment_id = null,
     } = $props();
+    let headerWidth = $state(0);
     const focusedApplicant = $derived(assigned_applicants.find((row) => String(row.id) === String(focus_assignment_id)) ?? null);
 
     let selectedReady = $state([]);
@@ -328,26 +331,7 @@
     }
 
     function formatScheduledAt(scheduledAt) {
-        if (!scheduledAt) return '—';
-        try {
-            const d = new Date(
-                scheduledAt.includes('T')
-                    ? scheduledAt
-                    : scheduledAt.replace(' ', 'T'),
-            );
-            if (!isNaN(d.getTime())) {
-                return d.toLocaleDateString(undefined, {
-                    year: 'numeric',
-                    month: 'short',
-                    day: 'numeric',
-                    hour: 'numeric',
-                    minute: '2-digit',
-                });
-            }
-        } catch {
-            // fallback
-        }
-        return scheduledAt;
+        return scheduledAt ? formatManilaScheduleDateTime(scheduledAt) : '—';
     }
 
     const assignedCount = $derived(
@@ -380,22 +364,69 @@
         { label: 'Release Day', href: '/consultation' },
         { label: session?.code ?? 'Release Day session' },
     ];
+    const guideContext = $derived({
+        sessionCode: session?.code ?? null,
+        status: session?.status ?? null,
+        bookingMode: session?.booking_mode ?? null,
+        assignedCount: assigned_applicants.length,
+        capacity: session?.room?.capacity ?? null,
+        isPublishable: Boolean(is_publishable),
+        publishBlockReason: publish_block_reason ?? null,
+    });
 </script>
 
 <svelte:head><title>{session?.code ?? 'Release Day session'}</title></svelte:head>
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" bind:clientWidth={headerWidth} data-xiam-surface="page:Consultation/ConsultationSessionShow">
             <PageHeaderBar
                 title={session?.code ?? 'Release Day session'}
                 description="View Release Day session details, assign applicants, and publish the schedule."
+                tourKey="page:Consultation/ConsultationSessionShow"
+                context={guideContext}
             >
             {#snippet actions()}
-                <div class="flex flex-wrap gap-2">
-                    {#if focusedApplicant?.admission_attempt_id}
-                        <ApplicantActionsMenu attemptId={focusedApplicant.admission_attempt_id} context={{ consultation_session_id: session.id }} />
-                    {/if}
-                    <PrintDocumentsSlot slotKey="consultation_session_show" sessionId={session?.id ?? null} sessionKind="consultation" label="Session roster" />
-                    <PrintDocumentsSlot slotKey="guidance_applicant_support" attemptIds={(assigned_applicants ?? []).map((row) => row.admission_attempt_id ?? row.id).filter(Boolean)} label="Applicant documents" />
+                {#if focusedApplicant?.admission_attempt_id}
+                    <ApplicantActionsMenu attemptId={focusedApplicant.admission_attempt_id} context={{ consultation_session_id: session.id }} />
+                {/if}
+                <div data-tour="consultation-session-actions" data-tour-spotlight>
+                <ResponsiveSessionActions compact={headerWidth < 1600}>
+                    {#snippet primary()}
+                        {#if session.status === 'draft'}
+                            <Button class="min-h-[44px] gap-2" disabled={!is_publishable} title={publish_block_reason || 'Publish session'} onclick={publish}>
+                                <Send class="size-4" /> Publish
+                            </Button>
+                        {:else if session.status === 'published' || session.status === 'in_progress' || is_completable}
+                            <Button variant="outline" class="min-h-[44px] gap-2" onclick={complete}>
+                                <CheckCircle class="size-4" /> Complete session
+                            </Button>
+                        {/if}
+                    {/snippet}
+                <div class={headerWidth < 1600 ? 'flex w-full flex-col gap-2' : 'flex flex-wrap gap-2'}>
+                    <PrintDocumentsSlot
+                        slotKey="consultation_session_show"
+                        sessionId={session?.id ?? null}
+                        sessionKind="consultation"
+                        label="Session roster"
+                        disabled={!['published', 'in_progress', 'completed'].includes(session?.status)}
+                        disabledReason="Publish the Release Day session schedule before printing official rosters."
+                    >
+                        {#snippet children({ templates, openTemplate })}
+                            {#each templates as template (template.id)}
+                                <Button variant="outline" class="min-h-[44px] whitespace-normal text-left" disabled={!['published', 'in_progress', 'completed'].includes(session?.status)} title={!['published', 'in_progress', 'completed'].includes(session?.status) ? 'Publish the Release Day session schedule before printing official rosters.' : undefined} onclick={() => openTemplate(template)}>
+                                    Session roster: {template.name}
+                                </Button>
+                            {/each}
+                        {/snippet}
+                    </PrintDocumentsSlot>
+                    <PrintDocumentsSlot slotKey="guidance_applicant_support" attemptIds={(assigned_applicants ?? []).map((row) => row.admission_attempt_id ?? row.id).filter(Boolean)} label="Applicant documents">
+                        {#snippet children({ templates, openTemplate })}
+                            {#each templates as template (template.id)}
+                                <Button variant="outline" class="min-h-[44px] whitespace-normal text-left" onclick={() => openTemplate(template)}>
+                                    Applicant documents: {template.name}
+                                </Button>
+                            {/each}
+                        {/snippet}
+                    </PrintDocumentsSlot>
                     {#if can_decide}
                         <Link href="/consultation">
                             <Button variant="outline" class="min-h-10 gap-2">
@@ -414,15 +445,6 @@
                                 Edit session
                             </Button>
                         </Link>
-                        <Button
-                            class="min-h-10 gap-2"
-                            disabled={!is_publishable}
-                            title={publish_block_reason || 'Publish session'}
-                            onclick={publish}
-                        >
-                            <Send class="size-4" />
-                            Publish
-                        </Button>
                         <Button
                             variant="outline"
                             class="text-destructive min-h-10 gap-2"
@@ -450,16 +472,6 @@
                         </Button>
                     {/if}
 
-                    {#if session.status === 'published' || session.status === 'in_progress' || is_completable}
-                        <Button
-                            variant="outline"
-                            class="min-h-10 gap-2"
-                            onclick={complete}
-                        >
-                            <CheckCircle class="size-4" />
-                            Complete session
-                        </Button>
-                    {/if}
 
                     {#if can_plan && session.status !== 'completed' && session.status !== 'cancelled'}
                         {#if session.booking_mode === 'open_for_reservation'}
@@ -483,6 +495,8 @@
                         {/if}
                     {/if}
                 </div>
+                </ResponsiveSessionActions>
+                </div>
             {/snippet}
             </PageHeaderBar>
 
@@ -503,7 +517,7 @@
             </div>
         {/if}
 
-        <div class="border-border bg-card rounded-xl border p-6">
+        <div class="border-border bg-card rounded-xl border p-6" data-tour="consultation-session-overview" data-tour-spotlight>
             <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
                     <dt class="text-muted-foreground text-sm">When</dt>
@@ -572,7 +586,7 @@
             </dl>
         </div>
 
-        <div class="border-border bg-card rounded-xl border p-6">
+        <div class="border-border bg-card rounded-xl border p-6" data-tour="consultation-session-roster" data-tour-spotlight>
             <div
                 class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
             >

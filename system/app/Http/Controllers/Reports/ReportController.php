@@ -58,9 +58,17 @@ class ReportController extends Controller
         }
 
         $cycleId = $request->query('cycle_id') ? (int) $request->query('cycle_id') : null;
+        $rawDepartment = $request->query('department_code');
+        $departmentCode = is_string($rawDepartment) && trim($rawDepartment) !== '' && strtoupper(trim($rawDepartment)) !== 'ALL'
+            ? trim($rawDepartment)
+            : null;
+        $rawProgram = $request->query('program_code');
+        $programCode = is_string($rawProgram) && trim($rawProgram) !== '' && strtoupper(trim($rawProgram)) !== 'ALL'
+            ? trim($rawProgram)
+            : null;
 
         return Inertia::render('Reports/Index', [
-            'report' => $projection->for($user, $cycleId),
+            'report' => $projection->for($user, $cycleId, $departmentCode, $programCode),
         ]);
     }
 
@@ -589,7 +597,7 @@ class ReportController extends Controller
             if ($handle === false) {
                 throw new \RuntimeException('Unable to open CSV output stream.');
             }
-            fputcsv($handle, ['Row #', 'Reference Code', 'Applicant Name', 'Strand', 'GWA', 'Program', 'Admission Status', 'Accepted At']);
+            fputcsv($handle, ['Row #', 'Application Number', 'Applicant Name', 'Strand', 'GWA', 'Program', 'Admission Status', 'Accepted At']);
             foreach ($data['qualifiers'] ?? [] as $row) {
                 fputcsv($handle, array_map(fn (mixed $value): string => $this->sanitizeCsvField(is_scalar($value) ? (string) $value : ''), [
                     $row['row_no'] ?? '', $row['reference_code'] ?? '', $row['applicant_name'] ?? '', $row['strand'] ?? '',
@@ -623,7 +631,7 @@ class ReportController extends Controller
         $table = $section->addTable(['borderSize' => 6, 'borderColor' => '999999', 'cellMargin' => 80]);
         $columns = ['row_no', 'reference_code', 'applicant_name', 'strand', 'gwa', 'program_code', 'admission_status', 'accepted_at'];
         $table->addRow(null, ['tblHeader' => true, 'cantSplit' => true]);
-        foreach (['Row #', 'Reference Code', 'Applicant Name', 'Strand', 'GWA', 'Program', 'Admission Status', 'Accepted At'] as $heading) {
+        foreach (['Row #', 'Application Number', 'Applicant Name', 'Strand', 'GWA', 'Program', 'Admission Status', 'Accepted At'] as $heading) {
             $table->addCell()->addText($heading, ['bold' => true]);
         }
         foreach ($data['qualifiers'] ?? [] as $row) {
@@ -651,7 +659,7 @@ class ReportController extends Controller
             if ($handle === false) {
                 throw new \RuntimeException('Unable to open CSV output stream.');
             }
-            fputcsv($handle, ['Row #', 'Reference Code', 'Applicant Name', 'Sex', 'Strand', 'Program', 'Composite Score', 'Stanine', 'Rating', 'Remarks']);
+            fputcsv($handle, ['Row #', 'Application Number', 'Applicant Name', 'Sex', 'Strand', 'Program', 'Composite Score', 'Stanine', 'Rating', 'Remarks']);
             foreach ($data['passers'] as $row) {
                 fputcsv($handle, array_map(fn (mixed $value): string => $this->sanitizeCsvField(is_scalar($value) ? (string) $value : ''), [
                     $row['row_no'] ?? '', $row['reference_code'] ?? '', $row['applicant_name'] ?? '', $row['sex'] ?? '',
@@ -667,7 +675,7 @@ class ReportController extends Controller
     {
         return response()->streamDownload(function () use ($cycleId): void {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['Reference Code', 'Status', 'Preferred Program', 'Strand', 'GWA', 'Submitted At']);
+            fputcsv($handle, ['Application Number', 'Status', 'Preferred Program', 'Strand', 'GWA', 'Submitted At']);
             $attempts = AdmissionAttempt::query()->forPracticeSet(null)->when($cycleId !== null, fn ($query) => $query->where('academic_cycle_id', $cycleId))->latest('id')->limit(500)->get();
             foreach ($attempts as $attempt) {
                 fputcsv($handle, [
@@ -754,7 +762,7 @@ class ReportController extends Controller
         $section->addText('Passing rate: '.($data['passing_rate'] ?? '0%'));
         $table = $section->addTable(['borderSize' => 6, 'borderColor' => '999999', 'cellMargin' => 80]);
         $table->addRow(null, ['tblHeader' => true, 'cantSplit' => true]);
-        foreach (['Row #', 'Reference Code', 'Applicant Name', 'Sex', 'Strand', 'Program', 'Composite Score', 'Stanine', 'Rating', 'Remarks'] as $heading) {
+        foreach (['Row #', 'Application Number', 'Applicant Name', 'Sex', 'Strand', 'Program', 'Composite Score', 'Stanine', 'Rating', 'Remarks'] as $heading) {
             $table->addCell()->addText($heading, ['bold' => true]);
         }
         foreach ($data['passers'] as $row) {

@@ -1,7 +1,10 @@
-<script>
+<script lang="ts">
   import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
   import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
   import EntityRowActions from '@/Components/kit/EntityRowActions.svelte';
+  import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+  import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+  import { resolveProgramCatalogGuide } from '@/lib/walkthrough/tours/program-catalog';
   import { Badge } from '@/Components/ui/badge';
   import { Button } from '@/Components/ui/button';
   import { Input } from '@/Components/ui/input';
@@ -12,6 +15,10 @@
   import { Globe, LayoutGrid, Pencil, Power, SlidersHorizontal } from 'lucide-svelte';
 
   let { programs = [], departments = [] } = $props();
+  let guideOpen = $state(false);
+  const guideDefinition = $derived(resolveProgramCatalogGuide({
+    programs: Array.isArray(programs) ? programs : [],
+  }));
 
   const form = useForm({
     code: '',
@@ -66,17 +73,26 @@
     { label: 'Programs' },
   ];
 </script>
-
-<svelte:head><title>Programs &amp; Courses · Setup</title></svelte:head>
-
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-6 p-4 sm:p-6">
+  <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/Programs">
     <PageHeaderBar
-      title="Programs &amp; Courses"
-      description="Manage degree programs and academic courses, and designate programs open for admissions."
+      description="Browse the institutional program catalog and use the available controls to manage program records."
     >
+      {#snippet title()}
+        <div class="flex items-center gap-2">
+          <h1 id="program-catalog-heading" data-tour="program-catalog-heading" data-tour-spotlight class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">Programs &amp; Courses</h1>
+          <TourTriggerGlyph
+            tourKey={guideDefinition.id}
+            revision={guideDefinition.revision}
+            label="Show Me: Program Catalog Guide"
+            location="beside the page heading"
+            onclick={() => (guideOpen = true)}
+          />
+          <XiamNpcDialog tourKey={guideDefinition.id} pageKey="page:Setup/Programs" definition={guideDefinition} bind:open={guideOpen} />
+        </div>
+      {/snippet}
       {#snippet actions()}
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2" data-tour="program-catalog-actions" data-tour-spotlight>
           <Link href="/setup/departments">
             <Button variant="outline" size="sm" class="font-medium">
               Manage Colleges &amp; Departments
@@ -115,6 +131,9 @@
 
     <form
       class="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-5"
+      data-tour="program-catalog-create-form"
+      data-tour-spotlight
+      data-walkthrough-dirty={form.isDirty ? 'true' : 'false'}
       onsubmit={(e) => {
         e.preventDefault();
         submit();

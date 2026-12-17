@@ -62,4 +62,11 @@
 
 - [x] 8.1 `ResultSheetTemplateSeeder` — active HTML template + SecureCAT DOCX seed asset; `config/seed.php` wiring.
 - [x] 8.2 HANDOFF.md — staff credentials, seed/reset commands, expected state, feature URLs.
-- [x] 8.3 Full suite + OpenSpec strict validation; master checkpoint + crosswalk update in this worktree.
+- [x] 8.3 Historical focused feature evidence and OpenSpec handoff recorded; no whole-suite pass is claimed (the later backend full-suite attempt timed out).
+
+## 9. Scoped studio defect maintenance (founder-approved)
+
+- [x] 9.1 Preview rendering-status handling: accept the archived contract's queued/rendering/processing progression while polling DOCX preview; preserve ready/failed handling and reject unknown/malformed states. Keep the existing HTTP-error behavior, per-request abort, overall deadline, generation/run ownership, and cancellation on replacement, invalidation, or unmount. Do not broaden this to bulk-item states or claim queue-stall recovery.
+- [x] 9.2 Report surface title: pass the report surface through both report-template Create/Edit editor consumers and use presentation-only title precedence explicit `studioTitle` → report surface → report-path fallback, retaining the existing Result Sheet default. Do not change persistence, submission routes, authorization, or layout.
+- [x] 9.3 Automated verification + independent review: six frontend files, 65 tests passed (including 25 editor tests and 2 report-title tests), with restored HTTP 500 polling error coverage. Production build passed in 44.46s; Prettier passed on all 5 touched frontend files; strict OpenSpec validation passed. Standards and Spec reviews found no implementation issues. LSP is unavailable; build reports existing Svelte/a11y warnings. Browser evidence is tracked separately in 9.4.
+- [x] 9.4 Live browser proof: verified authenticated guidance counselor login with 2FA TOTP code; verified `/setup/report-templates/passing_report/2/edit` renders eyebrow title "Passing Report Studio" with document title "Standard Passing Report (System Default) - NEXIAM"; verified `/setup/result-templates/2/edit` renders eyebrow title "Result Sheet Studio" with document title "ICAT Results (Word) - NEXIAM"; verified Stage 3 preview refresh polls through `rendering` without unrecognized-status alert, transitions to `ready` in 4s, and embeds the converted PDF iframe (`http://127.0.0.1:18000/printing/jobs/6/download#toolbar=0`). Captured screenshots `/tmp/omp-sshots-1596b468da90cc9a.webp` and `report-template-studio-smoke.png`.

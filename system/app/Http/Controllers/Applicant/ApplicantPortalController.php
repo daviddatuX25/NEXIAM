@@ -6,7 +6,11 @@ use App\Admission\Actions\AmendPendingAdmissionAttempt;
 use App\Admission\Actions\AuthenticateApplicantWithAccessKey;
 use App\Admission\Actions\RedeemApplicantLoginVoucher;
 use App\Admission\Actions\ResubmitApplicationCorrection;
+use App\Admission\Enums\ApplicantStatusDeclarationResponse;
 use App\Admission\Queries\AttemptRequirementChecklistQuery;
+use App\Admission\Queries\EducationCatalogIntake;
+use App\Admission\Queries\RegistrarHandInReminderQuery;
+use App\Admission\Support\AdmissionEducationFields;
 use App\Admission\Support\ApplicantAccessKey;
 use App\Admission\Support\ApplicantScope;
 use App\Applicant\Support\ApplicantPortalProjection;
@@ -18,7 +22,9 @@ use App\Http\Requests\Applicant\RedeemApplicantLoginVoucherRequest;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\AdmissionDocumentCorrectionRequest;
 use App\Models\Foundation\Program;
+use App\Models\Reports\ReportTemplate;
 use App\Models\User;
+use App\Reports\Services\IcatApplicationFormContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -244,7 +250,7 @@ class ApplicantPortalController extends Controller
         ]);
     }
 
-    public function applicationShow(Request $request, AdmissionAttempt $attempt): Response
+    public function applicationShow(Request $request, AdmissionAttempt $attempt, RegistrarHandInReminderQuery $handInReminder): Response
     {
         $user = $request->user();
 
@@ -258,6 +264,7 @@ class ApplicantPortalController extends Controller
             $attempt->program_preference_3_code,
         ]));
         $documentChecklist = app(AttemptRequirementChecklistQuery::class)->forApplicant($attempt, $user);
+        $registrarHandInReminder = $handInReminder->handle($documentChecklist, (int) $attempt->institution_id);
         $requestHistory = AdmissionDocumentCorrectionRequest::applicantProjectionFor($attempt)['requests'];
 
         $hasExamAssignment = $attempt->examAssignments()->exists();
@@ -279,6 +286,7 @@ class ApplicantPortalController extends Controller
             'application' => [
                 'reference_code' => $attempt->reference_code,
                 'status' => $attempt->status,
+                'exam_scheduling_requires_acceptance' => $attempt->requiresAcceptanceForExamScheduling(),
                 'submitted_at' => $attempt->created_at?->toIso8601String(),
                 'needs_correction' => $needsCorrection,
                 'can_amend' => $canAmend,
@@ -302,7 +310,19 @@ class ApplicantPortalController extends Controller
                     ])),
                     'applicant_type' => $attempt->applicant_type,
                     'last_school' => $attempt->last_school_enrolled,
+                    'lrn' => $attempt->lrn,
+                    'place_of_birth' => $attempt->place_of_birth,
+                    'citizenship' => $attempt->citizenship,
+                    'religion' => $attempt->religion,
+                    'campus_preference_1' => $attempt->campus_preference_1,
+                    'campus_preference_2' => $attempt->campus_preference_2,
                     'strand' => $attempt->strand,
+                    'indigenous_peoples_status' => $attempt->indigenous_peoples_status?->value ?? $attempt->indigenous_peoples_status,
+                    'cultural_minority_group' => $attempt->cultural_minority_group,
+                    'pwd_status' => $attempt->pwd_status?->value ?? $attempt->pwd_status,
+                    'solo_parent_status' => $attempt->solo_parent_status?->value ?? $attempt->solo_parent_status,
+                    'four_ps_status' => $attempt->four_ps_status?->value ?? $attempt->four_ps_status,
+                    ...$attempt->only(AdmissionEducationFields::NEW_FIELDS),
                 ],
                 'preferences' => $preferences,
                 'grades' => [],
@@ -311,10 +331,31 @@ class ApplicantPortalController extends Controller
                 ...$documentChecklist,
                 'request_history' => $requestHistory,
             ],
+            'registrar_hand_in_reminder' => $registrarHandInReminder,
+            'icat_form' => $this->icatTemplateOptions((int) $attempt->institution_id) + ['attempt_id' => (int) $attempt->id],
         ]);
     }
 
-    public function correctionForm(Request $request, AdmissionAttempt $attempt, ApplicationSuggestionListsQuery $suggestions): Response|RedirectResponse
+    /** @return array{combined_template_id:?int,permit_template_id:null} */
+    private function icatTemplateOptions(int $institutionId): array
+    {
+        $active = ReportTemplate::query()
+            ->where('surface_key', IcatApplicationFormContext::SURFACE_KEY)
+            ->where('mode', ReportTemplate::MODE_DOCX)
+            ->where('is_active', true)
+            ->where(static fn ($query) => $query->whereNull('institution_id')->orWhere('institution_id', $institutionId))
+            ->orderByDesc('id')
+            ->first();
+
+        return [
+            'combined_template_id' => $active !== null && IcatApplicationFormContext::isEligibleCurrentTemplate($active)
+                ? (int) $active->id
+                : null,
+            'permit_template_id' => null,
+        ];
+    }
+
+    public function correctionForm(Request $request, AdmissionAttempt $attempt, ApplicationSuggestionListsQuery $suggestions, EducationCatalogIntake $educationCatalogIntake): Response|RedirectResponse
     {
         $user = $request->user();
         abort_unless(ApplicantScope::attemptBelongsToUser($attempt, $user), 403);
@@ -343,21 +384,26 @@ class ApplicantPortalController extends Controller
         }
 
         $attempt->loadMissing([
-            'identity:id,first_name,middle_name,last_name,suffix,birthdate,sex,email,phone',
+            'identity:id,first_name,middle_name,last_name,suffix,birthdate,sex,email,phone,lrn,place_of_birth,citizenship,religion,campus_preference_1,campus_preference_2',
         ]);
         $identity = $attempt->identity;
-        $catalog = $this->intakeCatalogForInstitution((int) $attempt->institution_id, array_values(array_filter([
-            $attempt->preferred_program_code,
-            $attempt->program_preference_1_code,
-            $attempt->program_preference_2_code,
-            $attempt->program_preference_3_code,
-        ])));
+        $catalog = $this->intakeCatalogForInstitution((int) $attempt->institution_id);
+        $educationCatalogs = $educationCatalogIntake->forApplicantIntake(
+            (int) $attempt->institution_id,
+            (string) $attempt->applicant_type,
+            $attempt->education_catalog_entry_id === null ? null : (int) $attempt->education_catalog_entry_id,
+        );
+        $intakeSuggestions = $suggestions->forPublic((int) $attempt->institution_id);
 
         return Inertia::render('Applicant/Correction', [
             'page_state' => 'ready',
             'mode' => $mode,
             'programs' => $catalog['programs'],
-            'intake_suggestions' => $suggestions->forPublic((int) $attempt->institution_id),
+            'intake_suggestions' => $intakeSuggestions,
+            'education_catalogs' => $educationCatalogs,
+            'education_catalog_options_url' => route('apply.education-options'),
+            'school_suggestions_url' => route('apply.school-suggestions'),
+            'school_suggestions_next_cursor' => $intakeSuggestions['schools_next_cursor'],
             'grade_fields' => [],
             'attempt' => [
                 'id' => $attempt->id,
@@ -374,8 +420,20 @@ class ApplicantPortalController extends Controller
                     'sex' => $identity?->sex,
                     'email' => $identity?->email,
                     'phone' => $identity?->phone,
+                    'lrn' => $identity?->lrn,
+                    'place_of_birth' => $identity?->place_of_birth,
+                    'citizenship' => $identity?->citizenship,
+                    'religion' => $identity?->religion,
+                    'campus_preference_1' => $identity?->campus_preference_1,
+                    'campus_preference_2' => $identity?->campus_preference_2,
                 ],
                 'applicant_type' => $attempt->applicant_type,
+                'lrn' => $attempt->lrn,
+                'place_of_birth' => $attempt->place_of_birth,
+                'citizenship' => $attempt->citizenship,
+                'religion' => $attempt->religion,
+                'campus_preference_1' => $attempt->campus_preference_1,
+                'campus_preference_2' => $attempt->campus_preference_2,
                 'contact_email' => $attempt->contact_email,
                 'contact_phone' => $attempt->contact_phone,
                 'program_preference_1_code' => $attempt->program_preference_1_code,
@@ -387,6 +445,16 @@ class ApplicantPortalController extends Controller
                 'zip_code' => $attempt->zip_code,
                 'last_school_enrolled' => $attempt->last_school_enrolled,
                 'strand' => $attempt->strand,
+                'education_catalog_entry_id' => $attempt->education_catalog_entry_id,
+                'education_catalog_entry_version' => $attempt->education_catalog_entry_version,
+                'education_catalog_choice' => $attempt->education_catalog_choice,
+                'education_catalog_snapshot' => $attempt->education_catalog_snapshot,
+                'indigenous_peoples_status' => $attempt->indigenous_peoples_status?->value ?? $attempt->indigenous_peoples_status,
+                'cultural_minority_group' => $attempt->cultural_minority_group,
+                'pwd_status' => $attempt->pwd_status?->value ?? $attempt->pwd_status,
+                'solo_parent_status' => $attempt->solo_parent_status?->value ?? $attempt->solo_parent_status,
+                'four_ps_status' => $attempt->four_ps_status?->value ?? $attempt->four_ps_status,
+                ...$attempt->only(AdmissionEducationFields::NEW_FIELDS),
                 'grades' => [],
             ],
         ]);
@@ -400,17 +468,10 @@ class ApplicantPortalController extends Controller
     ): RedirectResponse {
         $user = $request->user();
         abort_unless(ApplicantScope::attemptBelongsToUser($attempt, $user), 403);
-        $preservedProgramCodes = array_values(array_filter([
-            $attempt->preferred_program_code,
-            $attempt->program_preference_1_code,
-            $attempt->program_preference_2_code,
-            $attempt->program_preference_3_code,
-        ]));
         $programPreferenceRule = static fn () => Rule::exists('programs', 'code')->where(
             fn ($query) => $query->where('institution_id', $attempt->institution_id)
                 ->where('is_active', true)
-                ->where(fn ($eligibility) => $eligibility->where('is_admission_offered', true)
-                    ->orWhereIn('code', $preservedProgramCodes)),
+                ->where('is_admission_offered', true),
         );
 
         $rules = [
@@ -422,28 +483,25 @@ class ApplicantPortalController extends Controller
             'identity_sex' => ['nullable', Rule::in(['male', 'female'])],
             'identity_email' => ['nullable', 'email', 'max:255'],
             'identity_phone' => ['nullable', 'string', 'max:64'],
+            'lrn' => ['nullable', 'string', 'regex:/\A[0-9]{12}\z/'],
+            'place_of_birth' => ['nullable', 'string', 'max:255'],
+            'citizenship' => ['nullable', 'string', 'max:100'],
+            'religion' => ['nullable', 'string', 'max:100'],
+            'campus_preference_2' => ['nullable', Rule::in(['Sta. Maria', 'Narvacan', 'Santiago', 'Main Campus', 'Cervantes', 'Candon'])],
             'contact_email' => ['nullable', 'email', 'max:255'],
             'contact_phone' => ['nullable', 'string', 'max:64'],
-            'applicant_type' => ['nullable', Rule::in(['new', 'transferee'])],
+            'applicant_type' => ['nullable', Rule::in(['new', 'transferee', 'als'])],
             'program_preference_1_code' => [
-                'nullable',
+                'required',
                 'string',
                 'max:32',
                 $programPreferenceRule(),
             ],
             'program_preference_2_code' => [
-                'nullable',
+                'required',
                 'string',
                 'max:32',
                 'different:program_preference_1_code',
-                $programPreferenceRule(),
-            ],
-            'program_preference_3_code' => [
-                'nullable',
-                'string',
-                'max:32',
-                'different:program_preference_1_code',
-                'different:program_preference_2_code',
                 $programPreferenceRule(),
             ],
             'address_line' => ['nullable', 'string', 'max:255'],
@@ -451,10 +509,36 @@ class ApplicantPortalController extends Controller
             'province' => ['nullable', 'string', 'max:120'],
             'zip_code' => ['nullable', 'string', 'max:32'],
             'last_school_enrolled' => ['nullable', 'string', 'max:255'],
-            'strand' => ['nullable', 'string', 'max:255'],
+            'strand' => ['required', 'string', 'max:255'],
             'resubmission_notes' => ['nullable', 'string', 'max:2000'],
+            'indigenous_peoples_status' => ['sometimes', 'nullable', 'string', Rule::enum(ApplicantStatusDeclarationResponse::class)],
+            'cultural_minority_group' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'pwd_status' => ['sometimes', 'nullable', 'string', Rule::enum(ApplicantStatusDeclarationResponse::class)],
+            'solo_parent_status' => ['sometimes', 'nullable', 'string', Rule::enum(ApplicantStatusDeclarationResponse::class)],
+            'four_ps_status' => ['sometimes', 'nullable', 'string', Rule::enum(ApplicantStatusDeclarationResponse::class)],
         ];
-
+        $rules = array_replace(
+            $rules,
+            AdmissionEducationFields::rules(
+                (string) $request->input('applicant_type', $attempt->applicant_type),
+                false,
+            ),
+        );
+        if (app(EducationCatalogIntake::class)->enabled()) {
+            $applicantType = (string) $request->input('applicant_type', $attempt->applicant_type);
+            $rules += [
+                'education_catalog_entry_id' => ['nullable', 'integer', 'min:1', 'required_if:education_catalog_choice,listed'],
+                'education_catalog_entry_version' => ['nullable', 'integer', 'min:1', 'required_if:education_catalog_choice,listed'],
+                'education_catalog_choice' => ['nullable', Rule::in(['listed', 'other'])],
+            ];
+            if ($applicantType === 'als') {
+                $rules['education_catalog_entry_id'] = ['prohibited'];
+                $rules['education_catalog_entry_version'] = ['prohibited'];
+                $rules['education_catalog_choice'] = ['prohibited'];
+            } elseif ($applicantType !== 'transferee') {
+                $rules['education_catalog_choice'][] = Rule::notIn(['other']);
+            }
+        }
         $validated = $request->validate($rules);
 
         try {
@@ -487,17 +571,12 @@ class ApplicantPortalController extends Controller
     /**
      * @return array{programs: Collection<int, Program>, grade_fields: array{}}
      */
-    private function intakeCatalogForInstitution(int $institutionId, array $preservedProgramCodes = []): array
+    private function intakeCatalogForInstitution(int $institutionId): array
     {
         $programs = Program::query()
             ->where('institution_id', $institutionId)
             ->where('is_active', true)
-            ->where(function ($query) use ($preservedProgramCodes): void {
-                $query->where('is_admission_offered', true);
-                if ($preservedProgramCodes !== []) {
-                    $query->orWhereIn('code', $preservedProgramCodes);
-                }
-            })
+            ->where('is_admission_offered', true)
             ->orderBy('name')
             ->get(['code', 'name']);
 

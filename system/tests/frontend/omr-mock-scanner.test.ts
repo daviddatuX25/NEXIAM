@@ -5,6 +5,23 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { readOmrCaptureSessionRecovery } from '../../resources/js/lib/omrCaptureSessionRecovery';
 import { captureAcceptanceFromProjection } from '../../resources/js/lib/omrCaptureWorkbenchAdapter';
 
+type MockRun = {
+    [key: string]: unknown;
+    workbench_id: string;
+    revision: number;
+    phase: string;
+    context: {
+        [key: string]: unknown;
+        capture_target: Record<string, unknown> | null;
+        capture_receipt?: { [key: string]: unknown; operation_id: unknown };
+        mock_progress?: Record<string, unknown>;
+    };
+    sheets: Record<string, unknown>[];
+    evidence: { references: unknown[]; items: unknown[]; captures: unknown[]; redacted: boolean };
+    recovery: { items: unknown[]; needs_attention: unknown[]; count: number; outcome: Record<string, unknown> | null };
+    completion: unknown;
+    commands: string[];
+};
 vi.mock('@inertiajs/svelte', async (importOriginal) => ({
     ...await importOriginal<Record<string, unknown>>(),
     usePage: () => ({ props: { auth: { user: { id: 17, name: 'Test staff' } }, staff_navigation: [], errors: {} }, url: '/setup/exam-materials/omr-test' }),
@@ -15,7 +32,7 @@ import OmrTest from '../../resources/js/Pages/Setup/OmrTest.svelte';
 
 const publicId = 'retained-run';
 const runUrl = `/setup/exam-materials/omr-test/runs/${publicId}`;
-let current: OmrWorkbenchProjection;
+let current: MockRun;
 let captures: FormData[];
 let reads: number;
 let retakeRequests: Record<string, unknown>[];
@@ -23,7 +40,7 @@ let captureResponseStatus: number | null;
 let discardRequests: Record<string, unknown>[];
 let cancelRequests: Record<string, unknown>[];
 
-function emptyRun(): OmrWorkbenchProjection {
+function emptyRun(): MockRun {
     return {
         workbench_id: `diagnostic:${publicId}`, execution_kind: 'diagnostic', revision: 1, phase: 'capture',
         context: {
@@ -178,7 +195,7 @@ it('resumes retained captures in the scanner despite a blocked previous command 
     mount();
 
     await screen.findByRole('tab', { name: 'Camera' });
-    await fireEvent.click(screen.getByRole('tab', { name: /Scans Queue/ }));
+    await fireEvent.click(screen.getByRole('tab', { name: /^Queue \(/ }));
     expect(await screen.findByRole('option', { name: /Review .*sheet 11/i })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Launch Mock Scanner →' })).toBeNull();
     expect(captures).toHaveLength(0);
@@ -205,7 +222,7 @@ it('resumes a retained Mock run into the current scanner without opening a secon
 
     await fireEvent.click(screen.getByRole('button', { name: 'Resume Mock Scanner →' }));
     await screen.findByRole('tab', { name: 'Camera' });
-    await fireEvent.click(screen.getByRole('tab', { name: /Scans Queue/ }));
+    await fireEvent.click(screen.getByRole('tab', { name: /^Queue \(/ }));
     expect(await screen.findByRole('option', { name: /Review .*sheet 11/i })).toBeTruthy();
     expect(window.location.search).toContain(`run_public_id=${publicId}`);
     expect(open).not.toHaveBeenCalled();
@@ -221,10 +238,55 @@ it('opens cancelled Mock history without starting another page-capture set', asy
     mount('qr_disabled');
 
     await screen.findByRole('tab', { name: 'Camera' });
-    await fireEvent.click(screen.getByRole('tab', { name: /Scans Queue/ }));
+    await fireEvent.click(screen.getByRole('tab', { name: /^Queue \(/ }));
     expect(await screen.findByRole('option', { name: /Review .*sheet 11/i })).toBeTruthy();
     expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
 });
+it('keeps preparation cancellation available for a selected resumable Mock', async () => {
+    render(OmrTest, {
+        test_kit_context: {
+            version_id: 2,
+            revision: 1,
+            code: 'SYN-MOCK',
+            answer_sheet: { version_id: 28, registration_mode: 'document_bound', qr_mode: 'qr_signed', page_count: 2 },
+            booklet: { version_id: 3, set_code: 'A' },
+            mock_guide: { manifest_sha256: 'a'.repeat(64), instance_count: 1, pattern_mode: 'guided_mix', pages: [] },
+        },
+        resumable_mock_run: {
+            public_id: publicId,
+            status: 'open',
+            mock_config: { instance_count: 1, pattern_mode: 'guided_mix' },
+        },
+    });
+
+    expect(await screen.findByRole('button', { name: 'Cancel Mock session' })).toBeTruthy();
+});
+
+it('keeps scanner cancellation inside Settings rather than the status row', async () => {
+    current.commands = ['diagnostic_cancel'];
+    mount();
+
+    await screen.findByRole('tab', { name: 'Camera' });
+    expect(screen.queryByRole('button', { name: 'Cancel Mock session' })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(await screen.findByRole('region', { name: 'Capture settings' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancel Mock session' })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Close capture settings' }));
+});
+
+it('keeps Mock cancellation reachable from Review Settings', async () => {
+    current.commands = ['diagnostic_cancel'];
+    current.sheets = [{ id: 11, status: 'needs_review', version: 5, page_no: 1 }];
+    mount();
+
+    await screen.findByRole('tab', { name: 'Camera' });
+    await fireEvent.click(screen.getByRole('tab', { name: /^Queue \(/ }));
+    await fireEvent.click(await screen.findByRole('option', { name: /Review .*sheet 11/i }));
+    expect(await screen.findByRole('button', { name: 'Settings' })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(await screen.findByRole('button', { name: 'Cancel Mock session' })).toBeTruthy();
+});
+
 
 it('returns to preparation with confirmed cancellation and access to retained history', async () => {
     window.sessionStorage.clear();
@@ -233,6 +295,7 @@ it('returns to preparation with confirmed cancellation and access to retained hi
     vi.spyOn(window, 'prompt').mockReturnValue('Operator ended rehearsal');
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     mount();
+    await fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
 
     await fireEvent.click(await screen.findByRole('button', { name: 'Cancel Mock session' }));
     await waitFor(() => expect(cancelRequests).toHaveLength(1));
@@ -252,6 +315,7 @@ it('refuses cancellation when the session changes during confirmation', async ()
         return true;
     });
     mount();
+    await fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
 
     await fireEvent.click(await screen.findByRole('button', { name: 'Cancel Mock session' }));
     expect(await screen.findByText('The Mock session changed before confirmation. Review the current run and try again.')).toBeTruthy();
@@ -307,7 +371,8 @@ it('retakes the selected Page 1 capture through its exact server grant, not the 
     };
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     mount();
-    await fireEvent.click(await screen.findByRole('tab', { name: /Scans Queue/ }));
+    await fireEvent.click(await screen.findByRole('tab', { name: /^Queue \(/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Tools' }));
     await fireEvent.click(await screen.findByRole('button', { name: /Batch Queue/ }));
     const rowRetakeButtons = await screen.findAllByRole('button', { name: 'Retake page' });
     await fireEvent.click(rowRetakeButtons[0]!);
@@ -333,7 +398,8 @@ it('uses the typed discard projection revision for immediate recapture', async (
     (current.context.capture_target as Record<string, unknown>).instance_id = null;
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const view = mount();
-    await fireEvent.click(await screen.findByRole('tab', { name: /Scans Queue/ }));
+    await fireEvent.click(await screen.findByRole('tab', { name: /^Queue \(/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Tools' }));
     await fireEvent.click(await screen.findByRole('button', { name: /Batch Queue/ }));
     await fireEvent.click(await screen.findByRole('button', { name: 'Remove capture #11' }));
 
@@ -344,8 +410,8 @@ it('uses the typed discard projection revision for immediate recapture', async (
         reason: 'Discarded by operator',
     });
     await fireEvent.click(await screen.findByRole('tab', { name: 'Camera' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Manual', exact: true }));
-    await fireEvent.click(await screen.findByRole('button', { name: 'Upload image file', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Manual' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Upload image file' }));
     const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
     await fireEvent.change(input, { target: { files: [new File(['page'], 'page.png', { type: 'image/png' })] } });
     await fireEvent.click(await screen.findByRole('button', { name: 'Keep Original' }));
@@ -388,8 +454,8 @@ it('accepts an exact final-page receipt despite a blocked follow-up projection o
         blocked: true,
         message: 'The diagnostic run has no remaining capture target.',
     };
-    await fireEvent.click(screen.getByRole('button', { name: 'Manual', exact: true }));
-    await fireEvent.click(await screen.findByRole('button', { name: 'Upload image file', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Manual' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Upload image file' }));
     const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
     await fireEvent.change(input, { target: { files: [new File(['last page'], 'page.png', { type: 'image/png' })] } });
     await fireEvent.click(await screen.findByRole('button', { name: 'Keep Original' }));
@@ -411,8 +477,8 @@ it('accepts an exact final-page receipt despite a blocked follow-up projection o
 it('submits the operator crop choice and retains the accepted capture in the camera queue', async () => {
     const view = mount();
     await screen.findByRole('tab', { name: 'Camera' });
-    await fireEvent.click(screen.getByRole('button', { name: 'Manual', exact: true }));
-    await fireEvent.click(await screen.findByRole('button', { name: 'Upload image file', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Manual' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Upload image file' }));
     const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
     await fireEvent.change(input, { target: { files: [new File(['physical image fixture'], 'page-1.png', { type: 'image/png' })] } });
     await fireEvent.click(await screen.findByRole('button', { name: 'Keep Original' }));
@@ -421,7 +487,7 @@ it('submits the operator crop choice and retains the accepted capture in the cam
         crop_policy: 'keep_original', page_no: '1', instance_id: 'instance-1', target_revision: '1', client_capture_id: '5c887d50-72c5-4b29-ad18-2922e6d53d20',
     });
     expect(screen.getByRole('tab', { name: 'Camera' }).getAttribute('aria-selected')).toBe('true');
-    await fireEvent.click(await screen.findByRole('tab', { name: /Scans Queue/ }));
+    await fireEvent.click(await screen.findByRole('tab', { name: /^Queue \(/ }));
     expect(await screen.findByRole('option', { name: /sheet 11/i })).toBeTruthy();
     expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/scoring/'))).toBe(false);
 });
@@ -457,10 +523,10 @@ it('refreshes queued diagnostic processing without creating another run or resub
 it('retains Manual review-before-submit behavior after visiting another workbench stage', async () => {
     const view = mount();
     await screen.findByRole('tab', { name: 'Camera' });
-    await fireEvent.click(screen.getByRole('button', { name: 'Manual', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Manual' }));
     await fireEvent.click(screen.getByRole('tab', { name: 'Review' }));
     await fireEvent.click(screen.getByRole('tab', { name: 'Camera' }));
-    await fireEvent.click(await screen.findByRole('button', { name: 'Upload image file', exact: true }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Upload image file' }));
     const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
     await fireEvent.change(input, { target: { files: [new File(['image'], 'page.png', { type: 'image/png' })] } });
     await screen.findByRole('dialog', { name: 'Crop Check' });
@@ -472,8 +538,9 @@ it('retains Manual review-before-submit behavior after visiting another workbenc
 it('does not ingest a selected file behind the workbench batch queue', async () => {
     const view = mount();
     await screen.findByRole('tab', { name: 'Camera' });
-    await fireEvent.click(await screen.findByRole('button', { name: 'Upload image file', exact: true }));
-    await fireEvent.click(screen.getByRole('button', { name: /Batch Queue/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Upload image file' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Tools' }));
+    await fireEvent.click(await screen.findByRole('button', { name: /Batch Queue/ }));
     const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
     await fireEvent.change(input, { target: { files: [new File(['image'], 'page.png', { type: 'image/png' })] } });
     expect(captures).toEqual([]);
@@ -489,7 +556,7 @@ it('uses the server-issued QR-disabled target even when the optional pending pro
     };
     const view = mount('qr_disabled');
     await screen.findByRole('tab', { name: 'Camera' });
-    const upload = await screen.findByRole('button', { name: 'Upload image file', exact: true });
+    const upload = await screen.findByRole('button', { name: 'Upload image file' });
     expect((upload as HTMLButtonElement).disabled).toBe(false);
     await fireEvent.click(upload);
     const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -511,7 +578,7 @@ it('uses the server-pinned document mode for Crop Check when preparation omits p
         test_kit_context: { version_id: 2, revision: 1, code: 'SYN-MOCK', page_count: 2 },
     });
     await screen.findByRole('tab', { name: 'Camera' });
-    await fireEvent.click(screen.getByRole('button', { name: 'Manual', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Manual' }));
     const input = view.container.querySelector('[data-omr-camera-deck] input[type="file"]') as HTMLInputElement;
     expect(input.multiple).toBe(false);
     await fireEvent.change(input, { target: { files: [new File(['fixture'], 'page.png', { type: 'image/png' })] } });
@@ -537,8 +604,8 @@ it('retains the exact operation recovery reference when both submission and reco
         return originalFetch(input, init);
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Manual', exact: true }));
-    await fireEvent.click(await screen.findByRole('button', { name: 'Upload image file', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Manual' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Upload image file' }));
     const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
     await fireEvent.change(input, { target: { files: [new File(['page'], 'page.png', { type: 'image/png' })] } });
     await fireEvent.click(await screen.findByRole('button', { name: 'Keep Original' }));
@@ -571,8 +638,8 @@ it('clears only an exact submit 419 reference while reconciliation 419 stays hel
     captureResponseStatus = 419;
     const view = mount();
     await screen.findByRole('tab', { name: 'Camera' });
-    await fireEvent.click(screen.getByRole('button', { name: 'Manual', exact: true }));
-    await fireEvent.click(await screen.findByRole('button', { name: 'Upload image file', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Manual' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Upload image file' }));
     const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
     await fireEvent.change(input, { target: { files: [new File(['page'], 'page.png', { type: 'image/png' })] } });
     await fireEvent.click(await screen.findByRole('button', { name: 'Keep Original' }));
@@ -604,7 +671,7 @@ it('retires transport and upload warnings when the exact lost-response operation
         }
         return originalFetch(input, init);
     });
-    await fireEvent.click(screen.getByRole('button', { name: 'Manual', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Manual' }));
     const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
     await fireEvent.change(input, { target: { files: [new File(['page'], 'page.png', { type: 'image/png' })] } });
     await fireEvent.click(await screen.findByRole('button', { name: 'Keep Original' }));
@@ -614,4 +681,74 @@ it('retires transport and upload warnings when the exact lost-response operation
         expect(view.container.querySelector('[data-omr-diagnostic-error]')).toBeNull();
         expect(screen.queryByText(/The previous upload outcome is not confirmed/)).toBeNull();
     });
+});
+
+it('automatically starts a new page-capture set when a QR-disabled run has no active pending set or target pending_capture_id', async () => {
+    current.context.pending_capture = null;
+    current.context.capture_target = {
+        ...current.context.capture_target!,
+        qr_mode: 'qr_disabled',
+        pending_capture_id: null,
+        pending_capture_revision: null,
+    };
+    let startedPending = 0;
+    const fetcher = vi.mocked(fetch);
+    const originalFetch = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), window.location.origin);
+        if (url.pathname === `${runUrl}/pending-capture` && init?.method === 'POST') {
+            startedPending += 1;
+            current = {
+                ...current,
+                context: {
+                    ...current.context,
+                    pending_capture: { id: 'fresh-pending-set', revision: 1, status: 'pending', page_count: 2, active_page_no: 1 },
+                    capture_target: {
+                        ...(current.context.capture_target as Record<string, unknown>),
+                        pending_capture_id: 'fresh-pending-set',
+                        pending_capture_revision: 1,
+                    },
+                },
+            };
+            return new Response(JSON.stringify(current));
+        }
+        return originalFetch(input, init);
+    });
+
+    mount('qr_disabled');
+    await screen.findByRole('tab', { name: 'Camera' });
+    await waitFor(() => expect(startedPending).toBe(1));
+    const upload = await screen.findByRole('button', { name: 'Upload image file' });
+    await waitFor(() => expect((upload as HTMLButtonElement).disabled).toBe(false));
+});
+
+it('re-enables Cancel Mock session immediately after an accepted capture clears local session recovery', async () => {
+    window.sessionStorage.clear();
+    current.commands = ['capture_start', 'review_save', 'diagnostic_cancel'];
+    const fetcher = vi.mocked(fetch);
+    const originalFetch = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), window.location.origin);
+        if (url.pathname === `${runUrl}/capture` && init?.method === 'POST') {
+            const res = await originalFetch(input, init);
+            current = {
+                ...current,
+                sheets: [{ id: 11, status: 'needs_review', version: 1, pages: [{ page_no: 1, captured: true }] }],
+                commands: ['capture_start', 'review_save', 'diagnostic_cancel'],
+            };
+            return new Response(JSON.stringify(current));
+        }
+        return originalFetch(input, init);
+    });
+
+    const view = mount();
+    await screen.findByRole('tab', { name: 'Camera' });
+    await fireEvent.click(screen.getByRole('button', { name: 'Manual' }));
+    const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
+    await fireEvent.change(input, { target: { files: [new File(['page'], 'page.png', { type: 'image/png' })] } });
+    await fireEvent.click(await screen.findByRole('button', { name: 'Keep Original' }));
+    await waitFor(() => expect(captures).toHaveLength(1));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    const cancelBtn = await screen.findByRole('button', { name: 'Cancel Mock session' });
+    await waitFor(() => expect((cancelBtn as HTMLButtonElement).disabled).toBe(false));
 });

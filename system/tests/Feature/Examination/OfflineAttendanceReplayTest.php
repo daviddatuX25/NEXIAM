@@ -1,14 +1,12 @@
 <?php
 
 use App\Admission\Actions\AcceptAdmissionAttempt;
-use App\Authorization\CapabilityCatalog;
 use App\Examination\Actions\AssignApplicantToExamSession;
 use App\Examination\Actions\CreateExamSession;
 use App\Examination\Actions\PublishExamSession;
 use App\Examination\Actions\RecordExamAttendance;
 use App\Examination\Actions\StartExamSession;
 use App\Examination\Actions\SyncOfflineAttendance;
-use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Examination\ExamAttendanceRecord;
 use App\Models\Examination\ExamSession;
 use App\Models\Foundation\AcademicCycle;
@@ -17,7 +15,6 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Spatie\Permission\Models\Role;
 
 beforeEach(function (): void {
     seedE2Foundation();
@@ -75,16 +72,16 @@ test('offline attendance rejects changed payload keys and actors without current
     $sync->handle($this->exam, $this->actor, $this->command);
     expect(fn () => $sync->handle($this->exam, $this->actor, [...$this->command, 'outcome' => 'absent']))->toThrow(DomainException::class);
     $clerk = User::query()->where('email', 'guidance.clerk@nexiam.test')->firstOrFail();
-    Role::findByName('guidance_clerk')->revokePermissionTo(CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE);
+    \Spatie\Permission\Models\Role::findByName('guidance_clerk')->revokePermissionTo(\App\Authorization\CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE);
     expect(fn () => $sync->handle($this->exam, $clerk, $this->command))->toThrow(AuthorizationException::class);
     expect(fn () => $sync->handle($this->exam, $clerk, [...$this->command, 'expected_actor_id' => $clerk->id]))->toThrow(AuthorizationException::class);
-    $clerk->givePermissionTo(CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE);
+    $clerk->givePermissionTo(\App\Authorization\CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE);
     expect(fn () => $sync->handle($this->exam, $clerk, $this->command))->toThrow(AuthorizationException::class);
     expect($this->assignment->fresh()->attendanceRecord->outcome)->toBe('present');
 });
 
 test('offline attendance and receipt roll back if audit append fails', function (): void {
-    $this->mock(RecordAuditEvent::class)->shouldReceive('handle')->andThrow(new RuntimeException('audit unavailable'));
+    $this->mock(\App\Foundation\Actions\RecordAuditEvent::class)->shouldReceive('handle')->andThrow(new RuntimeException('audit unavailable'));
     expect(fn () => app(SyncOfflineAttendance::class)->handle($this->exam, $this->actor, $this->command))->toThrow(RuntimeException::class, 'audit unavailable');
     expect($this->assignment->fresh()->attendanceRecord)->toBeNull()
         ->and(DB::table('examination_action_execution_receipts')->where('execution_id', $this->command['idempotency_key'])->exists())->toBeFalse();

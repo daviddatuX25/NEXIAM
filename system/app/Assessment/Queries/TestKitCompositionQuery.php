@@ -63,6 +63,7 @@ final class TestKitCompositionQuery
             'attachment_state' => $resolved['attachment_state'] ?? 'absent',
             'map_applicable' => $mapApplicable,
             'map_complete' => $mapApplicable === true && ($resolved['map_complete'] ?? false),
+            'component_vector' => $resolved['component_vector'],
             'groups' => $groups,
             'rows' => $mapApplicable === true ? $this->publicRows($resolved) : [],
             'nonphysical_practice_items' => $mapApplicable === true ? $this->nonphysicalPracticeItems($resolved) : [],

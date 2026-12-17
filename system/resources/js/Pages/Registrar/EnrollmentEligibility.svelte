@@ -9,6 +9,7 @@
     import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
 import DocumentRequirementsPanel from '@/Components/Admission/DocumentRequirementsPanel.svelte';
 import FilterToolbar from '@/Components/kit/FilterToolbar.svelte';
+import CardCorner from '@/Components/kit/CardCorner.svelte';
 import SimplePagination from '@/Components/kit/SimplePagination.svelte';
 import PrintDocumentsSlot from '@/Components/DocumentTemplate/PrintDocumentsSlot.svelte';
 import ActiveFilterChips from '@/Components/kit/ActiveFilterChips.svelte';
@@ -17,7 +18,7 @@ import SwitchableListView from '@/Components/kit/SwitchableListView.svelte';
 import * as Table from '@/Components/ui/table';
 import * as Select from '@/Components/ui/select';
 import { Badge } from '@/Components/ui/badge';
-import { Button } from '@/Components/ui/button';
+import { Button, buttonVariants } from '@/Components/ui/button';
 import * as Card from '@/Components/ui/card';
 import * as Dialog from '@/Components/ui/dialog';
 import { Textarea } from '@/Components/ui/textarea';
@@ -26,6 +27,8 @@ import { formatEnumLabel } from '@/lib/date-utils.js';
 import { REGISTRAR_CLEARANCE_REVOKE_SUGGESTIONS } from '@/lib/reason-suggestions.js';
     import { Link, router, usePage } from '@inertiajs/svelte';
 import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.svelte';
+import { sisClearanceRow, SIS_CLEARANCE_FIELDS } from '@/lib/registrarClearanceCopy.js';
+import { displayApplicationNumber } from '@/lib/application-number';
     import { newIdempotencyKey } from '@/lib/utils';
     import {
         CheckCircle2,
@@ -60,7 +63,7 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
     const defaultSortOptions = [
         { value: 'id', label: 'ID' },
         { value: 'name', label: 'Applicant Name' },
-        { value: 'reference_code', label: 'Reference No.' },
+        { value: 'reference_code', label: 'Application No.' },
     ];
     const sortOptions = $derived(
         sort_options && sort_options.length > 0
@@ -112,6 +115,32 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
             selectedClearanceIds = remainingIds;
         }
     });
+    let copyStatus = $state('');
+    let copyDrawerOpen = $state(false);
+
+    async function copyClearanceValue(label, value) {
+        const text = value == null ? '' : String(value);
+        try {
+            if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+            await navigator.clipboard.writeText(text);
+            copyStatus = `${label} copied.`;
+        } catch {
+            copyStatus = `Clipboard unavailable or permission denied. Select and copy the ${label} value manually.`;
+        }
+    }
+
+    async function copyFullClearanceRow() {
+        const text = sisClearanceRow(card);
+        try {
+            if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+            await navigator.clipboard.writeText(text);
+            copyStatus = 'Full SIS row copied.';
+        } catch {
+            copyStatus = 'Clipboard unavailable or permission denied. Select and copy the full SIS row manually.';
+        }
+    }
+
+    const legalNameComplete = $derived(Boolean(card?.first_name?.trim() && card?.last_name?.trim()));
     let isSubmitting = $state(false);
     let clearanceOperationKeys = $state({});
 
@@ -189,6 +218,26 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
         { key: 'advised', label: 'Result released' },
     ];
 
+    function applicationTone(status) {
+        if (status === 'accepted') return 'success';
+        if (status === 'pending' || status === 'needs_correction') return 'warning';
+        if (status === 'dismissed') return 'danger';
+        return 'muted';
+    }
+
+    function clearanceTone(status) {
+        if (status === 'confirmed') return 'success';
+        if (status === 'ready') return 'info';
+        return 'warning';
+    }
+
+    function selectionTone(status) {
+        if (status === 'pending_acknowledgement') return 'warning';
+        if (status === 'active') return 'info';
+        if (status === 'program_declined') return 'danger';
+        return 'muted';
+    }
+
     function formatDate(iso) {
         if (!iso) return null;
         return new Date(iso).toLocaleDateString(undefined, {
@@ -214,7 +263,7 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
 
     const eligibilityContext = $derived.by(() => {
         const isCard = page_state === 'card' && Boolean(card);
-        const safetyKey = `${page_state}:${query ? 'q' : 'noq'}:${results?.length ?? 0}:${isCard ? (card.eligible ? 'elig' : 'inelig') : 'search'}`;
+        const safetyKey = `${page_state}:${query ? 'q' : 'noq'}:${results?.length ?? 0}:${isCard ? (card.eligible ? 'elig' : 'inelig') : 'search'}:${isClearanceConfirmed ? 'confirmed' : isClearanceReady ? 'ready' : 'pending'}`;
 
         return {
             entityKey: isCard
@@ -229,6 +278,10 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
             candidateName: card?.name ?? null,
             isEligible: Boolean(card?.eligible),
             missingFacts: missingFactLabels,
+            isClearanceReady: Boolean(isClearanceReady),
+            isClearanceConfirmed: Boolean(isClearanceConfirmed),
+            canReopenClearance: Boolean(canReopenClearance),
+            hasStatusFilter: filterStatus !== 'all',
         };
     });
 
@@ -296,12 +349,25 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
 <svelte:head><title>Admission Clearance · NEXIAM</title></svelte:head>
 
 {#snippet clearanceBadge(status)}
-    <Badge variant={status === 'confirmed' ? 'default' : 'secondary'} class="max-w-full whitespace-normal text-xs">
+    <Badge variant={clearanceTone(status)} appearance="status" class="max-w-full whitespace-normal">
         {status === 'confirmed' ? 'Clearance confirmed'
             : status === 'ready' ? 'Ready for clearance'
             : status === 'revoked' ? 'Clearance reopened'
             : 'Prerequisites incomplete'}
     </Badge>
+{/snippet}
+
+{#snippet applicationBadge(status)}
+    <Badge variant={applicationTone(status)} appearance="status">{formatEnumLabel(status)}</Badge>
+{/snippet}
+
+{#snippet rowActions(row)}
+    <div class="flex flex-wrap items-center justify-end gap-1.5">
+        <Link href={`/registrar/enrollment-eligibility/${row.id}`} class={buttonVariants({ variant: 'outline', class: 'h-auto min-h-[44px] min-w-0 max-w-full whitespace-normal break-words py-2 text-[length:max(12px,0.857143rem)]' })}>
+            Review clearance
+        </Link>
+        <ApplicantActionsMenu attemptId={row.id} compact={true} label={`More actions for ${row.name} (${row.reference_number})`} />
+    </div>
 {/snippet}
 
 {#snippet rowSelection(row)}
@@ -320,7 +386,7 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
 {/snippet}
 
 <StaffLayout breadcrumbs={[{ label: 'Admission Clearance', ...(card ? { href: '/registrar/enrollment-eligibility' } : {}) }, ...(card ? [{ label: card.name }] : [])]}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="enrollment-eligibility">
         <PageHeaderBar
             title="Admission Clearance"
             tourKey="enrollment-eligibility"
@@ -328,12 +394,12 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
         />
 
         {#if page_state === 'search'}
-            <div class="sticky top-0 z-20 bg-background/90 py-2 backdrop-blur-md" data-tour="eligibility-table">
+            <div class="top-0 z-20 bg-background/90 py-2 backdrop-blur-md lg:sticky" data-tour="eligibility-table" data-tour-spotlight>
                 <FilterToolbar
                     bind:search={searchTerm}
                     inputId="clearance-search"
                     searchLabel="Search applicants"
-                    searchPlaceholder="Search name, reference number, or email…"
+                    searchPlaceholder="Search name, application number, or email…"
                     onSearchSubmit={runSearch}
                     onSearchClear={() => clearListFilter('search')}
                     {sortOptions}
@@ -369,9 +435,6 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
                             </Select.Root>
                         </div>
                     {/snippet}
-                    {#snippet actions()}
-                        <Button type="button" class="min-h-[44px]" onclick={runSearch}>Search</Button>
-                    {/snippet}
                 </FilterToolbar>
             </div>
 
@@ -384,7 +447,7 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
                         <Button type="button" variant="outline" class="min-h-[44px]" disabled={!rows.length} onclick={toggleAllOnPage}>
                             {allOnPageSelected ? 'Deselect page' : 'Select all on page'}
                         </Button>
-                        <Button type="button" variant="ghost" class="min-h-[44px]" disabled={!confirmedClearanceRows.length} onclick={() => (selectedClearanceIds = confirmedClearanceRows.map((row) => row.id))}>
+                        <Button type="button" variant="outline" class="min-h-[44px]" disabled={!confirmedClearanceRows.length} onclick={() => (selectedClearanceIds = confirmedClearanceRows.map((row) => row.id))}>
                             Select confirmed only
                         </Button>
                     </div>
@@ -404,6 +467,7 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
             </section>
             {/if}
 
+            <div data-tour="eligibility-list-panel" data-tour-spotlight>
             {#if rows.length === 0}
                 <div class="rounded-xl border border-dashed border-border px-6 py-12 text-center">
                     <h2 class="text-base font-semibold">{activeFilterChips.length ? 'No matching applicants' : 'No applicants available'}</h2>
@@ -438,7 +502,7 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
                                             Applicant {#if filterSort === 'name'}{#if filterDir === 'asc'}<ArrowUp class="size-3.5" />{:else}<ArrowDown class="size-3.5" />{/if}{/if}
                                         </button>
                                     </Table.Head>
-                                    <Table.Head>Reference number</Table.Head>
+                                    <Table.Head>Application number</Table.Head>
                                     <Table.Head>Program preference</Table.Head>
                                     <Table.Head>Application status</Table.Head>
                                     <Table.Head>Clearance status</Table.Head>
@@ -450,15 +514,12 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
                                     <Table.Row class="border-b border-border/40 align-middle hover:bg-muted/30">
                                         <Table.Cell class="px-2">{@render rowSelection(row)}</Table.Cell>
                                         <Table.Cell class="font-medium">{row.name}</Table.Cell>
-                                        <Table.Cell class="font-mono text-xs">{row.reference_number}</Table.Cell>
+                                        <Table.Cell class="font-mono text-xs">{displayApplicationNumber(row.reference_number)}</Table.Cell>
                                         <Table.Cell>{row.preferred_program_code ?? 'Not recorded'}</Table.Cell>
-                                        <Table.Cell>{formatEnumLabel(row.status)}</Table.Cell>
+                                        <Table.Cell>{@render applicationBadge(row.status)}</Table.Cell>
                                         <Table.Cell>{@render clearanceBadge(row.clearance_status ?? row.status)}</Table.Cell>
                                         <Table.Cell class="text-right">
-                                            <div class="flex items-center justify-end gap-2">
-                                                <ApplicantActionsMenu attemptId={row.id} />
-                                                <Link href={`/registrar/enrollment-eligibility/${row.id}`}><Button variant="outline" class="min-h-[44px] whitespace-nowrap">Review clearance</Button></Link>
-                                            </div>
+                                            {@render rowActions(row)}
                                         </Table.Cell>
                                     </Table.Row>
                                 {/each}
@@ -468,22 +529,22 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
                     {#snippet cards()}
                         <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                             {#each rows as row (row.id)}
-                                <article class="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-4">
+                                <article class="relative isolate flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-4">
+                                    <CardCorner icon={FileCheck2} />
                                     <div class="flex min-w-0 items-start justify-between gap-2">
                                         <div class="min-w-0 space-y-1">
                                             <h2 class="break-words text-base font-semibold">{row.name}</h2>
-                                            <p class="break-all font-mono text-xs text-muted-foreground">{row.reference_number}</p>
+                                            <p class="break-all font-mono text-xs text-muted-foreground">{displayApplicationNumber(row.reference_number)}</p>
                                         </div>
                                         {@render rowSelection(row)}
                                     </div>
-                                    <dl class="grid grid-cols-2 gap-3 text-sm">
+                                    <dl class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 text-sm">
                                         <div class="min-w-0"><dt class="text-xs text-muted-foreground">Program preference</dt><dd class="mt-1 break-words font-medium">{row.preferred_program_code ?? 'Not recorded'}</dd></div>
-                                        <div class="min-w-0"><dt class="text-xs text-muted-foreground">Application status</dt><dd class="mt-1 break-words">{formatEnumLabel(row.status)}</dd></div>
+                                        <div class="min-w-0"><dt class="text-xs text-muted-foreground">Application status</dt><dd class="mt-1 break-words">{@render applicationBadge(row.status)}</dd></div>
                                     </dl>
                                     <div>{@render clearanceBadge(row.clearance_status ?? row.status)}</div>
                                     <div class="mt-auto flex flex-col gap-2 border-t border-border/60 pt-3">
-                                        <ApplicantActionsMenu attemptId={row.id} class="self-end" />
-                                        <Link href={`/registrar/enrollment-eligibility/${row.id}`}><Button variant="outline" class="min-h-[44px] w-full">Review clearance</Button></Link>
+                                        {@render rowActions(row)}
                                     </div>
                                 </article>
                             {/each}
@@ -492,21 +553,61 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
                 </SwitchableListView>
                 {#if pagination}<SimplePagination data={pagination} />{/if}
             {/if}
+            </div>
         {:else if page_state === 'card' && card}
-            <Link href="/registrar/enrollment-eligibility" class="inline-flex">
-                <Button variant="ghost" class="min-h-[44px] gap-2"><ArrowLeft class="size-4" />Back to clearance list</Button>
+            <Link href="/registrar/enrollment-eligibility" class={`${buttonVariants({ variant: 'outline' })} min-h-[44px] gap-2`}>
+                <ArrowLeft class="size-4" aria-hidden="true" />Back to clearance list
             </Link>
 
-            <section class="flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between" aria-label="Applicant clearance summary">
+            <section class="flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between" aria-label="Applicant clearance summary" data-tour="eligibility-card-summary" data-tour-spotlight>
                 <div class="min-w-0 space-y-1">
                     <h2 class="break-words text-xl font-semibold">{card.name}</h2>
-                    <p class="break-all font-mono text-sm text-muted-foreground">{card.reference_number}</p>
+                    <p class="break-all font-mono text-sm text-muted-foreground">{displayApplicationNumber(card.reference_number)}</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <ApplicantActionsMenu attemptId={card.id} />
+                    <ApplicantActionsMenu attemptId={card.id} compact={true} label={`More actions for ${card.name} (${displayApplicationNumber(card.reference_number)})`} />
                     {@render clearanceBadge(isClearanceConfirmed ? 'confirmed' : isClearanceReady ? 'ready' : latestClearance?.status)}
                 </div>
             </section>
+            <Dialog.Root bind:open={copyDrawerOpen}>
+                <Button type="button" variant="outline" class="min-h-[44px] w-fit" onclick={() => { copyStatus = ''; copyDrawerOpen = true; }}>Quick copy for SIS</Button>
+                <Dialog.Content class="!left-auto !right-0 !top-0 !translate-x-0 !translate-y-0 flex h-dvh w-full max-w-full flex-col overflow-y-auto rounded-none sm:max-w-2xl [&>[data-slot=dialog-close]]:min-h-[44px] [&>[data-slot=dialog-close]]:min-w-[44px]">
+                    <Dialog.Header class="pr-12">
+                        <Dialog.Title>Quick copy for SIS</Dialog.Title>
+                        <Dialog.Description>Copy permitted applicant details for separate enrollment processing. Copying does not confirm external enrollment.</Dialog.Description>
+                    </Dialog.Header>
+                <section class="space-y-3" aria-labelledby="quick-copy-heading">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div class="space-y-1">
+                            <h2 id="quick-copy-heading" class="text-base font-semibold">Enrollment identifiers and clearance facts</h2>
+                            <p class="text-sm text-muted-foreground">Copy only the listed values. Unknown values remain blank.</p>
+                        </div>
+                        <Button type="button" variant="outline" class="min-h-[44px]" onclick={copyFullClearanceRow}>Copy Full Row for SIS</Button>
+                    </div>
+                    {#if !legalNameComplete}
+                        <p class="text-sm text-amber-700 dark:text-amber-300" role="status">Applicant first and last name are incomplete; review the identity record before using this row.</p>
+                    {/if}
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {#each SIS_CLEARANCE_FIELDS as [key, label] (key)}
+                            <div class="min-w-0 space-y-1 rounded-lg border border-border/70 p-3">
+                                <div class="flex min-h-[44px] items-center justify-between gap-2">
+                                    <span class="text-xs font-medium text-muted-foreground">{label}</span>
+                                    <Button type="button" variant="ghost" class="min-h-[44px] min-w-[44px] px-2" aria-label={`Copy ${label}`} onclick={() => copyClearanceValue(label, card[key])}>Copy</Button>
+                                </div>
+                                <p class="min-h-6 break-all select-text font-mono text-sm">{card[key] ?? ''}</p>
+                            </div>
+                        {/each}
+                    </div>
+                    <label class="block space-y-1 text-sm font-medium" for="sis-clearance-row">Tab-delimited row (manual fallback)</label>
+                    <textarea id="sis-clearance-row" readonly rows="2" class="w-full select-text rounded-md border border-input bg-muted/30 p-3 font-mono text-sm" value={sisClearanceRow(card)} aria-label="Tab-delimited SIS row for manual copying"></textarea>
+                    <p class="text-xs text-muted-foreground">Full-row copy replaces tabs and line breaks inside values with spaces to keep nine columns on one row. Individual copy preserves the recorded value.</p>
+                    <p class="min-h-5 text-sm text-muted-foreground" aria-live="polite">{copyStatus}</p>
+                    {#if isClearanceConfirmed}
+                        <p class="text-xs text-muted-foreground">Current confirmed clearance only. Reopened clearance leaves Program and Date blank.</p>
+                    {/if}
+                </section>
+                </Dialog.Content>
+            </Dialog.Root>
 
             <div class="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-12">
                 <div class="min-w-0 space-y-6 lg:col-span-6">
@@ -514,22 +615,22 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
                         <Card.Header class="border-b border-border/60">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <Card.Title class="text-base">Application milestones</Card.Title>
-                                <Badge variant={card.eligible ? 'default' : 'secondary'}>{card.eligible ? 'Complete' : 'Pending'}</Badge>
+                                <Badge variant={card.eligible ? 'success' : 'warning'} appearance="status">{card.eligible ? 'Complete' : 'Pending'}</Badge>
                             </div>
                             <Card.Description>Review the prerequisite facts before confirming clearance.</Card.Description>
                         </Card.Header>
                         <Card.Content class="space-y-6 pt-5">
-                            <ul class="divide-y divide-border/60" data-tour="pre-clearance-milestones">
+                            <ul class="divide-y divide-border/60" data-tour="pre-clearance-milestones" data-tour-spotlight>
                                 {#each milestones as { key, label }}
                                     <li class="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0 text-sm">
                                         <span>{label}</span>
                                         {#if card.facts?.[key]}
-                                            <span class="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-                                                <CheckCircle2 class="size-4 shrink-0" />
+                                            <Badge variant="success" appearance="status" class="gap-1.5">
+                                                <CheckCircle2 class="size-4 shrink-0" aria-hidden="true" />
                                                 {key === 'advised' ? 'Released' : 'Done'}
-                                            </span>
+                                            </Badge>
                                         {:else}
-                                            <span class="inline-flex items-center gap-1.5 text-muted-foreground"><XCircle class="size-4 shrink-0" />{key === 'advised' ? 'Pending' : 'Missing'}</span>
+                                            <Badge variant="warning" appearance="status" class="gap-1.5"><XCircle class="size-4 shrink-0" aria-hidden="true" />{key === 'advised' ? 'Pending' : 'Missing'}</Badge>
                                         {/if}
                                     </li>
                                 {/each}
@@ -539,9 +640,9 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
                                 {#if card.selection}
                                     <dl class="space-y-3 text-sm">
                                         <div class="flex flex-wrap justify-between gap-2"><dt class="text-muted-foreground">Selected program</dt><dd class="font-semibold">{card.selection.program_code}</dd></div>
-                                        <div class="flex flex-wrap justify-between gap-2"><dt class="text-muted-foreground">Selection status</dt><dd>{formatEnumLabel(card.selection.status)}</dd></div>
+                                        <div class="flex flex-wrap justify-between gap-2"><dt class="text-muted-foreground">Selection status</dt><dd><Badge variant={selectionTone(card.selection.status)} appearance="status">{formatEnumLabel(card.selection.status)}</Badge></dd></div>
                                         <div class="flex flex-wrap justify-between gap-2"><dt class="text-muted-foreground">Selection source</dt><dd>{formatEnumLabel(card.selection.source)}</dd></div>
-                                        <div class="flex flex-wrap justify-between gap-2"><dt class="text-muted-foreground">Applicant acknowledged</dt><dd>{card.selection.acknowledged ? 'Yes' : 'Pending'}</dd></div>
+                                        <div class="flex flex-wrap justify-between gap-2"><dt class="text-muted-foreground">Applicant acknowledged</dt><dd><Badge variant={card.selection.acknowledged ? 'success' : 'warning'} appearance="status">{card.selection.acknowledged ? 'Yes' : 'Pending'}</Badge></dd></div>
                                     </dl>
                                 {:else}
                                     <p class="text-sm text-muted-foreground">No program selection recorded.</p>
@@ -568,7 +669,7 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
                 </div>
 
                 <div class="min-w-0 space-y-6 lg:col-span-6">
-                    <div data-tour="document-requirements-panel">
+                    <div data-tour="document-requirements-panel" data-tour-spotlight>
                         <DocumentRequirementsPanel
                             attemptId={card.id}
                             checklist={card.document_checklist ?? card.checklist}
@@ -588,7 +689,7 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
                     </div>
                     <Card.Root>
                         <Card.Header class="border-b border-border/60">
-                            <Card.Title class="flex items-center gap-2 text-base"><FileCheck2 class="size-5 shrink-0 text-primary" />{isClearanceConfirmed ? 'Admission clearance confirmed' : 'Admission clearance'}</Card.Title>
+                            <Card.Title class="flex items-center gap-2 text-base" data-tour="admission-clearance-heading" data-tour-spotlight><FileCheck2 class="size-5 shrink-0 text-primary" />{isClearanceConfirmed ? 'Admission clearance confirmed' : 'Admission clearance'}</Card.Title>
                             <Card.Description>
                                 {isClearanceConfirmed ? 'Thank you. Admission processing in NEXIAM is complete. No further clearance action is needed.'
                                     : isClearanceReady ? 'All required checks are satisfied. Clearance can be confirmed.'
@@ -607,7 +708,7 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
                                     </dl>
                                 </details>
                             {/if}
-                            <div class="flex flex-col gap-2">
+                            <div class="flex flex-col gap-2" data-tour="admission-clearance-action-panel" data-tour-spotlight>
                                 {#if !isClearanceConfirmed}
                                     <Button type="button" data-tour="admission-clearance-action" class="min-h-[44px] h-auto whitespace-normal py-3" disabled={!isClearanceReady || isSubmitting} onclick={confirmClearance}>
                                         <CheckCircle2 class="size-4 shrink-0" />Confirm Admission Clearance
@@ -694,6 +795,7 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
         <Dialog.Footer class="gap-2 sm:gap-0">
             <Button
                 type="button"
+                class="min-h-[44px]"
                 variant="outline"
                 onclick={() => {
                     isRevokeDialogOpen = false;
@@ -704,6 +806,7 @@ import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.sv
             </Button>
             <Button
                 type="button"
+                class="min-h-[44px]"
                 variant="destructive"
                 disabled={!revokeReason.trim() || isSubmitting}
                 onclick={submitRevocation}

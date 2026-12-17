@@ -33,7 +33,6 @@ final class CommandIdempotency
     {
         $namespacedKey = sprintf('%s:%s:%s:%s', $principalNamespace, $command, $aggregate, $idempotencyKey);
         $requestHash = hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
-
         return DB::transaction(function () use ($namespacedKey, $command, $requestHash, $payload): Operation {
             /** @var Operation|null $existing */
             $existing = Operation::query()

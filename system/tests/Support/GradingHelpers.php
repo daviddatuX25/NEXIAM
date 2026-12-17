@@ -41,7 +41,6 @@ function buildGradingFixture(TestCase $test, int $applicantCount = 1, bool $clos
     seedE2Foundation();
     $registrar = User::query()->where('email', 'registrar.clerk@nexiam.test')->firstOrFail();
     $guidance = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
-    $institution = Institution::query()->findOrFail($guidance->staffProfile->institution_id);
     $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
     $room = Room::query()->where('code', 'RM-101')->firstOrFail();
     $attempts = [];

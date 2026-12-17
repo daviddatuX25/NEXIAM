@@ -538,13 +538,25 @@ final class OmrDiagnosticWorkbenchController extends Controller
             return $this->failureCode('omr_diagnostic_unauthenticated', 403);
         }
 
-        return $this->execute(
-            $authority,
-            $run,
-            $actor,
-            OmrWorkbenchCommand::DiagnosticCancel,
-            $request->validated(),
-        );
+        try {
+            return $this->execute(
+                $authority,
+                $run,
+                $actor,
+                OmrWorkbenchCommand::DiagnosticCancel,
+                $request->validated(),
+            );
+        } catch (ModelNotFoundException) {
+            return $this->failureCode('omr_diagnostic_run_not_found', 404);
+        } catch (InvalidArgumentException $exception) {
+            if (trim($exception->getMessage()) === 'Diagnostic workbench run was not found.') {
+                return $this->failureCode('omr_diagnostic_run_not_found', 404);
+            }
+
+            return $this->failure($exception);
+        } catch (RuntimeException|ValueError $exception) {
+            return $this->failure($exception);
+        }
     }
 
     public function asset(
@@ -656,18 +668,12 @@ final class OmrDiagnosticWorkbenchController extends Controller
         OmrWorkbenchCommand $command,
         array $payload,
     ): JsonResponse {
-        try {
-            $projection = $authority->execute(
-                $this->workbenchId($run),
-                $command,
-                $payload,
-                (int) $actor->getAuthIdentifier(),
-            )->toSafeArray();
-        } catch (ModelNotFoundException) {
-            return $this->failureCode('omr_diagnostic_run_not_found', 404);
-        } catch (InvalidArgumentException|RuntimeException|ValueError $exception) {
-            return $this->failure($exception);
-        }
+        $projection = $authority->execute(
+            $this->workbenchId($run),
+            $command,
+            $payload,
+            (int) $actor->getAuthIdentifier(),
+        )->toSafeArray();
         $outcome = $projection['recovery']['outcome'] ?? null;
         if (is_array($outcome) && is_string($outcome['code'] ?? null)) {
             $code = (string) $outcome['code'];

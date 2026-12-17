@@ -18,19 +18,21 @@
 </svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="mx-auto min-w-0 max-w-7xl space-y-6 p-4 sm:p-6">
-        <PageHeaderBar
-            title="Private program profile preview"
-            description="Review the saved profile privately. Visitors continue to see the last explicitly published revision."
-        >
+    <div class="mx-auto min-w-0 max-w-7xl space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/ProgramPublicDetailsPreview">
+        <PageHeaderBar tourKey="page:Setup/ProgramPublicDetailsPreview" description="Review the saved profile privately. Visitors continue to see the last explicitly published revision.">
+            {#snippet title()}
+                <h1 id="program-profile-preview-heading" data-tour="program-profile-preview-heading" data-tour-spotlight class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">Private program profile preview</h1>
+            {/snippet}
             {#snippet actions()}
-                <Link href={editorUrl}>
-                    <Button variant="outline" class="min-h-11" disabled={false}>Back to editor</Button>
-                </Link>
+                <div data-tour="program-profile-preview-actions" data-tour-spotlight>
+                    <Link href={editorUrl}>
+                        <Button variant="outline" class="min-h-11" disabled={false}>Back to editor</Button>
+                    </Link>
+                </div>
             {/snippet}
         </PageHeaderBar>
 
-        <div class="border-border bg-card/70 rounded-lg border p-4 text-sm" role="note">
+        <div class="border-border bg-card/70 rounded-lg border p-4 text-sm" role="note" data-tour="program-profile-preview-notice" data-tour-spotlight>
             {#if published_revision}
                 Visitors currently see published revision {published_revision}. This preview shows saved profile revision {revision} only to authorized program staff.
             {:else}

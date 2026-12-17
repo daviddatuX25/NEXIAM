@@ -16,6 +16,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Sentry\Laravel\Integration;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -78,7 +79,12 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureCapability::class,
         ]);
 
-        $trustedEnv = (string) env('TRUSTED_PROXIES', '');
+        $rawTrustedProxies = $_SERVER['TRUSTED_PROXIES']
+            ?? $_ENV['TRUSTED_PROXIES']
+            ?? getenv('TRUSTED_PROXIES');
+        $trustedEnv = (string) ($rawTrustedProxies !== false && $rawTrustedProxies !== null
+            ? $rawTrustedProxies
+            : env('TRUSTED_PROXIES', ''));
         if ($trustedEnv === '*' || $trustedEnv === '**') {
             $middleware->trustProxies(at: '*');
         } else {
@@ -93,5 +99,5 @@ return Application::configure(basePath: dirname(__DIR__))
         }
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        Integration::handles($exceptions);
     })->create();

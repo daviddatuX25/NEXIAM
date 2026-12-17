@@ -7,6 +7,7 @@ use App\Examination\Support\ActionExecutionReceiptStore;
 use App\Examination\Support\ActionExecutionResult;
 use App\Examination\Support\ExamSessionPublishPreflight;
 use App\Examination\Support\FreezeExamSessionLogisticsPlan;
+use App\Examination\Support\PublishedExamInterval;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamSession;
@@ -161,15 +162,20 @@ final class PublishExamSession
                     $effectivePolicy = ExamNotificationPolicy::fromSnapshot($session->notification_policy_snapshot)
                         ?? ExamNotificationPolicy::fromStorage($session->academicCycle?->exam_notification_policy)
                             ->withSessionOverride($session->notification_policy);
-                    $policySnapshot = $effectivePolicy->snapshot($session->version + 1);
+                    $publicationVersion = $session->version + 1;
+                    $publishedAt = now()->floorSecond();
+                    $policySnapshot = $effectivePolicy->snapshot($publicationVersion);
+                    $scheduleSnapshot = PublishedExamInterval::capture(
+                        $session, $publishedAt, $publicationVersion, $publicationVersion,
+                    );
                     $reservationWasOpen = $session->booking_mode === ExamSession::BOOKING_OPEN_FOR_RESERVATION;
                     $session->update([
                         'status' => ExamSession::STATUS_PUBLISHED,
-                        'published_at' => now(),
+                        'published_at' => $publishedAt,
                         'version' => $session->version + 1,
                         'notification_policy_snapshot' => $policySnapshot,
+                        'published_schedule_snapshot' => $scheduleSnapshot,
                         'booking_mode' => ExamSession::BOOKING_STAFF_ONLY,
-                        'auto_assign_enabled' => false,
                         ...($reservationWasOpen ? ['reservation_closed_at' => now()] : []),
                     ]);
 

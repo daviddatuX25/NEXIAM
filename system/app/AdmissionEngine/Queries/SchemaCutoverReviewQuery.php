@@ -70,6 +70,7 @@ final readonly class SchemaCutoverReviewQuery
             ->where('institution_id', $program->institution_id)
             ->where('academic_cycle_id', $cycle->id)
             ->whereIn('program_id', $retainedIds)
+            ->where('draft_protocol', 'legacy')
             ->with('revisions')
             ->get()
             ->keyBy('program_id');

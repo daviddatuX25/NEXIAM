@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class TamEvaluation extends Model
@@ -22,7 +23,6 @@ class TamEvaluation extends Model
      * Mass assignable attributes.
      */
     protected $guarded = [];
-
     /**
      * Institutional Department Affiliations at ISPSC Tagudin Campus.
      *
@@ -33,6 +33,7 @@ class TamEvaluation extends Model
         'CBME' => 'College of Business Management and Entrepreneurship (CBME)',
         'CTE' => 'College of Teacher Education (CTE)',
     ];
+
 
     /**
      * Attribute casts.

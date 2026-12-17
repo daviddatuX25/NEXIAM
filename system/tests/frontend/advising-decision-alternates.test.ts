@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import type { ComponentProps } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -52,13 +53,21 @@ vi.mock('@/Components/DocumentTemplate/PrintDocumentsSlot.svelte', () => ({ defa
 
 import ApplicantAdmissionSupport from '../../resources/js/Pages/Admission/ApplicantAdmissionSupport.svelte';
 
+type ApplicantSupportProps = ComponentProps<typeof ApplicantAdmissionSupport>;
+type ProgramPool = NonNullable<
+    NonNullable<ApplicantSupportProps['support']>['program_pool']
+>;
+
 const programs = [
     { code: 'BEEd', name: 'Bachelor of Elementary Education', configured: true, remaining: 8, committed: 2, capacity: 10 },
     { code: 'BSIT', name: 'Information Technology', configured: true, remaining: 5, committed: 5, capacity: 10 },
     { code: 'BSBA', name: 'Business Administration', configured: false, remaining: null, committed: 0, capacity: 0 },
 ];
 
-function renderSupport(programPool = { default: null, options: [] }) {
+function renderSupport(
+    programPool: ProgramPool = { default: null, options: [] },
+    currentSelection: string | null = null,
+) {
     return render(ApplicantAdmissionSupport, {
         props: {
             page_state: 'ready',
@@ -66,9 +75,13 @@ function renderSupport(programPool = { default: null, options: [] }) {
             attempt: { id: 42, name: 'Test Applicant', reference_code: 'APP-42' },
             support: {
                 preferences: ['BEEd'],
-                readiness: { grading_finalized: false, result_ready: true },
+                readiness: {
+                    grading_finalized: false,
+                    result_ready: true,
+                    selection: { program_code: currentSelection },
+                },
                 program_pool: programPool,
-                score_profile: { results: [] },
+                score_profile: { series: [] },
             },
             available_programs: programs,
         },
@@ -218,4 +231,77 @@ describe('Record Advising Decision alternate options', () => {
         expect((screen.getByRole('combobox', { name: 'Alternate degree option 1' }) as HTMLSelectElement).value).toBe('BSBA');
         expect(mocks.posts).toHaveLength(1);
     });
+    it('accepts a newly selected current program while keeping the standing selection separate', async () => {
+        vi.stubGlobal('route', (name: string) => `/${name}`);
+        renderSupport({
+            default: 'BEEd',
+            options: [
+                { program_code: 'BEEd', display_order: 1, basis: 'preference' },
+                { program_code: 'BSBA', display_order: 2, basis: 'guidance_option' },
+            ],
+        }, 'BEEd');
+        expect(screen.getByText('Current Selection').parentElement?.textContent).toContain('[BEEd] Bachelor of Elementary Education');
+
+        const dialog = await openDecision();
+        const primary = within(dialog).getByRole('combobox', { name: 'Primary recommended program' });
+        await fireEvent.change(primary, { target: { value: 'BSIT' } });
+        await fireEvent.click(within(dialog).getByRole('button', { name: 'Save Decision' }));
+
+        expect(mocks.posts).toHaveLength(1);
+        expect(mocks.posts[0].payload).toMatchObject({
+            decision_type: 'modify',
+            default_program_code: 'BSIT',
+            pool_options: [
+                { program_code: 'BSIT', display_order: 1, basis: 'guidance_option' },
+                { program_code: 'BSBA', display_order: 2, basis: 'guidance_option' },
+            ],
+        });
+        expect(mocks.posts[0].payload).not.toHaveProperty('selection_program');
+    });
+    it('reopens with the latest advised primary while an older applicant selection remains active', async () => {
+        vi.stubGlobal('route', (name: string) => `/${name}`);
+        renderSupport({
+            default: 'BSIT',
+            options: [
+                { program_code: 'BSIT', display_order: 1, basis: 'guidance_option' },
+                { program_code: 'BEEd', display_order: 2, basis: 'preference' },
+            ],
+        }, 'BEEd');
+
+        expect(screen.getByText('Current Selection').parentElement?.textContent).toContain('[BEEd] Bachelor of Elementary Education');
+        expect(screen.getByText('Advised Course').parentElement?.textContent).toContain('[BSIT] Information Technology');
+        const dialog = await openDecision();
+        expect((within(dialog).getByRole('combobox', { name: 'Primary recommended program' }) as HTMLSelectElement).value).toBe('BSIT');
+        expect(mocks.posts).toHaveLength(0);
+    });
+    it('recovers from saved program choices outside the current available catalog', async () => {
+        vi.stubGlobal('route', (name: string) => `/${name}`);
+        renderSupport({
+            default: 'OLD',
+            options: [
+                { program_code: 'OLD', display_order: 1, basis: 'preference' },
+                { program_code: 'BEEd', display_order: 2, basis: 'guidance_option' },
+            ],
+        });
+
+        const dialog = await openDecision();
+        const primary = within(dialog).getByRole('combobox', { name: 'Primary recommended program' }) as HTMLSelectElement;
+        expect(primary.value).toBe('');
+        expect(within(dialog).getByRole('status').textContent).toMatch(/no longer available/i);
+        expect((within(dialog).getByRole('combobox', { name: 'Alternate degree option 1' }) as HTMLSelectElement).value).toBe('BEEd');
+
+        await fireEvent.change(primary, { target: { value: 'BSIT' } });
+        await fireEvent.click(within(dialog).getByRole('button', { name: 'Save Decision' }));
+
+        expect(mocks.posts).toHaveLength(1);
+        expect(mocks.posts[0].payload).toMatchObject({
+            default_program_code: 'BSIT',
+            pool_options: [
+                { program_code: 'BSIT', display_order: 1, basis: 'guidance_option' },
+                { program_code: 'BEEd', display_order: 2, basis: 'guidance_option' },
+            ],
+        });
+        expect(JSON.stringify(mocks.posts[0].payload)).not.toContain('OLD');
+    });
 });
+

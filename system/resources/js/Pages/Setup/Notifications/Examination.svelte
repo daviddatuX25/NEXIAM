@@ -51,8 +51,8 @@
 </script>
 <svelte:head><title>Examination Desk · Notifications</title></svelte:head>
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-7 p-4 sm:p-6">
-        <PageHeaderBar title="Examination Desk" description="Canonical notices, academic-year communication rules, and separate session-specific overrides." />
+    <div data-xiam-surface="page:Setup/Notifications/Examination" class="min-w-0 space-y-7 p-4 sm:p-6">
+        <PageHeaderBar title="Examination Desk" description="Canonical notices, academic-year communication rules, and separate session-specific overrides." tourKey="page:Setup/Notifications/Examination" context={{ pageState: 'ready', noticeCount: notices.length, draftCount: notices.filter((notice) => notice.has_draft).length, canManage: capabilities.can_manage, hasActiveCycle: Boolean(active_cycle), overrideCount: custom_sessions.length }} />
 
         <div role="tablist" aria-label="Examination setup sections" class="flex w-full gap-1 rounded-lg border border-border bg-muted/30 p-1 sm:w-auto">
             <button
@@ -71,6 +71,8 @@
             <button
                 type="button"
                 id="examination-tab-rules"
+                data-tour="examination-notification-rules"
+                data-tour-spotlight
                 role="tab"
                 aria-selected={activeTab === 'rules'}
                 aria-controls="examination-rules-panel"
@@ -89,6 +91,8 @@
             tabindex="0"
             hidden={activeTab !== 'notices'}
             class="min-w-0"
+            data-tour="examination-notice-families-heading"
+            data-tour-spotlight
         >
             <NoticeFamilyList {notices} domain="examination" canEdit={capabilities.can_manage} />
         </section>

@@ -1,0 +1,277 @@
+{
+  "domain": "documents",
+  "prefix": "DOC",
+  "use_cases": [
+    {
+      "id": "UC-DOC-001",
+      "title": "Author, review, and manage result-sheet templates",
+      "route_ids": ["R0436", "R0437", "R0438", "R0439", "R0440", "R0441", "R0442", "R0443", "R0444", "R0445", "R0446", "R0447", "R0448", "R0449"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/ResultSheetTemplateController.php:47-319",
+        "system/app/Http/Controllers/Setup/ResultSheetTemplateController.php:322-430",
+        "system/app/Http/Controllers/Setup/ResultSheetTemplateController.php:433-479",
+        "system/app/ResultSheet/Actions/SaveResultSheetTemplate.php:22-322",
+        "system/app/ResultSheet/Actions/SaveResultSheetTemplateDraft.php",
+        "system/app/ResultSheet/Actions/ActivateResultSheetTemplate.php",
+        "system/app/ResultSheet/Actions/DeactivateResultSheetTemplate.php",
+        "system/app/Jobs/ResultSheet/RenderResultSheetThumbnailJob.php:17-63",
+        "system/app/ResultSheet/Builder/ResultSheetBuilderSchema.php",
+        "system/app/ResultSheet/Builder/ResultSheetBuilderCompiler.php",
+        "system/app/ResultSheet/Support/ResultSheetTemplateAnalyzer.php",
+        "legacy_codebase/application/app/Http/Controllers/Admin/ResultSheetTemplateController.php:29-222",
+        "legacy_codebase/application/resources/js/Pages/Admin/ResultSheetTemplates/Index.svelte",
+        "legacy_codebase/application/resources/js/Pages/Admin/ResultSheetTemplates/Create.svelte",
+        "legacy_codebase/application/resources/js/Pages/Admin/ResultSheetTemplates/Edit.svelte"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/ResultSheet/ResultSheetTemplateDraftTest.php:28-182",
+        "system/tests/Feature/ResultSheet/ResultSheetTemplateTest.php:51-160,214-252,639-682",
+        "system/tests/Feature/ResultSheet/ResultSheetTemplateAnalyzerTest.php:12-99,210-228"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Complete actor resource-scope and tenant isolation semantics in shared HasSetupCapabilities were not fully inspected.",
+        "Template updates mutate a template record; immutable version history and deletion safety for pinned jobs are not established, despite versioned-template contract language.",
+        "All converter failure, temporary preview retention, and retry paths were not fully traced. Thumbnail worker is one try and swallows failures; no successful thumbnail runtime proof exists."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-DOC-002",
+      "title": "Prepare a current result document",
+      "route_ids": ["R0216"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Release/ReleaseController.php:39-48",
+        "system/app/Release/Actions/PrepareResultDocument.php:42-167",
+        "openspec/changes/consultation-delivery-print-and-online-cohesion/specs/result-document-authority/spec.md:5-51"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/ResultSheet/ResultSheetPrintedTrackingTest.php:61-91",
+        "system/tests/Feature/Release/ReleaseWithoutDecisionTest.php:52-84"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "The action has no CapabilityAuthorizer call; early route capability does not demonstrate final institution/cycle resource scope.",
+        "Current implementation does not freeze the complete approved immutable snapshot and does not track predecessor/successor linkage as the owning spec requires.",
+        "Preparation selects the active template at execution and records a template ID tag/source digest; PDF manifest is initially pending. No official artifact repair/retry route was verified.",
+        "The preparation Action checks assignment and finalized grading but does not itself check attempt acceptance; release separately checks acceptance."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-DOC-003",
+      "title": "Preview, request, inspect history, and attest or correct physical print",
+      "route_ids": ["R0208", "R0209", "R0210", "R0211", "R0212", "R0213"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Release/ReleasePrintController.php:33-263",
+        "system/app/ResultSheet/Actions/RequestResultSheetPrint.php:37-202",
+        "system/app/ResultSheet/Actions/MarkResultSheetsPrinted.php:31-118",
+        "system/app/ResultSheet/Actions/ConfirmPhysicalPrintAction.php:31-223",
+        "system/app/ResultSheet/Queries/PrintJobHistoryQuery.php:15-73",
+        "openspec/changes/consultation-delivery-print-and-online-cohesion/specs/physical-print-confirmation/spec.md:5-51"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/ResultSheet/ResultSheetPrintJobTest.php:106-247",
+        "system/tests/Feature/ResultSheet/ResultSheetPrintedTrackingTest.php:12-59",
+        "system/tests/Feature/ResultSheet/PrintQueriesAndPreviewTest.php:37-96,177-227",
+        "system/tests/Feature/ResultSheet/PrintJobItemsTest.php:19-190"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Print request pins documents, versions, checksums and template checksum, but exact current document snapshot fidelity and retry/manual recovery are incomplete.",
+        "Batch print confirmation action verifies document existence/current-ready state but the approved per-document institution/cycle scope and partial item response contract were not demonstrated.",
+        "MarkResultSheetsPrinted also updates legacy release result_printed_at timestamps; those timestamps are not physical proof and must not be conflated with append-only receipts.",
+        "A receipt is attributable staff attestation only. No physical printer/device output or provenance was observed.",
+        "PrintJobItemsTest asserts legacy result_printed_at on rendering while ResultSheetPrintJobTest asserts it stays null; source/tests have a direct contradiction and receipt remains the authority."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-DOC-004",
+      "title": "Poll print job and download protected artifacts",
+      "route_ids": ["R0199", "R0200", "R0201"],
+      "source_evidence": [
+        "system/app/Http/Controllers/PrintingController.php:27-475",
+        "system/app/ResultSheet/Queries/PrintJobHistoryQuery.php:15-73",
+        "system/app/ResultSheet/Pipeline/FillAndConvertJob.php:37-229",
+        "system/app/ResultSheet/Pipeline/AssemblePrintJob.php:30-180"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/ResultSheet/ResultSheetPrintJobTest.php:248-278,280-339,341-383",
+        "system/tests/Feature/ResultSheet/PrintJobItemsTest.php:57-83,131-190",
+        "system/tests/Feature/ResultSheet/PrintJobArtifactRetentionTest.php:10-49"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Authorization derives one institution/cycle context from pinned job resources; continuing requester entitlement to every applicant was not independently established.",
+        "SensitiveAssetStore absent/corrupt-file behavior was not exhaustively inspected; no private artifact was downloaded during audit.",
+        "Checksum mismatch is guarded in source, but no runtime integrity failure was exercised."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-DOC-005",
+      "title": "Release or unrelease current result visibility",
+      "route_ids": ["R0214", "R0215"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Release/ReleaseController.php:39-111",
+        "system/app/Http/Requests/Release/ReleaseResultRequest.php:9-25",
+        "system/app/Release/Actions/ReleaseResult.php:35-207",
+        "system/app/Release/Actions/UnreleaseResult.php:22-81",
+        "system/app/ResultSheet/Queries/ReleaseOverviewQuery.php",
+        "openspec/changes/consultation-delivery-print-and-online-cohesion/specs/result-delivery-channels/spec.md:5-63"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Release/ReleaseWithoutDecisionTest.php:52-114",
+        "system/tests/Feature/Release/ReleaseFlowTest.php:96-117",
+        "system/tests/Feature/Release/ConsultationReleaseAuthorityTest.php:95-176,178-314"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Release controller selects the latest ready document rather than explicitly requiring current_result_document_id; freshness at selection and concurrent re-preparation require review.",
+        "The final release Action has no CapabilityAuthorizer call; complete actor/resource scope remains unverified beyond route middleware.",
+        "Current f2f/online mode semantics and legacy timestamp coexist with the approved independent physical/portal/email delivery ledger; complete adoption is unverified.",
+        "Applicant portal current-artifact download, retraction fencing, and live notification delivery were not exercised."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    }
+  ],
+  "route_coverage": [
+    {"route_id":"R0199","use_case_ids":["UC-DOC-004"],"classification":"source_reviewed","reason":"Job status handler resolves artifact-specific capability and cycle/institution scope before serializing progress and item states."},
+    {"route_id":"R0200","use_case_ids":["UC-DOC-004"],"classification":"source_reviewed","reason":"Parent artifact download reauthorizes, requires ready output, verifies checksum, audits and streams private no-store response."},
+    {"route_id":"R0201","use_case_ids":["UC-DOC-004"],"classification":"source_reviewed","reason":"Item download binds item to parent job, restricts format/readiness, reauthorizes scope, verifies checksum and audits."},
+    {"route_id":"R0208","use_case_ids":["UC-DOC-003","UC-DOC-005"],"classification":"source_reviewed","reason":"Release overview projects active template and scoped release-session data; also serves entry to batch print selection."},
+    {"route_id":"R0209","use_case_ids":["UC-DOC-003"],"classification":"source_reviewed","reason":"Print request validates route capability and delegates current-document selection and pinned-job creation."},
+    {"route_id":"R0210","use_case_ids":["UC-DOC-003"],"classification":"source_reviewed","reason":"Grading-session print batch lists attempts, current documents, receipt/release projections and recent job history."},
+    {"route_id":"R0211","use_case_ids":["UC-DOC-003"],"classification":"source_reviewed","reason":"Applicant preview first verifies attempt membership in grading session and renders active template/current document context."},
+    {"route_id":"R0212","use_case_ids":["UC-DOC-003"],"classification":"source_reviewed","reason":"Bulk preview constrains ready selected documents to the grading session and handles empty selection/no active template branches."},
+    {"route_id":"R0213","use_case_ids":["UC-DOC-003"],"classification":"source_reviewed","reason":"Staff print attestation/correction delegates to receipt action; does not prove physical device output."},
+    {"route_id":"R0214","use_case_ids":["UC-DOC-005"],"classification":"source_reviewed","reason":"Reasoned unrelease delegates to current-release check, retained state, audit and after-commit notification."},
+    {"route_id":"R0215","use_case_ids":["UC-DOC-005"],"classification":"source_reviewed","reason":"Release delegates current selected ready document to acceptance/finalized-grading/ownership/idempotency checks and versioned visibility write."},
+    {"route_id":"R0216","use_case_ids":["UC-DOC-002"],"classification":"source_reviewed","reason":"Preparation delegates assignment, finalized grading, active-template, checksum, pointer and audit work to Action."},
+    {"route_id":"R0436","use_case_ids":["UC-DOC-001"],"classification":"source_reviewed","reason":"Template index resolves authorization and lists template state."},
+    {"route_id":"R0437","use_case_ids":["UC-DOC-001"],"classification":"source_reviewed","reason":"Template create/save dispatches checksum-keyed thumbnail generation after commit."},
+    {"route_id":"R0438","use_case_ids":["UC-DOC-001"],"classification":"source_reviewed","reason":"Create page provides owned resumable draft, placeholder catalog and builder configuration."},
+    {"route_id":"R0439","use_case_ids":["UC-DOC-001"],"classification":"source_reviewed","reason":"Draft creation stores resumable state for authenticated owner."},
+    {"route_id":"R0440","use_case_ids":["UC-DOC-001"],"classification":"source_reviewed","reason":"Draft update enforces owner and optimistic lock, translating stale conflict to HTTP 409."},
+    {"route_id":"R0441","use_case_ids":["UC-DOC-001"],"classification":"source_reviewed","reason":"Draft delete checks owner before removing draft."},
+    {"route_id":"R0442","use_case_ids":["UC-DOC-001"],"classification":"source_reviewed","reason":"Preview handles DOCX queue, HTML/builder synchronous PDF and malformed/invalid content branches."},
+    {"route_id":"R0443","use_case_ids":["UC-DOC-001"],"classification":"source_reviewed","reason":"Document validation analyzes upload/content and returns source checksum when uploaded."},
+    {"route_id":"R0444","use_case_ids":["UC-DOC-001"],"classification":"source_reviewed","reason":"Template update handles optimistic conflict and schedules best-effort thumbnail refresh."},
+    {"route_id":"R0445","use_case_ids":["UC-DOC-001"],"classification":"source_reviewed","reason":"Template deletion deactivates, deletes source bytes/row and purges thumbnail."},
+    {"route_id":"R0446","use_case_ids":["UC-DOC-001"],"classification":"source_reviewed","reason":"Activation validates template integrity and builder/document renderability before state change."},
+    {"route_id":"R0447","use_case_ids":["UC-DOC-001"],"classification":"source_reviewed","reason":"Deactivation action changes template state and records audit."},
+    {"route_id":"R0448","use_case_ids":["UC-DOC-001"],"classification":"source_reviewed","reason":"Separate edit page resolves authorized template and editor-owned draft."},
+    {"route_id":"R0449","use_case_ids":["UC-DOC-001"],"classification":"source_reviewed","reason":"Thumbnail handler checks capability and fingerprint; stale/missing cache returns private 404 and schedules best-effort render."}
+  ],
+  "non_http_entrypoints": [
+    {"id":"JOB-result-sheet-thumbnail","source":"system/app/Jobs/ResultSheet/RenderResultSheetThumbnailJob.php:17-63","use_case_ids":["UC-DOC-001"],"evidence":"source_reviewed","scope_limit":"Unique checksum-keyed thumbnail rendering; verifies source checksum before and after render; one try and swallowed errors; no runtime execution."},
+    {"id":"JOB-result-sheet-preview","source":"system/app/ResultSheet/Pipeline/PreviewResultSheetJob.php:26-260","use_case_ids":["UC-DOC-001","UC-DOC-003"],"evidence":"source_reviewed","scope_limit":"DOCX/ODT preview uses pinned source snapshot, claim lease, checksum checks, safe failure status and cleanup; no preview runtime execution."},
+    {"id":"JOB-fill-convert-result-sheet-item","source":"system/app/ResultSheet/Pipeline/FillAndConvertJob.php:27-229","use_case_ids":["UC-DOC-003"],"evidence":"source_reviewed","scope_limit":"Two tries; claim token/expiry reclaim and pinned template/document checksum/version checks; no standalone retry route verified."},
+    {"id":"JOB-assemble-result-sheet-print-job","source":"system/app/ResultSheet/Pipeline/AssemblePrintJob.php:24-180","use_case_ids":["UC-DOC-003","UC-DOC-004"],"evidence":"source_reviewed","scope_limit":"Merges settled ready items; partial-ready and all-failed/merge-failed branches; physical printing remains separate."},
+    {"id":"JOB-render-generic-print-job","source":"system/app/Jobs/Printing/RenderPrintJob.php:34-208","use_case_ids":["UC-DOC-003","UC-DOC-004"],"evidence":"source_reviewed","scope_limit":"Alternate renderer invokes item worker and assembler; current test fixtures conflict about its legacy result_printed_at side effect; callers and convergence are not exhaustive."},
+    {"id":"CMD-result-sheet-prune","source":"system/app/Console/Commands/PruneResultSheetPrintJobs.php:17-146","use_case_ids":["UC-DOC-004"],"evidence":"source_reviewed","scope_limit":"Dry run supported; expired ready private/sensitive artifacts are deleted and audited; no command was run."},
+    {"id":"SCHEDULE-result-sheet-prune-daily","source":"system/routes/console.php:8-10","use_case_ids":["UC-DOC-004"],"evidence":"source_reviewed","scope_limit":"Scheduled daily without overlap; scheduler execution not observed."},
+    {"id":"CALLER-import-hub-result-template","source":"system/app/Http/Controllers/Ingestion/ImportController.php:225-229","use_case_ids":["UC-DOC-001"],"evidence":"source_reviewed","scope_limit":"Specialized DOCX/ODT navigation links to template Create page; notice and report template imports belong to other domains."},
+    {"id":"SEED-result-sheet-template","source":"system/database/seeders/ResultSheetTemplateSeeder.php:14-117","use_case_ids":["UC-DOC-001"],"evidence":"source_reviewed","scope_limit":"Update-or-creates HTML/official DOCX template based on available seed asset and leaves one active row; no seeder executed."},
+    {"id":"SEED-result-preparation-and-release","source":"system/database/seeders/AdmissionSupportDemoSeeder.php:264-291; system/database/seeders/ApplicantPortalDemoSeeder.php:207-230","use_case_ids":["UC-DOC-002","UC-DOC-005"],"evidence":"source_reviewed","scope_limit":"Fixture-specific direct Action callers for preparation/release/consultation; not production transitions and not executed."},
+    {"id":"SEED-synthetic-print-receipts","source":"system/database/seeders/ConsultationDemoSeeder.php:309-348; system/app/Testing/Seeders/Stages/SeedConsultationStage.php:162-204; system/app/Testing/Seeders/Stages/SeedProgramStage.php:158-208","use_case_ids":["UC-DOC-002","UC-DOC-003"],"evidence":"source_reviewed","scope_limit":"Seed setup directly inserts confirmed ResultDocumentPrintReceipt fixtures; synthetic state, never physical-print proof."},
+    {"id":"SEED-enrollment-release-order","source":"system/app/Testing/Seeders/Stages/SeedEnrollmentStage.php:159-203","use_case_ids":["UC-DOC-002","UC-DOC-005"],"evidence":"source_reviewed","scope_limit":"Stage demo prepares/releases online before consultation decision/pool setup; not runtime user-path proof."}
+  ],
+  "handoffs": [
+    {"from":"UC-DOC-002","to_domain":"grading","condition":"Preparation requires a non-cancelled exam assignment and finalized grading.","contract":"system/app/Release/Actions/PrepareResultDocument.php:50-67","gap":"Multiple historical assignment/session ownership semantics were not exhaustively checked."},
+    {"from":"UC-DOC-002","to_domain":"admissions","condition":"Document is attached to an AdmissionAttempt; release separately requires accepted attempt.","contract":"system/app/Release/Actions/PrepareResultDocument.php:48-67; system/app/Release/Actions/ReleaseResult.php:77-109","gap":"Final actor institution/cycle scope for preparation/release is not fully demonstrated."},
+    {"from":"UC-DOC-003","to_domain":"communications","condition":"First print receipt and release/unrelease may enqueue after-commit applicant notices.","contract":"system/app/ResultSheet/Actions/ConfirmPhysicalPrintAction.php:99-144; system/app/Release/Actions/ReleaseResult.php:145-204; system/app/Release/Actions/UnreleaseResult.php:43-78","gap":"Notification template/delivery behavior and provider runtime were not audited here; notice templates are communications-owned."},
+    {"from":"UC-DOC-005","to_domain":"consultation","condition":"Founder decision permits release before consultation decision; separate consultation may require current printed evidence for face-to-face readiness.","contract":"system/app/Release/Actions/ReleaseResult.php:111-114; system/tests/Feature/Release/ReleaseWithoutDecisionTest.php:52-84","gap":"Consultation evidence must bind exact current document; do not treat consultation requirement as release prerequisite."},
+    {"from":"UC-DOC-003","to_domain":"enrollment-reports","condition":"None for result-sheet template authoring; report templates have separate office/surface authority.","contract":"system/app/Http/Controllers/Setup/ResultSheetTemplateController.php:38-42","gap":"Report template workflows intentionally excluded from this domain."},
+    {"from":"UC-DOC-005","to_domain":"communications","condition":"Result release records visibility/issuance and schedules mode-specific notification after commit.","contract":"system/app/Release/Actions/ReleaseResult.php:153-204","gap":"Current f2f/online mode implementation and approved independent portal/physical/email channel ledger are not shown to be fully reconciled."}
+  ],
+  "inspected_files": [
+    "openspec/changes/action-core-authority-realignment/use-case-audit/AUDIT-PROTOCOL.md",
+    "openspec/changes/action-core-authority-realignment/use-case-audit/documents-routes.json",
+    "docs/GREENFIELD-MASTER-REFERENCE.md",
+    "docs/project-context.md",
+    "docs/greenfield-foundation/13-decision-and-batch-approval-matrix.md",
+    "docs/greenfield-foundation/06-workflows-and-state-transitions.md",
+    "openspec/changes/consultation-delivery-print-and-online-cohesion/specs/result-document-authority/spec.md",
+    "openspec/changes/consultation-delivery-print-and-online-cohesion/specs/physical-print-confirmation/spec.md",
+    "openspec/changes/consultation-delivery-print-and-online-cohesion/specs/result-delivery-channels/spec.md",
+    "openspec/changes/consultation-delivery-print-and-online-cohesion/HANDOFF.md",
+    "system/routes/web.php",
+    "system/routes/console.php",
+    "system/app/Http/Controllers/Setup/ResultSheetTemplateController.php",
+    "system/app/Http/Controllers/Release/ReleaseController.php",
+    "system/app/Http/Controllers/Release/ReleasePrintController.php",
+    "system/app/Http/Controllers/PrintingController.php",
+    "system/app/Http/Requests/Release/ReleaseResultRequest.php",
+    "system/app/Release/Actions/PrepareResultDocument.php",
+    "system/app/Release/Actions/ReleaseResult.php",
+    "system/app/Release/Actions/UnreleaseResult.php",
+    "system/app/ResultSheet/Actions/SaveResultSheetTemplate.php",
+    "system/app/ResultSheet/Actions/SaveResultSheetTemplateDraft.php",
+    "system/app/ResultSheet/Actions/ActivateResultSheetTemplate.php",
+    "system/app/ResultSheet/Actions/DeactivateResultSheetTemplate.php",
+    "system/app/ResultSheet/Actions/RequestResultSheetPrint.php",
+    "system/app/ResultSheet/Actions/MarkResultSheetsPrinted.php",
+    "system/app/ResultSheet/Actions/ConfirmPhysicalPrintAction.php",
+    "system/app/ResultSheet/Queries/PrintJobHistoryQuery.php",
+    "system/app/ResultSheet/Queries/ReleaseOverviewQuery.php",
+    "system/app/ResultSheet/Builder/ResultSheetBuilderSchema.php",
+    "system/app/ResultSheet/Builder/ResultSheetBuilderCompiler.php",
+    "system/app/ResultSheet/Support/ResultSheetTemplateAnalyzer.php",
+    "system/app/ResultSheet/Rendering/ResultSheetPreviewRenderer.php",
+    "system/app/ResultSheet/Pipeline/FillAndConvertJob.php",
+    "system/app/ResultSheet/Pipeline/AssemblePrintJob.php",
+    "system/app/ResultSheet/Pipeline/PreviewResultSheetJob.php",
+    "system/app/Jobs/Printing/RenderPrintJob.php",
+    "system/app/Jobs/ResultSheet/RenderResultSheetThumbnailJob.php",
+    "system/app/Console/Commands/PruneResultSheetPrintJobs.php",
+    "system/app/Http/Controllers/Ingestion/ImportController.php",
+    "system/app/Http/Requests/ResultSheet/RequestResultSheetPrintRequest.php",
+    "system/app/Http/Requests/ResultSheet/MarkResultSheetsPrintedRequest.php",
+    "system/database/seeders/ResultSheetTemplateSeeder.php",
+    "system/database/seeders/AdmissionSupportDemoSeeder.php",
+    "system/database/seeders/ApplicantPortalDemoSeeder.php",
+    "system/database/seeders/ConsultationDemoSeeder.php",
+    "system/app/Testing/Seeders/Stages/SeedConsultationStage.php",
+    "system/app/Testing/Seeders/Stages/SeedProgramStage.php",
+    "system/app/Testing/Seeders/Stages/SeedEnrollmentStage.php",
+    "system/tests/Feature/ResultSheet/ResultSheetTemplateDraftTest.php",
+    "system/tests/Feature/ResultSheet/ResultSheetTemplateTest.php",
+    "system/tests/Feature/ResultSheet/ResultSheetTemplateAnalyzerTest.php",
+    "system/tests/Feature/ResultSheet/ResultSheetPrintJobTest.php",
+    "system/tests/Feature/ResultSheet/ResultSheetPrintedTrackingTest.php",
+    "system/tests/Feature/ResultSheet/PrintQueriesAndPreviewTest.php",
+    "system/tests/Feature/ResultSheet/PrintJobItemsTest.php",
+    "system/tests/Feature/ResultSheet/PrintJobArtifactRetentionTest.php",
+    "system/tests/Feature/Release/ReleaseWithoutDecisionTest.php",
+    "system/tests/Feature/Release/ReleaseFlowTest.php",
+    "system/tests/Feature/Release/ConsultationReleaseAuthorityTest.php",
+    "legacy_codebase/application/app/Http/Controllers/Admin/ResultSheetTemplateController.php",
+    "legacy_codebase/application/resources/js/Pages/Admin/ResultSheetTemplates/Index.svelte",
+    "legacy_codebase/application/resources/js/Pages/Admin/ResultSheetTemplates/Create.svelte",
+    "legacy_codebase/application/resources/js/Pages/Admin/ResultSheetTemplates/Edit.svelte",
+    "system/app/Http/Requests/Release/ReleaseResultRequest.php"
+  ],
+  "uninspected_dependencies": [
+    "Most system/app/Http/Requests/ResultSheet/*Request.php validators were not individually inspected; RequestResultSheetPrintRequest.php:7-25 and MarkResultSheetsPrintedRequest.php:7-27 were inspected.",
+    "StoreResultSheetTemplateRequest.php, UpdateResultSheetTemplateRequest.php, AnalyzeResultSheetTemplateRequest.php, PreviewResultSheetTemplateRequest.php and UnreleaseResultRequest.php validation implementations were not separately inspected.",
+    "system/app/Http/Controllers/Setup/Concerns/HasSetupCapabilities.php and CapabilityAuthorizer internals: complete actor office/institution/cycle/resource scope behavior not exhaustively verified.",
+    "system/app/Support/SensitiveAssetStore.php and storage driver configuration: detailed encryption/retention/corruption behavior not fully reviewed.",
+    "system/app/ResultSheet/Rendering/* conversion dependencies, LibreOffice runtime and every PDF/DOCX/ODT failure branch: not exhaustively reviewed or executed.",
+    "system/app/Models/Release/ResultDocument.php, ResultRelease.php, ResultSheetTemplate.php and all migrations/constraints: complete schema and relationship graph not exhaustively reviewed.",
+    "system/app/Applicant portal artifact routes/projection and live identity relationship: not reviewed for this assigned route inventory.",
+    "system database seeders/import callers beyond identified route and test helpers: not exhaustively inspected; no seed/reset executed.",
+    "Full legacy release/print controller handlers and runtime behavior: legacy result template controller and template pages inspected; remaining legacy release code is not target authority.",
+    "Static public files and production-only conditional routes are outside captured local runtime route inventory; no claim of their exhaustive discovery.",
+    "Physical printer, printer driver, paper output, live notifications/provider, authenticated browser use, stakeholder validation and application runtime behavior were not exercised."
+  ],
+  "limitations": [
+    "Route coverage is complete for the 26 assigned captured route IDs only. The captured 536 runtime route entries are a denominator, not a number of use cases and not proof of all inputs, code paths, static assets or production-conditional routes.",
+    "All entries are source-reviewed at adapter/major branch level, but source review is not runtime proof. Test files and exact assertions were inspected only; no tests, builds, linters or formatters were run.",
+    "All runtime_evidence arrays remain empty. No physical print or delivery/handover proof is claimed.",
+    "Generated artifact readiness, staff-attested physical print, release visibility, consultation readiness/decision, and actual applicant download are distinct states and are not interchangeable.",
+    "Founder decision permitting release before consultation is supported by current action source and a named test, not by a test run in this audit."
+  ],
+  "diagram_count": 3
+}

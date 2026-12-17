@@ -46,7 +46,7 @@ final class CaseConversationStartQuery
         return $programs === [] ? null : [
             'programs' => $programs,
             'cycle_code' => (string) $cycle->code,
-            'lookup_url' => route('staff.inquiries.case-applicants', [], false),
+            'lookup_url' => route('communications.messages.case-applicants', [], false),
         ];
     }
 

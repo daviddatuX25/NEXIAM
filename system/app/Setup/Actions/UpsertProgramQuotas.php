@@ -27,7 +27,7 @@ final class UpsertProgramQuotas
     ) {}
 
     /**
-     * @param  list<array{program_id:int,slots:int,reason:string,expected_version:int}>  $members
+     * @param list<array{program_id:int,slots:int,reason:string,expected_version:int}> $members
      * @return list<ProgramQuotaChange>
      */
     public function handle(User $actor, AcademicCycle $cycle, array $members, string $idempotencyKey): array
@@ -72,7 +72,6 @@ final class UpsertProgramQuotas
                     }
 
                     $ids = json_decode((string) $receipt->quota_change_ids, true, 512, JSON_THROW_ON_ERROR);
-
                     return ProgramQuotaChange::query()->with('programQuota.program', 'actor')->whereIn('id', $ids)->orderBy('id')->get()->all();
                 }
 
@@ -114,8 +113,8 @@ final class UpsertProgramQuotas
             throw new RuntimeException('Bulk idempotency key is invalid.');
         }
         $bytes = substr(sha1($namespace.$programId, true), 0, 16);
-        $bytes[6] = chr((ord($bytes[6]) & 0x0F) | 0x50);
-        $bytes[8] = chr((ord($bytes[8]) & 0x3F) | 0x80);
+        $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x50);
+        $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
         $hex = bin2hex($bytes);
 
         return sprintf('%s-%s-%s-%s-%s', substr($hex, 0, 8), substr($hex, 8, 4), substr($hex, 12, 4), substr($hex, 16, 4), substr($hex, 20, 12));

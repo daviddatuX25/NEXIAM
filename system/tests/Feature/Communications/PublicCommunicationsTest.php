@@ -240,31 +240,81 @@ test('demo seeder repeats without duplicating synthetic announcements or revisio
         ->and(Announcement::query()->where('title', 'Demo: Registrar draft workflow example')->value('status'))->toBe('draft');
 });
 
-test('guest home excludes office notices attached to a program', function (): void {
+test('homepage prioritizes featured general office notices and excludes program or non-live items', function (): void {
     $actor = communicationsActor();
+    $admin = communicationsActor('admin');
     $program = Program::query()->where('code', 'BSN')->firstOrFail();
-    $general = Announcement::factory()->published()->create([
+    $normal = Announcement::factory()->published()->create([
         'institution_id' => $this->institution->id,
         'created_by' => $actor->id,
         'publisher_key' => 'office:registrar',
-        'title' => 'General Registrar headline',
-        'is_featured' => true,
+        'title' => 'General Registrar normal notice',
+        'priority' => 'normal',
+        'is_featured' => false,
+    ]);
+    $urgent = Announcement::factory()->published()->create([
+        'institution_id' => $this->institution->id,
+        'created_by' => $actor->id,
+        'publisher_key' => 'office:guidance',
+        'title' => 'General Guidance urgent notice',
+        'priority' => 'urgent',
+        'is_featured' => false,
     ]);
     $attached = Announcement::factory()->published()->create([
         'institution_id' => $this->institution->id,
         'created_by' => $actor->id,
         'publisher_key' => 'office:registrar',
-        'title' => 'BSN-only Registrar headline',
+        'title' => 'BSN-only Registrar notice',
+        'priority' => 'urgent',
         'is_featured' => true,
         'program_id' => $program->id,
+    ]);
+    $featuredAdmin = Announcement::factory()->published()->create([
+        'institution_id' => $this->institution->id,
+        'created_by' => $admin->id,
+        'publisher_key' => 'office:admin',
+        'title' => 'General Admin notice',
+        'priority' => 'normal',
+        'is_featured' => true,
+    ]);
+    Announcement::factory()->create([
+        'institution_id' => $this->institution->id,
+        'created_by' => $actor->id,
+        'publisher_key' => 'office:registrar',
+        'title' => 'Draft Registrar notice',
+    ]);
+    Announcement::factory()->published()->create([
+        'institution_id' => $this->institution->id,
+        'created_by' => $actor->id,
+        'publisher_key' => 'office:registrar',
+        'title' => 'Future Registrar notice',
+        'starts_at' => now()->addDay(),
+    ]);
+    Announcement::factory()->published()->create([
+        'institution_id' => $this->institution->id,
+        'created_by' => $actor->id,
+        'publisher_key' => 'office:registrar',
+        'title' => 'Expired Registrar notice',
+        'ends_at' => now()->subMinute(),
+    ]);
+    Announcement::factory()->create([
+        'institution_id' => $this->institution->id,
+        'created_by' => $actor->id,
+        'publisher_key' => 'office:registrar',
+        'title' => 'Withdrawn Registrar notice',
+        'status' => 'withdrawn',
     ]);
 
     $this->get('/')->assertOk()->assertInertia(fn ($page) => $page
         ->component('Home')
-        ->where('alerts.0.title', $general->title)
-        ->has('alerts', 1));
+        ->where('alerts.0.title', $featuredAdmin->title)
+        ->where('alerts.0.is_featured', true)
+        ->where('alerts.1.title', $urgent->title)
+        ->where('alerts.1.priority', 'urgent')
+        ->where('alerts.2.title', $normal->title)
+        ->where('alerts.2.priority', 'normal')
+        ->has('alerts', 3));
     $this->get('/programs/BSN')->assertOk()->assertInertia(fn ($page) => $page
-        ->component('Public/Program')
         ->where('program.code', 'BSN')
         ->where('alerts.0.title', $attached->title)
         ->has('alerts', 1));

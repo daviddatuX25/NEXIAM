@@ -1,17 +1,10 @@
 <?php
 
-use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
-use App\Foundation\Actions\RecordAuditEvent;
-use App\Models\Foundation\AuditEvent;
 use App\Models\User;
-use App\Staffing\Actions\GrantTestAdministratorCapabilities;
-use App\Staffing\Actions\RevokeTestAdministratorCapabilities;
-use Database\Seeders\CapabilityCatalogSeeder;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
-use Spatie\Permission\PermissionRegistrar;
 
 function taGuidanceCounselor(): User
 {
@@ -22,6 +15,7 @@ function taGuidanceClerk(): User
 {
     return User::query()->where('email', 'guidance.clerk@nexiam.test')->firstOrFail();
 }
+
 
 test('personnel page shows TA delegation and preserves exam capability when revoked', function (): void {
     seedE2Foundation();
@@ -71,6 +65,7 @@ test('personnel page shows TA delegation and preserves exam capability when revo
     $this->actingAs($clerk)
         ->get('/setup/exam-materials/omr-test')
         ->assertOk();
+
 
     $this->actingAs($counselor)
         ->post(route('staff.personnel.revoke-ta', $clerk))
@@ -139,7 +134,7 @@ test('ordinary guidance clerks and support staff cannot score or prepare results
     $fixture = buildGradingFixture($this);
     $session = $fixture['session'];
     $attempt = $fixture['attempts'][0];
-    $authorizer = app(CapabilityAuthorizer::class);
+    $authorizer = app(\App\Authorization\CapabilityAuthorizer::class);
 
     foreach ([
         'guidance_clerk' => 'guidance.clerk@nexiam.test',
@@ -160,13 +155,13 @@ test('ordinary guidance clerks and support staff cannot score or prepare results
         $this->actingAs($target)->post("/release/{$attempt->id}/prepare", [])->assertForbidden();
 
         $delegator = taGuidanceCounselor();
-        app(GrantTestAdministratorCapabilities::class)->handle($delegator, $target);
+        app(\App\Staffing\Actions\GrantTestAdministratorCapabilities::class)->handle($delegator, $target);
 
         expect($authorizer->decideFresh($target->fresh(), CapabilityCatalog::GUIDANCE_SCORING_MANUAL)->allowed)->toBeTrue()
             ->and($authorizer->decideFresh($target->fresh(), CapabilityCatalog::GUIDANCE_RESULTS_PREPARE)->allowed)->toBeTrue();
         $this->actingAs($target->fresh())->get('/scoring')->assertOk();
 
-        app(RevokeTestAdministratorCapabilities::class)->handle($delegator, $target->fresh());
+        app(\App\Staffing\Actions\RevokeTestAdministratorCapabilities::class)->handle($delegator, $target->fresh());
         expect($authorizer->decideFresh($target->fresh(), CapabilityCatalog::GUIDANCE_SCORING_MANUAL)->allowed)->toBeFalse()
             ->and($authorizer->decideFresh($target->fresh(), CapabilityCatalog::GUIDANCE_RESULTS_PREPARE)->allowed)->toBeFalse();
         $this->actingAs($target->fresh())->get('/scoring')->assertForbidden();
@@ -178,9 +173,9 @@ test('capability catalog resync preserves explicit TA delegation but cannot rest
     $clerk = taGuidanceClerk();
     $support = User::query()->where('email', 'guidance.support@nexiam.test')->firstOrFail();
     $delegator = taGuidanceCounselor();
-    app(GrantTestAdministratorCapabilities::class)->handle($delegator, $clerk);
-    app(CapabilityCatalogSeeder::class)->run();
-    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    app(\App\Staffing\Actions\GrantTestAdministratorCapabilities::class)->handle($delegator, $clerk);
+    app(\Database\Seeders\CapabilityCatalogSeeder::class)->run();
+    app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
     expect($clerk->fresh()->hasDirectPermission(CapabilityCatalog::GUIDANCE_SCORING_MANUAL))->toBeTrue()
         ->and($clerk->fresh()->hasDirectPermission(CapabilityCatalog::GUIDANCE_RESULTS_PREPARE))->toBeTrue()
@@ -189,7 +184,7 @@ test('capability catalog resync preserves explicit TA delegation but cannot rest
 
     expect($support->fresh()->hasPermissionTo(CapabilityCatalog::GUIDANCE_SCORING_MANUAL))->toBeFalse()
         ->and($support->fresh()->hasPermissionTo(CapabilityCatalog::GUIDANCE_RESULTS_PREPARE))->toBeFalse();
-    app(RevokeTestAdministratorCapabilities::class)->handle($delegator, $clerk->fresh());
+    app(\App\Staffing\Actions\RevokeTestAdministratorCapabilities::class)->handle($delegator, $clerk->fresh());
     expect($clerk->fresh()->hasPermissionTo(CapabilityCatalog::GUIDANCE_SCORING_MANUAL))->toBeFalse()
         ->and($clerk->fresh()->hasPermissionTo(CapabilityCatalog::GUIDANCE_RESULTS_PREPARE))->toBeFalse();
 });
@@ -201,17 +196,17 @@ test('scoring grant removal migration removes only the historical role grants an
     $registrar = User::query()->where('email', 'registrar.clerk@nexiam.test')->firstOrFail();
     $support->givePermissionTo(CapabilityCatalog::legacyTestAdministratorCapabilities());
     $delegator = taGuidanceCounselor();
-    app(GrantTestAdministratorCapabilities::class)->handle($delegator, $clerk);
+    app(\App\Staffing\Actions\GrantTestAdministratorCapabilities::class)->handle($delegator, $clerk);
 
-    $roleIds = Role::query()
+    $roleIds = \Spatie\Permission\Models\Role::query()
         ->whereIn('name', ['guidance_clerk', 'guidance_support_staff'])
         ->pluck('id');
-    $permissions = Permission::query()
+    $permissions = \Spatie\Permission\Models\Permission::query()
         ->whereIn('name', [CapabilityCatalog::GUIDANCE_SCORING_MANUAL, CapabilityCatalog::GUIDANCE_RESULTS_PREPARE])
         ->pluck('id', 'name');
     foreach ($roleIds as $roleId) {
         foreach ($permissions as $permissionId) {
-            DB::table('role_has_permissions')->insertOrIgnore([
+            \Illuminate\Support\Facades\DB::table('role_has_permissions')->insertOrIgnore([
                 'permission_id' => $permissionId,
                 'role_id' => $roleId,
             ]);
@@ -219,15 +214,15 @@ test('scoring grant removal migration removes only the historical role grants an
     }
     $registrar->assignRole('registrar_clerk');
     $registrarRole = $registrar->roles()->firstOrFail();
-    DB::table('role_has_permissions')->insert([
+    \Illuminate\Support\Facades\DB::table('role_has_permissions')->insert([
         'permission_id' => $permissions[CapabilityCatalog::GUIDANCE_SCORING_MANUAL],
         'role_id' => $registrarRole->id,
     ]);
 
     $migration = require database_path('migrations/2026_10_19_120000_remove_default_guidance_scoring_grants.php');
     $migration->up();
-    app(PermissionRegistrar::class)->forgetCachedPermissions();
-    $eventCount = AuditEvent::query()
+    app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+    $eventCount = \App\Models\Foundation\AuditEvent::query()
         ->where('event_type', 'staff.guidance_default_scoring_grants_removed')
         ->count();
     expect($eventCount)->toBe(2)
@@ -243,7 +238,7 @@ test('scoring grant removal migration removes only the historical role grants an
     foreach (CapabilityCatalog::legacyTestAdministratorCapabilities() as $capability) {
         expect($support->fresh()->hasDirectPermission($capability))->toBeTrue();
     }
-    expect(DB::table('role_has_permissions')
+    expect(\Illuminate\Support\Facades\DB::table('role_has_permissions')
         ->whereIn('role_id', $roleIds)
         ->whereIn('permission_id', $permissions->values())
         ->count())->toBe(0);
@@ -262,22 +257,22 @@ test('scoring grant removal migration removes only the historical role grants an
         ->where('permission_id', $schedulePermissionId)
         ->exists())->toBeTrue();
     $migration->up();
-    expect(AuditEvent::query()
+    expect(\App\Models\Foundation\AuditEvent::query()
         ->where('event_type', 'staff.guidance_default_scoring_grants_removed')
         ->count())->toBe($eventCount);
 });
 
 test('scoring grant migration rolls back role edges when audit recording fails', function (): void {
     seedE2Foundation();
-    $roleIds = Role::query()
+    $roleIds = \Spatie\Permission\Models\Role::query()
         ->whereIn('name', ['guidance_clerk', 'guidance_support_staff'])
         ->pluck('id');
-    $permissionIds = Permission::query()
+    $permissionIds = \Spatie\Permission\Models\Permission::query()
         ->whereIn('name', [CapabilityCatalog::GUIDANCE_SCORING_MANUAL, CapabilityCatalog::GUIDANCE_RESULTS_PREPARE])
         ->pluck('id');
     foreach ($roleIds as $roleId) {
         foreach ($permissionIds as $permissionId) {
-            DB::table('role_has_permissions')->insertOrIgnore([
+            \Illuminate\Support\Facades\DB::table('role_has_permissions')->insertOrIgnore([
                 'permission_id' => $permissionId,
                 'role_id' => $roleId,
             ]);
@@ -285,17 +280,17 @@ test('scoring grant migration rolls back role edges when audit recording fails',
     }
 
     $this->app->instance(
-        RecordAuditEvent::class,
-        Mockery::mock(RecordAuditEvent::class)
+        \App\Foundation\Actions\RecordAuditEvent::class,
+        \Mockery::mock(\App\Foundation\Actions\RecordAuditEvent::class)
             ->shouldReceive('handle')
             ->once()
-            ->andThrow(new RuntimeException('audit-failure'))
+            ->andThrow(new \RuntimeException('audit-failure'))
             ->getMock(),
     );
     $migration = require database_path('migrations/2026_10_19_120000_remove_default_guidance_scoring_grants.php');
 
-    expect(fn () => $migration->up())->toThrow(RuntimeException::class, 'audit-failure')
-        ->and(DB::table('role_has_permissions')
+    expect(fn () => $migration->up())->toThrow(\RuntimeException::class, 'audit-failure')
+        ->and(\Illuminate\Support\Facades\DB::table('role_has_permissions')
             ->whereIn('role_id', $roleIds)
             ->whereIn('permission_id', $permissionIds)
             ->count())->toBe($roleIds->count() * $permissionIds->count());

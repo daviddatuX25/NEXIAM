@@ -23,6 +23,7 @@ use App\AdmissionEngine\Actions\RestoreProgramBenchmarkDraftRevision;
 use App\AdmissionEngine\Actions\SaveProgramBenchmarkDraft;
 use App\AdmissionEngine\Actions\StartProgramBenchmarkDraft;
 use App\AdmissionEngine\DTOs\AdmissionInputPayload;
+use App\AdmissionEngine\Exceptions\BenchmarkDraftConflict;
 use App\AdmissionEngine\ProgramBenchmarkPreviewQuery;
 use App\AdmissionEngine\Support\BenchmarkInputSchema;
 use App\Authorization\CapabilityCatalog;
@@ -139,6 +140,9 @@ final class ProgramGovernanceController extends Controller
             'requires_input_cutover' => $workspace['requires_input_cutover'] ?? false,
             'input_cutover_source_digest' => $workspace['input_cutover_source_digest'] ?? null,
             'schema_cutover' => $workspace['schema_cutover'] ?? null,
+            'active_set' => $canBenchmark ? $workspace['active_set'] ?? null : null,
+            'draft' => $canBenchmark ? $workspace['draft'] ?? null : null,
+            'draft_rebase' => $canBenchmark ? $workspace['draft_rebase'] ?? ['status' => 'unavailable'] : ['status' => 'unavailable'],
             'return_to' => $returnTo,
         ]);
     }
@@ -183,7 +187,7 @@ final class ProgramGovernanceController extends Controller
             return response()->json(['status' => $conflict ? 'conflict' : 'invalid', 'message' => $exception->getMessage()], $conflict ? 409 : 422);
         }
 
-        $draft = AdmissionBenchmarkDraft::query()->with('recovery')->findOrFail($revision->draft_id);
+        $draft = AdmissionBenchmarkDraft::query()->where('draft_protocol', 'legacy')->with('recovery')->findOrFail($revision->draft_id);
         $recovery = $draft->recovery;
 
         return response()->json([
@@ -361,6 +365,7 @@ final class ProgramGovernanceController extends Controller
             ->where('institution_id', $program->institution_id)
             ->where('program_id', $program->id)
             ->where('academic_cycle_id', $cycle->id)
+            ->where('draft_protocol', 'legacy')
             ->firstOrFail();
         $revision = $draft->revisions()->whereKey($validated['revision_id'] ?? $draft->current_revision_id)->firstOrFail();
         $baselineId = (int) ($validated['set_id'] ?? AdmissionBenchmarkActivation::currentForCycle((int) $cycle->id)?->benchmark_set_id ?? 0);
@@ -522,6 +527,7 @@ final class ProgramGovernanceController extends Controller
         $draft = AdmissionBenchmarkDraft::query()
             ->where('program_id', $program->id)
             ->where('academic_cycle_id', $cycle->id)
+            ->where('draft_protocol', 'legacy')
             ->first();
         if ($draft === null) {
             return response()->json(['items' => [], 'pagination' => ['current_page' => $page, 'per_page' => $perPage, 'total' => 0, 'last_page' => 1]]);
@@ -618,6 +624,12 @@ final class ProgramGovernanceController extends Controller
             return response()->json(['status' => 'denied', 'message' => $exception->getMessage()], 403);
         } catch (InvalidArgumentException $exception) {
             return response()->json(['status' => 'invalid', 'message' => $exception->getMessage()], 422);
+        } catch (BenchmarkDraftConflict $exception) {
+            return response()->json([
+                'status' => 'conflict',
+                'conflict_code' => $exception->conflictCode,
+                'message' => $exception->getMessage(),
+            ], 409);
         } catch (RuntimeException $exception) {
             $message = strtolower($exception->getMessage());
             $conflict = str_contains($message, 'stale')

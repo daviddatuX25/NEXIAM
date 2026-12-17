@@ -3,11 +3,67 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import TestSetup from '../../resources/js/Pages/Setup/TestKits/TestSetup.svelte';
+import { walkthroughLaunchBlocked } from '../../resources/js/lib/walkthrough/coordinator';
+
+type SetupInterval = {
+    min_score: string;
+    max_score: string;
+    output_value: string;
+};
+type SetupNormTable = {
+    metric_code: string;
+    output_scale: string;
+    intervals: SetupInterval[];
+};
+type SetupPayload = {
+    preparation_id: number | null;
+    expected_preparation_revision: number | null;
+    idempotency_key: string;
+    instrument: {
+        id: number | null;
+        version_id: number | null;
+        expected_revision: number | null;
+        profile: Record<string, unknown>;
+        subtests: Record<string, unknown>[];
+        metrics: Record<string, unknown>[];
+    };
+    norm: {
+        package_id: number | null;
+        version_id: number | null;
+        expected_revision: number | null;
+        package: Record<string, unknown>;
+        tables: SetupNormTable[];
+    } | null;
+};
+type SelectionPayload = {
+    preparation_id: number;
+    expected_revision: number;
+    idempotency_key: string;
+    test_instrument_version_id: number | null;
+    norm_package_version_id: number | null;
+    answer_sheet_draft_id: number | null;
+    template_version_id: number | null;
+    booklet_version_id: number | null;
+    booklet_set_id: number | null;
+};
+type PutPayload = SetupPayload | SelectionPayload;
+type PutOptions = {
+    preserveScroll?: boolean;
+    onError?: (errors: Record<string, unknown>) => void;
+    onSuccess?: () => void;
+    onFinish?: () => void;
+};
+type BeforeVisitEvent = {
+    preventDefault: () => void;
+    detail: { visit: { url: string; method: string; only?: string[] } };
+};
 
 const { put, visit, registerBefore } = vi.hoisted(() => ({
-    put: vi.fn(),
+    put: vi.fn<(url: string, payload: PutPayload, options?: PutOptions) => void>(),
     visit: vi.fn(),
-    registerBefore: vi.fn(() => () => {}),
+    registerBefore: vi.fn(
+        (_eventName: string, _handler: (event: BeforeVisitEvent) => void) => () => {},
+    ),
 }));
 
 vi.mock('@inertiajs/svelte', async (importOriginal) => {
@@ -19,9 +75,11 @@ vi.mock('@inertiajs/svelte', async (importOriginal) => {
         ...actual,
         router: {
             ...routerBase,
-            put: (...args: unknown[]) => put(...args),
-            visit: (...args: unknown[]) => visit(...args),
-            on: (...args: unknown[]) => registerBefore(...args),
+            put: (url: string, payload: PutPayload, options?: PutOptions) =>
+                put(url, payload, options),
+            visit: (url: string, options?: Record<string, unknown>) => visit(url, options),
+            on: (eventName: string, handler: (event: BeforeVisitEvent) => void) =>
+                registerBefore(eventName, handler),
         },
     };
 });
@@ -199,16 +257,39 @@ function props(overrides: Record<string, unknown> = {}) {
     };
 }
 
-function invokePutOption(index: number, key: string, value?: unknown) {
+function setupPayloadAt(
+    index: number,
+): SetupPayload & { norm: NonNullable<SetupPayload['norm']> } {
+    const payload = put.mock.calls[index]?.[1];
+    if (payload === undefined) {
+        throw new Error('The requested Test Setup payload was not submitted.');
+    }
+    if (!('instrument' in payload)) {
+        throw new Error('The requested call is not a Test Setup save.');
+    }
+    const candidateNorm = payload.norm;
+    if (candidateNorm === null) {
+        throw new Error('The requested Test Setup save has no norm tables.');
+    }
+    const norm: NonNullable<SetupPayload['norm']> = candidateNorm;
+    return { ...payload, norm };
+}
+
+function invokePutOption(
+    index: number,
+    key: 'onError' | 'onSuccess',
+    errors?: Record<string, unknown>,
+): void {
     const options = put.mock.calls[index]?.[2];
-    if (!options || typeof options !== 'object' || !(key in options)) {
-        throw new Error(`The save request did not provide ${key}.`);
+    if (options === undefined) {
+        throw new Error('The save request did not provide options.');
     }
-    const callback = options[key];
-    if (typeof callback !== 'function') {
-        throw new Error(`The save request ${key} option is not callable.`);
+
+    if (key === 'onError') {
+        options.onError?.(errors ?? {});
+    } else {
+        options.onSuccess?.();
     }
-    callback(value);
 }
 
 describe('Kit Test Setup', () => {
@@ -235,6 +316,9 @@ describe('Kit Test Setup', () => {
         expect(put).toHaveBeenCalledTimes(1);
         const [url, payload] = put.mock.calls[0];
         expect(url).toBe('/setup/exam-materials/test-kits/4/test-setup');
+        if (!('instrument' in payload)) {
+            throw new Error('Test Setup save did not submit instrument data.');
+        }
         expect(payload).toMatchObject({
             preparation_id: 14,
             expected_preparation_revision: 6,
@@ -270,6 +354,9 @@ describe('Kit Test Setup', () => {
         expect(put).toHaveBeenCalledTimes(1);
         const [url, payload] = put.mock.calls[0];
         expect(url).toBe('/setup/exam-materials/test-kits/4/preparation');
+        if ('instrument' in payload) {
+            throw new Error('Norm source selection used the Test Setup save contract.');
+        }
         expect(payload).toEqual({
             preparation_id: 14,
             expected_revision: 6,
@@ -293,12 +380,12 @@ describe('Kit Test Setup', () => {
         await fireEvent.click(modal.getByRole('button', { name: 'Apply Area' }));
         await fireEvent.click(view.getByRole('button', { name: 'Save Test Setup' }));
 
-        const firstCall = put.mock.calls[0];
+        const firstCallPayload = setupPayloadAt(0);
         const firstPayload = {
-            ...firstCall[1],
+            ...firstCallPayload,
             norm: {
-                ...firstCall[1].norm,
-                tables: firstCall[1].norm.tables.map((table) => ({
+                ...firstCallPayload.norm,
+                tables: firstCallPayload.norm.tables.map((table) => ({
                     ...table,
                     intervals: table.intervals.map((row) => ({
                         ...row,
@@ -345,16 +432,16 @@ describe('Kit Test Setup', () => {
         });
         invokePutOption(0, 'onError', { tables: 'Revision conflict.' });
         expect((await view.findByRole('alert')).textContent).toContain('Revision conflict.');
-        expect(firstCall[1].idempotency_key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+        expect(firstCallPayload.idempotency_key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
 
         await fireEvent.click(view.getByRole('button', { name: 'Save Test Setup' }));
-        const retryCall = put.mock.calls[1];
-        expect(retryCall[1].expected_preparation_revision).toBe(6);
-        expect(retryCall[1].instrument.expected_revision).toBe(5);
-        expect(retryCall[1].norm.expected_revision).toBe(4);
-        expect(retryCall[1].idempotency_key).not.toBe(firstCall[1].idempotency_key);
-        const retryTable = retryCall[1].norm.tables.find((table) => table.metric_code === 'VERBAL_SCORE');
-        expect(retryTable.intervals.map((row) => [
+        const retryPayload = setupPayloadAt(1);
+        expect(retryPayload.expected_preparation_revision).toBe(6);
+        expect(retryPayload.instrument.expected_revision).toBe(5);
+        expect(retryPayload.norm.expected_revision).toBe(4);
+        expect(retryPayload.idempotency_key).not.toBe(firstCallPayload.idempotency_key);
+        const retryTable = retryPayload.norm.tables.find((table) => table.metric_code === 'VERBAL_SCORE');
+        expect(retryTable?.intervals.map((row) => [
             Number(row.min_score), Number(row.max_score), Number(row.output_value),
         ])).toEqual([[0, 1, 25], [2, 2, 80]]);
         invokePutOption(1, 'onSuccess');
@@ -400,11 +487,11 @@ describe('Kit Test Setup', () => {
         await fireEvent.click(refreshedModal.getByRole('button', { name: 'Apply Area' }));
         await fireEvent.click(view.getByRole('button', { name: 'Save Test Setup' }));
 
-        const secondCall = put.mock.calls[2];
-        expect(secondCall[1]).toMatchObject({ expected_preparation_revision: 7 });
-        expect(secondCall[1].instrument.expected_revision).toBe(6);
-        expect(secondCall[1].norm.expected_revision).toBe(5);
-        expect(secondCall[1].idempotency_key).not.toBe(retryCall[1].idempotency_key);
+        const secondPayload = setupPayloadAt(2);
+        expect(secondPayload).toMatchObject({ expected_preparation_revision: 7 });
+        expect(secondPayload.instrument.expected_revision).toBe(6);
+        expect(secondPayload.norm.expected_revision).toBe(5);
+        expect(secondPayload.idempotency_key).not.toBe(retryPayload.idempotency_key);
     });
 
     it('keeps subtest edits dirty after applying the dialog and guards Back navigation', async () => {
@@ -462,4 +549,43 @@ describe('Kit Test Setup', () => {
         await fireEvent.click(editable.getByRole('button', { name: 'Discard changes' }));
         expect(visit).toHaveBeenCalledWith('/another-page', expect.objectContaining({ method: 'get' }));
     });
+    it('blocks walkthrough launch for unsaved Test Setup edits and permits it after a successful save', async () => {
+        const view = render(TestSetup, { props: props() });
+        const pageSurface = view.container.querySelector<HTMLElement>('[data-walkthrough-dirty]');
+        const packageName = view.getByLabelText('Norm package name') as HTMLInputElement;
+
+        if (!pageSurface) {
+            throw new Error('Expected the Test Setup page surface.');
+        }
+        Object.defineProperty(pageSurface, 'getBoundingClientRect', {
+            configurable: true,
+            value: () => ({
+                x: 0,
+                y: 0,
+                top: 0,
+                right: 100,
+                bottom: 100,
+                left: 0,
+                width: 100,
+                height: 100,
+                toJSON: () => ({}),
+            }),
+        });
+
+        expect(pageSurface.getAttribute('data-walkthrough-dirty')).toBe('false');
+        expect(walkthroughLaunchBlocked()).toBe(false);
+
+        await fireEvent.input(packageName, { target: { value: 'Unsaved norm name' } });
+        packageName.blur();
+        expect(pageSurface.getAttribute('data-walkthrough-dirty')).toBe('true');
+        expect(walkthroughLaunchBlocked()).toBe(true);
+
+        put.mockImplementation((_url, _payload, options) => options?.onSuccess?.());
+        await fireEvent.click(view.getByRole('button', { name: 'Save Test Setup' }));
+
+        expect(pageSurface.getAttribute('data-walkthrough-dirty')).toBe('false');
+        expect(walkthroughLaunchBlocked()).toBe(false);
+    });
+
+
 });

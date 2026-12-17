@@ -1,0 +1,32 @@
+---
+name: nexiam-manuscript-docx
+description: Use for NEXIAM manuscript DOCX formatting, template duplication, heading and caption insertion, diagram placement, TOC refresh, and pagination review.
+---
+
+# NEXIAM manuscript DOCX engineering
+
+## Entry point
+
+Read `manuscript/exports/docx-engineering/MANUSCRIPT-DOCX-GUIDELINES.md` before editing. That file owns formatting decisions, exact source measurements, caption exceptions and the page-balancing policy. Read [`FORMULA-TRANSFER-REGISTER.md`](../FORMULA-TRANSFER-REGISTER.md) when transferring mathematical notation; it inventories the published source expressions and unresolved variants.
+
+## Procedure
+
+1. **Freeze the input.** Identify the researcher's current template, preserve its original bytes, and record its hash. Locate approved current manuscript content separately; the template's outdated prose is not content authority. Completion: source copy and inventory exist and do not overwrite an earlier version.
+2. **Map the cut.** Name the target paragraphs/tables/drawings and object type, caption label/placement, heading level, source content and affected pages. Read existing surrounding OOXML properties and linked styles, not only visible text. Completion: every target has an explicit disposition; no unresolved identity is guessed.
+3. **Map equations.** For every formula/notation span in the selected source, record its exact source location and browser representation, then map it to a semantic Word form using the formula register and DOCX guideline. Preserve operators, grouping, values, variable case, sample labels and units; flag literal TeX or unclear variants instead of resolving or recalculating them. Completion: every mathematical expression has a source-to-target mapping or an explicit unresolved disposition.
+4. **Choose representation.** Use editable OMML for structural mathematics (fractions, summation limits, bars and meaningful sub/superscripts); use correctly styled Word text for inline variables and simple unambiguous symbols. Keep a readable accessible browser text fallback. Never treat the bounded formatting utility as an automatic OMML converter. Completion: chosen representations preserve source semantics and do not expose literal markup or replace equations with images.
+5. **Duplicate and patch.** Work in a fresh output path. Prefer selective ZIP/XML edits that leave untouched parts byte-identical. Preserve section properties, styles, all header/footer variants, TOC field/cache and custom entry indents, existing grouped drawings, field boundaries and relationships. Completion: only named parts/objects changed; all original protected structure survives.
+6. **Validate structure.** Check package integrity and changed parts, media relationships, caption sequences and section/TOC preservation. For the known frozen base, use `system/bin/manuscript-docx.py inspect|trial|validate`; it is a bounded formatting-trial helper, not a universal converter. Completion: checks cover the changed behavior and actual output; failures are corrected before handoff.
+7. **Render and inspect.** Apply the guideline's font preflight, then render a PDF into an isolated scratch directory. Inspect changed and adjacent pages, lists, section transition, diagram labels and equations at print scale. Follow the temporary-capture lifecycle and delete only the owned scratch directory. If LibreOffice cannot load both the selected DOCX and a known-good baseline, record the exact errors and stop retrying that engine; never infer pagination from OOXML or pair the DOCX with an earlier PDF. Keep page balance, footer typography and target-editor parity open until a compatible render exists.
+8. **Refresh in the target editor.** Follow the guideline's guarded manual Word TOC/caption procedure on a copy; compare custom indentation and actual page references after refresh, and restore captured entry properties if regeneration changes them. Completion for final submission: Word field refresh, save/reopen and visual inspection are observed. If Word/Google Docs is unavailable, deliver a preview with that exact limitation; do not label it final-editor verified.
+9. **Handoff.** Deliver a versioned DOCX and a PDF preview only when both come from the same source, plus the changed-object list, preservation report and unresolved editor questions. If conversion is unavailable, publish the DOCX alone only when the reader supports it, disclose the renderer failure, and do not label layout/print parity verified. For researcher-requested Drive/web review, follow the guideline's selected-pair publication and retention procedure; verify actual served bytes and keep the current version until a verified replacement. Keep later demonstration videos separate from historical conduct evidence.
+
+## Delivery boundaries
+
+
+When transferring the IPO section, use one compact summary before its `Figure1` caption and native grouped diagram. Keep the summary/caption/object together and maintain the diagram's source aspect ratio; defer the next section heading with its opening paragraph. Preserve diagram text for manual research-author reconciliation rather than changing it during layout fitting.
+A formatting trial is labeled as such and retains old source content without endorsing it. Full manuscript production requires an explicit content/object mapping before migration. Main-body prose remains academically readable; detailed engineering appendices distinguish implemented mechanisms from measured outcomes and unverified guarantees. New researcher screenshots amend the relevant rule, not the whole template by default.
+
+For the current slice08 pass, start from slice07. Preserve the Gantt Figure but replace its stale project-role table from `02_3_project_plan_and_assignments.md`; leave the Gantt drawing/timeline alone. Replace the 15 unknown plate pairs and Appendix C/D/E diagram images with explicit researcher placeholders. Correct all retained image-to-source mappings and preserve aspect ratios. Ordinary tables use 1.5 pt top/header/final-row rules only, with padded cells; Gantt and placeholder layouts stay borderless. Add a centered `APPENDICES` title and centered appendix letter headings. Keep formal captions/list refresh deferred, and retain margins, sections, headers/footers, the IPO and cached TOC.
+
+This is a portable repository skill file. It has not been installed into global agent settings; read this file explicitly to invoke the workflow in a future session.

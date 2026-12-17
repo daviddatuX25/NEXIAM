@@ -149,9 +149,11 @@
 </script>
 
 <StaffLayout {breadcrumbs}>
+    <div class="min-w-0" data-xiam-surface="page:Setup/OmrConfiguration/Booklets/Show">
     <PageHeaderBar
         title={booklet.name ?? 'Booklet'}
         description={booklet.code ?? ''}
+        tourKey="page:Setup/OmrConfiguration/Booklets/Show"
     >
         {#snippet actions()}
             {#if newestActive}
@@ -404,4 +406,5 @@
             {/if}
         </div>
     </section>
+    </div>
 </StaffLayout>

@@ -1108,7 +1108,7 @@ final class CaptureOmrDiagnosticRun
                     }
                 }
 
-                $items = $this->persistItems($lockedCapture, is_array($evidence['items'] ?? null) ? $evidence['items'] : []);
+                $items = $this->persistItems($lockedCapture, is_array($evidence['items'] ?? null) ? $evidence['items'] : [], $alignedAsset);
                 $detectedAnswers = $this->detectedAnswers($items);
                 $status = $analysisSucceeded
                     ? OmrDiagnosticCapture::STATUS_NEEDS_REVIEW
@@ -1289,7 +1289,7 @@ final class CaptureOmrDiagnosticRun
      * @param  array<string, mixed>  $items
      * @return list<OmrDiagnosticItemEvidence>
      */
-    private function persistItems(OmrDiagnosticCapture $capture, array $items): array
+    private function persistItems(OmrDiagnosticCapture $capture, array $items, ?object $alignedAsset): array
     {
         $saved = [];
         foreach (array_values($items) as $item) {
@@ -1297,6 +1297,19 @@ final class CaptureOmrDiagnosticRun
                 throw new RuntimeException('omr_diagnostic_item_invalid');
             }
             $safeItem = $this->sanitize($item);
+            $assetMetadata = is_array($alignedAsset?->metadata ?? null) ? $alignedAsset->metadata : [];
+            if ($this->hasTrustworthyCropProvenance($safeItem)
+                && ($safeItem['crop_provenance']['aligned_image_hash'] ?? null) === ($alignedAsset?->sha256 ?? null)
+                && ($safeItem['crop_provenance']['page_asset']['sha256'] ?? null) === ($alignedAsset?->sha256 ?? null)
+                && ($safeItem['crop_provenance']['page_asset']['width'] ?? null) === ($assetMetadata['width'] ?? null)
+                && ($safeItem['crop_provenance']['page_asset']['height'] ?? null) === ($assetMetadata['height'] ?? null)) {
+                $safeItem['crop_provenance']['attempt_id'] = (int) $capture->getKey();
+                $safeItem['crop_provenance']['capture_id'] = (int) $capture->getKey();
+            } else {
+                $safeItem['crop_status'] = 'unavailable';
+                $safeItem['crop_provenance'] = null;
+                $safeItem['crop_source'] = null;
+            }
             $areaCode = trim((string) ($safeItem['area_code'] ?? ''));
             $questionNo = (int) ($safeItem['question_no'] ?? 0);
             $pageNo = (int) ($safeItem['page_no'] ?? 0);
@@ -1338,6 +1351,50 @@ final class CaptureOmrDiagnosticRun
         }
 
         return $saved;
+    }
+
+    /** @param array<string, mixed> $item */
+    private function hasTrustworthyCropProvenance(array $item): bool
+    {
+        $provenance = $item['crop_provenance'] ?? null;
+        $pageAsset = is_array($provenance) ? ($provenance['page_asset'] ?? null) : null;
+        $options = is_array($item['options'] ?? null) ? $item['options'] : [];
+        if (($item['crop_status'] ?? null) !== 'available'
+            || ! is_array($provenance)
+            || ! is_array($pageAsset)
+            || ($provenance['frame'] ?? null) !== 'aligned'
+            || ($provenance['geometry_source'] ?? null) !== 'detector_registered_items'
+            || ! is_int($provenance['page_no'] ?? null)
+            || $provenance['page_no'] !== (int) ($item['page_no'] ?? 0)
+            || ! is_string($provenance['map_hash'] ?? null)
+            || preg_match('/^[a-f0-9]{64}$/', $provenance['map_hash']) !== 1
+            || ! is_string($provenance['source_image_hash'] ?? null)
+            || preg_match('/^[a-f0-9]{64}$/', $provenance['source_image_hash']) !== 1
+            || ! is_string($provenance['aligned_image_hash'] ?? null)
+            || preg_match('/^[a-f0-9]{64}$/', $provenance['aligned_image_hash']) !== 1
+            || ($pageAsset['sha256'] ?? null) !== $provenance['aligned_image_hash']
+            || ! is_int($pageAsset['width'] ?? null)
+            || $pageAsset['width'] < 1
+            || ! is_int($pageAsset['height'] ?? null)
+            || $pageAsset['height'] < 1
+            || $options === []) {
+            return false;
+        }
+
+        foreach ($options as $option) {
+            $region = is_array($option) ? ($option['region'] ?? null) : null;
+            $status = is_array($option) ? ($option['geometry_provenance']['status'] ?? null) : null;
+            if (! is_array($region)
+                || ! in_array($status, ['matched', 'inferred'], true)
+                || ! is_numeric($region['x'] ?? null)
+                || ! is_numeric($region['y'] ?? null)
+                || ! is_numeric($region['w'] ?? null)
+                || ! is_numeric($region['h'] ?? null)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

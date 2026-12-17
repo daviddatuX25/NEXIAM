@@ -68,6 +68,15 @@
             <h2 class="text-lg font-semibold">Details unavailable</h2>
             <p class="text-sm text-muted-foreground">Your Home remains available. Retry loading the selected page.</p>
             {#if selectionFailedUrl}<button type="button" class="inline-flex min-h-10 items-center rounded-md border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onclick={retrySelection}>Retry</button>{/if}
+          {:else if page_state === 'empty'}
+            <h2 class="text-lg font-semibold">No application to display</h2>
+            <p class="text-sm text-muted-foreground">If you applied, contact the Registrar. Your account has no application timeline to select.</p>
+          {:else if notices?.dismissed || notices?.archived}
+            <h2 class="text-lg font-semibold">{notices.dismissed ? 'Application dismissed' : 'Application archived'}</h2>
+            <p class="text-sm text-muted-foreground">This record is not an active journey, so there are no milestones to select.</p>
+          {:else if pipeline.length === 0}
+            <h2 class="text-lg font-semibold">No milestones available</h2>
+            <p class="text-sm text-muted-foreground">There are no application milestones to select right now.</p>
           {:else}
             <h2 class="text-lg font-semibold">Choose a milestone</h2>
             <p class="text-sm text-muted-foreground">Select a milestone in Your status to open its current details here. Your Home progress stays unchanged.</p>
@@ -77,7 +86,7 @@
     </div>
 
     <div class="w-full space-y-6">
-      <ApplicantHome {page_state} {identity} {stages} {pipeline} {notices} {quick_links} {secondaryLinks} onlyFooter={true} />
+      <ApplicantHome {page_state} {identity} {stages} {pipeline} {notices} {quick_links} {secondaryLinks} showTour={false} onlyFooter={true} />
     </div>
   </div>
 </ApplicantLayout>

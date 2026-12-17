@@ -1,0 +1,14 @@
+{
+  "renderer": "LibreOffice 26.2.6.3 PDF export + pdftoppm 600px raster",
+  "baseline_pages": 37,
+  "trial_pages": 38,
+  "changed_original_pages": [
+    30
+  ],
+  "added_pages": [
+    38
+  ],
+  "unchanged_original_page_count": 36,
+  "toc_page_7_pixel_identical": true,
+  "word_or_google_docs_verified": false
+}

@@ -9,7 +9,7 @@ The old Inertia/Svelte application is a useful observation source for:
 - staff and applicant layout shells;
 - responsive sidebar/navigation behavior;
 - top-bar and breadcrumb placement;
-- notification polling and mark-read interactions;
+- notification polling, ID-based new-unread detection, a background chime through the toast while the bell is closed (5-second cooldown), and mark-read interactions;
 - flash/toast presentation;
 - table/card view switching;
 - URL-backed filters and pagination patterns;

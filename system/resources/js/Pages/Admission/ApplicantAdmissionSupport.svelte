@@ -1,8 +1,8 @@
 <script>
     import { newIdempotencyKey } from '@/lib/utils';
+    import { governanceRoute, governanceRequest, governanceError } from '@/lib/governanceRequests';
     import { success as toastSuccess, error as toastError } from '@/lib/toast.js';
     /* global route */
-    import { governanceRoute, governanceRequest, governanceError } from '@/lib/governanceRequests';
     import CaseConversationStarter from '@/Components/Admission/CaseConversationStarter.svelte';
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
     import E2PageState from '@/Pages/Admission/E2PageState.svelte';
@@ -24,22 +24,31 @@
     import { Textarea } from '@/Components/ui/textarea';
     import { Link, router, useForm, usePage } from '@inertiajs/svelte';
     import TabFmConsultationCard from '@/Components/admission-support/TabFmConsultationCard.svelte';
+    import CmiCoursePanel from '@/Components/admission-support/CmiCoursePanel.svelte';
+    import CmiComparisonPanel from '@/Components/admission-support/CmiComparisonPanel.svelte';
+    import { createCmiConsultation } from '@/lib/cmi-consultation.svelte.js';
+    import { recordedCmiProfile } from '@/lib/recordedCmiProfile';
     import YuKeeConsultationCard from '@/Components/admission-support/YuKeeConsultationCard.svelte';
     import ApplicantEvidenceBar from '@/Components/admission-support/ApplicantEvidenceBar.svelte';
     import SupplementalEvidenceModal from '@/Components/admission-support/SupplementalEvidenceModal.svelte';
     import HollandRadarHexagon from '@/Components/admission-support/HollandRadarHexagon.svelte';
     import ConsultationMobileDock from '@/Components/consultation/ConsultationMobileDock.svelte';
+    import { displayApplicationNumber } from '@/lib/application-number';
     import ApplicantLookupDialog from '@/Components/consultation/ApplicantLookupDialog.svelte';
     import UnknownEngineCard from '@/Components/admission-support/UnknownEngineCard.svelte';
     import CaseConversation from '@/Components/Admission/CaseConversation.svelte';
-    import PrintDocumentsSlot from '@/Components/DocumentTemplate/PrintDocumentsSlot.svelte';
     import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.svelte';
-    import { CheckCircle2, ShieldCheck, Plus, UserCheck, Lock, Building2, Clock, Trash2, ChevronDown, ChevronRight } from 'lucide-svelte';
+    import PrintDocumentsSlot from '@/Components/DocumentTemplate/PrintDocumentsSlot.svelte';
+    import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+    import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+    import { resolvePageGuide } from '@/lib/walkthrough/page-guides';
+    import { CheckCircle2, ShieldCheck, Plus, UserCheck, Lock, Building2, Clock, Trash2 } from 'lucide-svelte';
     let {
         page_state = 'denied',
         role = null,
         attempt = null,
         support = null,
+        cmi = null,
         online_encounter_id = null,
         online_consultation = null,
         available_programs = [],
@@ -49,8 +58,16 @@
         selected_conversation = null,
         published_advising_notes = [],
     } = $props();
-
     const page = usePage();
+
+    let guideOpen = $state(false);
+    let activeTab = $state('profile');
+    let decisionDialogOpen = $state(false);
+    let lookupDialogOpen = $state(false);
+    let followUpDialogOpen = $state(false);
+    let isSupplementalEvidenceOpen = $state(false);
+    let discussionAudience = $state('internal_ph_guidance');
+    let tabLocation = $state('');
     const sessionRosterBreadcrumbs = $derived.by(() => {
         if (role === 'program_head') {
             return [];
@@ -80,13 +97,6 @@
         ];
     });
 
-    let activeTab = $state('profile');
-    let decisionDialogOpen = $state(false);
-    let lookupDialogOpen = $state(false);
-    let followUpDialogOpen = $state(false);
-    let isSupplementalEvidenceOpen = $state(false);
-    let discussionAudience = $state('internal_ph_guidance');
-    let tabLocation = $state('');
     const openingCycleCode = $derived(attempt?.cycle_code ?? new URL(page.url, 'http://localhost').searchParams.get('cycle_code') ?? '');
     const openingContext = $derived([
         page.props.auth?.user?.id ?? '',
@@ -100,13 +110,27 @@
     ].join(':'));
     const canOpenDiscussion = $derived(role === 'guidance'
         || (role === 'program_head' && ph_record?.tier === 'B'));
+    const supportGuideContext = $derived({
+        pageState: page_state,
+        role,
+        activeTab,
+        resultReady: support?.readiness?.result_ready === true,
+        hasCmi: Boolean(cmi),
+        canOpenDiscussion,
+    });
+    const guideDefinition = $derived(
+        resolvePageGuide(
+            'Admission/ApplicantAdmissionSupport',
+            page.url,
+            { page_state, role, support, ph_record },
+            supportGuideContext,
+        ),
+    );
     const openingProgramCode = $derived.by(() => {
         const programs = ph_program ? [ph_program] : available_programs;
         const requested = ph_program?.code ?? selected_conversation?.thread?.program_code ?? '';
         return programs.some((program) => program.code === requested) ? requested : '';
     });
-    let requirementsExpanded = $state(false);
-    let showOriginalDemographicsGwa = $state(false);
 
     const internalStaffThreads = $derived(
         threads.filter((t) => t.thread_type === 'internal_ph_guidance' && t.can_read)
@@ -171,7 +195,7 @@
     }
 
     function messagesUrl() {
-        const target = new URL('/staff/inquiries', window.location.origin);
+        const target = new URL('/communications/messages', window.location.origin);
         target.searchParams.set('group', 'case_threads');
         if (selected_conversation?.thread?.id) target.searchParams.set('thread_id', selected_conversation.thread.id);
         if (ph_program?.code) {
@@ -181,7 +205,6 @@
         }
         return `${target.pathname}${target.search}`;
     }
-
 
     $effect(() => {
         const location = `${page.url}:${role}:${selected_conversation?.thread?.id ?? ''}`;
@@ -195,7 +218,6 @@
             if (selected_conversation?.thread?.thread_type) discussionAudience = selected_conversation.thread.thread_type;
         }
     });
-
 
     // Helper to format program title
     function programTitle(code) {
@@ -215,8 +237,15 @@
     let decisionAdvisedProgram = $state('');
     let decisionAlternates = $state([]);
     let decisionPoolEditAmbiguous = $state(false);
+    let decisionPoolHasUnavailableOptions = $state(false);
     let decisionPoolOptionBases = $state({});
     const p1Code = $derived(support?.preferences?.[0] ?? '');
+    const cmiProfile = $derived(recordedCmiProfile(role, support, ph_record));
+    const cmiController = createCmiConsultation(
+        () => cmi,
+        () => openingContext,
+        () => cmi?.initial_program_id ?? cmi?.programs?.find((program) => program.code === p1Code)?.id ?? '',
+    );
     const canRecordGuidanceDecision = $derived(
         page_state === 'ready' && role === 'guidance' && support?.readiness?.result_ready === true,
     );
@@ -224,21 +253,27 @@
     function handleDecisionDialogChange(open) {
         if (open && !decisionDialogOpen) {
             const pool = support?.program_pool;
-            const existingDefault = pool?.default ?? '';
-            const existingOptions = Array.isArray(pool?.options) ? pool.options : [];
-            decisionPoolEditAmbiguous = !existingDefault && existingOptions.length > 0;
+            const availableCodes = new Set((available_programs ?? []).map((program) => program.code));
+            const savedDefault = pool?.default ?? '';
+            const savedOptions = Array.isArray(pool?.options) ? pool.options : [];
+            const existingOptions = savedOptions.filter((option) => availableCodes.has(option?.program_code));
+            const existingDefault = availableCodes.has(savedDefault) ? savedDefault : '';
+            decisionPoolHasUnavailableOptions = savedOptions.some((option) => !availableCodes.has(option?.program_code))
+                || Boolean(savedDefault && !existingDefault);
+            decisionPoolEditAmbiguous = (!existingDefault && existingOptions.length > 0)
+                || Boolean(savedDefault && !existingDefault);
             decisionPoolOptionBases = Object.fromEntries(
                 existingOptions
                     .filter((option) => option?.program_code)
                     .map((option) => [option.program_code, option.basis]),
             );
-            decisionAdvisedProgram = existingDefault || (existingOptions.length > 0 ? '' : p1Code);
+            decisionAdvisedProgram = existingDefault || (existingOptions.length > 0 || decisionPoolHasUnavailableOptions ? '' : p1Code);
             decisionAlternates = existingOptions
                 .map((option) => option?.program_code ?? '')
                 .filter((code) => code !== existingDefault);
             decisionForm.decision_type = existingDefault
                 ? (existingDefault === p1Code ? 'approve' : 'modify')
-                : (existingOptions.length > 0 ? 'modify' : 'approve');
+                : (existingOptions.length > 0 || decisionPoolHasUnavailableOptions ? 'modify' : 'approve');
             decisionForm.target_program_code = '';
             decisionForm.referral_reason = '';
             decisionForm.notes = '';
@@ -452,10 +487,8 @@
     }
 
 
-
     const readinessLabels = {
         accepted: 'Application accepted',
-        documents_verified: 'Document & registrar requirements',
         exam_completed: 'Assessment completed',
         result_ready: 'Result prepared',
         advised: 'Result released',
@@ -543,40 +576,15 @@
         <Card.Content>
             <ol class="space-y-3">
                 {#each Object.entries(readinessLabels) as [key, label]}
-                    {@const ready = key === 'documents_verified'
-                        ? (support?.readiness?.documents_verified ?? support?.requirements_checklist?.all_mandatory_verified ?? false)
-                        : support?.readiness?.[key]}
-                    <li>
-                        <div class="flex items-center gap-2 text-sm">
-                            {#if ready}
-                                <CheckCircle2 class="size-4 shrink-0 text-emerald-600" />
-                                <span class="min-w-0 flex-1">{label}</span>
-                                <Badge variant="outline" class="shrink-0 border-emerald-300 bg-emerald-50 text-emerald-700">Complete</Badge>
-                            {:else}
-                                <span class="size-4 shrink-0 rounded-full border border-muted-foreground/40"></span>
-                                <span class="min-w-0 flex-1 text-muted-foreground">{label}</span>
-                                <Badge variant="secondary" class="shrink-0">Pending</Badge>
-                            {/if}
-                            {#if key === 'documents_verified' && (support?.requirements_checklist?.items?.length ?? 0) > 0}
-                                {@const checklist = support.requirements_checklist}
-                                <button type="button" class="inline-flex min-h-8 items-center gap-1 rounded px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" aria-expanded={requirementsExpanded} aria-label="Toggle document and registrar requirements" onclick={() => requirementsExpanded = !requirementsExpanded}>
-                                    {checklist.verified_count ?? 0}/{checklist.total_count ?? checklist.items.length}
-                                    {#if requirementsExpanded}<ChevronDown class="size-3.5" />{:else}<ChevronRight class="size-3.5" />{/if}
-                                </button>
-                            {/if}
-                        </div>
-                        {#if key === 'documents_verified' && (support?.requirements_checklist?.items?.length ?? 0) > 0 && requirementsExpanded}
-                            <ul class="mt-2 ml-6 space-y-1.5 border-l border-border/70 pl-3 text-xs">
-                                {#each support.requirements_checklist.items as item (item.id)}
-                                    {@const status = String(item.status ?? 'not_checked')}
-                                    {@const verified = status === 'verified'}
-                                    {@const needsCorrection = status === 'needs_correction'}
-                                    <li class="flex items-center justify-between gap-2">
-                                        <span class="min-w-0">{item.label}</span>
-                                        <Badge variant="outline" class={`shrink-0 ${verified ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : needsCorrection ? 'border-amber-400 bg-amber-50 text-amber-800' : 'text-muted-foreground'}`}>{verified ? 'Verified' : needsCorrection ? 'Needs correction' : 'Unchecked'}</Badge>
-                                    </li>
-                                {/each}
-                            </ul>
+                    <li class="flex items-center gap-2 text-sm">
+                        {#if support?.readiness?.[key]}
+                            <CheckCircle2 class="size-4 shrink-0 text-emerald-600" />
+                            <span class="min-w-0 flex-1">{label}</span>
+                            <Badge variant="outline" class="shrink-0 border-emerald-300 bg-emerald-50 text-emerald-700">Complete</Badge>
+                        {:else}
+                            <span class="size-4 shrink-0 rounded-full border border-muted-foreground/40"></span>
+                            <span class="min-w-0 flex-1 text-muted-foreground">{label}</span>
+                            <Badge variant="secondary" class="shrink-0">Pending</Badge>
                         {/if}
                     </li>
                 {/each}
@@ -612,8 +620,8 @@
                     <p class="text-sm font-semibold text-foreground">{attempt?.name ?? '—'}</p>
                 </div>
                 <div class="space-y-1">
-                    <p class="text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground">Reference Code</p>
-                    <p class="font-mono text-sm font-bold text-foreground">{attempt?.reference_code ?? '—'}</p>
+                    <p class="text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground">Application Number</p>
+                    <p class="font-mono text-sm font-bold text-foreground">{displayApplicationNumber(attempt?.reference_code)}</p>
                 </div>
                 <div class="space-y-1">
                     <p class="text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground">Sex</p>
@@ -622,49 +630,16 @@
                 <div class="space-y-1">
                     <p class="text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground">Track / Strand</p>
                     <span class="inline-block rounded-md border border-border/80 bg-muted/40 px-2 py-0.5 text-xs font-semibold text-foreground">
-                        {support?.applicant_evidence?.strand ?? attempt?.strand ?? 'General'}
+                        {support?.applicant_evidence?.strand_display ?? support?.applicant_evidence?.strand ?? attempt?.strand ?? 'General'}
                     </span>
                 </div>
                 <div class="space-y-1">
-                    <p class="text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground">
-                        {support?.applicant_evidence?.applicant_type === 'transferee' ? 'Prior College / TOR GWA' : 'High School GWA'}
-                    </p>
-                    <div class="flex flex-wrap items-baseline gap-1">
-                        {#if showOriginalDemographicsGwa && support?.applicant_evidence?.gwa_is_converted}
-                            <span class="font-mono text-xl font-extrabold tabular-nums tracking-tight text-foreground">
-                                {formatScore(support?.applicant_evidence?.gwa_raw)}
-                            </span>
-                            <span class="text-xs text-muted-foreground">
-                                ({support?.applicant_evidence?.gwa_scale_label ?? 'Original'})
-                            </span>
-                            <button
-                                type="button"
-                                class="ml-1 inline-flex items-center gap-0.5 rounded border border-border/70 bg-muted/40 px-1 py-0.5 font-mono text-[10px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                                onclick={() => { showOriginalDemographicsGwa = false; }}
-                                title="Switch to 0–100 scale"
-                                aria-label={`Switch to 0–100 scale: ${formatScore(support?.applicant_evidence?.gwa ?? attempt?.gwa)}`}
-                            >
-                                <span>{formatScore(support?.applicant_evidence?.gwa ?? attempt?.gwa)}</span>
-                                <span aria-hidden="true">⇄</span>
-                            </button>
-                        {:else}
-                            <span class="font-mono text-xl font-extrabold tabular-nums tracking-tight text-foreground">
-                                {formatScore(support?.applicant_evidence?.gwa ?? attempt?.gwa)}
-                            </span>
-                            <span class="text-xs text-muted-foreground">/ 100</span>
-                            {#if support?.applicant_evidence?.gwa_is_converted}
-                                <button
-                                    type="button"
-                                    class="ml-1 inline-flex items-center gap-0.5 rounded border border-border/70 bg-muted/40 px-1 py-0.5 font-mono text-[10px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                                    onclick={() => { showOriginalDemographicsGwa = true; }}
-                                    title="Switch to original reported scale"
-                                    aria-label={`Switch to original scale: ${formatScore(support?.applicant_evidence?.gwa_raw)}`}
-                                >
-                                    <span>{formatScore(support?.applicant_evidence?.gwa_raw)}</span>
-                                    <span aria-hidden="true">⇄</span>
-                                </button>
-                            {/if}
-                        {/if}
+                    <p class="text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground">High School GWA</p>
+                    <div class="flex items-baseline gap-1">
+                        <span class="font-mono text-xl font-extrabold tabular-nums tracking-tight text-foreground">
+                            {formatScore(support?.applicant_evidence?.gwa ?? attempt?.gwa)}
+                        </span>
+                        <span class="text-xs text-muted-foreground">/ 100</span>
                     </div>
                 </div>
                 <div class="space-y-1.5 sm:col-span-2 lg:col-span-1">
@@ -984,31 +959,33 @@
                 <p class="text-sm text-muted-foreground">Independent decision-support and applicant profile visualizers.</p>
             </div>
         </div>
+        {#if cmi}
+            <div class="rounded-xl border border-border bg-card p-4 sm:p-5">
+                <CmiCoursePanel controller={cmiController} />
+            </div>
+        {/if}
         <div class="grid gap-4 {(support?.models ?? []).length > 1 ? 'xl:grid-cols-2' : ''}">
-            {#each support?.models ?? [] as m (m.slot)}
+            {#each (support?.models ?? []).filter((model) => !cmi || model.slot !== 'tabfm_pairwise' || model.source_kind === 'recorded' || model.recorded_result != null) as m (m.slot)}
                 {#if m.slot === 'tabfm_pairwise'}
+                    {#if cmi}<h3 class="text-sm font-semibold">Historical recorded model</h3>{/if}
                     {#if canRecordGuidanceDecision}
                         <TabFmConsultationCard
                             model={m}
+                            recordedOnly={Boolean(cmi)}
                             available_programs={available_programs}
                             showEvidenceBar={false}
                             onAddToAdvisedPool={handleAddToAdvisedPool}
                             vocationalProfile={support?.vocational_profile ?? support?.applicant_evidence?.vocational_profile}
                             onOpenSupplementalEvidence={() => { isSupplementalEvidenceOpen = true; }}
-                            publishedAdvisingNotes={published_advising_notes}
-                            {threads}
-                            onOpenThread={(thread) => { activeTab = 'threads'; selectThread(thread); }}
                         />
                     {:else}
                         <TabFmConsultationCard
                             model={m}
+                            recordedOnly={Boolean(cmi)}
                             available_programs={available_programs}
                             showEvidenceBar={false}
                             vocationalProfile={support?.vocational_profile ?? support?.applicant_evidence?.vocational_profile}
                             onOpenSupplementalEvidence={() => { isSupplementalEvidenceOpen = true; }}
-                            publishedAdvisingNotes={published_advising_notes}
-                            {threads}
-                            onOpenThread={(thread) => { activeTab = 'threads'; selectThread(thread); }}
                         />
                     {/if}
                 {:else if m.slot === 'yu_kee'}
@@ -1143,11 +1120,21 @@
                 </div>
             </section>
 
-            <TabFmConsultationCard
-                model={ph_record.analysis}
-                scopedProgramCode={ph_program?.code ?? 'selected program'}
-                showEvidenceBar={false}
-            />
+            {#if cmi}
+                <div class="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+                    <CmiCoursePanel controller={cmiController} />
+                    <CmiComparisonPanel controller={cmiController} recordedProfile={cmiProfile} />
+                </div>
+            {/if}
+            {#if !cmi || ph_record.analysis?.source_kind === 'recorded'}
+                {#if cmi}<h3 class="text-sm font-semibold">Historical recorded model</h3>{/if}
+                <TabFmConsultationCard
+                    model={ph_record.analysis}
+                    recordedOnly={Boolean(cmi)}
+                    scopedProgramCode={ph_program?.code ?? 'selected program'}
+                    showEvidenceBar={false}
+                />
+            {/if}
 
             <section class="space-y-3" aria-label="Applicant background">
                 <h2 class="text-lg font-semibold">Applicant background</h2>
@@ -1237,7 +1224,7 @@
                     <span>&middot;</span>
                 {/if}
                 {#if t.applicant?.reference_code || attempt?.reference_code}
-                    <span class="font-mono text-[11px]">{t.applicant?.reference_code ?? attempt?.reference_code}</span>
+                    <span class="font-mono text-[11px]">{displayApplicationNumber(t.applicant?.reference_code ?? attempt?.reference_code)}</span>
                     <span>&middot;</span>
                 {/if}
                 {#if t.program_code}
@@ -1326,15 +1313,18 @@
 {/snippet}
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-6">
+    <div class="min-w-0 space-y-6 p-4 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-6" data-xiam-surface="page:Admission/ApplicantAdmissionSupport">
         <E2PageState state={page_state} />
 
         {#if page_state === 'ready' && attempt && ((role === 'guidance' && support) || (role === 'program_head' && ph_record))}
             <header class="flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                    <h1 class="font-serif text-3xl font-semibold tracking-tight">{attempt.name}</h1>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-serif text-3xl font-semibold tracking-tight">{attempt.name}</h1>
+                        <TourTriggerGlyph tourKey="page:Admission/ApplicantAdmissionSupport" label="Applicant admission support guide" location="beside the page heading" onclick={() => (guideOpen = true)} />
+                    </div>
                     <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                        <span class="font-mono">{attempt.reference_code}</span>
+                        <span class="font-mono">{displayApplicationNumber(attempt.reference_code)}</span>
                         <span aria-hidden="true">·</span>
                         <span>Decision Support &amp; Advisory Workspace</span>
                         {#if role === 'program_head' && ph_program}
@@ -1342,9 +1332,10 @@
                         {/if}
                     </div>
                 </div>
-                        <ApplicantActionsMenu attemptId={attempt.id} context={{ program_code: ph_program?.code ?? openingProgramCode ?? null, consultation_session_id: new URL(page.url, 'http://localhost').searchParams.get('session_id') ?? null }} />
+                <div class="flex flex-wrap items-center gap-2" data-tour="support-header-actions" data-tour-spotlight>
+                <ApplicantActionsMenu attemptId={attempt.id} context={{ program_code: ph_program?.code ?? openingProgramCode ?? null, consultation_session_id: new URL(page.url, 'http://localhost').searchParams.get('session_id') ?? null }} />
                 {#if role === 'guidance'}
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2" data-tour="support-decision-actions" data-tour-spotlight>
                         <PrintDocumentsSlot slotKey="guidance_applicant_support" attemptIds={attempt?.id ? [attempt.id] : []} autoStart={true} compact={false} />
                         <Button
                             size="lg"
@@ -1374,7 +1365,9 @@
                         {/if}
                     </div>
                 {/if}
+                </div>
             </header>
+            <XiamNpcDialog tourKey="page:Admission/ApplicantAdmissionSupport" pageKey="page:Admission/ApplicantAdmissionSupport" context={supportGuideContext} definition={guideDefinition} bind:open={guideOpen} canAskAi={false} />
 
             {#if role === 'guidance' && !support?.readiness?.result_ready}
                 <div class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm" role="status" aria-live="polite">
@@ -1383,17 +1376,17 @@
                 </div>
             {/if}
 
-            {#if role === 'guidance'}
+            {#if role === 'guidance' && (!cmi || activeTab !== 'analysis')}
                 <div class="lg:hidden">
                     {@render journeySection()}
                 </div>
             {/if}
 
-            <div class={role === 'guidance' ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start' : 'min-w-0'}>
-                <main class="min-w-0">
+            <div class={role === 'guidance' ? `grid gap-6 lg:items-start ${cmi && activeTab === 'analysis' ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : 'lg:grid-cols-[minmax(0,1fr)_20rem]'}` : 'min-w-0'}>
+                <main class="min-w-0" data-tour="support-main-content" data-tour-spotlight>
                     <Tabs.Root value={activeTab} onValueChange={(value) => (activeTab = value)}>
                         <!-- TACTILE SEGMENTED SUB-NAVBAR (Clean pills, zero underline conflict or ugly scrollbar) -->
-                        <Tabs.List class="sticky top-0 z-30 mb-6 flex w-full max-w-2xl items-center gap-1 rounded-xl border border-border/70 bg-card/90 p-1 backdrop-blur-md shadow-2xs">
+                        <Tabs.List class="sticky top-0 z-30 mb-6 flex w-full max-w-2xl items-center gap-1 rounded-xl border border-border/70 bg-card/90 p-1 backdrop-blur-md shadow-2xs" data-tour="support-workspace-tabs" data-tour-spotlight>
                             {#if role === 'guidance'}
                                 <Tabs.Trigger class="flex-1 rounded-lg py-2 px-3 text-xs font-semibold transition-all duration-200 text-muted-foreground hover:text-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs data-[state=active]:border data-[state=active]:border-border/60" value="profile">
                                     <span class="sm:hidden">Profile</span><span class="hidden sm:inline">Profile &amp; Assessment</span>
@@ -1423,9 +1416,14 @@
                         {/if}
                     </Tabs.Root>
                 </main>
-                <!-- STICKY APPLICANT JOURNEY SIDEBAR (Pinned on desktop during scrolling) -->
                 {#if role === 'guidance'}
-                <aside class="hidden space-y-4 lg:block lg:sticky lg:top-6 lg:self-start h-fit">
+                <aside class={`min-w-0 space-y-4 lg:sticky lg:top-6 lg:self-start ${cmi && activeTab === 'analysis' ? 'block' : 'hidden lg:block'}`} aria-label="Applicant profile and case context">
+                    {#if cmi && activeTab === 'analysis'}
+                        <div class="rounded-xl border border-border bg-card p-4">
+                            <CmiComparisonPanel controller={cmiController} recordedProfile={cmiProfile} />
+                        </div>
+                    {/if}
+                    <div class={cmi && activeTab === 'analysis' ? 'space-y-4' : 'hidden space-y-4 lg:block'}>
                     {@render journeySection()}
                     <Card.Root class="border-border/80 shadow-xs">
                         <Card.Header class="pb-3 border-b border-border/40">
@@ -1442,6 +1440,7 @@
                             </div>
                         </Card.Content>
                     </Card.Root>
+                    </div>
                 </aside>
                 {/if}
             </div>
@@ -1499,7 +1498,9 @@
                                         <h3 class="font-semibold">Recommended Program</h3>
                                         <p class="mt-1 text-sm text-muted-foreground">Choose one primary recommendation. Add other programs only if the applicant may choose them instead.</p>
                                     </div>
-                                    {#if decisionPoolEditAmbiguous}
+                                    {#if decisionPoolHasUnavailableOptions}
+                                        <p class="text-sm text-amber-800 dark:text-amber-300" role="status">Some saved program choices are no longer available for this admission. They are not included in this decision; select from the current available program and quota options below. Earlier decisions remain in the applicant history.</p>
+                                    {:else if decisionPoolEditAmbiguous}
                                         <p class="text-sm text-amber-800 dark:text-amber-300" role="status">Saved program options have no recorded primary counselor recommendation. Choose a primary recommendation below; the other existing options remain applicant choices.</p>
                                     {/if}
                                     <div class="space-y-2">

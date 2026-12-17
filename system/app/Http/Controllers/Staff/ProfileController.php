@@ -28,6 +28,7 @@ use App\Staffing\Actions\RequireStaffMfa;
 use App\Staffing\Actions\UpdateStaffAvatar;
 use App\Staffing\Actions\UpdateStaffDirectoryInfo;
 use App\Staffing\Actions\UpdateStaffSelfPassword;
+use App\Staffing\Data\StaffIdentityData;
 use App\Staffing\Support\StaffRoleCeiling;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -73,6 +74,11 @@ class ProfileController extends Controller
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
+                'first_name' => $user->staffProfile?->first_name,
+                'middle_name' => $user->staffProfile?->middle_name,
+                'last_name' => $user->staffProfile?->last_name,
+                'suffix' => $user->staffProfile?->suffix,
+                'credentials' => $user->staffProfile?->credentials,
                 'email' => $user->email,
                 'office' => $user->staffProfile?->office,
                 'status' => $user->staffProfile?->status,
@@ -184,17 +190,31 @@ class ProfileController extends Controller
     public function updateName(UpdateStaffProfileNameRequest $request, RecordAuditEvent $recordAuditEvent): RedirectResponse
     {
         $validated = $request->validated();
-        /** @var User $user */
-        $user = $request->user();
-        DB::transaction(function () use ($user, $validated, $recordAuditEvent): void {
-            $user->forceFill(['name' => $validated['name']])->save();
+        $identity = array_key_exists('first_name', $validated)
+            ? StaffIdentityData::fromArray($validated)
+            : null;
+        $credentialsProvided = array_key_exists('credentials', $validated);
+        /** @var User $requestUser */
+        $requestUser = $request->user();
+        DB::transaction(function () use ($requestUser, $identity, $credentialsProvided, $validated, $recordAuditEvent): void {
+            $user = User::query()->whereKey($requestUser->id)->lockForUpdate()->firstOrFail();
+            $profile = $user->staffProfile()->lockForUpdate()->firstOrFail();
+            if ($identity !== null) {
+                $profile->forceFill($identity->nameAttributes())->save();
+                $user->forceFill(['name' => $identity->fullName()])->save();
+            }
+            if ($credentialsProvided) {
+                $credentials = trim((string) ($validated['credentials'] ?? ''));
+                $profile->forceFill(['credentials' => $credentials === '' ? null : $credentials])->save();
+            }
 
             $recordAuditEvent->handle('auth.staff_name.updated', [
                 'user_id' => $user->id,
             ], (string) $user->id);
         });
 
-        return redirect()->route('staff.profile')->with('status', 'Name updated.');
+        return redirect()->route('staff.profile')->with('status', 'Profile identity updated.');
+
     }
 
     public function unlinkGoogle(
@@ -382,6 +402,11 @@ class ProfileController extends Controller
                 'user' => $user instanceof User ? [
                     'id' => $user->id,
                     'name' => $user->name,
+                    'first_name' => $user->staffProfile?->first_name,
+                    'middle_name' => $user->staffProfile?->middle_name,
+                    'last_name' => $user->staffProfile?->last_name,
+                    'suffix' => $user->staffProfile?->suffix,
+                    'credentials' => $user->staffProfile?->credentials,
                     'email' => $user->email,
                     'office' => $user->staffProfile?->office,
                     'status' => $user->staffProfile?->status,

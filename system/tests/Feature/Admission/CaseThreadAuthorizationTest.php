@@ -433,7 +433,6 @@ test('retired practice cases preserve exact applicant-support opening replay but
                 contactEmail: 'retired-practice-support@example.test',
                 applicantType: 'new',
                 programPreferenceCodes: [$program->code],
-                grades: ['GWA' => '1.75', 'ENG' => '88.00', 'FIL' => '90.00', 'MATH' => '85.00', 'SCI' => '87.00'],
                 middleName: null,
                 suffix: null,
                 contactPhone: '09171234567',

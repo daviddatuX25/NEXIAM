@@ -30,7 +30,10 @@ final class SessionCodeSuggestions
         }
 
         $highestByCycle = array_fill_keys($cycleIds, '0');
-        $pattern = '/^'.preg_quote($prefix, '/').'([0-9]+)$/D';
+
+        $pattern = $domain === 'exam'
+            ? '/^'.preg_quote($prefix, '/').'(?:[0-9]{8}-)?([0-9]+)$/D'
+            : '/^'.preg_quote($prefix, '/').'([0-9]+)$/D';
         $codes = $model::query()
             ->whereIn('academic_cycle_id', $cycleIds)
             ->where('code', 'like', $prefix.'%')

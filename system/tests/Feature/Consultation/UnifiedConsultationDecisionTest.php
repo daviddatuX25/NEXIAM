@@ -6,6 +6,7 @@ use App\Admission\Actions\SetGuidanceProgramPool;
 use App\Admission\Support\AttemptProgramFacts;
 use App\Admission\Support\QuotaReservation;
 use App\Authorization\CapabilityCatalog;
+use App\Consultation\Queries\ConsultationAdmissionSupportQuery;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\EnrollmentStamp;
 use App\Models\Admission\ProgramDecline;
@@ -16,6 +17,7 @@ use App\Models\Admission\ProgramSelection;
 use App\Models\Assessment\GradingSession;
 use App\Models\Assessment\ScoreRecord;
 use App\Models\Consultation\ConsultationAssignment;
+use App\Models\Consultation\ConsultationEncounter;
 use App\Models\Consultation\ConsultationSession;
 use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamAttendanceRecord;
@@ -391,6 +393,46 @@ test('deferring an advised attempt preserves its active selection and held quota
         ->and($heldQuotaCount)->toBe(1)
         ->and(ConsultationDecision::query()->where('admission_attempt_id', $attempt->id)->latest('version')->value('decision_type'))->toBe('approve')
         ->and($decision->fresh()->decision_type)->toBe('approve');
+});
+
+test('repeat decision projects the recorded new default without rewriting the applicant selection', function (): void {
+    $result = acceptUnifiedConsultationApplicant('unified-repeat-default@example.test', 'RepeatDefault');
+    $attempt = $result['attempt'];
+    makeUnifiedConsultationResultReady($result);
+
+    $this->actingAs($this->guidance)->post(route('consultation.decision', $attempt), [
+        'decision_type' => 'approve',
+        'default_program_code' => 'BSN',
+        'pool_options' => [['program_code' => 'BSN', 'display_order' => 1, 'basis' => 'preference']],
+        'idempotency_key' => 'repeat-default-first-'.$attempt->id,
+    ])->assertRedirect();
+
+    $selection = ProgramSelection::query()->where('admission_attempt_id', $attempt->id)->firstOrFail();
+    $applicant = User::factory()->create();
+    $selection->forceFill([
+        'status' => ProgramSelection::STATUS_ACTIVE,
+        'actor_user_id' => $applicant->id,
+        'applicant_acknowledged_at' => now(),
+    ])->save();
+
+    $this->actingAs($this->guidance)->post(route('consultation.decision', $attempt), [
+        'decision_type' => 'modify',
+        'default_program_code' => 'BSPSY',
+        'pool_options' => [
+            ['program_code' => 'BSPSY', 'display_order' => 1, 'basis' => 'guidance_option'],
+            ['program_code' => 'BSN', 'display_order' => 2, 'basis' => 'guidance_option'],
+        ],
+        'idempotency_key' => 'repeat-default-second-'.$attempt->id,
+    ])->assertRedirect();
+
+    $support = app(ConsultationAdmissionSupportQuery::class)->for($attempt->fresh());
+
+    expect($support['program_pool']['default'])->toBe('BSPSY')
+        ->and($support['program_pool']['selection_program'])->toBe('BSN')
+        ->and($support['program_pool']['selection_status'])->toBe(ProgramSelection::STATUS_ACTIVE)
+        ->and($selection->fresh()->program_id)->toBe(Program::query()->where('code', 'BSN')->value('id'))
+        ->and(ConsultationDecision::query()->where('admission_attempt_id', $attempt->id)->count())->toBe(2)
+        ->and(ProgramPool::query()->where('admission_attempt_id', $attempt->id)->count())->toBe(2);
 });
 
 test('transaction rolls back decision if pool options fail validation', function (): void {
@@ -1089,4 +1131,49 @@ test('program pool requires its advised default to be among validated local opti
         'default-outside-options-'.$attempt->id,
     ))->toThrow(RuntimeException::class, 'The advised default program is not in the option list.')
         ->and(ProgramPool::query()->where('admission_attempt_id', $attempt->id)->count())->toBe($poolCount);
+});
+
+test('deployment deferral rejects online-bound decisions while preserving F2F decisions', function (): void {
+    $onlineAttempt = unifiedConsultationAttempt('unified-deferred-online@example.test', 'DeferredOnline');
+    $onlineEncounter = ConsultationEncounter::query()->create([
+        'room_name' => 'consultation-'.Str::lower(Str::random(40)),
+        'institution_id' => $onlineAttempt->institution_id,
+        'admission_attempt_id' => $onlineAttempt->id,
+        'counselor_user_id' => $this->guidance->id,
+        'medium' => ConsultationEncounter::MEDIUM_ONLINE,
+        'booking_path' => ConsultationEncounter::BOOKING_PATH_DIRECT,
+        'status' => ConsultationEncounter::STATUS_IN_PROGRESS,
+        'consultation_policy_version' => 0,
+        'schedule_generation' => 1,
+        'admitted_at' => now(),
+        'access_starts_at' => now()->subMinute(),
+        'access_ends_at' => now()->addHour(),
+        'idempotency_key' => 'deferred-online-encounter-'.$onlineAttempt->id,
+    ]);
+
+    config(['jitsi.online_consultation_enabled' => false]);
+    $action = app(RecordConsultationDecision::class);
+    expect(fn () => $action->handle(
+        $onlineAttempt,
+        $this->guidance,
+        'approve',
+        null,
+        'deferred-online-decision-'.$onlineAttempt->id,
+        encounterId: (string) $onlineEncounter->id,
+    ))->toThrow(RuntimeException::class, 'Online consultation decisions are disabled')
+        ->and(ConsultationDecision::query()->where('admission_attempt_id', $onlineAttempt->id)->exists())->toBeFalse();
+
+    $f2fAttempt = unifiedConsultationAttempt('unified-deferred-f2f@example.test', 'DeferredF2F');
+    $decision = $action->handle(
+        $f2fAttempt,
+        $this->guidance,
+        'approve',
+        null,
+        'deferred-f2f-decision-'.$f2fAttempt->id,
+    );
+
+    expect($decision->decision_type)->toBe('approve')
+        ->and(ConsultationEncounter::query()
+            ->where('admission_attempt_id', $f2fAttempt->id)
+            ->value('medium'))->toBe(ConsultationEncounter::MEDIUM_F2F);
 });

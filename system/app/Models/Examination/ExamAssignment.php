@@ -69,6 +69,8 @@ class ExamAssignment extends Model
         'exam_session_id',
         'admission_attempt_id',
         'status',
+        'authorized_without_acceptance',
+        'authorized_window_id',
         'source',
         'origin',
         'ended_at',
@@ -82,8 +84,31 @@ class ExamAssignment extends Model
     protected function casts(): array
     {
         return [
+            'authorized_without_acceptance' => 'boolean',
+            'authorized_window_id' => 'integer',
             'version' => 'integer',
             'ended_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * Attributes recording whether this exact assignment was created under a window's
+     * opt-in before-acceptance scheduling policy.
+     *
+     * @return array{authorized_without_acceptance: bool, authorized_window_id: ?int}
+     */
+    public static function optInAuthorizationAttributes(AdmissionAttempt $attempt): array
+    {
+        if ($attempt->status !== AdmissionAttempt::STATUS_PENDING || $attempt->application_window_id === null) {
+            return [
+                'authorized_without_acceptance' => false,
+                'authorized_window_id' => null,
+            ];
+        }
+
+        return [
+            'authorized_without_acceptance' => true,
+            'authorized_window_id' => (int) $attempt->application_window_id,
         ];
     }
 

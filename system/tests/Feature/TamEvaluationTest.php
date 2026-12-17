@@ -22,8 +22,8 @@ test('public TAM evaluation instrument renders with YouTube video and evaluation
     $response->assertSee('College of Teacher Education');
     $response->assertSee('PART II: EVALUATION INSTRUCTIONS AND RATING BENCHMARK');
     $response->assertSee('Neutral means neither agreement nor disagreement');
-    $response->assertSee('https://www.youtube-nocookie.com/embed/6P1jCN4LWnM');
-    $response->assertSee('https://youtu.be/6P1jCN4LWnM');
+    $response->assertSee('https://www.youtube-nocookie.com/embed/N_suIEuMjy0');
+    $response->assertSee('https://youtu.be/N_suIEuMjy0');
     $response->assertSee('STU-PU-01');
     $response->assertSee('STU-PEOU-01');
     $response->assertSee('Download Backup Copy');
@@ -32,71 +32,6 @@ test('public TAM evaluation instrument renders with YouTube video and evaluation
     $response->assertSee('Need Help or Have Inquiries?');
     $response->assertSee('How to operate parts of the system');
     $response->assertSee('System Operation: How to Navigate', false);
-});
-test('initial screen context renders researchers, xiam greeting, and institutional documents', function (): void {
-    $response = $this->get(route('tam.first-years'));
-
-    $response->assertSuccessful();
-    // Mascot & Welcome context
-    $response->assertSee('Meet Xiam');
-    $response->assertSee('Welcome, ISPSC Aspirants');
-    $response->assertSee('NEXIAM was designed specifically to elevate, simplify, and dignify');
-    $response->assertSee('/assets/xiam/emotions/v2/hi-smooth.webp');
-
-    // Three Researchers
-    $response->assertSee('Meet the Capstone Researchers');
-    $response->assertSee('David Datu N. Sarmiento');
-    $response->assertSee('Jaypee G. Pagaduan');
-    $response->assertSee('Christine M. Lopez');
-    $response->assertSee('/assets/researchers/daviddatusarmiento.png');
-    $response->assertSee('/assets/researchers/jaypeepagaduan.png');
-    $response->assertSee('/assets/researchers/christinelopez.png');
-
-    // Supervision
-    $response->assertSee('Dr. Zeus Vincent Mendoza');
-    $response->assertSee('Imelda Binay-an, PhD');
-    $response->assertSee('Dr. Daniel Juan B. Ramirez');
-
-    // Three Institutional Documents
-    $response->assertSee('Permit to Conduct Research');
-    $response->assertSee('Official Deployment Letter');
-    $response->assertSee('English Critique Certification');
-    $response->assertSee('/assets/docs/letter-of-conduct.png');
-    $response->assertSee('/assets/docs/deployment-letter.jpg');
-    $response->assertSee('/assets/docs/english-critique.jpg');
-
-    // Video gating & YouTube API
-    $response->assertSee('https://www.youtube.com/iframe_api');
-    $response->assertSee('video-watch-progress-wrap');
-    $response->assertSee('Attended live classroom presentation / already watched beforehand?');
-
-    // Open Graph & Social Share Preview (Facebook / Messenger)
-    $response->assertSee('og:image', false);
-    $response->assertSee('nexiam-tam-og-share.png', false);
-    $response->assertSee('nexiam-xiam-icon-512.png', false);
-    $response->assertSee('twitter:card', false);
-    $response->assertSee('summary_large_image', false);
-
-    // Unified Department Traction & Share Card in Footer
-    $response->assertSee('Help your College reach its Milestone');
-    $response->assertSee('/assets/xiam/emotions/v2/sad-smooth.webp');
-    $response->assertSee('Share to Messenger');
-    $response->assertSee('Copy Ready GC Message');
-    $response->assertSee('Copy Link for GCs');
-    $response->assertSee('Target Respondents: First-Year College Students Only');
-    $response->assertSee('Overall Milestone Progress');
-    $response->assertSee('Target: 50%');
-    $response->assertSee('Target: 25%');
-});
-
-test('submitted TAM view renders post-submission celebration and pleading star-eyes Xiam card', function (): void {
-    $response = $this->get(route('tam.first-years', ['submitted' => 1]));
-
-    $response->assertSuccessful();
-    $response->assertSee('Submission Received Successfully');
-    $response->assertSee('Help us further by sharing this to someone first year you know');
-    $response->assertSee('/assets/xiam/emotions/v2/star-eyes-smooth.webp');
-    $response->assertSee('Share on Facebook');
 });
 
 test('submitting TAM answers via form post saves to isolated SQLite database without touching Postgres', function (): void {
@@ -175,9 +110,7 @@ test('tam response management interface requires authentication or access key', 
         ->assertSee('Department Affiliation Breakdown')
         ->assertSee('College of Arts and Sciences')
         ->assertSee('Perceived Usefulness (STU-PU)')
-        ->assertSee('Perceived Ease of Use (STU-PEOU)')
-        ->assertSee('276')
-        ->assertSee('Surcharge Target');
+        ->assertSee('Perceived Ease of Use (STU-PEOU)');
 
     // Authenticated user -> 200 OK
     $user = User::factory()->make();

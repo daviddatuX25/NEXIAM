@@ -110,7 +110,17 @@ final class ExamSessionAttendanceDataQuery implements ContextualReadToolHandler
             : null;
 
         $sessionQuery = ExamSession::query()->forPracticeSet(null)
-            ->with(['room', 'assignments.admissionAttempt.identity', 'assignments.attendanceRecord']);
+            ->with([
+                'room',
+                'currentLogisticsPlan.arrangement',
+                'currentMaterialSnapshot',
+                'assignments' => static fn ($query) => $query->active()->orderBy('admission_attempt_id')->with([
+                    'admissionAttempt.identity',
+                    'attendanceRecord',
+                    'activeSeatAllocation.sessionSeat',
+                    'activeLogisticsSeatAllocation.seat',
+                ]),
+            ]);
 
         if ($sessionId !== null) {
             $session = $sessionQuery->find($sessionId);
@@ -130,6 +140,12 @@ final class ExamSessionAttendanceDataQuery implements ContextualReadToolHandler
             : 'Scheduled Window';
 
         $assignments = $session?->assignments ?? collect();
+        $logisticsPlan = $session?->currentLogisticsPlan;
+        $snapshot = $session?->currentMaterialSnapshot;
+        $hasPhysicalSeats = $logisticsPlan !== null
+            ? $logisticsPlan->seating_mode === ExamSession::SEATING_MODE_ASSIGNED_SEATING
+            : $snapshot?->seating_mode === ExamSession::SEATING_MODE_ASSIGNED_SEATING;
+
         $examineeRows = [];
         $presentCount = 0;
         $absentCount = 0;
@@ -158,9 +174,16 @@ final class ExamSessionAttendanceDataQuery implements ContextualReadToolHandler
                 $absentCount++;
             }
 
+            $seatLabel = $hasPhysicalSeats
+                ? ($logisticsPlan !== null
+                    ? $assignment->activeLogisticsSeatAllocation?->seat?->seat_label
+                    : $assignment->activeSeatAllocation?->sessionSeat?->seat_label)
+                : null;
+
             $examineeRows[] = [
                 'row_no' => $index + 1,
-                'seat_number' => 'Seat '.($index + 1),
+                'seat_label' => $seatLabel,
+                'seat_number' => $seatLabel,
                 'reference_code' => $this->escapeText((string) ($attempt?->reference_code ?? 'N/A')),
                 'applicant_name' => $this->escapeText($applicantName !== '' ? $applicantName : 'Unknown'),
                 'sex' => ucfirst((string) ($identity?->sex ?? '—')),

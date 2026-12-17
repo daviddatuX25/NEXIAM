@@ -93,7 +93,7 @@
             option_tokens: [...(location?.option_tokens ?? [])],
             disposition: 'physical',
         };
-        const next = { ...current, [key]: value === '' ? null : (key === 'booklet_item_id' ? Number(value) : value), issues: null, mismatch: null };
+        const next = { ...current, [key]: value === '' ? null : Number(value), issues: null, mismatch: null };
         invalidateSaveAttempt();
         if (key === 'formal_item_id') next.formal_subtest_id = Number(selectedFormalSubtestId) || null;
         const index = draftRows.findIndex((row) => row.physical_item_uid === uid);
@@ -301,7 +301,7 @@
                     <label class="grid gap-1 text-sm">Test Setup subtest
                         <select value={selectedFormalSubtestId} onchange={setFormalSubtest} class="h-10 min-w-0 rounded-md border border-input bg-background px-2">
                             <option value="">Select a subtest</option>
-                            {#each formalSubtests as subtest (subtest.formal_subtest_id)}<option value={subtest.formal_subtest_id}>{subtest.label}</option>{/each}
+                            {#each formalSubtests as subtest (subtest.formal_subtest_id)}<option value={String(subtest.formal_subtest_id)}>{subtest.label}</option>{/each}
                         </select>
                     </label>
                 </div>

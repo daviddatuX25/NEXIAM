@@ -12,6 +12,7 @@ use App\Setup\Definitions\ApplicationSuggestionsDefinition;
 use App\Setup\Definitions\AptitudeDomainsDefinition;
 use App\Setup\Definitions\ConsultationPolicyDefinition;
 use App\Setup\Definitions\DepartmentsDefinition;
+use App\Setup\Definitions\EducationCatalogDefinition;
 use App\Setup\Definitions\ExamMaterialsDefinition;
 use App\Setup\Definitions\IntakeFieldsDefinition;
 use App\Setup\Definitions\IntakeRequirementsDefinition;
@@ -46,6 +47,9 @@ final class SetupReadinessRegistry
             new IntakeRequirementsDefinition,
             new IntakeFieldsDefinition,
             new ApplicationSuggestionsDefinition,
+            new EducationCatalogDefinition('schools', 'Schools'),
+            new EducationCatalogDefinition('strands', 'Strands / tracks'),
+            new EducationCatalogDefinition('previous_courses', 'Previous college courses'),
             new PublicIntakePrivacyPolicyDefinition,
             new RoomsDefinition,
             new SeatingArrangementsDefinition,
@@ -80,8 +84,13 @@ final class SetupReadinessRegistry
     {
         return array_values(array_filter(
             $this->definitions,
-            static fn (SetupDomainDefinition $definition): bool => $definition->key() !== 'seating_arrangements'
-                || app(SetupSeatingApplicabilityQuery::class)->isApplicable($institution),
+            static fn (SetupDomainDefinition $definition): bool => (
+                $definition->key() !== 'consultation_policy'
+                || config('jitsi.online_consultation_enabled', false)
+            ) && ($definition->key() !== 'seating_arrangements'
+                || app(SetupSeatingApplicabilityQuery::class)->isApplicable($institution))
+                && (! ($definition instanceof EducationCatalogDefinition)
+                    || (bool) config('education_catalogs.management_enabled', false)),
         ));
     }
 

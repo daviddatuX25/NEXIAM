@@ -44,13 +44,27 @@ const application = {
 };
 
 describe('applicant application reference', () => {
-    it('shows the reference once as Applicant No, not as an NOA number', () => {
+    it('shows the normalized Application No once, not as Applicant No or NOA number', () => {
         render(MyApplication, {
             props: { application, document_checklist: null },
         });
 
-        expect(screen.getByText('Applicant No. APP-2026-000003')).toBeTruthy();
+        expect(screen.getByText('Application No. ICAT-TC2026-0003')).toBeTruthy();
         expect(screen.queryByText(/NOA No\./i)).toBeNull();
-        expect(screen.getAllByText(/APP-2026-000003/)).toHaveLength(1);
+        expect(screen.getAllByText(/ICAT-TC2026-0003/)).toHaveLength(1);
+    });
+
+    it('shows condensed Form 1a/1b print guidance alongside download controls', () => {
+        render(MyApplication, {
+            props: {
+                application,
+                document_checklist: null,
+                icat_form: { attempt_id: 3, combined_template_id: 7 },
+            },
+        });
+
+        expect(
+            screen.getByText('To avoid printing twice, wait until your exam schedule is published. You can print now and add the schedule by hand later.'),
+        ).toBeTruthy();
     });
 });

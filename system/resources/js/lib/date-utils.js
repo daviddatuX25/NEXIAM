@@ -142,6 +142,105 @@ export function formatDateTime(instant) {
   return date ? date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
 }
 
+const manilaDateTimeFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Manila',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+/** Format an audit instant in Philippine time, independent of the device timezone. */
+export function formatManilaDateTime(value) {
+  const date = parseDate(value);
+  return date ? manilaDateTimeFormatter.format(date) : '—';
+}
+
+const manilaSchedulePartsFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Manila',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+function manilaScheduleParts(value) {
+  const date = parseDate(value);
+  if (!date) return null;
+
+  return Object.fromEntries(
+    manilaSchedulePartsFormatter.formatToParts(date)
+      .filter(({ type }) => type !== 'literal')
+      .map(({ type, value: part }) => [type, part]),
+  );
+}
+
+/** Convert an instant into the campus wall-clock value required by datetime-local. */
+export function toManilaDateTimeInput(value) {
+  const parts = manilaScheduleParts(value);
+  return parts
+    ? `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}${parts.second !== '00' ? `:${parts.second}` : ''}`
+    : '';
+}
+
+/** Return campus calendar date/time keys for a scheduled instant. */
+export function manilaScheduleDateKey(value) {
+  const parts = manilaScheduleParts(value);
+  return parts ? `${parts.year}-${parts.month}-${parts.day}` : null;
+}
+
+export function manilaScheduleTimeKey(value) {
+  const parts = manilaScheduleParts(value);
+  return parts ? `${parts.hour}:${parts.minute}` : null;
+}
+
+/** Display a datetime-local wall-clock value without interpreting it in the device zone. */
+export function formatManilaScheduleInput(value) {
+  if (typeof value !== 'string' || value === '') return 'Not scheduled';
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)) return formatManilaScheduleDateTime(value);
+
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (!match) return value;
+
+  const [, year, month, day, hour, minute, second = '00'] = match;
+  const wallClockDate = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second)));
+
+  return wallClockDate.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    ...(second !== '00' ? { second: '2-digit' } : {}),
+    timeZone: 'UTC',
+  });
+}
+
+const manilaScheduleSecondsFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Manila',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
+/** Format a scheduled instant, showing stored seconds only when nonzero. */
+export function formatManilaScheduleDateTime(value) {
+  const date = parseDate(value);
+  if (!date) return '—';
+
+  const parts = manilaScheduleParts(date);
+  return parts?.second !== '00'
+    ? manilaScheduleSecondsFormatter.format(date)
+    : formatManilaDateTime(value);
+}
+
 /** Format an instant as local 12-hour time. */
 export function formatInstantTime(instant) {
   if (!instant) return '—';

@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { sisClearanceRow } from '../../resources/js/lib/registrarClearanceCopy.js';
 const actorContext = vi.hoisted(() => ({ capabilities: [] as string[] }));
 
 vi.mock('@inertiajs/svelte', async (importOriginal) => ({
@@ -22,6 +23,7 @@ afterEach(async () => {
     cleanup();
     await waitFor(() => expect(document.body.style.overflow).not.toBe('hidden'));
     actorContext.capabilities = [];
+    vi.unstubAllGlobals();
 });
 
 const rows = [
@@ -30,6 +32,75 @@ const rows = [
     { id: 3, name: 'Confirmed Second', reference_number: 'SYN-003', status: 'accepted', clearance_status: 'confirmed', preferred_program_code: 'BSIT' },
 ];
 
+
+it('builds the exact tab-delimited SIS row preserving Unicode and leading zeroes', () => {
+    expect(sisClearanceRow({
+        lrn: '012345678901',
+        last_name: 'Dela Cruz',
+        first_name: 'Élia',
+        middle_name: 'Ñ',
+        suffix: 'Jr.',
+        birthdate: '2008-02-29',
+        sex: 'F',
+        cleared_program_code: 'BSIT',
+        clearance_date: '2026-10-27',
+    })).toBe('012345678901\tDela Cruz\tÉlia\tÑ\tJr.\t2008-02-29\tF\tBSIT\t2026-10-27');
+});
+
+it('keeps unknown and revoked-clearance program/date fields blank', () => {
+    expect(sisClearanceRow({ lrn: null, last_name: 'Reyes', cleared_program_code: null, clearance_date: null }))
+        .toBe('\tReyes\t\t\t\t\t\t\t');
+});
+
+it('keeps embedded cell delimiters within one nine-column SIS row without changing saved values', () => {
+    const card = {
+        lrn: '012345678901', last_name: 'Dela\tCruz', first_name: 'Ana\r\nMaría',
+        middle_name: 'San\u2028José', suffix: 'Jr.', birthdate: '2008-02-29',
+        sex: 'F', cleared_program_code: 'BSIT', clearance_date: '2026-10-27',
+    };
+    expect(sisClearanceRow(card))
+        .toBe('012345678901\tDela Cruz\tAna María\tSan José\tJr.\t2008-02-29\tF\tBSIT\t2026-10-27');
+    expect(card.last_name).toBe('Dela\tCruz');
+    expect(card.first_name).toBe('Ana\r\nMaría');
+});
+
+it('copies an individual field and gives manual fallback after clipboard rejection', async () => {
+    render(Clearance, {
+        page_state: 'card',
+        card: {
+            id: 10, name: 'Élia Dela Cruz Jr.', reference_number: 'SYN-010',
+            first_name: 'Élia', last_name: 'Dela Cruz', middle_name: 'Ñ', suffix: 'Jr.',
+            lrn: '012345678901', birthdate: '2008-02-29', sex: 'F',
+            cleared_program_code: null, clearance_date: null,
+        },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Quick copy for SIS' }));
+    const writeText = vi.fn().mockRejectedValue(new Error('permission denied'));
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Copy First' }));
+    expect(writeText).toHaveBeenCalledWith('Élia');
+    expect(screen.getByText(/Clipboard unavailable or permission denied/)).toBeTruthy();
+    const copiedRow = document.querySelector<HTMLTextAreaElement>('[aria-label="Tab-delimited SIS row for manual copying"]');
+    expect(copiedRow?.value).toBe('012345678901\tDela Cruz\tÉlia\tÑ\tJr.\t2008-02-29\tF\t\t');
+});
+
+it('copies the exact full SIS row without changing applicant or clearance state', async () => {
+    render(Clearance, {
+        page_state: 'card',
+        card: {
+            id: 11, name: 'Élia Dela Cruz Jr.', reference_number: 'SYN-011',
+            first_name: 'Élia', last_name: 'Dela Cruz', middle_name: 'Ñ', suffix: 'Jr.',
+            lrn: '012345678901', birthdate: '2008-02-29', sex: 'F',
+            cleared_program_code: 'BSIT', clearance_date: '2026-10-27',
+        },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Quick copy for SIS' }));
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Copy Full Row for SIS' }));
+    expect(writeText).toHaveBeenCalledWith('012345678901\tDela Cruz\tÉlia\tÑ\tJr.\t2008-02-29\tF\tBSIT\t2026-10-27');
+    expect(screen.getByText('Full SIS row copied.')).toBeTruthy();
+});
 it('selects mixed statuses while separating print eligibility and synchronizing table and cards', async () => {
     render(Clearance, { results: rows });
     expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
@@ -50,7 +121,7 @@ it('selects mixed statuses while separating print eligibility and synchronizing 
     await fireEvent.click(screen.getByRole('button', { name: 'Select confirmed only' }));
     expect(screen.getByText('2 selected · 2 eligible for clearance printing · 0 ineligible')).toBeTruthy();
     expect(ready).toHaveProperty('checked', false);
-    await fireEvent.click(screen.getByRole('button', { name: 'Clear', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(first).toHaveProperty('checked', false);
     expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
 });

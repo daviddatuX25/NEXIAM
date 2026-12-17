@@ -2,7 +2,6 @@
 
 namespace App\Consultation\Queries;
 
-use App\Admission\Queries\AttemptRequirementChecklistQuery;
 use App\Admission\Support\AttemptProgramFacts;
 use App\Admission\Support\GwaScaleNormalizer;
 use App\Admission\Support\QuotaReservation;
@@ -11,6 +10,7 @@ use App\AdmissionEngine\DTOs\AdmissionInputPayload;
 use App\AdmissionEngine\DTOs\EngineEvaluationResult;
 use App\AdmissionEngine\Support\BenchmarkInputSchema;
 use App\AdmissionEngine\Support\PhilippineDegreeHollandMap;
+use App\AdmissionEngine\Support\CmiBenchmarkContext;
 use App\AdmissionEngine\Support\RiasecActivityCatalog;
 use App\AdmissionEngine\Support\TabFmProvenance;
 use App\Applicant\Support\ApplicantResultAccess;
@@ -29,9 +29,12 @@ use App\Models\Assessment\GradingSession;
 use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamAttendanceRecord;
 use App\Models\Examination\ExamSession;
+use App\Models\Foundation\Operation;
 use App\Models\Foundation\Program;
 use App\Models\Release\ConsultationDecision;
 use App\Release\Queries\ReleasedResultDocumentQuery;
+use App\ResultSheet\Support\TemplateShortValue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
 /**
@@ -40,6 +43,12 @@ use Illuminate\Support\Carbon;
  */
 final class ConsultationAdmissionSupportQuery
 {
+    private const APPLICANT_PREDECESSOR_VERSION = '9.1.0';
+
+    private const APPLICANT_PREDECESSOR_CHECKPOINT = 'Prior-Labs/tabpfn_3/tabpfn-v3-classifier-v3_20260417_binary.ckpt';
+
+    private const APPLICANT_PREDECESSOR_CHECKPOINT_SHA256 = '1f9949fd52e20b6ed8ece20b3b37242d2abbbf337d14b461a4244f9318031a88';
+
     public function __construct(
         private readonly ConsultationScoreProjection $scoreProjection,
         private readonly RecordedEvaluationApplicability $recordedApplicability,
@@ -52,23 +61,100 @@ final class ConsultationAdmissionSupportQuery
      */
     public function for(AdmissionAttempt $attempt): array
     {
-        $requirementsChecklist = app(AttemptRequirementChecklistQuery::class)->get($attempt);
-        $requirementsItems = array_map(static fn (array $item): array => [
-            'id' => (int) $item['id'],
-            'code' => (string) $item['code'],
-            'label' => (string) $item['label'],
-            'is_mandatory' => (bool) $item['is_mandatory'],
-            'status' => (string) $item['latest_status'],
-        ], $requirementsChecklist['items'] ?? []);
+        return $this->projectStaff($attempt, ! app(CmiBenchmarkContext::class)->recordedOnly($attempt));
+    }
+
+    /** @return array<string, mixed> */
+    public function forRecorded(AdmissionAttempt $attempt): array
+    {
+        return $this->projectStaff($attempt, false);
+    }
+
+    /**
+     * Applicant choice support is read-only and cannot invoke inference.
+     *
+     * @return array{readiness: array<string, mixed>, program_pool: array<string, mixed>, result_available: bool, models: list<array<string, mixed>>}
+     */
+    public function forApplicant(AdmissionAttempt $attempt): array
+    {
+        $resultAvailable = $this->applicantResultAccess->forAttempt($attempt, verifyArtifact: false)['available'];
         $released = AttemptProgramFacts::isResultReleased($attempt);
         $ready = AttemptProgramFacts::isResultReady($attempt);
-        $currentAssignment = ExamAssignment::query()
-            ->active()
-            ->where('admission_attempt_id', $attempt->id)
-            ->with('examSession.gradingSession')
-            ->orderByDesc('id')
-            ->first();
-        $gradingFinalized = $currentAssignment?->examSession?->gradingSession?->status === GradingSession::STATUS_FINALIZED;
+        $snapshot = $ready && $resultAvailable ? AdmissionSupportSnapshot::latestForAttempt((int) $attempt->id) : null;
+        $payload = $snapshot?->payload;
+        $recommendations = [];
+
+        if ($snapshot !== null && $this->isRecognizedApplicantPredecessor($snapshot, $payload)) {
+            $scoreProjection = $this->scoreProjection->forAttempt($attempt);
+            if ($this->recordedApplicability->matchesCurrentEvidence($attempt, $snapshot, $payload, $scoreProjection)) {
+                $recommendations = array_values(array_map(
+                    static fn (array $recommendation): array => [
+                        'program_code' => $recommendation['program_code'] ?? null,
+                        'program_name' => $recommendation['program_name'] ?? null,
+                        'band' => $recommendation['band'] ?? null,
+                        'compatibility_index' => $recommendation['compatibility_index'] ?? null,
+                        'drivers' => $recommendation['drivers'] ?? [],
+                    ],
+                    array_values(array_filter(
+                        is_array($payload['recommendations'] ?? null) ? $payload['recommendations'] : [],
+                        static fn (mixed $recommendation): bool => is_array($recommendation)
+                            && in_array($recommendation['band'] ?? null, ['high_match', 'moderate_match', 'below_threshold'], true),
+                    )),
+                ));
+            }
+        }
+
+        return [
+            'readiness' => [
+                'accepted' => AttemptProgramFacts::isAccepted($attempt),
+                'result_released' => $released,
+                'advised' => AttemptProgramFacts::isAdvised($attempt),
+                'selection' => $this->selectionState($attempt),
+                'enrolling' => AttemptProgramFacts::isEnrolling($attempt),
+                'enrolled' => AttemptProgramFacts::isEnrolled($attempt),
+            ],
+            'program_pool' => $this->poolState($attempt),
+            'result_available' => $resultAvailable,
+            'models' => [[
+                'slot' => 'tabfm_pairwise',
+                'status' => $recommendations !== [] ? 'evaluated' : 'unavailable',
+                'current_applicable' => $recommendations !== [],
+                'recommendations' => $recommendations,
+            ]],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $payload
+     */
+    private function isRecognizedApplicantPredecessor(AdmissionSupportSnapshot $snapshot, ?array $payload): bool
+    {
+        $coverage = $payload['modality_coverage'] ?? null;
+        $provenance = is_array($coverage) ? ($coverage['inference_provenance'] ?? null) : null;
+
+        return $snapshot->engine_slot === 'tabfm_pairwise'
+            && $snapshot->engine_version === self::APPLICANT_PREDECESSOR_VERSION
+            && is_array($payload)
+            && ($payload['slot'] ?? null) === 'tabfm_pairwise'
+            && ($payload['status'] ?? null) === 'evaluated'
+            && ($payload['engine_version'] ?? null) === self::APPLICANT_PREDECESSOR_VERSION
+            && ($payload['inference_backend'] ?? null) === 'tabpfn_pytorch'
+            && array_key_exists('fallback_reason', $payload)
+            && $payload['fallback_reason'] === null
+            && is_array($coverage)
+            && ! array_is_list($coverage)
+            && is_array($provenance)
+            && ! array_is_list($provenance)
+            && ($provenance['package'] ?? null) === 'tabpfn'
+            && ($provenance['package_version'] ?? null) === self::APPLICANT_PREDECESSOR_VERSION
+            && ($provenance['checkpoint_identity'] ?? null) === self::APPLICANT_PREDECESSOR_CHECKPOINT
+            && ($provenance['checkpoint_sha256'] ?? null) === self::APPLICANT_PREDECESSOR_CHECKPOINT_SHA256;
+    }
+
+    private function projectStaff(AdmissionAttempt $attempt, bool $allowInference = true): array
+    {
+        $released = AttemptProgramFacts::isResultReleased($attempt);
+        $ready = AttemptProgramFacts::isResultReady($attempt);
         $analysis = [
             'status' => $ready ? 'no_analysis' : 'result_not_ready',
             'engine' => null,
@@ -84,6 +170,13 @@ final class ConsultationAdmissionSupportQuery
         $scoreProfile = ($ready || $released)
             ? ['series' => $scoreProjection['series']]
             : ['series' => []];
+        $currentAssignment = ExamAssignment::query()
+            ->active()
+            ->where('admission_attempt_id', $attempt->id)
+            ->with('examSession.gradingSession')
+            ->orderByDesc('id')
+            ->first();
+        $gradingFinalized = $currentAssignment?->examSession?->gradingSession?->status === GradingSession::STATUS_FINALIZED;
         $activeSet = $activation?->benchmarkSet()->with('features')->first();
         $inputSchema = $activeSet === null
             ? ['subjects' => [], 'activities' => RiasecActivityCatalog::definitions()]
@@ -179,7 +272,7 @@ final class ConsultationAdmissionSupportQuery
                 'recorded_result' => $recordedEnvelope,
                 'message' => $message,
             ]];
-        } elseif ($ready && $activation !== null) {
+        } elseif ($allowInference && $ready && $activation !== null) {
             $tabfm = app(AdmissionEngineRegistry::class)->tabFmPairwise;
             if ($tabfm->canEvaluate($input)) {
                 $result = $tabfm->evaluateAtActivation($input, $activation);
@@ -246,7 +339,6 @@ final class ConsultationAdmissionSupportQuery
 
         return [
             'readiness' => [
-                'documents_verified' => (bool) $requirementsChecklist['all_mandatory_verified'],
                 'accepted' => AttemptProgramFacts::isAccepted($attempt),
                 'exam_completed' => $this->examCompleted($attempt),
                 'grading_finalized' => $gradingFinalized,
@@ -269,14 +361,6 @@ final class ConsultationAdmissionSupportQuery
             'consultation_history' => $this->consultationHistory($attempt),
             'follow_ups' => $this->followUpState($attempt),
             'analysis' => $analysis,
-            'requirements_checklist' => [
-                'status' => $requirementsChecklist['status'],
-                'all_mandatory_verified' => (bool) $requirementsChecklist['all_mandatory_verified'],
-                'mandatory_pending_count' => (int) $requirementsChecklist['mandatory_pending_count'],
-                'verified_count' => count(array_filter($requirementsItems, static fn (array $item): bool => $item['status'] === 'verified')),
-                'total_count' => count($requirementsItems),
-                'items' => $requirementsItems,
-            ],
             'applicant_evidence' => $applicantEvidence,
             'input_schema' => $inputSchema,
             'benchmark_activation_id' => $activation?->id,
@@ -315,27 +399,18 @@ final class ConsultationAdmissionSupportQuery
 
         return ExamAssignment::query()
             ->active()
-            ->with(['examSession', 'submissionRecord', 'attendanceRecord'])
             ->where('admission_attempt_id', $attempt->id)
-            ->get()
-            ->contains(function (ExamAssignment $assignment): bool {
-                if ($assignment->submissionRecord?->submitted_at !== null) {
-                    return true;
-                }
-
-                if ($assignment->examSession?->status !== ExamSession::STATUS_COMPLETED) {
-                    return false;
-                }
-
-                if ($assignment->attendanceRecord?->outcome !== ExamAttendanceRecord::OUTCOME_ABSENT) {
-                    return true;
-                }
-
-                return GradingSession::query()
-                    ->where('exam_session_id', $assignment->exam_session_id)
-                    ->where('status', GradingSession::STATUS_FINALIZED)
-                    ->exists();
-            });
+            ->where(function (Builder $query): void {
+                $query->whereHas('submissionRecord', fn (Builder $submission) => $submission->whereNotNull('submitted_at'))
+                    ->orWhere(function (Builder $completed): void {
+                        $completed->whereHas('examSession', fn (Builder $session) => $session->where('status', ExamSession::STATUS_COMPLETED))
+                            ->where(function (Builder $evidence): void {
+                                $evidence->whereDoesntHave('attendanceRecord', fn (Builder $attendance) => $attendance->where('outcome', ExamAttendanceRecord::OUTCOME_ABSENT))
+                                    ->orWhereHas('examSession.gradingSession', fn (Builder $grading) => $grading->where('status', GradingSession::STATUS_FINALIZED));
+                            });
+                    });
+            })
+            ->exists();
     }
 
     /**
@@ -427,9 +502,11 @@ final class ConsultationAdmissionSupportQuery
             }
         }
         $vocationalProfile = RiasecActivityCatalog::profileFromActivities($activityIds, $reviewed);
+        $strandShort = $attempt->applicant_type === 'new' ? TemplateShortValue::resolve($attempt->strand, 'history') : null;
         $programTargets = $this->resolveProgramTargets($attempt);
         $preferredProgramCode = $attempt->preferred_program_code ?? $attempt->program_preference_1_code ?? '';
         $applicantType = (string) ($attempt->applicant_type ?? 'new');
+        $gwaInfo = GwaScaleNormalizer::fromAttempt($attempt);
 
         return [
             'vocational_profile' => [
@@ -451,19 +528,14 @@ final class ConsultationAdmissionSupportQuery
                     $programTargets[$preferredProgramCode]['priority_strands'] ?? null,
                 ),
             ],
-            ...(\Closure::fromCallable(static function () use ($attempt, $input): array {
-                $gwaInfo = GwaScaleNormalizer::fromAttempt($attempt);
-
-                return [
-                    'gwa' => $input->gwa ?? $gwaInfo['gwa'],
-                    'gwa_raw' => $gwaInfo['gwa_raw'],
-                    'gwa_scale' => $gwaInfo['gwa_scale'],
-                    'gwa_scale_label' => $gwaInfo['gwa_scale_label'],
-                    'gwa_is_converted' => $gwaInfo['is_converted'],
-                ];
-            }))(),
+            'gwa' => $input->gwa ?? $gwaInfo['gwa'],
+            'gwa_raw' => $gwaInfo['gwa_raw'],
+            'gwa_scale' => $gwaInfo['gwa_scale'],
+            'gwa_scale_label' => $gwaInfo['gwa_scale_label'],
+            'gwa_is_converted' => $gwaInfo['is_converted'],
             'gwa_band' => null,
             'strand' => $attempt->strand,
+            'strand_display' => ($strandShort['basis'] ?? null) === 'mapped' ? $strandShort['value'] : $attempt->strand,
             'applicant_type' => $applicantType,
             'preferred_program_code' => $attempt->preferred_program_code,
             'program_preference_1_code' => $attempt->program_preference_1_code,
@@ -623,6 +695,20 @@ final class ConsultationAdmissionSupportQuery
             ->where('admission_attempt_id', $attempt->id)
             ->orderByDesc('id')
             ->first();
+        $operation = $pool->source === 'guidance'
+            ? Operation::query()
+                ->where('type', 'guidance.pool.set')
+                ->where('idempotency_key', sprintf(
+                    '%s:guidance.pool.set:attempt:%s:%s',
+                    $pool->actor_user_id,
+                    $attempt->id,
+                    $pool->idempotency_key,
+                ))
+                ->first()
+            : null;
+        $poolDefault = is_string($operation?->payload['default_program'] ?? null)
+            ? $operation->payload['default_program']
+            : null;
 
         return [
             'version' => $pool->version,
@@ -632,9 +718,7 @@ final class ConsultationAdmissionSupportQuery
                 'basis' => $option->basis,
                 'display_order' => $option->display_order,
             ])->all(),
-            'default' => $selection?->source === ProgramSelection::SOURCE_GUIDANCE_DEFAULT
-                ? $selection->program?->code
-                : null,
+            'default' => $poolDefault,
             'selection_status' => $selection?->status,
             'selection_program' => $selection?->program?->code,
         ];

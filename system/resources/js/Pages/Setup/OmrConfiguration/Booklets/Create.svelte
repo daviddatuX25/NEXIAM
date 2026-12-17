@@ -103,9 +103,11 @@
 </script>
 
 <StaffLayout {breadcrumbs}>
+    <div class="min-w-0" data-xiam-surface="page:Setup/OmrConfiguration/Booklets/Create">
     <PageHeaderBar
         title="Author Booklet"
         description="Configure booklet identification, subject sections, and the official answer key for exam scoring."
+        tourKey="page:Setup/OmrConfiguration/Booklets/Create"
     />
 
     <section class="space-y-6 p-6">
@@ -257,4 +259,5 @@
             </div>
         </div>
     </section>
+    </div>
 </StaffLayout>

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, render, screen } from '@testing-library/svelte';
+import type { ComponentProps } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/Pages/Applicant/ApplicantLayout.svelte', () => ({
@@ -19,6 +20,8 @@ const baseProps = {
   is_advised: false,
   attempt: 'APP-001',
 };
+
+type ResultScores = NonNullable<ComponentProps<typeof Results>['score_profile']>;
 
 describe('Applicant Results page', () => {
   it('offers attachment download and separate inline print controls only for a safe stored PDF', () => {
@@ -51,12 +54,13 @@ describe('Applicant Results page', () => {
   });
 
   it('keeps official PDF controls reachable when score aliases share a code', () => {
+    const scoreProfile: ResultScores = [
+      { area_code: 'PROFILE_VERBAL', area_name: 'Verbal Aptitude', score: 88, scale: null, available: true },
+      { area_code: 'PROFILE_VERBAL', area_name: 'Profile Verbal Reasoning', score: 91, scale: null, available: true },
+    ];
     render(Results, { props: {
       ...baseProps,
-      score_profile: [
-        { area_code: 'PROFILE_VERBAL', area_name: 'Verbal Aptitude', score: 88, available: true },
-        { area_code: 'PROFILE_VERBAL', area_name: 'Profile Verbal Reasoning', score: 91, available: true },
-      ],
+      score_profile: scoreProfile,
     } });
     expect(screen.getByRole('link', { name: 'Download Official Result Sheet (PDF)' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'Verbal Aptitude' })).toBeTruthy();

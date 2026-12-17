@@ -14,6 +14,8 @@ export const PHASE_DEFAULT_EMOTIONS: Record<TourPhase, TourEmotion> = {
 
 export type TourEmotion = XiamAvatarEmotion;
 
+export type WalkthroughLocale = 'en' | 'fil';
+
 export type TourPersona =
     | 'staff-copilot' // Professional, sharp, supportive institutional co-pilot for admins and staff
     | 'applicant-mentor' // Warm, empathetic, calming, encouraging guide/older-sibling for students & applicants
@@ -99,6 +101,7 @@ export interface TourTarget {
 export interface TourChoice<C = any> {
     readonly id: string;
     readonly label: TourValue<C, string>;
+    readonly labelFil?: TourValue<C, string>;
     readonly when?: TourPredicate<C>;
     readonly destination: TourDestination;
 }
@@ -115,10 +118,17 @@ export interface TourStep<C = any> {
     readonly id: string;
     readonly phase?: TourPhase;
     readonly title: TourValue<C, string>;
+    readonly titleFil?: TourValue<C, string>;
     readonly text: TourValue<C, string>;
+    readonly textFil?: TourValue<C, string>;
     readonly emotion?: TourEmotion;
     readonly personaOverride?: TourPersona;
     readonly speechMode?: 'typewriter' | 'instant';
+    /** Opt in only when the entire resolved explanation is reviewed narration copy. */
+    readonly narrationLocale?: string;
+    /** Optional speech-friendly phrasing overrides spoken narration while preserving visual copy. */
+    readonly narrationText?: TourValue<C, string>;
+    readonly narrationTextFil?: TourValue<C, string>;
     readonly notice?: TourValue<C, TourNotice | null>;
     readonly target?: TourValue<C, TourTarget | null>;
     readonly when?: TourPredicate<C>;
@@ -146,6 +156,7 @@ export interface TourDefinition<C = any> {
 export interface ResolvedTourChoice {
     readonly id: string;
     readonly label: string;
+    readonly labelFil?: string;
     readonly destination: TourDestination;
 }
 
@@ -160,10 +171,15 @@ export interface ResolvedTourStep {
     readonly id: string;
     readonly phase: TourPhase;
     readonly title: string;
+    readonly titleFil?: string;
     readonly text: string;
+    readonly textFil?: string;
     readonly emotion: TourEmotion;
     readonly personaOverride?: TourPersona;
     readonly speechMode: 'typewriter' | 'instant';
+    readonly narrationLocale?: string;
+    readonly narrationText?: string;
+    readonly narrationTextFil?: string;
     readonly notice: TourNotice | null;
     readonly target: TourTarget | null;
     readonly advance: ResolvedTourAdvance;
@@ -220,6 +236,9 @@ export interface ApplicantScheduleContext extends TourContextBase {
         readonly kind: 'self-reservation' | 'staff-managed' | 'mixed';
         readonly officeLabel: string | null;
     } | null;
+    readonly requiresAcceptanceBeforeScheduling?: boolean;
+    readonly attemptStatus?: string | null;
+    readonly continuingOptInSitting?: boolean;
 }
 export interface OmrScannerContext extends TourContextBase {
     readonly hasPendingCapture: boolean;
@@ -338,6 +357,7 @@ export interface ExamSessionsContext extends TourContextBase {
     readonly selectedSessionsCount: number;
     readonly totalCapacity: number;
     readonly totalAssigned: number;
+    readonly selectedCycleAllowsPendingScheduling?: boolean;
 }
 export interface ConsultationSchedulingContext extends TourContextBase {
     readonly pageState: string;
@@ -391,10 +411,20 @@ export interface ApplicantAccessKeySafetyContext extends TourContextBase {
     readonly hasAccessKey: boolean;
     readonly hasReferenceCode: boolean;
 }
+export type ApplicantApplyPageState = 'open' | 'closed' | 'unknown';
+export type ApplicantApplyType = 'new' | 'transferee' | 'als' | 'all';
+
 export interface ApplicantApplyContext extends TourContextBase {
+    readonly pageState: ApplicantApplyPageState;
     readonly hasCycle: boolean;
     readonly hasWindow: boolean;
     readonly programCount: number;
+    readonly openingAlertsAvailable: boolean;
+    readonly documentUploadsEnabled: boolean;
+    readonly hasDocumentAvailabilityError?: boolean;
+    readonly hasPrivacyPolicy: boolean;
+    readonly hasConflict?: boolean;
+    readonly applicantType?: ApplicantApplyType;
 }
 export interface ApplicantMyApplicationContext extends TourContextBase {
     readonly applicationStatus: string;
@@ -402,6 +432,8 @@ export interface ApplicantMyApplicationContext extends TourContextBase {
     readonly correctionNotes: string | null;
     readonly hasPreferences: boolean;
     readonly canAmend: boolean;
+    readonly hasDocumentChecklist?: boolean;
+    readonly hasCorrectionLink?: boolean;
 }
 export interface ApplicantPortalContext extends TourContextBase {
     readonly pageState: string;
@@ -412,6 +444,10 @@ export interface ApplicantPortalContext extends TourContextBase {
     readonly actionStageTitle: string | null;
     readonly hasQrLink: boolean;
     readonly completedStagesCount: number;
+    readonly isEmpty?: boolean;
+    readonly isArchived?: boolean;
+    readonly isDismissed?: boolean;
+    readonly hasJourney?: boolean;
 }
 export interface ApplicantQrContext extends TourContextBase {
     readonly pageState: string;

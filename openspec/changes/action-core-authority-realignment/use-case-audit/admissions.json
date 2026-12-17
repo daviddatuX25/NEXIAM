@@ -1,0 +1,294 @@
+{
+  "domain": "admissions",
+  "prefix": "ADM",
+  "use_cases": [
+    {
+      "id": "UC-ADM-001",
+      "title": "Find and render current public intake",
+      "route_ids": ["R0037"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Admission/ApplicantApplyController.php:26-60",
+        "system/app/Admission/Queries/CurrentIntakeQuery.php:15-45",
+        "openspec/changes/action-core-authority-realignment/use-case-audit/admissions-routes.json:6-18,343-355"
+      ],
+      "test_evidence": [],
+      "runtime_evidence": [],
+      "gaps": [
+        "IntakeCatalogQuery and page component details were not inspected; no eligibility rule is inferred from catalog options.",
+        "No runtime observation supplied."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-ADM-002",
+      "title": "Submit intake and show one-time confirmation",
+      "route_ids": ["R0038", "R0039"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Admission/ApplicantApplyController.php:62-97",
+        "system/app/Admission/Actions/SubmitAdmissionAttempt.php:41-107,109-181,183-248,254-277",
+        "system/app/Admission/Queries/CurrentIntakeQuery.php:15-45",
+        "openspec/changes/action-core-authority-realignment/use-case-audit/admissions-routes.json:356-381"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Admission/AdmissionFlowTest.php:32-38,190-204",
+        "system/tests/Feature/Admission/ApplicantAccessTest.php:71-114"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "SubmitAdmissionRequest, AdmissionIntakeData, identity normalization/reference generator, challenge action, database constraints, and delivery worker/transport were not fully inspected.",
+        "Notification intent creation does not establish provider delivery; email backup result is unverified.",
+        "No academic eligibility finding is inferred from submitted grades or preferences."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-ADM-003",
+      "title": "Registrar reviews and opens application",
+      "route_ids": ["R0005", "R0009"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Admission/AdmissionReviewController.php:28-112",
+        "system/app/Admission/Queries/ListAdmissionAttemptsQuery.php:1-110",
+        "openspec/changes/action-core-authority-realignment/use-case-audit/admissions-routes.json:19-33,64-78"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Admission/AdmissionListTest.php:7-14,16-45,47-92,95-112",
+        "system/tests/Feature/Admission/AdmissionDetailTest.php:8-30,152-158"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "ShowAdmissionAttemptQuery full predicates and all filter/page UI states were not retained in this audit.",
+        "Route and controller establish registrar.applications.view capability, not a job-title rule; detailed resource-scope conditions need review.",
+        "No runtime observation supplied."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-ADM-004",
+      "title": "Registrar applies admission lifecycle and access-key transitions",
+      "route_ids": ["R0006", "R0008", "R0010", "R0011", "R0012", "R0013", "R0014", "R0015", "R0016", "R0017", "R0018"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Admission/AdmissionReviewController.php:114-174",
+        "system/app/Http/Controllers/Admission/AdmissionActionController.php:35-205",
+        "system/app/Admission/Actions/AcceptAdmissionAttempt.php:20-120",
+        "system/app/Admission/Actions/AcceptAdmissionAttempts.php:20-157",
+        "system/app/Admission/Actions/RequestApplicationCorrection.php:21-105",
+        "system/app/Admission/Actions/CorrectAdmissionAttempt.php:12-123",
+        "system/app/Admission/Actions/AuthorizeAcceptedAdmissionAmendment.php:14-212",
+        "system/app/Admission/Actions/ReconsiderAdmissionAttempt.php:14-98",
+        "system/app/Admission/Actions/ReopenAdmissionAttempt.php:11-52",
+        "system/app/Admission/Actions/ArchiveAdmissionAttempt.php:11-43",
+        "system/app/Admission/Actions/DismissAdmissionAttempt.php:17-101",
+        "system/app/Admission/Actions/ReissueApplicantAccessKey.php:13-75",
+        "system/app/Admission/Support/AcceptAdmissionAttemptEvaluator.php:9-56",
+        "system/app/Admission/Support/RequestApplicationCorrectionEvaluator.php:8-41",
+        "system/app/Admission/Support/DismissAdmissionAttemptEvaluator.php:8-41",
+        "openspec/changes/action-core-authority-realignment/use-case-audit/admissions-routes.json:34-213"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Admission/AdmissionDetailTest.php:33-145",
+        "system/tests/Feature/Admission/BulkAdmissionActionsTest.php:21-91",
+        "system/tests/Feature/Admission/AdmissionFlowTest.php:40-60,160-171",
+        "system/tests/Feature/Admission/CorrectionAndKeyLifecycleTest.php:17-49"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Complete bodies of all transition Actions and evaluator branches, all capability scope checks, DB concurrency constraints, and post-commit jobs were not fully inspected.",
+        "Accept action's scheduling auto-assignment policy and reconsider listener registration/final reconciliation state need separate scheduling review.",
+        "Bulk correction adapter does not catch per-item RuntimeException as bulk accept does; exact partial commit behavior is not established here.",
+        "Transition replay/idempotency is not established; stale versions must not be described as silently retried.",
+        "Notification intents and scheduling invocation are source evidence, not evidence of delivery or exam publication."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-ADM-005",
+      "title": "Applicant authenticates and reads or corrects own application",
+      "route_ids": ["R0019", "R0020", "R0021", "R0022", "R0025", "R0026", "R0027", "R0033", "R0036"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Applicant/ApplicantPortalController.php:44-146,148-269,271-364",
+        "system/app/Admission/Actions/AuthenticateApplicantWithAccessKey.php:15-100",
+        "system/app/Http/Controllers/Applicant/ApplicantQrController.php:16-129",
+        "system/app/Admission/Support/ApplicantQrCode.php:9-74",
+        "system/app/Admission/Actions/ReissueApplicantAccessKey.php:26-74",
+        "openspec/changes/action-core-authority-realignment/use-case-audit/admissions-routes.json:214-342"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Admission/ApplicantAccessTest.php:166-217",
+        "system/tests/Feature/Admission/CorrectionAndKeyLifecycleTest.php:57-160",
+        "system/tests/Feature/Admission/AdmissionRouteBindingTest.php:8-27"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "ApplicantPortalProjection, ApplicantScope, capability grant synchronization, full correction Actions, support-thread authorization, UI components, and rate-limiter store were not completely inspected.",
+        "QR token is a signed locator and is not proof of applicant identity or authorization; no physical camera/QR decode was observed.",
+        "Credential values are deliberately omitted. Challenge expiry duration and delivery outcome were not fully traced.",
+        "Exam, consultation, and enrollment projections are cross-domain handoffs, not verified admissions behavior."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-ADM-006",
+      "title": "Staff resolves QR or manual applicant locator into scoped destinations",
+      "route_ids": ["R0511", "R0512"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Staff/ApplicantQrController.php:17-95",
+        "system/app/Admission/Support/ApplicantQrCode.php:19-56",
+        "openspec/changes/action-core-authority-realignment/use-case-audit/admissions-routes.json:382-411"
+      ],
+      "test_evidence": [],
+      "runtime_evidence": [],
+      "gaps": [
+        "ApplicantActionMenuQuery full capability/duty/scope matrix and destination handlers were not inspected.",
+        "Physical scanning and browser camera behavior were not observed; manual lookup code branch only is source-reviewed.",
+        "No runtime observation supplied."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-ADM-007",
+      "title": "Browse institutional information and enter an admission service",
+      "route_ids": ["R0001"],
+      "source_evidence": [
+        "system/routes/web.php:115-117",
+        "system/app/PublicSite/Queries/PublicHomeProjection.php:13-51",
+        "system/resources/js/Pages/Home.svelte:1-321",
+        "system/resources/js/Components/public/ProgramExplorer.svelte:1-63",
+        "system/resources/js/Components/public/AdmissionsGateway.svelte:1-72",
+        "system/config/public-site.php:4-19",
+        "openspec/changes/institutional-public-experience/HANDOFF.md:5-38,60-77"
+      ],
+      "test_evidence": ["system/tests/Feature/FoundationHealthTest.php:3-34"],
+      "runtime_evidence": [],
+      "gaps": [
+        "Homepage active-season labels are not the effective intake-window predicate; form and submission recheck availability independently.",
+        "Simulated copy and stock media require founder approval before institutional launch claims.",
+        "The class has no explicit program institution predicate; deployment context and media/motion dependencies remain unverified.",
+        "Program card CTAs enter /apply without persisting a selected program."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    }
+  ],
+  "route_coverage": [
+    {"route_id":"R0001","use_case_ids":["UC-ADM-007"],"classification":"source_reviewed","reason":"Parent inspected root projection and public page/program/gateway alternatives; exact homepage assertions are present, not executed."},
+    {"route_id":"R0005","use_case_ids":["UC-ADM-003"],"classification":"source_reviewed","reason":"Registrar capability-gated application list."},
+    {"route_id":"R0006","use_case_ids":["UC-ADM-004"],"classification":"source_reviewed","reason":"Bulk admission acceptance adapter."},
+    {"route_id":"R0008","use_case_ids":["UC-ADM-004"],"classification":"source_reviewed","reason":"Bulk correction request adapter."},
+    {"route_id":"R0009","use_case_ids":["UC-ADM-003"],"classification":"source_reviewed","reason":"Registrar application detail."},
+    {"route_id":"R0010","use_case_ids":["UC-ADM-004"],"classification":"source_reviewed","reason":"Acceptance transition."},
+    {"route_id":"R0011","use_case_ids":["UC-ADM-004"],"classification":"source_reviewed","reason":"Non-destructive archive transition."},
+    {"route_id":"R0012","use_case_ids":["UC-ADM-004"],"classification":"source_reviewed","reason":"Authorized accepted-attempt amendment."},
+    {"route_id":"R0013","use_case_ids":["UC-ADM-004"],"classification":"source_reviewed","reason":"Registrar correction transition."},
+    {"route_id":"R0014","use_case_ids":["UC-ADM-004"],"classification":"source_reviewed","reason":"Dismissal transition."},
+    {"route_id":"R0015","use_case_ids":["UC-ADM-004"],"classification":"source_reviewed","reason":"Accepted-attempt reconsideration."},
+    {"route_id":"R0016","use_case_ids":["UC-ADM-004"],"classification":"source_reviewed","reason":"Registrar-assisted access-key reissue."},
+    {"route_id":"R0017","use_case_ids":["UC-ADM-004"],"classification":"source_reviewed","reason":"Dismissed/archived application reopen."},
+    {"route_id":"R0018","use_case_ids":["UC-ADM-004"],"classification":"source_reviewed","reason":"Request applicant correction."},
+    {"route_id":"R0019","use_case_ids":["UC-ADM-005"],"classification":"source_reviewed","reason":"Applicant-facing admission-support projection."},
+    {"route_id":"R0020","use_case_ids":["UC-ADM-005"],"classification":"source_reviewed","reason":"Own application detail with applicant scope check."},
+    {"route_id":"R0021","use_case_ids":["UC-ADM-005"],"classification":"source_reviewed","reason":"Own-scope correction form and status branch."},
+    {"route_id":"R0022","use_case_ids":["UC-ADM-005"],"classification":"source_reviewed","reason":"Pending amendment or requested-correction resubmission."},
+    {"route_id":"R0025","use_case_ids":["UC-ADM-005"],"classification":"source_reviewed","reason":"Applicant access-key login form."},
+    {"route_id":"R0026","use_case_ids":["UC-ADM-005"],"classification":"source_reviewed","reason":"Throttled access-key plus birthdate authentication."},
+    {"route_id":"R0027","use_case_ids":["UC-ADM-005"],"classification":"source_reviewed","reason":"Applicant-owned portal projection."},
+    {"route_id":"R0033","use_case_ids":["UC-ADM-005"],"classification":"source_reviewed","reason":"Applicant-scoped QR locator display."},
+    {"route_id":"R0036","use_case_ids":["UC-ADM-005"],"classification":"source_reviewed","reason":"Deprecated password-setup alias redirects to access-key login."},
+    {"route_id":"R0037","use_case_ids":["UC-ADM-001"],"classification":"source_reviewed","reason":"Public current-intake form."},
+    {"route_id":"R0038","use_case_ids":["UC-ADM-002"],"classification":"source_reviewed","reason":"Public intake submit, fresh policy/window validation, and attempt creation."},
+    {"route_id":"R0039","use_case_ids":["UC-ADM-002"],"classification":"source_reviewed","reason":"Confirmation with one-time session key pull."},
+    {"route_id":"R0511","use_case_ids":["UC-ADM-006"],"classification":"source_reviewed","reason":"Staff applicant scan page gated by applicant.qr.resolve."},
+    {"route_id":"R0512","use_case_ids":["UC-ADM-006"],"classification":"source_reviewed","reason":"Resolve signed QR or manual reference/id and derive actor-specific destinations."}
+  ],
+  "non_http_entrypoints": [
+    {"id":"ADM-ACTION-ACCEPT-AUTO-ASSIGN","source":"system/app/Admission/Actions/AcceptAdmissionAttempt.php:14-16,34-120","use_case_ids":["UC-ADM-004"],"evidence":"source_reviewed","scope_limit":"Acceptance invokes Scheduling auto-assignment; exact eligibility and downstream assignment contract not audited here. Failure is logged and does not roll back acceptance."},
+    {"id":"ADM-ACTION-RECONSIDER-RECONCILE","source":"system/app/Admission/Actions/ReconsiderAdmissionAttempt.php:9-10,16-17,25-80","use_case_ids":["UC-ADM-004"],"evidence":"source_reviewed","scope_limit":"Direct scheduling reconciliation dependency and reconsider event were found; listeners and downstream state effects were not fully inspected."},
+    {"id":"ADM-NOTIFY-SUBMISSION","source":"system/app/Admission/Actions/SubmitAdmissionAttempt.php:193-246","use_case_ids":["UC-ADM-002"],"evidence":"source_reviewed","scope_limit":"Notification intents and after-commit enqueue only; no worker execution or provider delivery evidence."},
+    {"id":"ADM-NOTIFY-ACCEPTANCE","source":"system/app/Admission/Actions/AcceptAdmissionAttempt.php:76-120","use_case_ids":["UC-ADM-004"],"evidence":"source_reviewed","scope_limit":"Intent creation and enqueue boundary only; actual delivery and retry behavior unverified."},
+    {"id":"LEGACY-EXPIRE-SEASON-APPLICATIONS","source":"legacy_codebase/application/app/Console/Commands/ExpireSeasonApplications.php","use_case_ids":["UC-ADM-004"],"evidence":"source_reviewed","scope_limit":"Historical legacy command only. No target scheduled equivalent established; target seasonal expiration remains unverified."}
+  ],
+  "handoffs": [
+    {"from":"UC-ADM-004","to_domain":"examination","condition":"Registrar accepts an attempt and acceptance invokes eligible-attempt auto-assignment under scheduling coordination.","contract":"system/app/Admission/Actions/AcceptAdmissionAttempt.php:34-120","gap":"Scheduling assignment predicate and subsequent publication/notification path not fully reviewed; acceptance is not exam publication."},
+    {"from":"UC-ADM-004","to_domain":"examination","condition":"Registrar reconsiders an accepted attempt, returning it to pending while preserving existing assignment history for reconciliation.","contract":"system/app/Admission/Actions/ReconsiderAdmissionAttempt.php:16-20,49-80","gap":"Listener registration, transaction timing and final assignment states unverified."},
+    {"from":"UC-ADM-002","to_domain":"communications","condition":"Successful submit constructs applicant and optionally registrar notification intents; enqueue occurs after commit.","contract":"system/app/Admission/Actions/SubmitAdmissionAttempt.php:193-246","gap":"Delivery policies, workers, provider outcome and recipient reachability not established."},
+    {"from":"UC-ADM-004","to_domain":"communications","condition":"Acceptance and correction transitions may construct workflow notification intents.","contract":"system/app/Admission/Actions/AcceptAdmissionAttempt.php:76-120","gap":"Delivery, channel semantics and correction recipients need Communications-domain review."},
+    {"from":"UC-ADM-005","to_domain":"examination","condition":"Applicant portal projection can show current schedule/exam-progress data for the applicant's own attempt.","contract":"system/app/Http/Controllers/Applicant/ApplicantPortalController.php:132-195","gap":"ApplicantPortalProjection and scheduling query dependencies not fully inspected."},
+    {"from":"UC-ADM-005","to_domain":"consultation","condition":"Applicant support and later program advising/selection surfaces link into distinct downstream domain workflows.","contract":"system/app/Http/Controllers/Applicant/ApplicantQrController.php:52-109","gap":"Those workflows are separate authority and were not audited as admissions transitions."}
+  ],
+  "inspected_files": [
+    "openspec/changes/action-core-authority-realignment/proposal.md",
+    "openspec/changes/action-core-authority-realignment/use-case-audit/admissions-routes.json",
+    "docs/GREENFIELD-MASTER-REFERENCE.md",
+    "docs/project-context.md",
+    "docs/legacy-reference/01-runtime-inventory.md",
+    "docs/legacy-reference/02-feature-replication-catalog.md",
+    "docs/legacy-reference/03-legacy-to-greenfield-crosswalk.md",
+    "docs/legacy-reference/08-e2-connected-slice-trace.md",
+    "docs/legacy-reference/10-admission-attempt-detail-trace.md",
+    "system/app/Http/Controllers/Admission/ApplicantApplyController.php",
+    "system/app/Http/Controllers/Admission/AdmissionReviewController.php",
+    "system/app/Http/Controllers/Admission/AdmissionActionController.php",
+    "system/app/Http/Controllers/Applicant/ApplicantPortalController.php",
+    "system/app/Http/Controllers/Applicant/ApplicantQrController.php",
+    "system/app/Http/Controllers/Staff/ApplicantQrController.php",
+    "system/app/Admission/Queries/CurrentIntakeQuery.php",
+    "system/app/Admission/Queries/ListAdmissionAttemptsQuery.php",
+    "system/app/Admission/Queries/ShowAdmissionAttemptQuery.php",
+    "system/app/Admission/Actions/SubmitAdmissionAttempt.php",
+    "system/app/Admission/Actions/AuthenticateApplicantWithAccessKey.php",
+    "system/app/Admission/Actions/ReissueApplicantAccessKey.php",
+    "system/app/Admission/Actions/AcceptAdmissionAttempt.php",
+    "system/app/Admission/Actions/AcceptAdmissionAttempts.php",
+    "system/app/Admission/Actions/RequestApplicationCorrection.php",
+    "system/app/Admission/Actions/CorrectAdmissionAttempt.php",
+    "system/app/Admission/Actions/ResubmitApplicationCorrection.php",
+    "system/app/Admission/Actions/AmendPendingAdmissionAttempt.php",
+    "system/app/Admission/Actions/DismissAdmissionAttempt.php",
+    "system/app/Admission/Actions/ReconsiderAdmissionAttempt.php",
+    "system/app/Admission/Actions/ReopenAdmissionAttempt.php",
+    "system/app/Admission/Actions/ArchiveAdmissionAttempt.php",
+    "system/app/Admission/Actions/AuthorizeAcceptedAdmissionAmendment.php",
+    "system/app/Admission/Actions/IssueApplicantAccessChallenge.php",
+    "system/app/Admission/Support/ApplicantQrCode.php",
+    "system/app/Admission/Support/AcceptAdmissionAttemptEvaluator.php",
+    "system/app/Admission/Support/RequestApplicationCorrectionEvaluator.php",
+    "system/app/Admission/Support/DismissAdmissionAttemptEvaluator.php",
+    "system/tests/Feature/Admission/AdmissionFlowTest.php",
+    "system/tests/Feature/Admission/AdmissionDetailTest.php",
+    "system/tests/Feature/Admission/AdmissionListTest.php",
+    "system/tests/Feature/Admission/AdmissionRouteBindingTest.php",
+    "system/tests/Feature/Admission/ApplicantAccessTest.php",
+    "system/tests/Feature/Admission/CorrectionAndKeyLifecycleTest.php",
+    "system/tests/Feature/Admission/BulkAdmissionActionsTest.php",
+    "system/tests/Feature/Admission/AdmissionSupportWorkflowTest.php",
+    "system/app/PublicSite/Queries/PublicHomeProjection.php",
+    "system/resources/js/Pages/Home.svelte",
+    "system/resources/js/Components/public/ProgramExplorer.svelte",
+    "system/resources/js/Components/public/AdmissionsGateway.svelte",
+    "system/config/public-site.php",
+    "system/tests/Feature/FoundationHealthTest.php",
+    "openspec/changes/institutional-public-experience/HANDOFF.md"
+  ],
+  "uninspected_dependencies": [
+    "Complete route middleware implementation details and public media/motion dependencies",
+    "system/app/Http/Requests/Admission/SubmitAdmissionRequest.php and AdmissionIntakeData",
+    "system/app/Admission/Queries/IntakeCatalogQuery.php and ShowAdmissionAttemptQuery full query scope",
+    "system/app/Admission/Support/ApplicantScope.php and NormalizedIdentityKey.php complete implementations",
+    "system/app/Admission/Support/ApplicantAccessKey.php and challenge expiry/delivery implementation details",
+    "system/app/Applicant/Support/ApplicantPortalProjection.php and ApplicantActionMenuQuery.php",
+    "system/app/Admission/Actions/RequestApplicationCorrection.php, CorrectAdmissionAttempt.php, ResubmitApplicationCorrection.php, AmendPendingAdmissionAttempt.php, ReopenAdmissionAttempt.php, ArchiveAdmissionAttempt.php, DismissAdmissionAttempt.php complete branches and helper internals",
+    "system/app/Admission/Actions/AcceptAdmissionAttempt.php scheduling and notification dependencies beyond adapter branches",
+    "Scheduling event-listener registration and ReconcileReconsideredAttempt complete effects",
+    "Notification policy, durable delivery worker, provider delivery, retry and bounce outcome",
+    "Complete authorization/scoping predicates and database constraint/migration implementation",
+    "Applicant and staff page components/browser/device/physical QR behavior",
+    "Legacy ApplicationController, pipeline, applicant portal and application page complete functions beyond cited crosswalk"
+  ],
+  "limitations": [
+    "Source inspection and test-source reading only; no tests, build, lint, formatter, runtime, provider, device, or stakeholder validation was performed.",
+    "Every runtime_evidence array is empty because no observed runtime evidence was supplied.",
+    "Coverage applies to the captured 536-route runtime denominator only through the 28 assigned admissions routes and discovered entrypoints. This route map is not 536 use cases, exhaustive input coverage, or proof that all code paths were reviewed.",
+    "Static public files and conditional production-only routes are outside the local runtime route denominator and were not audited here.",
+    "All asserted transition rules are bounded by inspected target branches; uninspected dependencies and all target scheduler declarations remain caveats.",
+    "No credential values, personal data, or private applicant content are published."
+  ],
+  "diagram_count": 2
+}

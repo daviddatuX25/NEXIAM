@@ -140,3 +140,35 @@ test('admin sees presence from every office while guidance sees only masked own-
         ->where('presence.scope.office', 'guidance')
         ->where('presence.scope.can_filter_offices', false));
 });
+
+test('presence timestamps carry UTC offsets for device-independent Manila display', function (): void {
+    seedE2Foundation();
+    $admin = User::query()->where('email', 'admin.lead@nexiam.test')->firstOrFail();
+    $state = StaffAuthenticationState::query()->where('user_id', $admin->id)->firstOrFail();
+    $session = StaffPresenceSession::query()->create([
+        'id' => (string) Str::uuid(),
+        'user_id' => $admin->id,
+        'institution_id' => $admin->staffProfile->institution_id,
+        'office' => 'admin',
+        'session_id_hash' => hash('sha256', 'manila-presence'),
+        'auth_session_version' => $state->session_version,
+        'device_type' => 'Desktop',
+        'browser' => 'Chrome',
+        'os' => 'Linux',
+        'logged_in_at' => null,
+        'first_observed_at' => '2026-10-23 16:00:00',
+        'last_active_at' => '2026-10-23 16:30:00',
+        'ended_at' => '2026-10-23 17:00:00',
+    ]);
+    $this->actingAs($admin)->get('/staff/logs?state=all')
+        ->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('presence.sessions', function ($sessions) use ($session): bool {
+            $row = collect($sessions)->firstWhere('id', $session->id);
+            expect($row['logged_in_at'])->toBeNull()
+                ->and($row['first_observed_at'])->toBe('2026-10-23T16:00:00+00:00')
+                ->and($row['last_active_at'])->toBe('2026-10-23T16:30:00+00:00')
+                ->and($row['ended_at'])->toBe('2026-10-23T17:00:00+00:00');
+
+            return true;
+        }));
+});

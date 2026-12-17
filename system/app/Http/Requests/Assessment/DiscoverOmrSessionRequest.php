@@ -19,6 +19,7 @@ final class DiscoverOmrSessionRequest extends FormRequest
         return [
             'applicant_number' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/'],
             'pending_capture' => ['nullable', 'integer', 'min:1'],
+            'capture_context' => ['nullable', 'uuid'],
         ];
     }
 }

@@ -748,6 +748,7 @@
             <div
                 class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(12rem,0.8fr)_minmax(12rem,1fr)_minmax(12rem,1fr)]"
                 data-tour="import-template-context"
+                data-tour-spotlight
             >
                 <label
                     class="text-foreground space-y-1.5 text-xs font-semibold"
@@ -931,6 +932,7 @@
                         class="min-w-0 space-y-3"
                         aria-labelledby="template-fields-heading"
                         data-tour="import-template-fields"
+                        data-tour-spotlight
                     >
                         <div class="flex items-center justify-between gap-3">
                             <h2
@@ -1120,6 +1122,7 @@
                         class="border-border bg-muted/20 min-w-0 space-y-3 rounded-xl border p-3 sm:p-4"
                         aria-labelledby="template-details-heading"
                         data-tour="import-template-details"
+                        data-tour-spotlight
                     >
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
@@ -1265,6 +1268,7 @@
                     class="border-border mt-5 min-w-0 space-y-3 border-t pt-4"
                     aria-labelledby="template-preview-heading"
                     data-tour="import-template-preview"
+                    data-tour-spotlight
                 >
                     <div
                         class="flex flex-wrap items-center justify-between gap-3"

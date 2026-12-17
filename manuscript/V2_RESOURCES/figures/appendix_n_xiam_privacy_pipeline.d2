@@ -1,0 +1,44 @@
+direction: down
+vars: {
+  d2-config: {
+    theme-id: 0
+    pad: 24
+    sketch: false
+  }
+}
+
+user_input: "USER INPUT\nApplicant Portal"
+
+layer1: {
+  label: "LAYER 1: First-Party Input Minimizer\n• Redacts 12-digit DepEd LRNs → [redacted_lrn]\n• Redacts Philippine mobile numbers → [redacted_phone]\n• Redacts email addresses → [redacted_email]\n• Refuses raw applicant access keys & passwords"
+  shape: rectangle
+}
+
+layer2: {
+  label: "LAYER 2: Reversible PII Token Vault\n• Encrypts sensitive student identifiers\n• Prevents transmission of raw PII to external APIs"
+  shape: rectangle
+}
+
+layer3: {
+  label: "LAYER 3: Fail-Closed Tool Projector Registry\n• Capability-scoped tool execution allowlists\n• Strips private database fields (names, birthdates)\n• Restricts data access strictly to approved policies"
+  shape: rectangle
+}
+
+inference: {
+  label: "INFERENCE ENGINE (RAG Policy Model)\n• In-context retrieval from approved ISPSC circulars\n• Recommends human staff contact on unknown questions"
+  shape: rectangle
+}
+
+layer4: {
+  label: "LAYER 4: Output Firewall & Credential Leak Scanner\n• Scans response for accidental PII / access keys\n• Validates bounds and UTF-8 integrity before display"
+  shape: rectangle
+}
+
+safe_response: "SAFE BROWSER RESPONSE\nApplicant Screen"
+
+user_input -> layer1: "Input"
+layer1 -> layer2: "Sanitized Prompt Payload"
+layer2 -> layer3
+layer3 -> inference: "Bounded Institutional Context"
+inference -> layer4: "Generated Candidate Response"
+layer4 -> safe_response

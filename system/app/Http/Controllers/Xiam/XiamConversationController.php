@@ -24,7 +24,7 @@ class XiamConversationController extends Controller
         XiamConversationSnapshotQuery $snapshot,
     ): JsonResponse {
         $after = max(0, (int) $request->query('after', 0));
-        $payload = $snapshot->handle($request->user(), $conversation, $after);
+        $payload = $snapshot->handle($request->user(), $conversation, $after, $request->session()->getId());
         if ($payload === null) {
             return response()->json(['error' => 'denied'], 403);
         }
@@ -46,8 +46,9 @@ class XiamConversationController extends Controller
         $projector = new VercelUiMessageStreamProjector;
 
         $actor = $request->user();
+        $browserSessionId = $request->session()->getId();
 
-        return response()->stream(function () use ($model, $lastEventId, $projector, $actor): void {
+        return response()->stream(function () use ($model, $lastEventId, $projector, $actor, $browserSessionId): void {
             $events = (function () use ($model, $lastEventId): \Generator {
                 $after = $lastEventId;
                 $started = time();
@@ -81,7 +82,7 @@ class XiamConversationController extends Controller
                 }
             })();
 
-            foreach ($projector->project($events, $actor, (string) $model->actor_type) as $chunk) {
+            foreach ($projector->project($events, $actor, (string) $model->actor_type, $browserSessionId) as $chunk) {
                 echo $chunk;
                 if (ob_get_level() > 0) {
                     ob_flush();

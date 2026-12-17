@@ -1,0 +1,71 @@
+# Optional CMI runtime: use with compose.yaml and --profile cmi-regression.
+# Execution stays off until the operator intentionally enables the single switch.
+x-cmi-app-environment: &cmi-app-environment
+    ADMISSION_ENGINE_SUCCESSOR_AUTHORING_ENABLED: ${ADMISSION_ENGINE_SUCCESSOR_AUTHORING_ENABLED:-false}
+    ADMISSION_ENGINE_PROFILE_GENERATION_ENABLED: ${ADMISSION_ENGINE_PROFILE_GENERATION_ENABLED:-false}
+    ADMISSION_ENGINE_CMI_ENABLED: ${ADMISSION_ENGINE_CMI_ENABLED:-false}
+    TABPFN_REGRESSION_EXECUTION_ENABLED: ${TABPFN_REGRESSION_EXECUTION_ENABLED:-false}
+    TABPFN_REGRESSION_ENDPOINT: http://tabfm-regression:8102
+    TABPFN_REGRESSION_SIGNING_SECRET: ${TABPFN_REGRESSION_SIGNING_SECRET:-}
+    TABPFN_REGRESSION_INPUT_CONTRACT_IDENTITY: cmi-course-education-onehot-v1
+    TABPFN_REGRESSION_TARGET_DEFINITION_IDENTITY: unreviewed-authored-alignment-v1
+    TABPFN_REGRESSION_PROCESSING_PURPOSE: cmi_advisory_v1
+    TABPFN_REGRESSION_MAX_CONTEXT_ROWS: ${TABPFN_REGRESSION_MAX_CONTEXT_ROWS:-256}
+    TABPFN_REGRESSION_MAX_FEATURES: ${TABPFN_REGRESSION_MAX_FEATURES:-24}
+    TABPFN_REGRESSION_MAX_QUERIES: ${TABPFN_REGRESSION_MAX_QUERIES:-1}
+    TABPFN_REGRESSION_CONNECT_TIMEOUT: ${TABPFN_REGRESSION_CONNECT_TIMEOUT:-2}
+    TABPFN_REGRESSION_TIMEOUT: ${TABPFN_REGRESSION_TIMEOUT:-120}
+    CMI_COMMAND_DEADLINE_SECONDS: ${CMI_COMMAND_DEADLINE_SECONDS:-180}
+
+services:
+    app:
+        environment: *cmi-app-environment
+    queue:
+        environment: *cmi-app-environment
+    tabfm-regression:
+        profiles: ['cmi-regression']
+        image: ${CMI_REGRESSION_IMAGE:-nexiam-tabfm-regression:local}
+        build:
+            context: docker/tabfm
+            dockerfile: Dockerfile.regression
+            args:
+                TABPFN_DEPENDENCY_IMAGE: ${TABPFN_REGRESSION_DEPENDENCY_IMAGE:-nexiam-system-tabfm-inference:latest}
+        user: '10002:10002'
+        environment:
+            TABPFN_REGRESSION_HOST: 0.0.0.0
+            TABPFN_REGRESSION_PORT: '8102'
+            TABPFN_REGRESSION_EXECUTION_ENABLED: ${TABPFN_REGRESSION_EXECUTION_ENABLED:-false}
+            TABPFN_REGRESSION_SIGNING_SECRET: ${TABPFN_REGRESSION_SIGNING_SECRET:-}
+            TABPFN_REGRESSION_INPUT_CONTRACT_IDENTITY: cmi-course-education-onehot-v1
+            TABPFN_REGRESSION_TARGET_DEFINITION_IDENTITY: unreviewed-authored-alignment-v1
+            TABPFN_REGRESSION_PROCESSING_PURPOSE: cmi_advisory_v1
+            TABPFN_REGRESSION_MAX_CONTEXT_ROWS: ${TABPFN_REGRESSION_MAX_CONTEXT_ROWS:-256}
+            TABPFN_REGRESSION_MAX_FEATURES: ${TABPFN_REGRESSION_MAX_FEATURES:-24}
+            TABPFN_REGRESSION_MAX_QUERIES: ${TABPFN_REGRESSION_MAX_QUERIES:-1}
+            TABPFN_REGRESSION_CHECKPOINT_PATH: /app/model/tabpfn-v3-regressor-v3_default.ckpt
+            TABPFN_REGRESSION_CHECKPOINT_ID: Prior-Labs/tabpfn_3/tabpfn-v3-regressor-v3_default.ckpt
+            TABPFN_REGRESSION_CHECKPOINT_SHA256: 311ce18d97e9533d8585eaadafe040fbdd8070533209ed8696641dadc97a7301
+            TABPFN_REGRESSION_DEVICE: cpu
+            HF_HUB_OFFLINE: '1'
+            TRANSFORMERS_OFFLINE: '1'
+            TABPFN_DISABLE_TELEMETRY: '1'
+            OMP_NUM_THREADS: '1'
+            MKL_NUM_THREADS: '1'
+            OPENBLAS_NUM_THREADS: '1'
+        volumes:
+            - type: bind
+              source: ${TABPFN_REGRESSION_CHECKPOINT_HOST_PATH:-./storage/app/models/tabpfn-v3-regressor-v3_default.ckpt}
+              target: /app/model/tabpfn-v3-regressor-v3_default.ckpt
+              read_only: true
+              bind:
+                  create_host_path: false
+        read_only: true
+        tmpfs:
+            - /tmp:rw,nosuid,size=512m
+        cap_drop: [ALL]
+        security_opt: ['no-new-privileges:true']
+        pids_limit: 96
+        mem_limit: 3g
+        cpus: 2.0
+        restart: unless-stopped
+        stop_grace_period: 30s

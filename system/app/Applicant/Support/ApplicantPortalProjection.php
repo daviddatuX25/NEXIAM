@@ -424,7 +424,18 @@ final class ApplicantPortalProjection
      */
     private function examStage(AdmissionAttempt $attempt): array
     {
-        if (! $attempt->isExamEligible()) {
+        $assignment = ExamAssignment::query()
+            ->active()
+            ->with([
+                'examSession.room:id,code,name',
+                'attendanceRecord',
+                'submissionRecord',
+            ])
+            ->where('admission_attempt_id', $attempt->id)
+            ->orderByDesc('id')
+            ->first();
+
+        if (! $attempt->canContinueExistingExamSitting($assignment)) {
             return [
                 'id' => 'exam',
                 'label' => 'Exam',
@@ -434,16 +445,6 @@ final class ApplicantPortalProjection
                 'actions' => [],
             ];
         }
-
-        $assignment = ExamAssignment::query()
-            ->active()
-            ->with([
-                'examSession.room:id,code,name',
-                'attendanceRecord',
-                'submissionRecord',
-            ])
-            ->where('admission_attempt_id', $attempt->id)
-            ->first();
 
         if ($assignment !== null && $assignment->examSession !== null) {
             $reconciled = app(ReconcileOverdueExamSessions::class)->reconcileSessionIfOverdue($assignment->examSession);
@@ -463,6 +464,12 @@ final class ApplicantPortalProjection
                     && $assignment->attendanceRecord?->outcome === ExamAttendanceRecord::OUTCOME_PRESENT);
             $checkedIn = $assignment->attendanceRecord?->outcome === ExamAttendanceRecord::OUTCOME_PRESENT;
 
+            $sessionPublished = $session !== null && in_array($session->status, [
+                ExamSession::STATUS_PUBLISHED,
+                ExamSession::STATUS_IN_PROGRESS,
+                ExamSession::STATUS_COMPLETED,
+            ], true);
+
             return [
                 'id' => 'exam',
                 'label' => 'Exam',
@@ -472,13 +479,13 @@ final class ApplicantPortalProjection
                     : ($checkedIn || $session?->status === ExamSession::STATUS_IN_PROGRESS ? 'current' : 'done'),
                 'exam_completed' => $examCompleted,
                 'checked_in' => $checkedIn,
-                'at' => self::dateOrNull($session?->starts_at),
+                'at' => $sessionPublished ? self::dateOrNull($session?->starts_at) : null,
                 'monitoring_at' => $checkedIn ? self::dateOrNull($assignment->attendanceRecord?->recorded_at) : null,
-                'summary' => $session
+                'summary' => $session && $sessionPublished
                     ? $session->starts_at?->format('M j').($room ? ' · '.$room : '').($checkedIn && ! $examCompleted
                         ? ' · attendance recorded'
                         : ' · appointment confirmed')
-                    : 'Slot assigned — awaiting schedule publish.',
+                    : 'Seat reserved · schedule not yet published.',
                 'actions' => [[
                     'key' => 'view_seat',
                     'label' => 'My exam schedule',
@@ -590,16 +597,25 @@ final class ApplicantPortalProjection
      */
     private function consultationStage(AdmissionAttempt $attempt): array
     {
-        $assignment = ConsultationAssignment::query()
-            ->active()
-            ->with(['consultationSession.room:id,code,name'])
-            ->where('admission_attempt_id', $attempt->id)
-            ->first();
+        $completed = AttemptConsultationStatus::isAdvised($attempt);
+        $assignmentQuery = ConsultationAssignment::query()
+            ->with(['consultationSession.room:id,code,name,building_name'])
+            ->where('admission_attempt_id', $attempt->id);
+        $assignment = $completed
+            ? $assignmentQuery
+                ->whereIn('status', [ConsultationAssignment::STATUS_ASSIGNED, ConsultationAssignment::STATUS_CONSULTED])
+                ->latest('id')
+                ->first()
+            : $assignmentQuery->active()->first();
         $scheduledAt = $assignment?->consultationSession?->scheduled_at;
+        $venue = $assignment?->consultationSession?->room;
+        $venueName = $venue?->name ?: $venue?->code;
         $scheduleSummary = $scheduledAt !== null
-            ? $scheduledAt->format('F j, Y · g:i A').' · Guidance Office'
+            ? $scheduledAt->format('F j, Y · g:i A')
+                .($venueName !== null ? ' · '.$venueName : '')
+                .($venue?->building_name ? ', '.$venue->building_name : '')
             : ($assignment === null ? 'No Release Day appointment recorded.' : 'Release Day appointment assigned.');
-        if (AttemptConsultationStatus::isAdvised($attempt)) {
+        if ($completed) {
             $decision = ConsultationDecision::query()
                 ->where('admission_attempt_id', $attempt->id)
                 ->orderByDesc('id')

@@ -1,0 +1,147 @@
+{
+  "domain": "ingestion",
+  "prefix": "IMP",
+  "title": "Imports and interoffice ingestion",
+  "routes": [
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "imports",
+      "name": "imports.index",
+      "action": "App\\Http\\Controllers\\Ingestion\\ImportController@index",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0171",
+      "audit_domain": "ingestion"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "imports/analyze",
+      "name": "imports.analyze",
+      "action": "App\\Http\\Controllers\\Ingestion\\ImportAnalyzeController@analyze",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0172",
+      "audit_domain": "ingestion"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "imports/stage",
+      "name": "imports.stage",
+      "action": "App\\Http\\Controllers\\Ingestion\\ImportController@stage",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0173",
+      "audit_domain": "ingestion"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "imports/templates/{type}",
+      "name": "imports.templates",
+      "action": "App\\Http\\Controllers\\Ingestion\\ImportController@template",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0174",
+      "audit_domain": "ingestion"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "imports/{batch}/approve",
+      "name": "imports.approve",
+      "action": "App\\Http\\Controllers\\Ingestion\\ImportController@approve",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0175",
+      "audit_domain": "ingestion"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "imports/{batch}/commit",
+      "name": "imports.commit",
+      "action": "App\\Http\\Controllers\\Ingestion\\ImportController@commit",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0176",
+      "audit_domain": "ingestion"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "imports/{batch}/errors",
+      "name": "imports.errors",
+      "action": "App\\Http\\Controllers\\Ingestion\\ImportController@downloadErrors",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0177",
+      "audit_domain": "ingestion"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "imports/{batch}/reject",
+      "name": "imports.reject",
+      "action": "App\\Http\\Controllers\\Ingestion\\ImportController@reject",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0178",
+      "audit_domain": "ingestion"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "imports/{batch}/resume",
+      "name": "imports.resume",
+      "action": "App\\Http\\Controllers\\Ingestion\\ImportController@resume",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0179",
+      "audit_domain": "ingestion"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "imports/{batch}/review",
+      "name": "imports.review",
+      "action": "App\\Http\\Controllers\\Ingestion\\ImportController@show",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0180",
+      "audit_domain": "ingestion"
+    }
+  ]
+}

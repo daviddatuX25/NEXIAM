@@ -76,6 +76,9 @@
             </span>
         {/if}
     </div>
+    <p class="text-muted-foreground mt-3 text-sm">
+        Layout preview only, not a live assignment. This preview does not assign applicants to seats.
+    </p>
 
     {#if totalDesks === 0}
         <div class="border-border bg-muted/20 text-muted-foreground mt-4 rounded-lg border border-dashed p-6 text-center text-sm">

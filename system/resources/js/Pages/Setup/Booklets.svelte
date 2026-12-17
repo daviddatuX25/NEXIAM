@@ -51,6 +51,7 @@
     let newSectionTokens = $state('');
     let pasteKeysOpen = $state(false);
     let dirtyKeySets = $state([]);
+    let editorDirty = $state(false);
     let saving = $state(false);
     let showPreview = $state(true);
     let selectedQuestion = $state(null);
@@ -60,6 +61,18 @@
     let returnDialogOpen = $state(false);
     let restoreDialogOpen = $state(false);
     let initializedWorkspaceVersionId = null;
+    const walkthroughBlocked = $derived.by(() => (
+        editorDirty
+        || dirtyKeySets.length > 0
+        || saving
+        || pasteKeysOpen
+        || selectedQuestion !== null
+        || confirmDisableMultipleSets
+        || discardDialogOpen
+        || archiveDialogOpen
+        || returnDialogOpen
+        || restoreDialogOpen
+    ));
     const selectedBooklet = $derived(
         booklets.find((booklet) => booklet.id === Number(selectedBookletId)) ??
             (kit_context ? null : booklets[0] ?? null),
@@ -186,6 +199,7 @@
         activeSubtestId = workspace.section_items?.[0]?.id ?? null;
         activeSetCode = 'A';
         dirtyKeySets = [];
+        editorDirty = false;
         pasteKeysOpen = false;
     });
 
@@ -269,7 +283,13 @@
                 complete: false,
                 items: normalizedItems(),
             },
-            { preserveScroll: true, onFinish: () => (saving = false) },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    editorDirty = false;
+                },
+                onFinish: () => (saving = false),
+            },
         );
     }
 
@@ -447,6 +467,7 @@
             content: { prompt: '', choices: {} },
         };
         editorItems = [...editorItems, sectionItem];
+        editorDirty = true;
         activeAreaId = sectionUid;
         newSectionName = '';
         newSectionExpectedCount = '1';
@@ -461,6 +482,7 @@
             correct_option_code: required ? (item.correct_option_code ?? '') : '',
         };
         editorItems = [...editorItems];
+        editorDirty = true;
     }
 
     function addItem() {
@@ -484,6 +506,7 @@
                 content: { prompt: '', choices: {} },
             },
         ];
+        editorDirty = true;
     }
 
     function updateChoice(itemIndex, option, value) {
@@ -496,10 +519,12 @@
             },
         };
         editorItems = [...editorItems];
+        editorDirty = true;
     }
 
     function removeItem(itemIndex) {
         editorItems = editorItems.filter((_, index) => index !== itemIndex);
+        editorDirty = true;
     }
     function requestKitReturn() {
         if (!kit_context?.back_url) return;
@@ -542,9 +567,8 @@
 <svelte:head><title>Booklets · Exam materials</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-8 p-4 sm:p-6">
+    <div class="min-w-0 space-y-8 p-4 sm:p-6" data-xiam-surface="page:Setup/Booklets" data-walkthrough-dirty={walkthroughBlocked ? 'true' : 'false'}>
         <PageHeaderBar
-            title={selectedBooklet?.name ?? 'Booklets'}
             description={workspace?.mode === 'answer_keys_only'
                 ? (multiSetMode
                     ? 'Maintain subtest answer keys across Sets.'
@@ -552,9 +576,16 @@
                 : (multiSetMode
                     ? 'Author protected questions and choices across Sets.'
                     : 'Author protected questions and choices for one Answer Key.')}
+            tourKey="page:Setup/Booklets"
+            context={{ page: 'detail', selected_booklet_id: selectedBookletId, can_view_question_content, enable_multi_set_booklets, kit_context }}
         >
+            {#snippet title()}
+                <h1 class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl" data-tour="setup-booklets-workspace-header" data-tour-spotlight>
+                    {selectedBooklet?.name ?? 'Booklets'}
+                </h1>
+            {/snippet}
             {#snippet actions()}
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2" data-tour="setup-booklets-workspace-nav" data-tour-spotlight>
                     {#if kit_context}
                         <Button
                             variant="outline"
@@ -591,7 +622,7 @@
             </p>
         {/if}
 
-        <section class="space-y-4" aria-labelledby="booklets-title">
+        <section class="space-y-4" aria-labelledby="booklets-title" data-tour="setup-booklets-workspace-shell" data-tour-spotlight>
             {#if workspace}
                     <div class="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(24rem,0.9fr)]">
                         <div
@@ -690,15 +721,15 @@
                                     <div class="grid gap-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(8rem,.6fr)_minmax(0,1.2fr)_auto]">
                                         <label class="grid gap-1 text-xs font-medium">
                                             Section name
-                                            <Input bind:value={newSectionName} maxlength="120" placeholder="Enter printed section name" disabled={saving} />
+                                            <Input bind:value={newSectionName} maxlength="120" placeholder="Enter printed section name" disabled={saving} oninput={() => (editorDirty = true)} />
                                         </label>
                                         <label class="grid gap-1 text-xs font-medium">
                                             Expected items
-                                            <Input bind:value={newSectionExpectedCount} type="number" min="1" max="500" disabled={saving} />
+                                            <Input bind:value={newSectionExpectedCount} type="number" min="1" max="500" disabled={saving} oninput={() => (editorDirty = true)} />
                                         </label>
                                         <label class="grid gap-1 text-xs font-medium">
                                             Literal response tokens
-                                            <Input bind:value={newSectionTokens} placeholder="e.g. A, A-B, S" disabled={saving} />
+                                            <Input bind:value={newSectionTokens} placeholder="e.g. A, A-B, S" disabled={saving} oninput={() => (editorDirty = true)} />
                                         </label>
                                         <Button class="self-end" variant="outline" onclick={addSection} disabled={saving || !newSectionName.trim()}>Add section</Button>
                                     </div>
@@ -838,6 +869,7 @@
                                                         item.content.prompt
                                                     }
                                                     placeholder="Question stem"
+                                                    oninput={() => (editorDirty = true)}
                                                     disabled={workspace.is_finalized}
                                                 />
                                                 <div
@@ -888,6 +920,7 @@
                                                             id={`question-${workspace.version_id}-${item.booklet_section_uid}-${item.authored_position}`}
                                                             class={selectClass}
                                                             bind:value={item.correct_option_code}
+                                                            onchange={() => (editorDirty = true)}
                                                             disabled={workspace.is_finalized}
                                                         >
                                                             <option value="">Choose a token</option>

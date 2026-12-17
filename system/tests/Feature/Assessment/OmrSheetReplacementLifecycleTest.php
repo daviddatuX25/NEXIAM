@@ -3,11 +3,10 @@
 use App\Assessment\Actions\Omr\ReplaceOmrSheetPage;
 use App\Assessment\Actions\Omr\UploadOmrCaptureSheet;
 use App\Foundation\Actions\RecordAuditEvent;
-use App\Models\Assessment\GradingSession;
 use App\Models\Assessment\OmrCaptureBatch;
 use App\Models\Assessment\OmrCaptureSheet;
-use App\Models\Assessment\OmrCaptureSheetPageRevision;
 use App\Models\Assessment\OmrTemplateBookletPair;
+use App\Models\Assessment\OmrCaptureSheetPageRevision;
 use App\Support\SensitiveAssetStore;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -172,7 +171,7 @@ test('reasoned replacement appends page history, preserves old encrypted bytes, 
         (string) Str::uuid(),
     ))->toThrow(RuntimeException::class, 'reason_or_idempotency_invalid');
 
-    $grading->update(['status' => GradingSession::STATUS_FINALIZED]);
+    $grading->update(['status' => \App\Models\Assessment\GradingSession::STATUS_FINALIZED]);
     expect(fn () => app(ReplaceOmrSheetPage::class)->handle(
         $sheet,
         1,

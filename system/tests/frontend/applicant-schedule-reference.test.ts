@@ -39,10 +39,32 @@ vi.mock('@/Components/Wayfinding/VenueCompassHud.svelte', () => ({
 
 import Schedule from '../../resources/js/Pages/Applicant/Schedule.svelte';
 
-afterEach(() => cleanup());
+function publishScheduleRefresh(sessionStatus = 'published') {
+    vi.mocked(router.reload).mockImplementation((options) => {
+        options?.onSuccess?.({
+            props: {
+                page_state: 'assigned_published',
+                assignment: { session: { status: sessionStatus, published: true } },
+                icat_form: { attempt_id: 1, permit_template_id: 9 },
+            },
+        } as never);
+    });
+}
+
+function failScheduleRefresh() {
+    vi.mocked(router.reload).mockImplementation((options) => {
+        options?.onError?.({} as never);
+    });
+}
+
+afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.mocked(router.reload).mockReset();
+});
 
 describe('applicant Schedule reference', () => {
-    it('labels the own application reference as Applicant No, not an NOA number', () => {
+    it('labels the own application number as Application No, not Applicant No or NOA number', () => {
         render(Schedule, {
             props: {
                 page_state: 'denied',
@@ -50,8 +72,92 @@ describe('applicant Schedule reference', () => {
             },
         });
 
-        expect(screen.getByText('Applicant No. APP-2026-000003')).toBeTruthy();
+        expect(screen.getByText('Application No. ICAT-TC2026-0003')).toBeTruthy();
         expect(screen.queryByText(/NOA No\./i)).toBeNull();
+    });
+
+    it('shows only the standalone permit download when the published permit is available', () => {
+        publishScheduleRefresh();
+        render(Schedule, {
+            props: {
+                page_state: 'assigned_published',
+                attempt: { id: 1, reference_code: 'APP-2026-000003' },
+                assignment: {
+                    session: {
+                        code: 'EXAM-SCHEDULE',
+                        status: 'published',
+                        published: true,
+                        date: '2026-10-20',
+                        start_time: '09:00',
+                        end_time: '10:00',
+                        room: 'Room 1',
+                    },
+                },
+                icat_form: {
+                    attempt_id: 1,
+                    combined_template_id: null,
+                    permit_template_id: 9,
+                },
+            },
+        });
+
+        expect(screen.getByRole('button', { name: 'Download Form 1b permit cut' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /Download ICAT Form 1a \/ 1b/ })).toBeNull();
+    });
+
+    it('withholds the permit download while offline and asks the applicant to reconnect', () => {
+        vi.stubGlobal('navigator', { onLine: false });
+        render(Schedule, {
+            props: {
+                page_state: 'assigned_published',
+                attempt: { id: 1 },
+                assignment: { session: { status: 'published', published: true } },
+                icat_form: { attempt_id: 1, combined_template_id: null, permit_template_id: 9 },
+            },
+        });
+
+        const warning = screen.getByText(/Could not confirm the latest schedule/);
+        expect(warning.textContent).toContain('Reconnect or refresh before copying');
+        expect(screen.queryByRole('button', { name: 'Download Form 1b permit cut' })).toBeNull();
+        expect(router.reload).not.toHaveBeenCalled();
+    });
+
+    it('withholds the permit download after a failed schedule refresh', async () => {
+        failScheduleRefresh();
+        render(Schedule, {
+            props: {
+                page_state: 'assigned_published',
+                attempt: { id: 1 },
+                assignment: { session: { status: 'published', published: true } },
+                icat_form: { attempt_id: 1, combined_template_id: null, permit_template_id: 9 },
+            },
+        });
+
+        const warning = await screen.findByText(/Could not confirm the latest schedule/);
+        expect(warning.textContent).toContain('Reconnect or refresh before copying');
+        expect(screen.queryByRole('button', { name: 'Download Form 1b permit cut' })).toBeNull();
+    });
+
+    it('warns not to copy actual conduct times after a fresh in-progress schedule snapshot', async () => {
+        publishScheduleRefresh('in_progress');
+        render(Schedule, {
+            props: {
+                page_state: 'assigned_published',
+                attempt: { id: 1 },
+                assignment: {
+                    session: {
+                        status: 'in_progress',
+                        published: true,
+                        started_at: '2026-10-20T09:15:00+08:00',
+                    },
+                },
+                icat_form: { attempt_id: 1, combined_template_id: null, permit_template_id: 9 },
+            },
+        });
+
+        const warning = await screen.findByText(/Do not copy actual session conduct times/);
+        expect(warning.textContent).toContain('onto your paper form');
+        expect(screen.getByRole('button', { name: 'Download Form 1b permit cut' })).toBeTruthy();
     });
 
     it('shows actual early-start facts separately from the original scheduled date', () => {
@@ -112,12 +218,99 @@ describe('applicant Schedule reference', () => {
         });
 
         expect(screen.getByText('Tentative')).toBeTruthy();
+        expect(screen.getByText('Seat reserved · schedule not yet published')).toBeTruthy();
         expect(screen.getByTestId('page-state').textContent).toContain('tentative');
         expect(screen.getByTestId('page-state').textContent).not.toMatch(/published/i);
         expect(
             screen.getByText('October 20, 2026 – October 21, 2026'),
         ).toBeTruthy();
         expect(screen.getByText('11:00 PM – 1:00 AM')).toBeTruthy();
+    });
+
+    it('withholds draft session date, time, and room details when unpublished schedule fields are omitted', () => {
+        render(Schedule, {
+            props: {
+                page_state: 'assigned_tentative',
+                attempt: { id: 1, reference_code: 'APP-2026-000888', status: 'pending' },
+                assignment: {
+                    id: 3,
+                    session: {
+                        code: 'DRAFT-HOLD',
+                        status: 'draft',
+                        published: false,
+                        date: null,
+                        start_time: null,
+                        end_date: null,
+                        end_time: null,
+                        scheduled_at: null,
+                        scheduled_end_at: null,
+                        room: null,
+                        venue: null,
+                    },
+                },
+            },
+        });
+
+        expect(screen.getByText('Tentative')).toBeTruthy();
+        expect(screen.getByText(/once Guidance publishes the official exam schedule/i)).toBeTruthy();
+        expect(screen.queryByText('Room TBD')).toBeNull();
+    });
+
+    it('shows independent review pending badge alongside condensed Form 1b hint when schedule is published', () => {
+        publishScheduleRefresh('published');
+        render(Schedule, {
+            props: {
+                page_state: 'assigned_published',
+                attempt: { id: 1, reference_code: 'APP-2026-000777', status: 'pending' },
+                assignment: {
+                    id: 3,
+                    source: 'applicant_reserved',
+                    session: {
+                        code: 'EX-2026-PUB',
+                        status: 'published',
+                        published: true,
+                        published_interval_available: true,
+                        date: '2026-10-22',
+                        start_time: '08:00',
+                        end_date: '2026-10-22',
+                        end_time: '11:00',
+                        room: 'RM-101 — Main Hall',
+                    },
+                },
+                icat_form: { attempt_id: 1, permit_template_id: 9 },
+            },
+        });
+
+        expect(screen.getByText('Review pending')).toBeTruthy();
+        expect(screen.getByText('Schedule published · official permit available')).toBeTruthy();
+        expect(
+            screen.getByText('Already printed Form 1b? Copy the date, time, and room shown here. No need to reprint.'),
+        ).toBeTruthy();
+    });
+
+    it('shows Guidance confirmation instead of invented legacy scheduled times while retaining conduct facts', () => {
+        render(Schedule, {
+            props: {
+                page_state: 'assigned_published',
+                attempt: { id: 1 },
+                assignment: {
+                    session: {
+                        code: 'LEGACY-INTERVAL', status: 'in_progress', published: true,
+                        scheduled_at: null, start_time: null, end_time: null,
+                        started_at: '2026-10-19T07:00:00+08:00',
+                        effective_end_at: '2026-10-19T10:00:00+08:00',
+                        published_interval_available: false,
+                        published_interval_guidance: 'The published examination interval cannot be confirmed. Contact Guidance before copying any permit date or time.',
+                    },
+                },
+                icat_form: null,
+            },
+        });
+        expect(screen.getByText(/Contact Guidance before copying any permit date or time/)).toBeTruthy();
+        expect(screen.getByText('Started at')).toBeTruthy();
+        expect(screen.getByText('Expected end')).toBeTruthy();
+        expect(screen.queryByText('Original scheduled start')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Download Form 1b permit cut' })).toBeNull();
     });
 
     it('shows completed status and missing actual timestamps as not recorded', () => {

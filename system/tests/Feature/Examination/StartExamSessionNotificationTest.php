@@ -1,16 +1,13 @@
 <?php
 
 use App\Admission\Actions\AcceptAdmissionAttempt;
-use App\Admission\Actions\AuthenticateApplicantWithAccessKey;
 use App\Authorization\CapabilityCatalog;
 use App\Examination\Actions\AssignApplicantToExamSession;
 use App\Examination\Actions\CreateExamSession;
-use App\Examination\Actions\ExtendExamSession;
 use App\Examination\Actions\PublishExamSession;
 use App\Examination\Actions\RevertStartedExamSession;
 use App\Examination\Actions\StartExamSession;
 use App\Models\Admission\ApplicantIdentity;
-use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamSession;
 use App\Models\Examination\ProctorDuty;
 use App\Models\Foundation\AcademicCycle;
@@ -20,9 +17,7 @@ use App\Notifications\NotificationBusinessValidity;
 use App\Notifications\NotificationDelivery;
 use App\Notifications\NotificationProjection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
-use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
@@ -52,7 +47,7 @@ test('a forced early session start creates a readable notice for authorized test
     );
     app(AssignApplicantToExamSession::class)->handle($session, $attempt, $this->actor);
     $dutyOnlyClerk = User::query()->where('email', 'guidance.clerk@nexiam.test')->firstOrFail();
-    Role::findByName('guidance_clerk')->revokePermissionTo(CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE);
+    \Spatie\Permission\Models\Role::findByName('guidance_clerk')->revokePermissionTo(CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE);
     ProctorDuty::query()->create([
         'exam_session_id' => $session->id,
         'user_id' => $dutyOnlyClerk->id,
@@ -66,7 +61,7 @@ test('a forced early session start creates a readable notice for authorized test
         ->toThrow(RuntimeException::class, 'Stale exam session version.');
     expect(NotificationDelivery::query()->where('event_type', 'exam.session_started_early.v1')->exists())->toBeFalse();
     try {
-        DB::transaction(function () use ($session): void {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($session): void {
             app(StartExamSession::class)->handle($session->fresh(), $this->actor, $session->version);
             throw new RuntimeException('force outer rollback');
         });
@@ -143,7 +138,7 @@ test('a forced early session start creates a readable notice for authorized test
         ->and(NotificationDelivery::query()->where('event_type', 'exam.session_start_reverted.v1')->count())->toBe(1)
         ->and(app(NotificationBusinessValidity::class)->isCurrent($applicantDelivery))->toBeFalse()
         ->and($applicantDelivery->status)->toBe(NotificationDelivery::STATUS_SUPERSEDED);
-    $extendedAfterCorrection = app(ExtendExamSession::class)->handle(
+    $extendedAfterCorrection = app(\App\Examination\Actions\ExtendExamSession::class)->handle(
         $reverted,
         $this->actor,
         $reverted->version,
@@ -202,7 +197,7 @@ test('published and live session end changes notify only assigned applicant iden
     $session = app(PublishExamSession::class)->handle($session, $this->actor, $session->version);
     $newEnd = $session->effective_end_at->copy()->addMinutes(30);
 
-    $extended = app(ExtendExamSession::class)->handle(
+    $extended = app(\App\Examination\Actions\ExtendExamSession::class)->handle(
         $session,
         $this->actor,
         $session->version,
@@ -221,7 +216,7 @@ test('published and live session end changes notify only assigned applicant iden
         ->and($extended->effective_end_at->equalTo($newEnd))->toBeTrue();
     $started = app(StartExamSession::class)->handle($extended, $this->actor, $extended->version);
     $liveEnd = $started->effective_end_at->copy()->addMinutes(15);
-    $liveExtended = app(ExtendExamSession::class)->handle(
+    $liveExtended = app(\App\Examination\Actions\ExtendExamSession::class)->handle(
         $started,
         $this->actor,
         $started->version,
@@ -248,7 +243,7 @@ test('reverting an extended early start corrects its original recipients and pre
         'starts_at' => now()->addDay(),
         'effective_end_at' => now()->addDay()->addHour(),
     ]);
-    ExamAssignment::factory()->create([
+    \App\Models\Examination\ExamAssignment::factory()->create([
         'exam_session_id' => $session->id,
         'admission_attempt_id' => $attempt->id,
     ]);
@@ -262,10 +257,10 @@ test('reverting an extended early start corrects its original recipients and pre
         $early->update(['status' => NotificationDelivery::STATUS_DELIVERED, 'delivered_at' => now()]);
     }
     $deliveredAt = $early->delivered_at?->toIso8601String();
-    $extended = app(ExtendExamSession::class)->handle(
+    $extended = app(\App\Examination\Actions\ExtendExamSession::class)->handle(
         $started, $this->actor, $started->version, $started->effective_end_at->copy()->addMinutes(15),
     );
-    $applicant = app(AuthenticateApplicantWithAccessKey::class)->handle(
+    $applicant = app(\App\Admission\Actions\AuthenticateApplicantWithAccessKey::class)->handle(
         $fixture['access_token'], '2001-01-01',
     );
     $visible = collect(app(NotificationProjection::class)->list($applicant));
@@ -292,7 +287,7 @@ test('early-start reversal notifies applicants who joined the running sitting af
     ]);
     Queue::fake();
     $started = app(StartExamSession::class)->handle($session, $this->actor, $session->version, 30);
-    ExamAssignment::factory()->create([
+    \App\Models\Examination\ExamAssignment::factory()->create([
         'exam_session_id' => $started->id,
         'admission_attempt_id' => $attempt->id,
     ]);

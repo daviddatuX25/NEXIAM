@@ -159,14 +159,13 @@ test('Decision Support permits the assigned academic editor without catalog acce
     $head = User::query()->where('email', 'program.head.bsit@nexiam.test')->firstOrFail();
     $program = Program::query()->where('code', 'BSIT')->firstOrFail();
     $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
-    $parameters = ['program_id' => $program->id, 'cycle_id' => $cycle->id, 'tool' => 'profile', 'return_to' => route('consultation.index')];
+    $parameters = ['program_id' => $program->id, 'cycle_id' => $cycle->id, 'tool' => 'benchmarks', 'return_to' => route('consultation.index')];
 
     actingAsAdmissionSupportStaff($this, $head)
         ->get(route('setup.decision-support.index', $parameters))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('governance.selected_program.id', $program->id)
-            ->where('governance.initial_tool', 'profile')
             ->where('governance.return_to', route('consultation.index'))
             ->missing('providers')
             ->missing('history'));
@@ -175,6 +174,22 @@ test('Decision Support permits the assigned academic editor without catalog acce
     $this->get(route('setup.decision-support.index', $parameters))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('governance.return_to', null));
+});
+
+test('Decision Support rejects the retired standalone profile tool', function (): void {
+    seedE2Foundation();
+    $head = User::query()->where('email', 'program.head.bsit@nexiam.test')->firstOrFail();
+    $program = Program::query()->where('code', 'BSIT')->firstOrFail();
+    $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
+
+    actingAsAdmissionSupportStaff($this, $head)
+        ->getJson(route('setup.decision-support.index', [
+            'program_id' => $program->id,
+            'cycle_id' => $cycle->id,
+            'tool' => 'profile',
+        ]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('tool');
 });
 
 test('note-only staff enter Decision Support without receiving benchmark or catalog projections', function (): void {

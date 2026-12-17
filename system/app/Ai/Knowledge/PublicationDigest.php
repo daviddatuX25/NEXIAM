@@ -39,6 +39,11 @@ final class PublicationDigest
                 ->values()
                 ->all(),
         ];
+        if (is_array($version->consensus_required_offices) && $version->consensus_required_offices !== []) {
+            $requiredOffices = $version->consensus_required_offices;
+            sort($requiredOffices, SORT_STRING);
+            $payload['consensus_required_offices'] = $requiredOffices;
+        }
 
         $json = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 

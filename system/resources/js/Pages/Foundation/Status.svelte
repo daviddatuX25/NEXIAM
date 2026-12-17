@@ -1,6 +1,7 @@
 <script>
   import { router } from '@inertiajs/svelte';
   import { Badge } from '@/Components/ui/badge';
+  import ManualPageGuideTrigger from '@/Components/kit/Walkthrough/ManualPageGuideTrigger.svelte';
 
   let {
     foundation = {},
@@ -113,12 +114,15 @@
   <title>Feature roadmap · NEXIAM</title>
 </svelte:head>
 
-<div class="min-h-screen bg-slate-950 text-slate-100">
+<div class="min-h-screen bg-slate-950 text-slate-100" data-xiam-surface="page:Foundation/Status">
   <main class="mx-auto max-w-6xl px-5 py-10 sm:px-8 lg:px-10">
-    <header class="flex flex-col gap-5 border-b border-slate-800 pb-8 sm:flex-row sm:items-end sm:justify-between">
+    <header class="flex flex-col gap-5 border-b border-slate-800 pb-8 sm:flex-row sm:items-end sm:justify-between" data-tour="foundation-status-header" data-tour-spotlight>
       <div>
         <p class="text-sm font-semibold tracking-[0.24em] text-blue-300 uppercase">NEXIAM system</p>
-        <h1 class="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-5xl">Feature roadmap</h1>
+        <div class="mt-3 flex items-center gap-3">
+          <h1 class="text-3xl font-semibold tracking-tight text-white sm:text-5xl">Feature roadmap</h1>
+          <ManualPageGuideTrigger tourKey="page:Foundation/Status" label="Project Status Guide" location="beside the roadmap heading" />
+        </div>
         <p class="mt-4 max-w-3xl text-base leading-7 text-slate-300">
           A project-management checklist: what is being re-adopted from legacy, what is new flagship work, and what is next for the capstone.
         </p>
@@ -157,7 +161,7 @@
       </div>
     </header>
 
-    <section class="mt-8 grid gap-4 md:grid-cols-3" aria-label="Roadmap summary">
+    <section class="mt-8 grid gap-4 md:grid-cols-3" aria-label="Roadmap summary" data-tour="foundation-status-summary" data-tour-spotlight>
       <div class="rounded-xl border border-slate-800 bg-slate-900/80 p-5">
         <p class="text-xs font-semibold tracking-[0.18em] text-blue-300 uppercase">System boundary</p>
         <p class="mt-2 font-medium text-white">{foundation.runtime}</p>
@@ -175,7 +179,7 @@
       </div>
     </section>
 
-    <section class="mt-8 space-y-5" aria-labelledby="roadmap-checklist">
+    <section class="mt-8 space-y-5" aria-labelledby="roadmap-checklist" data-tour="foundation-status-checklist" data-tour-spotlight>
       <div>
         <p class="text-xs font-semibold tracking-[0.2em] text-blue-300 uppercase">Project management</p>
         <h2 id="roadmap-checklist" class="mt-2 text-2xl font-semibold text-white">Feature checklist</h2>

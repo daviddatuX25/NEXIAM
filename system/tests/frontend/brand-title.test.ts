@@ -43,13 +43,15 @@ describe('BrandTitle powered by NEXIAM logo branding', () => {
         expect(container.textContent).toContain('powered by');
         expect(container.textContent).toContain('NEXIAM');
 
-        // Verifies the canonical NexiamLogo img is present rather than a generic text box
-        const nexiamLogoImg = container.querySelector('img[alt="NEXIAM"]');
+        // Verifies the canonical NexiamLogo img is present and links to /nexiam rather than nesting inside /
+        const nexiamLink = container.querySelector('a[href="/nexiam"]');
+        expect(nexiamLink).not.toBeNull();
+        const nexiamLogoImg = nexiamLink?.querySelector('img[alt="NEXIAM"]');
         expect(nexiamLogoImg).not.toBeNull();
         expect(nexiamLogoImg?.getAttribute('src')).toBe('/assets/branding/nexiam/nexiam-logo-only.png');
     });
 
-    it('renders the powered by NEXIAM logo footer in ApplicantHome', () => {
+    it('renders the powered by NEXIAM logo footer in ApplicantHome linked to /nexiam', () => {
         const { container } = render(ApplicantHome, {
             props: {
                 hideFooter: false,
@@ -59,7 +61,9 @@ describe('BrandTitle powered by NEXIAM logo branding', () => {
 
         expect(container.textContent).toContain('Admissions & testing powered by');
         expect(container.textContent).toContain('NEXIAM');
-        const nexiamLogoImg = container.querySelector('footer img[alt="NEXIAM"]');
+        const nexiamLink = container.querySelector('footer a[href="/nexiam"]');
+        expect(nexiamLink).not.toBeNull();
+        const nexiamLogoImg = nexiamLink?.querySelector('img[alt="NEXIAM"]');
         expect(nexiamLogoImg).not.toBeNull();
         expect(nexiamLogoImg?.getAttribute('src')).toBe('/assets/branding/nexiam/nexiam-logo-only.png');
     });

@@ -17,12 +17,14 @@
 <svelte:head><title>{is_successor ? 'Create successor' : 'Edit draft'} · {normPackage.code} · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="setup-norm-packages">
         <PageHeaderBar
             title={is_successor ? 'Create successor draft' : 'Edit norm package draft'}
             description={is_successor
                 ? `Based on version ${version.version_number}. Saving creates a new draft; approved and retired versions remain unchanged.`
                 : `Version ${version.version_number} · revision ${version.lock_version}. Only this draft is editable.`}
+            tourKey="setup-norm-packages"
+            context={{ page: 'edit', packageStatus: normPackage?.status, versionStatus: version?.status, isSuccessor: Boolean(is_successor), editorDirty: false, dialogOpen: false }}
         >
             {#snippet actions()}
                 <Link href={`/setup/norm-packages/${normPackage.id}`}>

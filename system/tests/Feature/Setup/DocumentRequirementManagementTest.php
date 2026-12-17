@@ -122,6 +122,7 @@ test('document requirement routes deny unauthorized users and hide foreign insti
         'is_mandatory' => true,
         'sort_order' => 100,
         'expected_version' => 1,
+        'expected_policy_revision' => null,
     ])->assertNotFound();
 
     $this->patch(route('setup.requirements.toggle-active', $foreign), [
@@ -181,6 +182,7 @@ test('updates editable requirement fields with optimistic version checks and pro
             'is_active' => false,
             'sort_order' => 25,
             'expected_version' => 1,
+            'expected_policy_revision' => null,
         ])
         ->assertRedirect();
 
@@ -200,6 +202,7 @@ test('updates editable requirement fields with optimistic version checks and pro
         'is_mandatory' => false,
         'sort_order' => 25,
         'expected_version' => 2,
+        'expected_policy_revision' => 1,
     ])->assertSessionHasErrors('code');
 
     $this->put(route('setup.requirements.update', $requirement), [
@@ -209,6 +212,7 @@ test('updates editable requirement fields with optimistic version checks and pro
         'is_mandatory' => false,
         'sort_order' => 25,
         'expected_version' => 1,
+        'expected_policy_revision' => 1,
     ])->assertSessionHasErrors('expected_version');
 });
 
@@ -311,6 +315,7 @@ test('editing and deactivating a catalog requirement leaves initialized attempt 
         'is_mandatory' => ! (bool) $catalog->is_mandatory,
         'sort_order' => ((int) $catalog->sort_order) + 10,
         'expected_version' => (int) $catalog->version,
+        'expected_policy_revision' => $catalog->currentPolicy?->revision,
     ]);
     $catalog->refresh();
     app(SetDocumentRequirementActive::class)->handle(
@@ -348,4 +353,223 @@ test('requirements management is available to registrar staff and institutional 
 
         expect(IntakeRequirement::query()->where('code', $code)->exists())->toBeTrue();
     }
+});
+
+test('creating a requirement with plain details, online toggles, and conditions persists an immutable policy and condition rows', function (): void {
+    seedE2Foundation();
+    $actor = documentRequirementManagementStaff();
+
+    $response = $this->actingAs($actor)->post(route('setup.requirements.store'), [
+        'code' => 'ncip_test',
+        'label' => 'NCIP Certificate of Confirmation',
+        'details_plain_text' => "Submit a clean copy of the NCIP certificate.\n- Must be signed by recognized tribal authority.",
+        'applicant_track' => 'all',
+        'item_kind' => 'document',
+        'is_mandatory' => false,
+        'is_active' => true,
+        'sort_order' => 120,
+        'online_submission_enabled' => true,
+        'show_optional_upload_on_apply' => true,
+        'condition_mode' => 'ALL',
+        'conditions' => [
+            ['field_key' => 'indigenous_peoples_status', 'equals_value' => 'yes'],
+        ],
+    ]);
+
+    $response->assertRedirect(route('setup.requirements'));
+
+    $req = IntakeRequirement::query()->where('code', 'ncip_test')->firstOrFail();
+    expect($req->version)->toBe(1)
+        ->and($req->details_plain_text)->toContain('Submit a clean copy')
+        ->and($req->current_policy_id)->not->toBeNull();
+
+    $policy = $req->currentPolicy;
+    expect($policy)->not->toBeNull()
+        ->and($policy->revision)->toBe(1)
+        ->and($policy->online_submission_enabled)->toBeTrue()
+        ->and($policy->show_optional_upload_on_apply)->toBeTrue()
+        ->and($policy->condition_mode)->toBe('ALL')
+        ->and($policy->conditions)->toHaveCount(1);
+
+    $cond = $policy->conditions->first();
+    expect($cond->field_key)->toBe('indigenous_peoples_status')
+        ->and($cond->equals_value)->toBe('yes');
+});
+
+test('submitting show_optional_upload_on_apply true when online_submission_enabled is false is rejected by validation', function (): void {
+    seedE2Foundation();
+    $actor = documentRequirementManagementStaff();
+
+    $response = $this->actingAs($actor)->post(route('setup.requirements.store'), [
+        'code' => 'invalid_toggles',
+        'label' => 'Invalid Toggles Test',
+        'applicant_track' => 'all',
+        'item_kind' => 'document',
+        'online_submission_enabled' => false,
+        'show_optional_upload_on_apply' => true,
+    ]);
+
+    $response->assertSessionHasErrors(['show_optional_upload_on_apply']);
+});
+
+test('duplicate condition keys are rejected by validation', function (): void {
+    seedE2Foundation();
+    $actor = documentRequirementManagementStaff();
+
+    $response = $this->actingAs($actor)->post(route('setup.requirements.store'), [
+        'code' => 'dup_conditions',
+        'label' => 'Duplicate Conditions Test',
+        'applicant_track' => 'all',
+        'item_kind' => 'document',
+        'conditions' => [
+            ['field_key' => 'pwd_status', 'equals_value' => 'yes'],
+            ['field_key' => 'pwd_status', 'equals_value' => 'no'],
+        ],
+    ]);
+
+    $response->assertSessionHasErrors(['conditions.0.field_key', 'conditions.1.field_key']);
+});
+
+test('updating a requirement creates a new policy revision, preserves predecessor link, and bumps root version', function (): void {
+    seedE2Foundation();
+    $actor = documentRequirementManagementStaff();
+
+    $this->actingAs($actor)->post(route('setup.requirements.store'), [
+        'code' => 'update_policy_test',
+        'label' => 'Initial Label',
+        'applicant_track' => 'freshman',
+        'item_kind' => 'document',
+        'online_submission_enabled' => false,
+        'show_optional_upload_on_apply' => false,
+    ]);
+
+    $req = IntakeRequirement::query()->where('code', 'update_policy_test')->firstOrFail();
+    $v1PolicyId = $req->current_policy_id;
+    expect($req->version)->toBe(1);
+
+    $updateResponse = $this->actingAs($actor)->put(route('setup.requirements.update', $req), [
+        'label' => 'Updated Label With Online',
+        'applicant_track' => 'freshman',
+        'item_kind' => 'document',
+        'is_mandatory' => false,
+        'sort_order' => 50,
+        'online_submission_enabled' => true,
+        'show_optional_upload_on_apply' => true,
+        'condition_mode' => 'ANY',
+        'conditions' => [
+            ['field_key' => 'pwd_status', 'equals_value' => 'yes'],
+        ],
+        'expected_version' => 1,
+        'expected_policy_revision' => 1,
+    ]);
+
+    $updateResponse->assertRedirect(route('setup.requirements'));
+
+    $req->refresh();
+    expect($req->version)->toBe(2)
+        ->and($req->label)->toBe('Updated Label With Online')
+        ->and($req->current_policy_id)->not->toBe($v1PolicyId);
+
+    $v2Policy = $req->currentPolicy;
+    expect($v2Policy->revision)->toBe(2)
+        ->and($v2Policy->predecessor_policy_id)->toBe($v1PolicyId)
+        ->and($v2Policy->online_submission_enabled)->toBeTrue()
+        ->and($v2Policy->show_optional_upload_on_apply)->toBeTrue()
+        ->and($v2Policy->conditions)->toHaveCount(1);
+});
+
+test('updating with stale expected_policy_revision fails validation', function (): void {
+    seedE2Foundation();
+    $actor = documentRequirementManagementStaff();
+
+    $this->actingAs($actor)->post(route('setup.requirements.store'), [
+        'code' => 'stale_policy_test',
+        'label' => 'Stale Policy Test',
+        'applicant_track' => 'freshman',
+        'item_kind' => 'document',
+    ]);
+
+    $req = IntakeRequirement::query()->where('code', 'stale_policy_test')->firstOrFail();
+
+    $response = $this->actingAs($actor)->put(route('setup.requirements.update', $req), [
+        'label' => 'Attempt Stale Update',
+        'applicant_track' => 'freshman',
+        'item_kind' => 'document',
+        'is_mandatory' => true,
+        'sort_order' => 100,
+        'expected_version' => 1,
+        'expected_policy_revision' => 999, // Stale
+    ]);
+
+    $response->assertSessionHasErrors(['expected_policy_revision']);
+});
+
+test('toggling requirement active state snapshots a new policy revision with updated is_active flag', function (): void {
+    seedE2Foundation();
+    $actor = documentRequirementManagementStaff();
+
+    $this->actingAs($actor)->post(route('setup.requirements.store'), [
+        'code' => 'toggle_active_test',
+        'label' => 'Toggle Active Test',
+        'applicant_track' => 'all',
+        'item_kind' => 'document',
+        'is_active' => true,
+    ]);
+
+    $req = IntakeRequirement::query()->where('code', 'toggle_active_test')->firstOrFail();
+    $initialPolicy = $req->currentPolicy;
+    expect($initialPolicy->is_active)->toBeTrue();
+
+    $this->actingAs($actor)->patch(route('setup.requirements.toggle-active', $req), [
+        'is_active' => false,
+        'expected_version' => 1,
+    ]);
+
+    $req->refresh();
+    expect($req->is_active)->toBeFalse()
+        ->and($req->version)->toBe(2);
+
+    $updatedPolicy = $req->currentPolicy;
+    expect($updatedPolicy->revision)->toBe(2)
+        ->and($updatedPolicy->is_active)->toBeFalse()
+        ->and($updatedPolicy->predecessor_policy_id)->toBe($initialPolicy->id);
+});
+
+test('an unrelated requirement edit preserves official photo use through the returned management form', function (): void {
+    $actor = documentRequirementManagementStaff();
+    $requirement = documentRequirementRecord(['code' => 'passport_photos']);
+    $this->actingAs($actor)->put(route('setup.requirements.update', $requirement), [
+        'label' => $requirement->label,
+        'details_plain_text' => 'Two physical nametagged photos remain required.',
+        'applicant_track' => 'all',
+        'item_kind' => 'document',
+        'is_mandatory' => true,
+        'is_active' => true,
+        'sort_order' => 100,
+        'online_submission_enabled' => true,
+        'show_optional_upload_on_apply' => true,
+        'include_photo_on_official_form' => true,
+        'condition_mode' => 'ALL',
+        'conditions' => [],
+        'expected_version' => 1,
+        'expected_policy_revision' => null,
+    ])->assertSessionHasNoErrors()->assertRedirect(route('setup.requirements'));
+
+    $editor = $this->get(route('setup.requirements.edit', $requirement))
+        ->assertOk()->inertiaProps('requirement');
+    $payload = array_intersect_key($editor, array_flip([
+        'label', 'details_plain_text', 'applicant_track', 'item_kind', 'is_mandatory',
+        'is_active', 'sort_order', 'online_submission_enabled', 'show_optional_upload_on_apply',
+        'condition_mode', 'conditions', 'expected_policy_revision',
+    ]));
+    $payload['label'] = 'Physical nametagged photographs';
+    $payload['expected_version'] = $editor['version'];
+    $payload['include_photo_on_official_form'] = (bool) ($editor['include_photo_on_official_form'] ?? false);
+    $this->put(route('setup.requirements.update', $requirement), $payload)
+        ->assertSessionHasNoErrors()->assertRedirect(route('setup.requirements'));
+
+    $listing = $this->get(route('setup.requirements'))
+        ->assertOk()->inertiaProps('requirements.data');
+    $current = collect($listing)->firstWhere('id', $requirement->getKey());
+    expect($current['include_photo_on_official_form'])->toBeTrue();
 });

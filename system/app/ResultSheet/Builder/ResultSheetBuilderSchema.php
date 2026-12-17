@@ -480,6 +480,8 @@ final class ResultSheetBuilderSchema
             'institution_exam_acronym' => 'ICAT',
             'applicant_reference' => 'AY26-00412',
             'applicant_number' => 'AY26-00412',
+            'application_number' => 'AY26-00412',
+            'application_no' => 'AY26-00412',
             'examinee_number' => '00412',
             'sequence_number' => '412',
             'applicant_name' => 'Santos, Maria Clara D.',

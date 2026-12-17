@@ -17,6 +17,9 @@
     } from '@/lib/toast.js';
     import { csrfHeaders, newIdempotencyKey } from '@/lib/utils.js';
     import ToastManager from '@/Components/kit/ToastManager.svelte';
+    import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+    import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+    import { buildOmrScannerTour } from '@/lib/walkthrough/tours/assessment-omr-camera-scanner';
     import OmrRegionCrop from '@/Components/Omr/Diagnostics/OmrRegionCrop.svelte';
     import OmrWorkbench from '@/Components/Omr/Workbench/OmrWorkbench.svelte';
     import { normalizeItem } from '@/lib/omrDiagnosticEvidence';
@@ -170,7 +173,7 @@
     let evidenceArea = $state('all');
     let evidenceFilter = $state(null);
     let evidencePageNo = $state(1);
-    let triageInventory = $state({ key: '', loading: false, loaded: false, error: null, items: [] });
+    let triageInventory = $state({ key: '', loading: false, loaded: false, error: null, items: [], review_reasons: [], recommended_review_reason: 'manual_visual_review' });
     let triageInventoryGeneration = 0;
     let evidencePerPage = $state(25);
     let evidenceTab = $state('aligned');
@@ -1023,9 +1026,11 @@
         const key = `${batch?.id ?? ''}:${sheetsToReview.map((sheet) => `${sheet.id}:${sheet.status ?? ''}:${sheet.version ?? ''}`).join(',')}`;
         if (triageInventory.key === key && (triageInventory.loading || triageInventory.loaded)) return;
         const generation = ++triageInventoryGeneration;
-        triageInventory = { key, loading: true, loaded: false, error: null, items: [] };
+        triageInventory = { key, loading: true, loaded: false, error: null, items: [], review_reasons: [], recommended_review_reason: 'manual_visual_review' };
 
         try {
+            let reviewReasons = [];
+            let recommendedReviewReason = 'manual_visual_review';
             const sheetItems = await Promise.all(
                 sheetsToReview
                     .filter((sheet) => !['failed', 'failed_terminal', 'queued', 'processing', 'pending_pages'].includes(String(sheet.status ?? '').toLowerCase()))
@@ -1056,6 +1061,12 @@
                                 error.status = response.status;
                                 throw error;
                             }
+                            if (reviewReasons.length === 0 && Array.isArray(payload.review_reasons)) {
+                                reviewReasons = payload.review_reasons;
+                            }
+                            if (typeof payload.recommended_review_reason === 'string') {
+                                recommendedReviewReason = payload.recommended_review_reason;
+                            }
                             pageCount = Math.max(1, Number(payload.page_count) || 1);
                             const rows = Array.isArray(payload.items)
                                 ? payload.items
@@ -1064,7 +1075,9 @@
                                 const normalized = normalizeItem(row);
                                 if (
                                     payload.reviewable !== true ||
-                                    normalized.machine?.state !== 'ambiguous'
+                                    !['ambiguous', 'unreadable'].includes(
+                                        String(normalized.machine?.state ?? ''),
+                                    )
                                 ) {
                                     continue;
                                 }
@@ -1078,13 +1091,17 @@
                                     payload.evidence_hash;
                                 items.push({
                                     ...row,
+                                    ...normalized,
                                     capture_id: sheet.id,
                                     parent_version: parentVersion,
                                     item_revision: itemRevision,
                                     evidence_hash: evidenceHash,
                                     reviewable: true,
+                                    recommended_review_reason:
+                                        normalized.recommended_review_reason,
                                     evidence: {
                                         ...row,
+                                        ...normalized,
                                         capture_id: sheet.id,
                                         parent_version: parentVersion,
                                         item_revision: itemRevision,
@@ -1093,12 +1110,24 @@
                                     },
                                     evidence_page: pageNo,
                                     imageUrl:
-                                        payload.lazy_asset_urls?.aligned ??
-                                        payload.lazy_asset_urls?.input ??
+                                        normalized.crop_provenance?.frame === 'raw'
+                                            ? payload.lazy_asset_urls?.input ?? null
+                                            : payload.lazy_asset_urls?.aligned ?? null,
+                                    cropRect:
+                                        normalized.geometry?.item_rect ??
+                                        normalized.crop_rect ??
+                                        normalized.region,
+                                    crop_status: normalized.crop_status,
+                                    crop_provenance: normalized.crop_provenance,
+                                    options: normalized.options,
+                                    sourceWidth:
+                                        normalized.provenance.page_asset?.width ??
+                                        payload.sheet_map?.width ??
                                         null,
-                                    cropRect: row.crop_rect ?? row.region ?? null,
-                                    sourceWidth: payload.sheet_map?.width ?? null,
-                                    sourceHeight: payload.sheet_map?.height ?? null,
+                                    sourceHeight:
+                                        normalized.provenance.page_asset?.height ??
+                                        payload.sheet_map?.height ??
+                                        null,
                                 });
                             }
                             pageNo += 1;
@@ -1113,6 +1142,8 @@
                 loaded: true,
                 error: null,
                 items: sheetItems.flat(),
+                review_reasons: reviewReasons,
+                recommended_review_reason: recommendedReviewReason,
             };
         } catch (error) {
             if (generation !== triageInventoryGeneration) return;
@@ -1127,6 +1158,8 @@
                         'Batch evidence inventory could not be loaded.',
                 },
                 items: [],
+                review_reasons: [],
+                recommended_review_reason: 'manual_visual_review',
             };
         }
     }
@@ -2664,13 +2697,19 @@
 
     });
 
+    let tourOpen = $state(false);
+    const guideDefinition = $derived(buildOmrScannerTour());
 </script>
 
 <svelte:head>
     <title>OMR capture · {session.exam_code ?? 'Session'}</title>
 </svelte:head>
 
-<div class="omr-app">
+<div
+    class="omr-app"
+    data-xiam-surface="assessment-omr-camera-scanner"
+    data-walkthrough-blocker={startingBatch || savingReview || confirmingBatch || pendingCaptureBusy || productionCommandBusy || evidenceReviewDirty ? 'true' : undefined}
+>
     <ToastManager />
 
 
@@ -3659,6 +3698,23 @@
             </section>
         {/if}
         {/if}
+    <div class="fixed right-4 bottom-20 z-30 rounded-full border border-border bg-card/95 p-1 shadow-md backdrop-blur-xs sm:right-6 print:hidden">
+        <TourTriggerGlyph
+            tourKey={guideDefinition.id}
+            pageKey="page:Assessment/Omr/Capture"
+            revision={guideDefinition.revision}
+            label={guideDefinition.title}
+            location="in the bottom-right corner"
+            onclick={() => (tourOpen = true)}
+        />
+    </div>
+    <XiamNpcDialog
+        tourKey={guideDefinition.id}
+        pageKey="page:Assessment/Omr/Capture"
+        definition={guideDefinition}
+        canAskAi={false}
+        bind:open={tourOpen}
+    />
 </div>
 
 <style>

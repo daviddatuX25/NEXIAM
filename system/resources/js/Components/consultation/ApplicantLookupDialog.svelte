@@ -19,6 +19,7 @@
         X,
     } from 'lucide-svelte';
     import QrScanner from '@/Components/qr/QrScanner.svelte';
+    import { displayApplicationNumber } from '@/lib/application-number';
 
     /**
      * @typedef {Object} Props
@@ -154,7 +155,7 @@
                     {#if lookupMode === 'camera'}
                         Scan physical result sheet QR code or enter candidate locator code.
                     {:else}
-                        Search examinees by full name, surname, or application reference code.
+                        Search examinees by full name, surname, or application number.
                     {/if}
                 </DialogDescription>
             </div>
@@ -214,12 +215,12 @@
                     <!-- SINGLE LOCATOR CODE ENTRY (Fallback when hardware camera is unavailable or cannot scan) -->
                     <div class="w-full max-w-[440px] mx-auto rounded-xl border border-border/60 bg-muted/20 p-3 space-y-1.5">
                         <div class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground text-center sm:text-left">
-                            Can't scan QR? Enter Applicant Number
+                            Can't scan QR? Enter Application Number
                         </div>
                         <div class="flex gap-2">
                             <Input
                                 bind:value={manualCode}
-                                placeholder="e.g. APP-2026-00005"
+                                placeholder="e.g. ICAT-TC2026-0005"
                                 class="h-9 text-xs font-mono"
                                 onkeydown={(e) => { if (e.key === 'Enter') handleManualCodeSubmit(); }}
                             />
@@ -243,7 +244,7 @@
                             bind:ref={searchInputEl}
                             bind:value={query}
                             aria-label="Search accepted examinees"
-                            placeholder="Type examinee name or reference code (e.g. Juan or APP-2026-00012)…"
+                            placeholder="Type examinee name or application number (e.g. Juan or ICAT-TC2026-0012)…"
                             class="h-10 pl-9 pr-9 text-xs font-medium"
                             onkeydown={(event) => {
                                 if (event.key === 'Enter' && !loading && !error && results.length === 1 && results[0].can_consult) {
@@ -278,12 +279,12 @@
                             </div>
                         {:else if query.trim().length < 2}
                             <div class="py-12 text-center text-xs text-muted-foreground">
-                                Enter at least 2 characters to search examinees by name or reference code.
+                                Enter at least 2 characters to search examinees by name or application number.
                             </div>
                         {:else if results.length === 0}
                             <div class="py-12 text-center text-xs text-muted-foreground space-y-1 rounded-xl border border-dashed">
                                 <p class="font-medium text-foreground">No matching examinees found.</p>
-                                <p>Check the spelling or search by reference code.</p>
+                                <p>Check the spelling or search by application number.</p>
                             </div>
                         {:else}
                             <ul class="divide-y rounded-xl border border-border/60 bg-card overflow-hidden">
@@ -292,7 +293,7 @@
                                         <div class="flex items-start justify-between gap-3">
                                             <div class="min-w-0">
                                                 <p class="truncate text-sm font-semibold text-foreground">{item.name}</p>
-                                                <p class="font-mono text-xs text-muted-foreground">{item.reference_code}</p>
+                                                <p class="font-mono text-xs text-muted-foreground">{displayApplicationNumber(item.reference_code)}</p>
                                             </div>
                                             {#if item.can_consult}
                                                 <Button

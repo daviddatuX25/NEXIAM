@@ -13,6 +13,7 @@ use App\Models\Assessment\OmrCameraFrame;
 use App\Models\Assessment\OmrDiagnosticCapture;
 use App\Models\Assessment\OmrDiagnosticItemEvidence;
 use App\Models\Assessment\OmrDiagnosticReviewRevision;
+use App\Assessment\Omr\Review\OmrItemReviewReasonCatalog;
 use App\Models\Assessment\OmrDiagnosticRun;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -227,6 +228,11 @@ final class OmrDiagnosticRunStatusSnapshot
         $captureTarget = $run->hasMockContext() && $run->status !== OmrDiagnosticRun::STATUS_CANCELLED
             ? $this->mockSessions->captureTarget($run)
             : null;
+        $completionReadiness = $this->completionReadiness(
+            $mockSummary,
+            $hasInFlightCapture || $hasUnresolvedCameraAcquisition,
+            $recoveryRows !== [],
+        );
 
         $projection = new OmrWorkbenchProjection(
             workbenchId: 'diagnostic:'.(string) $run->public_id,
@@ -259,6 +265,7 @@ final class OmrDiagnosticRunStatusSnapshot
                     'expected_pages' => $mockSummary['expected_page_count'] ?? 0,
                     'captured_pages' => $mockSummary['captured_page_count'] ?? 0,
                 ],
+                'completion_readiness' => $completionReadiness,
                 'progress' => $progress,
                 'capabilities' => $this->capabilities(
                     $run,
@@ -281,6 +288,8 @@ final class OmrDiagnosticRunStatusSnapshot
                     ->values()
                     ->all(),
                 'comparison' => $comparison,
+                'review_reasons' => OmrItemReviewReasonCatalog::all(),
+                'recommended_review_reason' => OmrItemReviewReasonCatalog::RECOMMENDED,
             ],
             recovery: [
                 'items' => $recoveryRows,
@@ -324,6 +333,13 @@ final class OmrDiagnosticRunStatusSnapshot
      */
     private function evidenceRow(OmrDiagnosticItemEvidence $item): array
     {
+        $reviews = $item->reviewRevisions
+            ->sortBy('revision')
+            ->map(fn (OmrDiagnosticReviewRevision $revision): array => $this->reviewRow($revision))
+            ->values()
+            ->all();
+        $latestReview = $reviews === [] ? null : $reviews[array_key_last($reviews)];
+
         return [
             'id' => (int) $item->getKey(),
             'capture_id' => (int) $item->diagnostic_capture_id,
@@ -337,11 +353,13 @@ final class OmrDiagnosticRunStatusSnapshot
             'machine_confidence' => $item->machine_confidence === null ? null : (float) $item->machine_confidence,
             'evidence_hash' => (string) $item->evidence_hash,
             'evidence_version' => (string) $item->evidence_version,
-            'reviews' => $item->reviewRevisions
-                ->sortBy('revision')
-                ->map(fn (OmrDiagnosticReviewRevision $revision): array => $this->reviewRow($revision))
-                ->values()
-                ->all(),
+            'reviewed' => $latestReview,
+            'recommended_review_reason' => is_string($latestReview['reason'] ?? null) && $latestReview['reason'] !== ''
+                ? $latestReview['reason']
+                : OmrItemReviewReasonCatalog::RECOMMENDED,
+            'blind_review' => true,
+            'evidence' => ['blind_review' => true],
+            'reviews' => $reviews,
         ];
     }
 
@@ -476,6 +494,50 @@ final class OmrDiagnosticRunStatusSnapshot
 
         return $this->withoutFailureDetails($evidence);
     }
+    /** @param array<string, mixed>|null $summary @return array<string, mixed>|null */
+    private function completionReadiness(?array $summary, bool $inFlight, bool $hasRecovery): ?array
+    {
+        if ($summary === null) {
+            return null;
+        }
+
+        $expectedInstances = max(0, (int) ($summary['expected_instance_count'] ?? 0));
+        $completedInstances = max(0, (int) ($summary['completed_instance_count'] ?? 0));
+        $expectedPages = max(0, (int) ($summary['expected_page_count'] ?? 0));
+        $capturedPages = max(0, (int) ($summary['captured_page_count'] ?? 0));
+        $eligible = ! $inFlight
+            && ! $hasRecovery
+            && $expectedInstances > 0
+            && $completedInstances === $expectedInstances
+            && $capturedPages === $expectedPages;
+        $instances = [];
+        foreach (is_array($summary['instances'] ?? null) ? $summary['instances'] : [] as $instance) {
+            if (! is_array($instance)) {
+                continue;
+            }
+            $instances[] = [
+                'instance_no' => is_numeric($instance['instance_no'] ?? null) ? (int) $instance['instance_no'] : null,
+                'complete' => ($instance['complete'] ?? false) === true,
+                'result_state' => is_string($instance['result_state'] ?? null) ? $instance['result_state'] : 'incomplete',
+                'captured_pages' => max(0, (int) ($instance['captured_pages'] ?? 0)),
+                'missing_page_count' => max(0, (int) ($instance['missing_page_count'] ?? 0)),
+                'unresolved_item_count' => max(0, (int) ($instance['unresolved_item_count'] ?? 0)),
+            ];
+        }
+
+        return [
+            'eligible' => $eligible,
+            'status' => $eligible ? 'ready' : 'incomplete',
+            'expected_instance_count' => $expectedInstances,
+            'completed_instance_count' => $completedInstances,
+            'expected_page_count' => $expectedPages,
+            'captured_page_count' => $capturedPages,
+            'in_flight' => $inFlight,
+            'has_recovery' => $hasRecovery,
+            'instances' => $instances,
+        ];
+    }
+
 
     /**
      * @param  array<string|int, mixed>  $value
@@ -538,14 +600,17 @@ final class OmrDiagnosticRunStatusSnapshot
         }
         if ($run->hasMockContext()) {
             $summary = $this->mockSessions->summarize($run);
-            if ($currentEvidenceIsValid && ! $captureActive && $captures->isNotEmpty()) {
-                $commands[] = OmrWorkbenchCommand::DiagnosticCompare;
-            }
             if ($currentEvidenceIsValid
                 && ! $captureActive
+                && ! $hasUnresolvedCameraAcquisition
+                && $recoveryRows === []
+                && (int) ($summary['expected_instance_count'] ?? 0) > 0
                 && (int) ($summary['completed_instance_count'] ?? 0) === (int) ($summary['expected_instance_count'] ?? -1)
                 && (int) ($summary['captured_page_count'] ?? 0) === (int) ($summary['expected_page_count'] ?? -1)) {
                 $commands[] = OmrWorkbenchCommand::DiagnosticComplete;
+            }
+            if (! $captureActive && ! $hasUnresolvedCameraAcquisition && $run->sealed_at === null) {
+                $commands[] = OmrWorkbenchCommand::DiagnosticCancel;
             }
         } else {
             $latestCaptures = $this->latestCaptures($captures);
@@ -561,9 +626,6 @@ final class OmrDiagnosticRunStatusSnapshot
             if ($currentEvidenceIsValid && ! $captureActive && $hasComparison && $recoveryRows === []) {
                 $commands[] = OmrWorkbenchCommand::DiagnosticComplete;
             }
-        }
-        if ($run->hasMockContext() && ! $captureActive && ! $hasUnresolvedCameraAcquisition) {
-            $commands[] = OmrWorkbenchCommand::DiagnosticCancel;
         }
 
         return array_values($commands);
@@ -644,13 +706,24 @@ final class OmrDiagnosticRunStatusSnapshot
             $capabilities[] = 'review';
         }
         $latestCaptures = $this->latestCaptures($captures);
-        if (! $hasInFlightCapture
+        if (! $run->hasMockContext()
+            && ! $hasInFlightCapture
             && $currentEvidenceIsValid
             && $this->hasReviewedEvidence($latestCaptures)
             && $recoveryRows === []) {
             $capabilities[] = 'diagnostic_compare';
         }
-        if (! $hasInFlightCapture
+        if ($run->hasMockContext()) {
+            $summary = $this->mockSessions->summarize($run);
+            if (! $hasInFlightCapture
+                && $currentEvidenceIsValid
+                && $recoveryRows === []
+                && (int) ($summary['expected_instance_count'] ?? 0) > 0
+                && (int) ($summary['completed_instance_count'] ?? 0) === (int) ($summary['expected_instance_count'] ?? -1)
+                && (int) ($summary['captured_page_count'] ?? 0) === (int) ($summary['expected_page_count'] ?? -1)) {
+                $capabilities[] = 'diagnostic_complete';
+            }
+        } elseif (! $hasInFlightCapture
             && $currentEvidenceIsValid
             && $latestCaptures->contains(fn (OmrDiagnosticCapture $capture): bool => $this->isStableCapture($capture)
                 && is_array($capture->projected_score_json)

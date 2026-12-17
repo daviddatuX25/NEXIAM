@@ -18,6 +18,10 @@ import { newIdempotencyKey } from '@/lib/utils';
   import { Textarea } from '@/Components/ui/textarea';
   import { useForm } from '@inertiajs/svelte';
   import { AlertTriangle, Lock, ShieldAlert } from 'lucide-svelte';
+  import { displayApplicationNumber } from '@/lib/application-number';
+  import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+  import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+  import { buildProgramHeadApplicantShowGuide } from '@/lib/walkthrough/tours/admissions-staff-guides';
 
   let {
     page_state = 'denied',
@@ -28,7 +32,7 @@ import { newIdempotencyKey } from '@/lib/utils';
 
   const breadcrumbs = $derived([
     { label: 'My programs', href: '/staff/programs' },
-    { label: record?.reference_code ?? 'Applicant' },
+    { label: record?.reference_code ? displayApplicationNumber(record.reference_code) : 'Applicant' },
   ]);
 
   // ------------------------------------------------------------------
@@ -201,12 +205,43 @@ import { newIdempotencyKey } from '@/lib/utils';
   const consultationOutcome = $derived(record?.consultation_outcome ?? null);
   const selection = $derived(record?.selection ?? null);
   const followUps = $derived(record?.follow_ups ?? []);
+  let guideOpen = $state(false);
+  const guideContext = $derived({
+    pageState: page_state,
+    tier: record?.tier ?? null,
+    lifecycle: record?.lifecycle ?? null,
+    canDecline,
+    followUpsCount: followUps.length,
+  });
+  const guideDefinition = $derived(buildProgramHeadApplicantShowGuide(guideContext));
 </script>
 
 <svelte:head><title>Applicant record</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-6 p-4 sm:p-6">
+  <div
+    class="min-w-0 space-y-6 p-4 sm:p-6"
+    data-xiam-surface="page:ProgramHead/ApplicantShow"
+    data-walkthrough-dirty={declineForm.isDirty || resolveForm.isDirty || declineDialogOpen || resolveDialogOpen ? 'true' : 'false'}
+  >
+    <div class="flex items-center justify-end gap-2">
+      <TourTriggerGlyph
+        tourKey="page:ProgramHead/ApplicantShow"
+        pageKey="page:ProgramHead/ApplicantShow"
+        revision={guideDefinition.revision}
+        label="Show Me: Applicant Record Guide"
+        location="at the top of the applicant record"
+        onclick={() => (guideOpen = true)}
+      />
+    </div>
+    <XiamNpcDialog
+      tourKey="page:ProgramHead/ApplicantShow"
+      pageKey="page:ProgramHead/ApplicantShow"
+      context={guideContext}
+      definition={guideDefinition}
+      canAskAi={false}
+      bind:open={guideOpen}
+    />
     {#if page_state !== 'ready'}
       <E2PageState state={page_state} />
     {:else if record}
@@ -217,12 +252,13 @@ import { newIdempotencyKey } from '@/lib/utils';
       {/if}
 
       <!-- Identity summary -->
+      <div data-tour="program-head-applicant-summary-card" data-tour-spotlight>
       <Card.Root>
         <Card.Header class="border-b bg-muted/20 pb-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <Card.Title class="text-lg">{record.name}</Card.Title>
-              <Card.Description class="font-mono text-xs">{record.reference_code}</Card.Description>
+              <Card.Description class="font-mono text-xs">{displayApplicationNumber(record.reference_code)}</Card.Description>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               {#if record.lifecycle}
@@ -294,7 +330,9 @@ import { newIdempotencyKey } from '@/lib/utils';
           {/if}
         </Card.Content>
       </Card.Root>
+      </div>
 
+      <div class="space-y-6" data-tour="program-head-applicant-body" data-tour-spotlight>
       {#if record.tier === 'B' && selection}
         <Card.Root>
           <Card.Header class="pb-3">
@@ -331,7 +369,7 @@ import { newIdempotencyKey } from '@/lib/utils';
               </div>
             {/if}
             {#if canDecline}
-              <div class="flex justify-end pt-1">
+              <div class="flex justify-end pt-1" data-tour="program-head-applicant-actions" data-tour-spotlight>
                 <Button type="button" variant="destructive" class="min-h-10" onclick={openDecline}>
                   <AlertTriangle class="size-4" />
                   Decline selection
@@ -505,6 +543,7 @@ import { newIdempotencyKey } from '@/lib/utils';
       <p class="text-xs text-muted-foreground">
         Record as of {formatDateTime(record.as_of)}. Scores and counselor notes are shown only at the visibility the server granted.
       </p>
+      </div>
     {/if}
   </div>
 

@@ -25,16 +25,7 @@
 </svelte:head>
 
 <div class="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4 py-12 sm:px-6 lg:px-8">
-  <InstitutionalBackdrop fixed={true} opacity="opacity-[0.12] sm:opacity-[0.15] dark:opacity-[0.26]" />
-  <!-- Atmospheric wash (legacy-like, restrained) -->
-  <div
-    class="pointer-events-none absolute -top-[10%] -right-[10%] h-[380px] w-[380px] rounded-full bg-gradient-to-tr from-primary/15 to-emerald-400/10 blur-3xl"
-    aria-hidden="true"
-  ></div>
-  <div
-    class="pointer-events-none absolute bottom-[5%] -left-[12%] h-[420px] w-[420px] rounded-full bg-gradient-to-bl from-primary/10 to-amber-200/10 blur-3xl"
-    aria-hidden="true"
-  ></div>
+  <InstitutionalBackdrop fixed={true} />
 
   <Button
     variant="ghost"
@@ -81,10 +72,14 @@
     </Link>
     <p class="mt-1 flex items-center gap-1.5 text-muted-foreground/75 text-[11px]">
       <span>Admissions & testing powered by</span>
-      <span class="inline-flex items-center gap-1.5 font-bold text-foreground/85">
+      <a
+        href="/nexiam"
+        class="inline-flex items-center gap-1.5 font-bold text-foreground/85 hover:text-primary hover:underline underline-offset-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+        title="About NEXIAM — Capstone Research & Team"
+      >
         <NexiamLogo variant="mark" size="xs" class="size-3.5 inline-block" />
         NEXIAM
-      </span>
+      </a>
     </p>
   </div>
 </div>

@@ -13,7 +13,6 @@ use App\Http\Requests\Admission\OpenApplicantSupportConversationRequest;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\ProgramFollowUp;
 use App\Models\Admission\RecordThreadMessage;
-use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Program;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -156,17 +155,13 @@ class ProgramHeadActionController extends Controller
         string $capability,
     ): bool {
         $scope = $actor->actorScope();
-        $cycle = AcademicCycle::query()
-            ->where('institution_id', $scope->institutionId)
-            ->where('code', $scope->activeCycleCode)
-            ->where('is_active', true)
-            ->first();
+        $cycle = $actor->resolvedActiveCycle();
 
         return $cycle !== null
             && $program->is_active
             && $scope->institutionId !== null
             && (int) $program->institution_id === (int) $scope->institutionId
-            && in_array($program->code, $scope->programCodes, true)
+            && ($actor->isInstitutionalSuperadmin() || in_array($program->code, $scope->programCodes, true))
             && $authorizer->decideFresh($actor, $capability, [
                 'institution_id' => $program->institution_id,
                 'program' => $program->code,

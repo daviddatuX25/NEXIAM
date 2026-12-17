@@ -5,6 +5,7 @@ import {
     formatDateTime,
     formatEnumLabel,
     formatInstantTime,
+    formatManilaDateTime,
     formatNotificationTimestamp,
     formatTime,
     parseDate,
@@ -33,6 +34,13 @@ describe('date-utils', () => {
         expect(formatDateTime(new Date('2026-10-11T11:25:00Z'))).toContain('Oct 11, 2026');
         expect(formatInstantTime('2026-10-11T11:25:00Z')).not.toBe('—');
         expect(formatInstantTime('invalid')).toBe('—');
+    });
+
+    it('renders audit instants in Manila with rollover and equivalent explicit offsets', () => {
+        expect(formatManilaDateTime('2026-10-23T16:30:00Z')).toBe('Oct 24, 2026, 12:30 AM');
+        expect(formatManilaDateTime('2026-10-24T00:30:00+08:00')).toBe('Oct 24, 2026, 12:30 AM');
+        expect(formatManilaDateTime('invalid')).toBe('—');
+        expect(formatManilaDateTime(null)).toBe('—');
     });
 
     it('formats notification timestamps e.g. Aug. 22 · 10:03 AM', () => {

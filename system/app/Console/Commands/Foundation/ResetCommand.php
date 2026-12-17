@@ -2,17 +2,18 @@
 
 namespace App\Console\Commands\Foundation;
 
-use Database\Seeders\ApplicantPortalDemoSeeder;
+use Database\Seeders\IcatRealMaterialsSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\Filesystem\Path;
 
 class ResetCommand extends Command
 {
     protected $signature = 'foundation:reset {--force : Required safety latch for destructive reset}';
 
-    protected $description = 'Reset only the greenfield database and private storage, then reseed synthetically';
+    protected $description = 'Reset the greenfield database and private runtime storage, then restore the recovered-sheet baseline';
 
     public function handle(): int
     {
@@ -41,7 +42,29 @@ class ResetCommand extends Command
             }
         }
 
+        try {
+            IcatRealMaterialsSeeder::validateSources();
+        } catch (\RuntimeException $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
+        }
+
         $privateRoot = storage_path('app/private');
+        $resolvedRoot = rtrim(realpath($privateRoot) ?: $privateRoot, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
+        foreach (['archive_path', 'ledger_path'] as $sourceKey) {
+            $sourcePath = Path::makeAbsolute((string) config('seed.icat_answer_sheet.'.$sourceKey), getcwd());
+            $resolvedSource = realpath($sourcePath) ?: $sourcePath;
+            $parentResolvedSource = (realpath(dirname($sourcePath)) ?: dirname($sourcePath)).DIRECTORY_SEPARATOR.basename($sourcePath);
+            if (str_starts_with($sourcePath, rtrim($privateRoot, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR)
+                || str_starts_with($resolvedSource, $resolvedRoot)
+                || str_starts_with($parentResolvedSource, $resolvedRoot)) {
+                $this->error('Move the reviewed ICAT seed sources outside app/private before resetting; that directory is cleared by this command.');
+
+                return self::FAILURE;
+            }
+        }
+
         File::ensureDirectoryExists($privateRoot);
         File::cleanDirectory($privateRoot);
         Storage::disk('local')->makeDirectory('foundation');
@@ -50,14 +73,6 @@ class ResetCommand extends Command
         Artisan::call('migrate:fresh', ['--force' => true, '--seed' => true]);
         $this->line(Artisan::output());
 
-        // Applicant-portal demo (status-spine hub scenarios) is dev-reset-only:
-        // it reserves quota, which would perturb quota-edge tests if it ran in
-        // the default DatabaseSeeder seed.
-        Artisan::call('db:seed', [
-            '--class' => ApplicantPortalDemoSeeder::class,
-            '--force' => true,
-        ]);
-        $this->line(Artisan::output());
 
         $this->info('Greenfield database and private storage reset complete.');
 

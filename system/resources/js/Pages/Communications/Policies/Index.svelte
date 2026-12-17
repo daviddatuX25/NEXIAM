@@ -1,6 +1,7 @@
 <script>
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
     import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
+    import CommunicationsGuideTrigger from '@/Components/kit/Walkthrough/CommunicationsGuideTrigger.svelte';
     import HeaderActions from '@/Components/kit/HeaderActions.svelte';
     import InfoPopover from '@/Components/kit/InfoPopover.svelte';
     import ActiveFilterChips from '@/Components/kit/ActiveFilterChips.svelte';
@@ -26,6 +27,7 @@
         status_counts = {},
         current_intake_selection = null,
         expected_intake_policy_id: expectedCurrentIntakePolicyId = null,
+        policy_tabs = { active: 'public' },
     } = $props();
     let filterSearch = $state(filters.search ?? '');
     let status = $state(filters.status ?? 'all');
@@ -68,7 +70,7 @@
             expected_revision: current_intake_selection.draft_revision ?? current_intake_selection.revision,
             request_id: newIdempotencyKey(),
         };
-        router.put(`/communications/policies/${current_intake_selection.id}`, payload, {
+        router.put(`/communications/policies/public/${current_intake_selection.id}`, payload, {
             preserveScroll: true,
             onSuccess: () => {
                 privacyModalOpen = false;
@@ -90,7 +92,7 @@
             expected_revision: current_intake_selection.draft_revision ?? current_intake_selection.revision,
             request_id: newIdempotencyKey(),
         };
-        router.post(`/communications/policies/${current_intake_selection.id}/publish`, payload, {
+        router.post(`/communications/policies/public/${current_intake_selection.id}/publish`, payload, {
             preserveScroll: true,
             onSuccess: () => {
                 toastSuccess('Application Privacy Policy revision published.');
@@ -180,7 +182,7 @@
         clearTimeout(filterTimer);
         actionListPage = 1;
         router.get(
-            '/communications/policies',
+            '/communications/policies/public',
             {
                 search: filterSearch.trim() || undefined,
                 status: status === 'all' ? undefined : status,
@@ -210,7 +212,7 @@
     }
     function refreshFilteredList() {
         router.get(
-            '/communications/policies',
+            '/communications/policies/public',
             {
                 search: filterSearch.trim() || undefined,
                 status: status === 'all' ? undefined : status,
@@ -271,7 +273,7 @@
         return [
             {
                 label: 'Edit',
-                href: `/communications/policies/${row.id}/edit`,
+                href: `/communications/policies/public/${row.id}/edit`,
             },
             ...(row.status === 'published'
                 ? [{
@@ -320,7 +322,7 @@
             expected_revision,
         });
         router.post(
-            `/communications/policies/${row.id}/publish`,
+            `/communications/policies/public/${row.id}/publish`,
             { request_id, expected_revision },
             {
                 preserveScroll: true,
@@ -377,7 +379,7 @@
             expected_intake_policy_id,
         });
         router.post(
-            `/communications/policies/${designateTarget.id}/designate-intake`,
+            `/communications/policies/public/${designateTarget.id}/designate-intake`,
             { request_id, expected_revision, expected_intake_policy_id },
             {
                 preserveScroll: true,
@@ -441,7 +443,7 @@
             reason,
         });
         router.post(
-            `/communications/policies/${withdrawTarget.id}/withdraw`,
+            `/communications/policies/public/${withdrawTarget.id}/withdraw`,
             { reason, request_id, expected_revision },
             {
                 preserveScroll: true,
@@ -477,16 +479,19 @@
 <svelte:head><title>Public policies</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Communications/Policies/Index">
         <PageHeaderBar
-            title="Public policies"
             description="Manage general and program-specific public documents. Each document has a separate saved draft and publication history."
         >
+            {#snippet title()}
+                <h1 data-tour="policies-workspace-heading" data-tour-spotlight class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">Public policies</h1>
+            {/snippet}
             {#snippet actions()}
+                <CommunicationsGuideTrigger />
                 <HeaderActions>
                     {#snippet primaryAction()}
                         {#if capabilities.manage && publishers.length > 0}
-                            <Button href="/communications/policies/create" variant="default" class="min-h-11">
+                            <Button href="/communications/policies/public/create" variant="default" class="min-h-11">
                                 <Plus class="size-4" />
                                 New policy
                             </Button>
@@ -501,9 +506,23 @@
                 </HeaderActions>
             {/snippet}
         </PageHeaderBar>
+        <nav class="flex flex-wrap gap-2 border-b border-border/60 pb-2" aria-label="Policy workspaces">
+            <Link
+                href="/communications/policies/public"
+                aria-current={policy_tabs.active === 'public' ? 'page' : undefined}
+                class="inline-flex min-h-11 items-center rounded-md border border-primary/30 bg-primary/5 px-4 text-sm font-semibold text-primary"
+            >
+                Public policies
+            </Link>
+            {#if policy_tabs.internal_url}
+                <Link href={policy_tabs.internal_url} class="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium text-muted-foreground hover:bg-muted/50 hover:text-foreground">
+                    Internal procedures
+                </Link>
+            {/if}
+        </nav>
 
 
-            <section class="rounded-lg border border-border bg-card/60 p-4" aria-labelledby="intake-selection-title">
+            <section class="rounded-lg border border-border bg-card/60 p-4" aria-labelledby="intake-selection-title" data-tour="policies-privacy-designation" data-tour-spotlight>
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div class="space-y-1">
                         <div class="flex items-center gap-2">
@@ -548,7 +567,7 @@
                 </p>
             {/if}
 
-            <div class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2 space-y-3">
+            <div class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2 space-y-3" data-tour="policies-filter-toolbar" data-tour-spotlight>
                 <div class="flex flex-col gap-3 md:flex-row md:items-center">
                     <div class="relative min-w-0 w-full md:flex-1 md:min-w-[280px]">
                         <label for="policy-search" class="sr-only">Search public policies</label>
@@ -650,6 +669,7 @@
                 <ActionDropdown items={actionItems(row)} />
             {/snippet}
 
+            <div data-tour="policies-catalog-list" data-tour-spotlight>
             {#if rows.length === 0}
                 <div
                     class="border-border rounded-lg border border-dashed p-8 text-center"
@@ -689,7 +709,7 @@
                         </Button>
                     {:else if capabilities.manage && publishers.length > 0}
                         <Button
-                            href="/communications/policies/create"
+                            href="/communications/policies/public/create"
                             class="mt-4 min-h-11">New policy</Button
                         >
                     {/if}
@@ -741,7 +761,7 @@
                                     {#each sortedRows as row (row.id)}
                                         <Table.Row class="border-b border-border/40 hover:bg-muted/30 transition-colors">
                                             <Table.Cell class="max-w-[24rem] px-4 py-3 align-middle">
-                                                <Link href={`/communications/policies/${row.id}/edit`} class="text-primary font-semibold underline-offset-4 hover:underline">{row.title}</Link>
+                                                <Link href={`/communications/policies/public/${row.id}/edit`} class="text-primary font-semibold underline-offset-4 hover:underline">{row.title}</Link>
                                                 <div class="mt-2 flex flex-wrap gap-1">
                                                     <Badge variant="outline">{row.kind === 'privacy' ? 'Privacy' : row.kind === 'policy' ? 'Policy' : 'Unknown kind'}</Badge>
                                                     {#if row.is_designated_intake}
@@ -840,7 +860,7 @@
                                     {/snippet}
                                     {#snippet actions()}
                                         <div class="flex items-center gap-2">
-                                            <Link href={`/communications/policies/${row.id}/edit`} class="flex-1">
+                                            <Link href={`/communications/policies/public/${row.id}/edit`} class="flex-1">
                                                 <Button variant="default" class="min-h-9 w-full">Edit policy</Button>
                                             </Link>
                                             {@render rowActions(row)}
@@ -853,6 +873,7 @@
                 </SwitchableListView>
                 <SimplePagination data={policies} />
             {/if}
+            </div>
     </div>
 
     <dialog

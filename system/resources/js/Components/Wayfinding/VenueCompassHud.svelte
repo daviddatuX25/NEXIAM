@@ -75,6 +75,18 @@
   let selectedVenue = $state<Venue | null>(null);
   let venueDismissed = $state(false);
   let currentVenue = $derived(selectedVenue ?? (venueDismissed ? null : venue ?? null));
+  const googleMapsDestinationUrl = $derived.by(() => {
+    const latitudeValue = currentVenue?.latitude;
+    const longitudeValue = currentVenue?.longitude;
+    if ((typeof latitudeValue !== 'number' && typeof latitudeValue !== 'string')
+      || (typeof longitudeValue !== 'number' && typeof longitudeValue !== 'string')
+      || String(latitudeValue).trim() === '' || String(longitudeValue).trim() === '') return null;
+    const latitude = Number(latitudeValue);
+    const longitude = Number(longitudeValue);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+      || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${latitude},${longitude}`)}`;
+  });
   let venuesLoaded = $state(false);
   let appliedRoomId = $state<number | null>(null);
   let destinationError = $state('');
@@ -222,7 +234,7 @@
         position.coords.longitude,
         position.coords.accuracy,
       );
-      gpsAccuracy = position.coords.accuracy;
+      if (!isManualLocationLocked) gpsAccuracy = position.coords.accuracy;
       sensorMessage = 'Location active';
       if (isManualLocationLocked || !filterResult.changed) return;
       userLat = filterResult.lat;
@@ -596,7 +608,7 @@
               <div class="flex items-center justify-between gap-2"><p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Distance to destination</p><span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium">{#if statusLabel === 'ON TRACK'}<Zap class="size-3" />{:else if statusLabel.includes('GPS') || statusLabel.includes('Weak')}<MapPin class="size-3" />{:else}<Compass class="size-3" />{/if}{statusLabel}</span></div>
               <p class="mt-1 text-3xl font-bold tabular-nums">{distanceMeters === null ? (gpsUnavailable ? (hasConsent ? 'Distance unavailable' : 'Waiting for GPS') : 'Waiting for GPS') : `${Math.round(distanceMeters)} m`}</p>
               <p class="mt-1 text-sm font-semibold">{distanceMeters === null || bearing === null ? '—' : Math.abs(((relativeAngle + 180) % 360) - 180) > 90 ? 'BEHIND' : 'AHEAD'}</p>
-              <p class="mt-2 text-xs text-muted-foreground">{gpsAccuracy === null ? (gpsUnavailable ? 'GPS accuracy unavailable' : 'Waiting for GPS accuracy') : `GPS accuracy ±${Math.round(gpsAccuracy)}m`}</p>
+              <p class="mt-2 text-xs text-muted-foreground">{gpsAccuracy === null ? (isManualLocationLocked ? 'GPS accuracy unavailable for manual location' : gpsUnavailable ? 'GPS accuracy unavailable' : 'Waiting for GPS accuracy') : `GPS accuracy ±${Math.round(gpsAccuracy)}m`}</p>
               {#if permissionPending}<button class="mt-3 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground" onclick={enableCompass}>Enable Compass Sensor</button>{/if}
             </div>
             <div class="flex flex-col items-center justify-center space-y-3 rounded-2xl border bg-card p-4 text-center">
@@ -631,6 +643,12 @@
             </div>
           </section>
           <section class="flex items-center gap-3 rounded-2xl border bg-muted/30 p-4" aria-label="Kuya Xiam guidance"><XiamAvatar size={64} heldEmotion={emotion} label="Kuya Xiam" /><div class="min-w-0"><p class="text-sm font-medium">{dialogue}</p>{#if currentVenue.directions_hint}<p class="mt-1 text-xs text-muted-foreground">{currentVenue.directions_hint}</p>{:else}<p class="mt-1 text-xs text-muted-foreground">Use the landmark directions to find your destination.</p>{/if}</div></section>
+          {#if googleMapsDestinationUrl}
+            <section class="space-y-1 text-xs text-muted-foreground" aria-label="External navigation">
+              <a class="inline-flex min-h-[44px] items-center underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href={googleMapsDestinationUrl} target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Open destination in Google Maps (external)</a>
+              <p>NEXIAM includes only the destination coordinates in this link. Google handles its own location permissions.</p>
+            </section>
+          {/if}
           <section class="overflow-hidden rounded-2xl border bg-card" aria-label="Entrance door photo">
             <div class="flex items-center gap-3 p-3"><div class="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">{#if photoUrl}<img src={photoUrl} alt="Entrance door" class="h-full w-full object-cover object-top" />{:else}<DoorClosed class="size-7 text-muted-foreground" />{/if}</div><div class="min-w-0 flex-1"><p class="text-sm font-semibold">Entrance door</p><p class="text-xs text-muted-foreground">{photoUrl ? 'Compare the entrance with the building sign.' : 'No entrance photo is available.'}</p></div>{#if photoUrl}<button class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted" aria-label="Expand door photo" onclick={() => (photoOpen = true)}><Maximize2 class="size-4" />Expand Photo</button>{/if}</div>
           </section>

@@ -1,0 +1,12 @@
+direction: down
+style.font-size: 20
+staff: {label: "GUIDANCE TESTING STAFF\nSelect assessment kit + binding sitting"; shape: rectangle}
+platform: {label: "NEXIAM PLATFORM\nFetch subtests + norm package rules"; shape: rectangle}
+norms: {label: "DATABASE & NORMS\nReturn conversion tables + thresholds"; shape: cylinder}
+entry: {label: "GUIDANCE TESTING STAFF\nEnter examinee subtest scores or items"; shape: rectangle}
+compute: {label: "NEXIAM PLATFORM\nCompute raw score sum across 6 aptitudes"; shape: rectangle}
+convert: {label: "NEXIAM PLATFORM\nExecute norm conversion (Stanines 1–9 + percentiles)"; shape: rectangle}
+review: {label: "GUIDANCE TESTING STAFF\nReview score summary; execute batch lock"; shape: rectangle}
+commit: {label: "NEXIAM PLATFORM\nCommit finalized scores + lock batch"; shape: rectangle}
+staff -> platform -> norms -> entry -> compute -> convert -> review -> commit
+norms -> platform: Conversion tables + thresholds

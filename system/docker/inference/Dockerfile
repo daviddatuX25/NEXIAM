@@ -37,7 +37,7 @@ RUN echo "${OWNED_PATCH_SHA256}  /tmp/0001-headless-overlay.patch" | sha256sum -
 
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin nexiam-omr
 
-COPY --chown=10001:10001 server.py activate.py detect.py verify.py preflight.py rectify.py document_rectifier.py rectification_recovery.py marker_states.py fiducial.py omr_marker.jpg generate_fixture.py verify_fixture.py test_*.py ./
+COPY --chown=10001:10001 server.py activate.py detect.py item_localization.py verify.py preflight.py rectify.py document_rectifier.py rectification_recovery.py marker_states.py fiducial.py omr_marker.jpg generate_fixture.py verify_fixture.py test_*.py ./
 COPY --chown=10001:10001 fixtures/ ./fixtures/
 COPY --chown=10001:10001 tests/ ./tests/
 USER 10001:10001

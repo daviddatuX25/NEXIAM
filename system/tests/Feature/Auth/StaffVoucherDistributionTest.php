@@ -218,3 +218,60 @@ test('activation invitation includes the exact expiry and timezone', function ()
         ->toContain('(Asia/Manila)')
         ->not->toContain('expires in 24 hours');
 });
+
+test('batch print combined layout aggregates multi-office slips without per-office page breaks', function (): void {
+    $actor = User::query()->where('email', 'hr.admin@nexiam.test')->firstOrFail();
+    $registrar = User::query()->where('email', 'registrar.clerk@nexiam.test')->firstOrFail();
+    $guidance = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
+    $programHead = User::query()->where('email', 'bsba.head@nexiam.test')->firstOrFail();
+
+    $response = $this->actingAs($actor)->postJson(route('staff.personnel.vouchers.batch.store'), [
+        'operation_id' => (string) Str::uuid(),
+        'targets' => [
+            ['id' => $registrar->id],
+            ['id' => $guidance->id],
+            ['id' => $programHead->id],
+        ],
+        'purpose' => 'activation',
+        'mode' => 'extended_180d',
+    ]);
+    $response->assertOk();
+
+    $cards = collect($response->json('rows'))->map(static fn (array $row): array => [
+        'user_id' => $row['user_id'],
+        'reference' => $row['public_reference'],
+        'token' => $row['token'],
+        'fallback' => $row['fallback'],
+        'hash' => $row['print_hash'],
+    ])->values()->all();
+
+    $groupedHtml = $this->actingAs($actor)->post(route('staff.personnel.vouchers.batch.print'), [
+        'format' => 'html',
+        'layout' => 'grouped',
+        'cards' => $cards,
+    ]);
+    $groupedHtml->assertOk();
+    expect(substr_count((string) $groupedHtml->getContent(), '<section class="voucher-group">'))->toBe(3);
+
+    $combinedHtml = $this->actingAs($actor)->post(route('staff.personnel.vouchers.batch.print'), [
+        'format' => 'html',
+        'layout' => 'combined',
+        'cards' => $cards,
+    ]);
+    $combinedHtml->assertOk()
+        ->assertSee('All Selected Offices (Combined · 3 slips)')
+        ->assertSee('Print combined slips')
+        ->assertSee($registrar->name)
+        ->assertSee($guidance->name)
+        ->assertSee($programHead->name);
+    expect(substr_count((string) $combinedHtml->getContent(), '<section class="voucher-group">'))->toBe(1);
+
+    $combinedPdf = $this->actingAs($actor)->post(route('staff.personnel.vouchers.batch.print'), [
+        'format' => 'pdf',
+        'layout' => 'combined',
+        'cards' => $cards,
+    ]);
+    $combinedPdf->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf')
+        ->assertHeader('Content-Disposition', 'attachment; filename="NEXIAM-Staff-Access-Voucher-Combined.pdf"');
+});

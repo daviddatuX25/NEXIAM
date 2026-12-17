@@ -70,7 +70,7 @@ final class TestKitController extends Controller
                 'openPreparation',
                 'versions' => fn ($query) => $query
                     ->with(['testInstrumentVersion.metrics', 'selectedAcceptanceReceipt'])
-                    ->orderByDesc('version_number')
+                    ->reorder('version_number', 'desc')
                     ->limit(1),
             ])
             ->orderBy('code')
@@ -99,10 +99,15 @@ final class TestKitController extends Controller
                     'name' => (string) $kit->name,
                     'is_synthetic' => (bool) $kit->is_synthetic,
                     'url' => route('setup.exam-materials.test-kits.show', ['testKit' => $kit->id], absolute: false),
-                    'test_setup_url' => route('setup.exam-materials.test-kits.test-setup', [
-                        'testKit' => $kit->id,
-                        'test_kit_id' => $kit->id,
-                    ], absolute: false),
+                    'test_setup_url' => $kit->openPreparation === null && $version === null
+                        ? null
+                        : route('setup.exam-materials.test-kits.test-setup', [
+                            'testKit' => $kit->id,
+                            'test_kit_id' => $kit->id,
+                            ...($kit->openPreparation !== null
+                                ? ['preparation_id' => $kit->openPreparation->id]
+                                : ['test_kit_version_id' => $version->id]),
+                        ], absolute: false),
                     'preparation' => $kit->openPreparation === null ? null : [
                         'id' => (int) $kit->openPreparation->id,
                         'revision' => (int) $kit->openPreparation->revision,

@@ -26,6 +26,8 @@ class ConsultationMediaController extends Controller
         CapabilityAuthorizer $authorizer,
         ConsultationMediaReadiness $readiness,
     ): JsonResponse {
+        abort_unless((bool) config('jitsi.online_consultation_enabled', false), 403);
+
         $readinessReport = $readiness->report();
         if (! $readinessReport['ready']) {
             throw ValidationException::withMessages([

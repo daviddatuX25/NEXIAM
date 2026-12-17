@@ -6,6 +6,15 @@ import {
     formulaVariables,
 } from '../../resources/js/lib/raw-metric-formula';
 import { describe, expect, it } from 'vitest';
+function definedEntries<Value>(entries: Record<string, Value | undefined>): Record<string, Value> {
+    const result: Record<string, Value> = {};
+    for (const [key, value] of Object.entries(entries)) {
+        if (value !== undefined) {
+            result[key] = value;
+        }
+    }
+    return result;
+}
 
 describe('raw metric formula shared vectors', () => {
     for (const vector of vectors.evaluations) {
@@ -14,7 +23,7 @@ describe('raw metric formula shared vectors', () => {
                 vector.expression,
                 vector.allowed_variables,
             );
-            expect(evaluateFormula(ast, vector.values, vector.scale)).toBe(
+            expect(evaluateFormula(ast, definedEntries(vector.values), vector.scale)).toBe(
                 vector.expected,
             );
             if (vector.expected_variables)
@@ -31,7 +40,7 @@ describe('raw metric formula shared vectors', () => {
                 vector.expression,
                 vector.allowed_variables,
             );
-            expect(formulaBounds(ast, vector.ranges, vector.scale)).toEqual(
+            expect(formulaBounds(ast, definedEntries(vector.ranges), vector.scale)).toEqual(
                 vector.expected,
             );
         });
@@ -51,7 +60,7 @@ describe('raw metric formula shared vectors', () => {
                 vector.expression,
                 vector.allowed_variables,
             );
-            expect(() => formulaBounds(ast, vector.ranges)).toThrow();
+            expect(() => formulaBounds(ast, definedEntries(vector.ranges))).toThrow();
         });
     }
 

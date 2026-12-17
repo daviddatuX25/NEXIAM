@@ -33,17 +33,33 @@ final class RevokeKnowledgeSourceVersion
                 ->whereKey($version->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
-            abort_unless($lockedVersion->knowledge_source_id === $lockedSource->getKey(), 404);
-            $this->assertLatestVersion($lockedSource, $lockedVersion);
+            if ($lockedVersion->knowledge_source_id !== $lockedSource->getKey()) {
+                abort(404);
+            }
+            $this->assertRevocableVersion($lockedSource, $lockedVersion);
             $this->access->requireApproveSource($actor, $lockedSource);
 
             $this->lifecycle->revoke($actor, $lockedVersion, $reason);
         });
     }
 
-    private function assertLatestVersion(KnowledgeSource $source, KnowledgeSourceVersion $version): void
+    private function assertRevocableVersion(KnowledgeSource $source, KnowledgeSourceVersion $version): void
     {
         $latestId = $source->versions()->orderByDesc('version')->value('id');
-        abort_unless($latestId === $version->getKey(), 404);
+        if ($version->status === KnowledgeSourceVersion::STATUS_ACTIVE) {
+            $activePublicationId = $source->versions()
+                ->where('status', KnowledgeSourceVersion::STATUS_ACTIVE)
+                ->orderByDesc('version')
+                ->value('id');
+            abort_unless($activePublicationId === $version->getKey(), 404);
+
+            return;
+        }
+
+        abort_unless($latestId === $version->getKey()
+            && in_array($version->status, [
+                KnowledgeSourceVersion::STATUS_APPROVED,
+                KnowledgeSourceVersion::STATUS_INDEXING,
+            ], true), 404);
     }
 }

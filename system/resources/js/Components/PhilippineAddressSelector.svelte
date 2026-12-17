@@ -7,6 +7,7 @@
     import type { AddressItem, AddressProvider } from '@/lib/address/types';
     import { Input } from '@/Components/ui/input';
     import { Label } from '@/Components/ui/label';
+    import { MapPin } from 'lucide-svelte';
 
     interface Props {
         address_line?: string;
@@ -15,10 +16,12 @@
         zip_code?: string;
         provider?: AddressProvider;
         idPrefix?: string;
+        label?: string;
+        showHeader?: boolean;
+        showPreview?: boolean;
         disabled?: boolean;
         allowManual?: boolean;
         required?: boolean;
-        label?: string;
         errors?: Record<string, string | undefined>;
         onChange?: (payload: {
             address_line: string;
@@ -35,13 +38,16 @@
         zip_code = $bindable(''),
         provider = defaultAddressProvider,
         idPrefix = 'ph-addr',
+        label = 'Address',
+        showHeader = true,
+        showPreview = true,
         disabled = false,
         required = false,
         allowManual = true,
-        label = 'Address',
         errors = {},
         onChange,
     }: Props = $props();
+
     let regions = $state<AddressItem[]>([]);
     let provinces = $state<AddressItem[]>([]);
     let cities = $state<AddressItem[]>([]);
@@ -57,6 +63,12 @@
     let isLoading = $state(false);
 
     let isNCR = $derived(selectedRegionCode === '1300000000');
+    let composedPreview = $derived(
+        [address_line, city, province, zip_code]
+            .map((part) => (part ?? '').trim())
+            .filter(Boolean)
+            .join(', '),
+    );
 
     function syncPayload(barangayName = ''): void {
         const currentBarangay =
@@ -210,25 +222,44 @@
     });
 </script>
 
-<div class="space-y-4">
-    <div class="flex items-center justify-between">
-        <span
-            class="text-muted-foreground text-xs font-medium tracking-wider uppercase"
-        >
-            {manualMode ? 'Manual Address Entry' : label}
-        </span>
-        {#if allowManual}
-            <button
-                type="button"
-                onclick={toggleManualMode}
-                class="text-primary text-xs hover:underline focus:outline-none"
-            >
-                {manualMode
-                    ? 'Use address picker'
-                    : 'Enter address manually'}
-            </button>
-        {/if}
-    </div>
+<div class="space-y-4 {showHeader ? 'border-t-2 border-border pt-4' : ''}" role="group" aria-labelledby={showHeader ? `${idPrefix}-heading` : undefined}>
+    {#if showHeader}
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted px-3.5 py-2.5">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <MapPin class="size-4 shrink-0 text-crimson" aria-hidden="true" />
+                <h3 id="{idPrefix}-heading" class="font-display text-sm font-bold text-foreground">
+                    {label}
+                </h3>
+                {#if manualMode}
+                    <span class="rounded-full border border-border bg-card-solid px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                        Manual Address Entry
+                    </span>
+                {/if}
+            </div>
+            {#if allowManual}
+                <button
+                    type="button"
+                    onclick={toggleManualMode}
+                    class="rounded-md border border-border bg-card-solid px-2.5 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                    {manualMode
+                        ? 'Use locality picker'
+                        : 'Enter address manually'}
+                </button>
+            {/if}
+        </div>
+    {/if}
+    {#if showPreview}
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-pine-border bg-pine-soft px-3.5 py-2 text-xs text-foreground">
+            <span class="min-w-0 break-words">
+                <strong class="font-semibold">Recorded address:</strong>
+                {composedPreview || 'Select region, province, city/municipality, and barangay below'}
+            </span>
+            <span class="shrink-0 font-mono text-xs font-semibold text-pine">
+                {isLoading ? 'Loading…' : composedPreview ? 'Ready' : 'Pending'}
+            </span>
+        </div>
+    {/if}
     {#if addressDataLoadFailed}
         <p class="text-destructive text-sm" role="alert">
             Philippine address choices are temporarily unavailable.

@@ -32,33 +32,57 @@ function applicantSubmissionGuidancePayload(string $email, string $applicantType
         'sex' => 'female',
         'applicant_type' => $applicantType,
         'program_preference_1' => 'BSIT',
+        'program_preference_2' => 'BA-Psych',
         'terms_accepted' => true,
+        'citizenship' => 'Filipino',
+        'place_of_birth' => 'Tagudin, Ilocos Sur',
+        'indigenous_peoples_status' => 'no',
+        'pwd_status' => 'no',
+        'solo_parent_status' => 'no',
+        'four_ps_status' => 'no',
         'last_school_enrolled' => 'Sample Senior High School',
         'strand' => 'STEM',
+        ...($applicantType === 'new'
+            ? [
+                'shs_completion_status' => 'graduated',
+                'shs_school_address' => 'Tagudin, Ilocos Sur',
+                'shs_completion_month' => 5,
+                'shs_completion_year' => 2020,
+            ]
+            : [
+                'prior_school_address' => 'Candon, Ilocos Sur',
+                'prior_attended_month' => 5,
+                'prior_attended_year' => 2024,
+            ]),
         'grades' => ['GWA' => '1.50', 'ENG' => '88', 'FIL' => '90', 'MATH' => '85', 'SCI' => '87'],
         'city' => 'Tagudin',
     ];
 }
 
-test('confirmation lists active requirements for the applicant track and institution in catalog order', function (): void {
+test('confirmation projects institution-scoped track requirements in catalog order', function (): void {
     seedE2Foundation();
 
     $institution = Institution::current();
     IntakeRequirement::query()
         ->where('institution_id', $institution->id)
-        ->where('code', 'good_moral')
         ->update(['is_active' => false]);
-
-    IntakeRequirement::query()->create([
-        'institution_id' => $institution->id,
-        'code' => 'optional_checklist',
-        'label' => 'Optional supporting document',
-        'applicant_track' => IntakeRequirement::TRACK_ALL,
-        'item_kind' => IntakeRequirement::KIND_DOCUMENT,
-        'is_mandatory' => false,
-        'is_active' => true,
-        'sort_order' => 45,
-    ]);
+    foreach ([
+        ['synthetic_common', 'Synthetic common paper', IntakeRequirement::TRACK_ALL, 10, true],
+        ['synthetic_freshman', 'Synthetic freshman paper', IntakeRequirement::TRACK_FRESHMAN, 20, true],
+        ['synthetic_transferee', 'Synthetic transferee paper', IntakeRequirement::TRACK_TRANSFEREE, 20, true],
+        ['synthetic_optional', 'Synthetic optional paper', IntakeRequirement::TRACK_ALL, 30, false],
+    ] as [$code, $label, $track, $order, $mandatory]) {
+        IntakeRequirement::query()->create([
+            'institution_id' => $institution->id,
+            'code' => $code,
+            'label' => $label,
+            'applicant_track' => $track,
+            'item_kind' => IntakeRequirement::KIND_DOCUMENT,
+            'is_mandatory' => $mandatory,
+            'is_active' => true,
+            'sort_order' => $order,
+        ]);
+    }
 
     $otherInstitution = Institution::query()->create([
         'code' => 'SYN-OTHER-001',
@@ -76,22 +100,8 @@ test('confirmation lists active requirements for the applicant track and institu
     ]);
 
     $expectedByApplicantType = [
-        'new' => [
-            'High School Report Card (Form 138 / SF9 - Original)',
-            'PSA Birth Certificate (SECPA Original)',
-            'Two (2) Identical Passport-size Photos with Nametag',
-            'Optional supporting document',
-            'One (1) Long Brown Envelope',
-            'One (1) Long White Folder',
-        ],
-        'transferee' => [
-            'PSA Birth Certificate (SECPA Original)',
-            'Two (2) Identical Passport-size Photos with Nametag',
-            'Optional supporting document',
-            'One (1) Long Brown Envelope',
-            'Official Transcript of Records (TOR)',
-            'Transfer Credential / Honorable Dismissal',
-        ],
+        'new' => ['Synthetic common paper', 'Synthetic freshman paper', 'Synthetic optional paper'],
+        'transferee' => ['Synthetic common paper', 'Synthetic transferee paper', 'Synthetic optional paper'],
     ];
 
     foreach ($expectedByApplicantType as $applicantType => $expectedLabels) {
@@ -111,7 +121,7 @@ test('confirmation lists active requirements for the applicant track and institu
                         );
                 })
                 ->where(
-                    'intake_requirements.'.($applicantType === 'new' ? 3 : 2).'.is_mandatory',
+                    'intake_requirements.2.is_mandatory',
                     false,
                 )
             );
@@ -123,7 +133,7 @@ test('confirmation does not fall back to static requirements when the active cat
 
     IntakeRequirement::query()
         ->where('institution_id', Institution::current()->id)
-        ->delete();
+        ->update(['is_active' => false]);
 
     $this->post(route('apply.submit'), applicantSubmissionGuidancePayload('empty-catalog@example.test', 'new'))
         ->assertRedirect(route('apply.confirmation'));
@@ -136,17 +146,10 @@ test('confirmation does not fall back to static requirements when the active cat
         );
 });
 
-test('custom school and academic history text remain accepted outside the suggestion catalog', function (): void {
+test('custom schools and transferee academic history remain accepted outside the suggestion catalog', function (): void {
     seedE2Foundation();
 
     $cases = [
-        [
-            'email' => 'custom-new-'.Str::uuid().'@example.test',
-            'applicant_type' => 'new',
-            'first_name' => 'CustomNew'.Str::uuid(),
-            'last_school_enrolled' => 'Ilocos Example Senior High School',
-            'strand' => 'Technical Professional - Maritime Transport',
-        ],
         [
             'email' => 'legacy-new-'.Str::uuid().'@example.test',
             'applicant_type' => 'new',
@@ -182,4 +185,28 @@ test('custom school and academic history text remain accepted outside the sugges
         expect($attempt->last_school_enrolled)->toBe($case['last_school_enrolled'])
             ->and($attempt->strand)->toBe($case['strand']);
     }
+});
+
+test('public new applicants are limited to canonical current SHS values', function (): void {
+    seedE2Foundation();
+
+    $values = [
+        'STEM', 'TVL-ICT', 'ACADEMIC', 'TECHPRO',
+    ];
+
+    foreach ($values as $index => $strand) {
+        $email = 'canonical-shs-'.$index.'-'.Str::uuid().'@example.test';
+        $payload = applicantSubmissionGuidancePayload($email, 'new');
+        $payload['last_name'] = 'Canonical '.chr(65 + $index);
+        $payload['strand'] = $strand;
+
+        $this->post(route('apply.submit'), $payload)
+            ->assertRedirect(route('apply.confirmation'));
+
+        expect(AdmissionAttempt::query()->where('contact_email', $email)->value('strand'))->toBe($strand);
+    }
+
+    $invalid = applicantSubmissionGuidancePayload('unlisted-shs-'.Str::uuid().'@example.test', 'new');
+    $invalid['strand'] = 'Elective Cluster (unmapped)';
+    $this->post(route('apply.submit'), $invalid)->assertSessionHasErrors('strand');
 });

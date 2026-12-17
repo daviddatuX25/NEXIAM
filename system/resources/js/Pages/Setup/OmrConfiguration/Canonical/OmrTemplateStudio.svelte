@@ -4200,7 +4200,11 @@
             position: pageMain.style.position,
         };
         const savedSlot = slot
-            ? { overflow: slot.style.overflow, maxHeight: slot.style.maxHeight }
+            ? {
+                  overflow: slot.style.overflow,
+                  maxHeight: slot.style.maxHeight,
+                  position: slot.style.position,
+              }
             : null;
         pageMain.style.padding = '0';
         pageMain.style.overflow = 'hidden';
@@ -4208,6 +4212,7 @@
         if (slot && slot !== pageMain) {
             slot.style.overflow = 'hidden';
             slot.style.maxHeight = '100%';
+            slot.style.position = 'relative';
         }
         return {
             destroy() {
@@ -4217,6 +4222,7 @@
                 if (slot && savedSlot) {
                     slot.style.overflow = savedSlot.overflow;
                     slot.style.maxHeight = savedSlot.maxHeight;
+                    slot.style.position = savedSlot.position;
                 }
             },
         };
@@ -4228,6 +4234,7 @@
      so this container occupies the entire remaining viewport without any scroll. -->
 <div
     class="studio-shell bg-muted absolute inset-0 overflow-hidden select-none"
+    data-walkthrough-blocker={mappingDirty || saveStatus === 'saving' || autosaveTimer !== null || stageTransitionRunning || markerInsetsSaving || discardDraftBusy ? 'true' : 'false'}
     use:bleedParent
 >
     <!-- MOBILE NOTIFICATION: Desktop-only notice for narrow screens -->

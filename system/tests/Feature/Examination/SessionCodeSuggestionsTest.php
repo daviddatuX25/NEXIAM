@@ -76,3 +76,22 @@ test('session code suggestions keep minimum width, handle gaps, and ignore malfo
     expect(app(SessionCodeSuggestions::class)->forCycles('exam', [(int) $cycle->id]))
         ->toBe([$cycle->id => 'Batch-1000000000000000000000000000000000000000']);
 });
+
+test('exam suggestions include date-qualified batch suffixes without changing release suggestions', function (): void {
+    seedE2Foundation();
+    $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
+    $nextCycle = sessionCodeCycle($cycle->institution, 'SYN-CYCLE-DATE-CODES-NEXT');
+
+    ExamSession::factory()->for($cycle, 'academicCycle')->create(['code' => 'Batch-20261030-01']);
+    ExamSession::factory()->for($cycle, 'academicCycle')->create(['code' => 'Batch-20261031-04']);
+    ExamSession::factory()->for($nextCycle, 'academicCycle')->create(['code' => 'Batch-02']);
+    ConsultationSession::factory()->for($cycle, 'academicCycle')->create(['code' => 'Release-04']);
+    ConsultationSession::factory()->for($cycle, 'academicCycle')->create(['code' => 'Release-20261031-99']);
+
+    $suggestions = app(SessionCodeSuggestions::class);
+
+    expect($suggestions->forCycles('exam', [(int) $cycle->id, (int) $nextCycle->id]))
+        ->toBe([$cycle->id => 'Batch-05', $nextCycle->id => 'Batch-03'])
+        ->and($suggestions->forCycles('release', [(int) $cycle->id]))
+        ->toBe([$cycle->id => 'Release-05']);
+});

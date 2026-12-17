@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Admission\Actions\ObserveApplicationOpeningAvailability;
 use App\Admission\Support\ApplicantOfficeInquiryAccess;
+use App\AdmissionEngine\Contracts\RegressionPredictor;
+use App\AdmissionEngine\Providers\TabFmRegressionClient;
 use App\Ai\Adapters\Fake\FakeAiGateway;
 use App\Ai\Adapters\LaravelAi\LaravelAiGateway;
 use App\Ai\Adapters\Local\LocalKnowledgeIndexPort;
@@ -28,6 +30,7 @@ use App\Models\Communications\PublicPolicy;
 use App\Models\Communications\PublicPolicyRevision;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\ApplicationWindow;
+use App\Models\User;
 use App\Printing\DomPdfPrintRenderer;
 use App\Printing\PrintRenderer;
 use App\ResultSheet\Rendering\DocxToPdfConverter;
@@ -38,6 +41,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
@@ -73,6 +77,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->app->singleton(KnowledgeIndexPort::class, LocalKnowledgeIndexPort::class);
+        $this->app->bind(RegressionPredictor::class, TabFmRegressionClient::class);
 
         $this->app->bind(PrintRenderer::class, DomPdfPrintRenderer::class);
         $this->app->bind(DocxToPdfConverter::class, LibreOfficeConverter::class);
@@ -124,6 +129,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::define('viewPulse', static fn (User $user): bool => $user->isInstitutionalSuperadmin());
+
         Event::listen('eloquent.saving: *', function (string $event, array $models): void {
             app(PracticeRecordGuard::class)->saving($models[0]);
         });

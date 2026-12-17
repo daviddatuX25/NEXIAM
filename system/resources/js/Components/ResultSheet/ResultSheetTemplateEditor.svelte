@@ -24,6 +24,7 @@
     import { success, warning, info, error } from '@/lib/toast.js';
     import ResultSheetStudio from './ResultSheetStudio.svelte';
     import PlaceholderPicker from './PlaceholderPicker.svelte';
+    import { documentBrandingLayout } from '@/lib/documentBrandingLayout';
     let {
         mode = 'create',
         template = {},
@@ -44,6 +45,10 @@
         officePacks = [],
         activePack = null,
         fieldPolicy = null,
+        masterDataCatalog = { schema_version: 1, branches: [] },
+        documentImageAssets = [],
+        downloadFilenameDefault = null,
+        downloadFilenameTokens = [],
     } = $props();
     const field_policy = $derived(fieldPolicy);
     const resolvedStudioTitle = $derived(
@@ -63,6 +68,33 @@
         basePath?.startsWith('/setup/report-templates') ||
             basePath?.startsWith('/setup/document-templates'),
     );
+    const savedSelectedLeaves = Array.isArray(draftState.selected_leaves)
+        ? draftState.selected_leaves
+        : Array.isArray(template.selected_leaves)
+          ? template.selected_leaves
+          : null;
+    const initialFieldSelectionExplicit =
+        isDocumentTemplateStudio &&
+        (typeof draftState.field_selection_explicit === 'boolean'
+            ? draftState.field_selection_explicit
+            : typeof template.field_selection_explicit === 'boolean'
+              ? template.field_selection_explicit
+              : (mode === 'create' && !draft) ||
+                  (savedSelectedLeaves?.length ?? 0) > 0);
+    const initialFieldPolicyVersion = isDocumentTemplateStudio
+        ? Number(
+              draftState.field_policy_version ??
+                  template.field_policy_version ??
+                  fieldPolicy?.field_policy_version ??
+                  (mode === 'create' ? 2 : 1),
+          )
+        : null;
+    const initialSelectedLeaves =
+        savedSelectedLeaves ??
+        (initialFieldSelectionExplicit &&
+        Array.isArray(activePack?.default_selected_leaves)
+            ? activePack.default_selected_leaves
+            : []);
     const form = useForm({
         name: draftState.name ?? template.name ?? '',
         mode: draftState.mode ?? template.mode ?? 'html',
@@ -105,18 +137,31 @@
             fieldPolicy?.default_grain ??
             activePack?.grain ??
             (fieldPolicy?.allowed_grains?.[0] ?? 'student'),
-        selected_leaves: Array.isArray(draftState.selected_leaves)
-            ? draftState.selected_leaves
-            : Array.isArray(template.selected_leaves)
-              ? template.selected_leaves
-              : Array.isArray(activePack?.default_selected_leaves)
-                ? activePack.default_selected_leaves
-                : [],
+        ...(surface?.surface_key === 'icat_application_form'
+            ? {
+                  download_filename_template:
+                      draftState.download_filename_template ??
+                      template.download_filename_template ??
+                      downloadFilenameDefault ??
+                      '',
+              }
+            : {}),
+        ...(isDocumentTemplateStudio
+            ? {
+                  field_selection_explicit: initialFieldSelectionExplicit,
+                  field_policy_version: initialFieldPolicyVersion,
+              }
+            : {}),
+        selected_leaves: initialSelectedLeaves,
     });
     let editorMode = $state(
         mode === 'edit' && !draft ? 'viewing_committed' : 'working_draft',
     );
-    let autosaveEnabled = $state(mode === 'create' || Boolean(draft));
+    let autosaveEnabled = $state(
+        draftState.autosave_enabled !== undefined
+            ? Boolean(draftState.autosave_enabled)
+            : mode === 'create' || Boolean(draft),
+    );
     let hasUnsavedCommittedEdits = $state(false);
     const committedSnapshot = clone({
         name: template.name,
@@ -128,19 +173,21 @@
         grain: template.grain,
         mounted_slots: template.mounted_slots,
         selected_leaves: template.selected_leaves,
+        ...(isDocumentTemplateStudio
+            ? {
+                  field_selection_explicit: initialFieldSelectionExplicit,
+                  field_policy_version: initialFieldPolicyVersion,
+              }
+            : {}),
         builder_json: template.builder_json,
         content: template.content,
     });
 
-    const masterDataBranches = [
-        { id: 'institution_metadata', label: 'Institution Metadata', leaves: [['institution_name', 'Institution name'], ['campus_name', 'Campus name'], ['campus_address', 'Campus address'], ['issuing_office_name', 'Issuing office name'], ['document_title', 'Document title'], ['document_code', 'Document code'], ['revision_no', 'Revision number'], ['generated_at', 'Generated at'], ['prepared_by_name', 'Prepared by'], ['page_i', 'Page number'], ['page_all', 'Total pages']] },
-        { id: 'academic_cycle_and_programs', label: 'Cycle & Programs', leaves: [['academic_cycle_name', 'Academic cycle name'], ['school_year', 'School year'], ['semester', 'Semester'], ['program_code', 'Program code'], ['program_name', 'Program name'], ['department_code', 'Department code'], ['quota_capacity', 'Quota capacity'], ['qualified_count', 'Qualified count'], ['remaining_quota_slots', 'Remaining quota slots'], ['program_quota_rows', 'Program quota rows']] },
-        { id: 'applicant_profile', label: 'Applicant Profile', leaves: [['reference_code', 'Reference code'], ['examinee_number', 'Examinee number (5-digit)'], ['sequence_number', 'Sequence number (compact)'], ['applicant_name', 'Applicant name'], ['email', 'Email'], ['contact_number', 'Contact number'], ['last_school_enrolled', 'Last school — full name'], ['last_school_short', 'Last school — abbreviation'], ['strand_or_prev_course', 'Strand / previous course — full text'], ['strand_or_prev_course_short', 'Strand / previous course — abbreviation'], ['shs_strand', 'Senior high school strand'], ['gpa_or_gwa', 'GPA / GWA'], ['first_choice_program_name', 'First-choice program'], ['assigned_or_qualified_program_name', 'Assigned or qualified program'], ['application_status', 'Application status'], ['qr_code_svg', 'QR code'], ['verification_code', 'Verification code']] },
-        { id: 'requirements_and_clearance', label: 'Requirements & Clearance', leaves: [['eligibility_status', 'Eligibility status'], ['clearance_reference_no', 'Clearance reference number'], ['cleared_for_program_name', 'Cleared for program'], ['cleared_at', 'Cleared at'], ['cleared_by_staff_name', 'Cleared by staff member'], ['student_requirements', 'Student requirements'], ['qualifiers_or_clearance_roster', 'Qualifiers or clearance roster']] },
-        { id: 'exam_logistics', label: 'Exam Logistics', leaves: [['exam_session_code', 'Exam session code'], ['exam_session_label', 'Exam session label'], ['exam_date', 'Exam date'], ['exam_time_window', 'Exam time window'], ['building_name', 'Building name'], ['room_name', 'Room name'], ['seat_number', 'Seat number'], ['test_instrument_name', 'Test instrument name'], ['booklet_set_code', 'Booklet set code'], ['attendance_status', 'Attendance status'], ['session_examinees', 'Session examinees']] },
-        { id: 'psychometric_scores', label: 'Psychometric Scores', leaves: [['total_raw_score', 'Total raw score'], ['max_possible_score', 'Maximum possible score'], ['overall_percentage_score', 'Overall percentage score'], ['overall_percentile_rank', 'Overall percentile rank'], ['descriptive_rating', 'Descriptive rating'], ['exam_outcome_verdict', 'Exam outcome verdict'], ['aptitude_subtest_scores', 'Aptitude Area scores (0–100)'], ['passing_or_score_roster', 'Passing or score roster']] },
-        { id: 'guidance_consultation', label: 'Guidance Consultation', leaves: [['top_recommended_program_1', 'Top recommended program'], ['match_score_1', 'Program match score'], ['consultation_decision', 'Consultation decision'], ['counselor_name', 'Counselor name'], ['endorsed_program_name', 'Endorsed program'], ['department_interview_status', 'Department interview status'], ['consultation_or_placement_roster', 'Consultation or placement roster']] },
-    ];
+    const masterDataBranches = $derived(
+        Array.isArray(masterDataCatalog?.branches)
+            ? masterDataCatalog.branches
+            : [],
+    );
     const effectiveOfficeKey = $derived.by(() => {
         const policyOffice =
             field_policy?.office_key ??
@@ -160,94 +207,62 @@
                   : 'registrar';
     });
     const visibleMasterDataBranches = $derived.by(() => {
-        const officeBranchIds = {
-            admin: ['institution_metadata', 'academic_cycle_and_programs'],
-            registrar: [
-                'institution_metadata',
-                'academic_cycle_and_programs',
-                'applicant_profile',
-                'requirements_and_clearance',
-                'exam_logistics',
-            ],
-            guidance: [
-                'institution_metadata',
-                'academic_cycle_and_programs',
-                'applicant_profile',
-                'exam_logistics',
-                'psychometric_scores',
-                'guidance_consultation',
-            ],
-            testing: [
-                'institution_metadata',
-                'academic_cycle_and_programs',
-                'applicant_profile',
-                'exam_logistics',
-            ],
-        };
-        const officeKey = effectiveOfficeKey;
-        const allowedBranchIds =
-            officeBranchIds[officeKey] ?? officeBranchIds.registrar;
-        return masterDataBranches
-            .filter((branch) => allowedBranchIds.includes(branch.id))
-            .map((branch) => {
-                if (branch.id === 'exam_logistics' && activePack?.office === 'registrar') {
-                    const permitLeaves = new Set([
-                        'exam_session_code',
-                        'exam_session_label',
-                        'exam_date',
-                        'exam_time_window',
-                        'building_name',
-                        'room_name',
-                        'seat_number',
-                    ]);
-                    return {
-                        ...branch,
-                        leaves: branch.leaves.filter(([leafId]) =>
-                            permitLeaves.has(leafId),
-                        ),
-                    };
-                }
-                if (branch.id === 'applicant_profile' && activePack?.office === 'testing') {
-                    return {
-                        ...branch,
-                        leaves: branch.leaves.filter(([leafId]) =>
-                            ['reference_code', 'examinee_number', 'sequence_number', 'applicant_name'].includes(leafId),
-                        ),
-                    };
-                }
-                return branch;
-            })
-            .map((branch) => {
-                const allowedLeaves = fieldPolicy?.allowed_leaves;
-                if (!Array.isArray(allowedLeaves)) {
-                    return branch;
-                }
+        const policyAllowedLeaves = Array.isArray(field_policy?.allowed_leaves)
+            ? new Set(field_policy.allowed_leaves)
+            : null;
 
-                return {
-                    ...branch,
-                    leaves: branch.leaves.filter(([leafId]) =>
-                        allowedLeaves.includes(leafId),
-                    ),
-                };
-            });
+        return masterDataBranches
+            .map((branch) => ({
+                ...branch,
+                leaves: (branch.leaves ?? []).filter(
+                    (leaf) =>
+                        typeof leaf.id === 'string' &&
+                        (policyAllowedLeaves === null ||
+                            policyAllowedLeaves.has(leaf.id)),
+                ),
+            }))
+            .filter((branch) => branch.leaves.length > 0);
     });
     const allowedMasterDataLeaves = $derived(
         visibleMasterDataBranches.flatMap((branch) =>
-            branch.leaves.map(([leafId]) => leafId),
+            branch.leaves.map((leaf) => leaf.id),
         ),
     );
-    const activeMasterDataLeaves = $derived(
-        (form.selected_leaves ?? []).filter((leafId) =>
+    const requiredMasterDataLeaves = $derived(
+        form.mode === 'html' && Array.isArray(field_policy?.mandatory_leaves)
+            ? field_policy.mandatory_leaves
+            : [],
+    );
+    const activeMasterDataLeaves = $derived.by(() => {
+        const selected = Array.isArray(form.selected_leaves)
+            ? form.selected_leaves
+            : [];
+        if (!form.field_selection_explicit && selected.length === 0) {
+            return allowedMasterDataLeaves;
+        }
+        return selected.filter((leafId) =>
             allowedMasterDataLeaves.includes(leafId),
-        ),
-    );
+        );
+    });
+    const datasetsByField = $derived.by(() => {
+        const datasets = Array.isArray(masterDataCatalog?.datasets)
+            ? masterDataCatalog.datasets
+            : [];
+        return datasets.reduce((byField, dataset) => {
+            if (typeof dataset.field_id !== 'string') {
+                return byField;
+            }
+            (byField[dataset.field_id] ??= []).push(dataset);
+            return byField;
+        }, {});
+    });
     let expandedBranches = $state(
         Object.fromEntries(
             masterDataBranches.map((branch) => [
                 branch.id,
                 (form.selected_leaves ?? []).length > 0
-                    ? branch.leaves.some(([leafId]) =>
-                          form.selected_leaves.includes(leafId),
+                    ? branch.leaves.some((leaf) =>
+                          form.selected_leaves.includes(leaf.id),
                       )
                     : branch.id === 'institution_metadata',
             ]),
@@ -255,15 +270,26 @@
     );
     let macroSearch = $state('');
     let macroToast = $state('');
+    let selectionResolutionLeaves = $state([]);
     const filteredMasterDataBranches = $derived.by(() => {
         const query = macroSearch.trim().toLowerCase();
         if (!query) return visibleMasterDataBranches;
         return visibleMasterDataBranches
             .map((branch) => ({
                 ...branch,
-                leaves: branch.leaves.filter(([leafId, label]) =>
-                    `${leafId} ${label}`.toLowerCase().includes(query),
-                ),
+                leaves: branch.leaves.filter((leaf) => {
+                    const datasets = datasetsByField[leaf.id] ?? [];
+                    const datasetText = datasets
+                        .map((dataset) =>
+                            `${dataset.label} ${dataset.columns
+                                .map((column) => column.label)
+                                .join(' ')}`,
+                        )
+                        .join(' ');
+                    return `${leaf.id} ${leaf.label} ${leaf.description ?? ''} ${branch.label} ${datasetText}`
+                        .toLowerCase()
+                        .includes(query);
+                }),
             }))
             .filter((branch) => branch.leaves.length > 0);
     });
@@ -295,31 +321,66 @@
         }
     }
 
-    async function copyRepeaterRow(leafId) {
-        const branch = visibleMasterDataBranches.find((item) =>
-            item.leaves.some(([id]) => id === leafId),
-        );
-        const columns = branch?.leaves
-            .filter(([id]) => id !== leafId)
-            .map(([id]) => `{{${id}}}`) ?? [`{{${leafId}}}`];
+    async function copyRepeaterRow(dataset) {
+        const columns = Array.isArray(dataset?.columns) ? dataset.columns : [];
+        if (columns.length === 0) {
+            warning('This table has no verified columns for the current document.');
+            return;
+        }
+
+        const row = columns
+            .map((column) => `{{${dataset.key}.${column.key}}}`)
+            .join('\t');
         try {
-            await writeClipboardText(columns.join('\t'));
-            macroToast = `Copied {{${leafId}}} to clipboard`;
+            await writeClipboardText(row);
+            macroToast = `Copied a ${dataset.label} row to the clipboard`;
             success(macroToast);
         } catch {
-            macroToast = `Failed to copy {{${leafId}}}`;
+            macroToast = `Failed to copy a ${dataset.label} row`;
             error(macroToast);
         }
     }
 
     function setSelectedLeaves(leafIds) {
-        form.selected_leaves = [...new Set(leafIds)];
+        const nextLeaves = [
+            ...new Set(
+                leafIds.filter((leafId) =>
+                    allowedMasterDataLeaves.includes(leafId),
+                ),
+            ),
+        ];
+        const next = new Set(nextLeaves);
+        const removedRequiredLeaves = requiredMasterDataLeaves.filter(
+            (leafId) =>
+                isMasterDataLeafSelected(leafId) && !next.has(leafId),
+        );
+        const removedUsedLeaves = usedMasterDataLeaves.filter(
+            (leafId) =>
+                isMasterDataLeafSelected(leafId) && !next.has(leafId),
+        );
+        const blockedLeaves = [
+            ...new Set([...removedRequiredLeaves, ...removedUsedLeaves]),
+        ];
+        if (blockedLeaves.length > 0) {
+            selectionResolutionLeaves = blockedLeaves;
+            return false;
+        }
+
+        selectionResolutionLeaves = [];
+        form.field_selection_explicit = true;
+        form.selected_leaves = nextLeaves;
+        invalidatePreview();
         for (const branch of visibleMasterDataBranches) {
-            if (branch.leaves.some(([leafId]) => form.selected_leaves.includes(leafId))) {
+            if (
+                branch.leaves.some((leaf) =>
+                    form.selected_leaves.includes(leaf.id),
+                )
+            ) {
                 expandedBranches[branch.id] = true;
             }
         }
         scheduleDraftSave();
+        return true;
     }
 
     function removeSelectedLeaf(leafId) {
@@ -330,30 +391,91 @@
         setSelectedLeaves([]);
     }
 
-    function selectAllAllowedLeaves() {
-        const policyAllowedLeaves = fieldPolicy?.allowed_leaves;
-        const selectableLeaves = Array.isArray(policyAllowedLeaves)
-            ? allowedMasterDataLeaves.filter((leafId) =>
-                  policyAllowedLeaves.includes(leafId),
-              )
-            : allowedMasterDataLeaves;
-        setSelectedLeaves(selectableLeaves);
+    function allowAllMasterDataLeaves() {
+        selectionResolutionLeaves = [];
+        form.field_selection_explicit = false;
+        form.selected_leaves = [];
+        invalidatePreview();
+        scheduleDraftSave();
     }
 
-    function toggleSelectedLeaf(leafId, checked) {
-        const selected = Array.isArray(form.selected_leaves) ? form.selected_leaves : [];
-        form.selected_leaves = checked
-            ? [...new Set([...selected, leafId])]
-            : selected.filter((id) => id !== leafId);
-        if (checked) {
-            const branch = visibleMasterDataBranches.find((item) =>
-                item.leaves.some(([id]) => id === leafId),
-            );
-            if (branch) {
-                expandedBranches[branch.id] = true;
+
+    function isMasterDataLeafSelected(leafId) {
+        const selected = Array.isArray(form.selected_leaves)
+            ? form.selected_leaves
+            : [];
+        return (
+            (!form.field_selection_explicit && selected.length === 0) ||
+            selected.includes(leafId)
+        );
+    }
+    function fieldUsageLabel(leafId) {
+        const selected = isMasterDataLeafSelected(leafId);
+        const used = usedMasterDataLeaves.includes(leafId);
+        const required = requiredMasterDataLeaves.includes(leafId);
+        if (required) {
+            return used
+                ? 'Required · Used in document'
+                : 'Required · Not used yet';
+        }
+        if (used) {
+            return selected ? 'Used in document' : 'Used but not selected';
+        }
+        return selected
+            ? 'Selected · Not used yet'
+            : 'Available · Not selected and not used';
+    }
+
+    function fieldUsageClass(leafId) {
+        return usedMasterDataLeaves.includes(leafId) &&
+            !isMasterDataLeafSelected(leafId)
+            ? 'text-destructive'
+            : 'text-muted-foreground';
+    }
+
+    function fieldExample(leaf) {
+        const example = leaf.example;
+        return typeof example === 'string' || typeof example === 'number'
+            ? String(example)
+            : null;
+    }
+
+    function masterDataFieldLabel(leafId) {
+        for (const branch of visibleMasterDataBranches) {
+            const leaf = branch.leaves.find((item) => item.id === leafId);
+            if (leaf) {
+                return leaf.label;
             }
         }
-        scheduleDraftSave();
+        return leafId;
+    }
+
+    function toggleSelectedLeaf(leafId, checked, inputElement) {
+        const current = Array.isArray(form.selected_leaves)
+            ? form.selected_leaves
+            : [];
+        const selected =
+            !form.field_selection_explicit && current.length === 0
+                ? allowedMasterDataLeaves
+                : current;
+        const next = checked
+            ? [...new Set([...selected, leafId])]
+            : selected.filter((id) => id !== leafId);
+        if (
+            !setSelectedLeaves(next) &&
+            inputElement instanceof HTMLInputElement
+        ) {
+            inputElement.checked = isMasterDataLeafSelected(leafId);
+        }
+    }
+
+    function selectUsedMasterDataLeaves() {
+        setSelectedLeaves([
+            ...new Set([
+                ...(form.selected_leaves ?? []),
+                ...unselectedUsedMasterDataLeaves,
+            ]),
+        ]);
     }
 
     function applyStarterPreset(preset) {
@@ -418,9 +540,78 @@
                 'qualified_count',
                 'remaining_quota_slots',
             ],
+            'Release Day Roster': [
+                'institution_name',
+                'academic_cycle_name',
+                'generated_at',
+                'prepared_by_name',
+                'release_session_code',
+                'release_date',
+                'release_time_window',
+                'release_room_name',
+                'consultation_or_placement_roster',
+            ],
+            'Release & Advising Slip': [
+                'institution_name',
+                'academic_cycle_name',
+                'generated_at',
+                'prepared_by_name',
+                'reference_code',
+                'applicant_name',
+                'program_code',
+                'release_session_code',
+                'release_date',
+                'release_time_window',
+                'release_room_name',
+                'release_appointment_status',
+                'consultation_decision',
+                'counselor_name',
+                'endorsed_program_name',
+                'result_readiness_status',
+                'result_issued_status',
+                'result_issued_at',
+            ],
+            'Exam Attendance Roster': [
+                'institution_name',
+                'academic_cycle_name',
+                'generated_at',
+                'prepared_by_name',
+                'exam_session_code',
+                'exam_session_label',
+                'exam_date',
+                'exam_time_window',
+                'room_name',
+                'session_examinees',
+            ],
             'Reset Neutral': [],
         };
-        setSelectedLeaves(presetLeaves[preset] ?? []);
+        const presetGrains = {
+            'Release Day Roster': 'session',
+            'Release & Advising Slip': 'student',
+            'Exam Attendance Roster': 'session',
+        };
+        const presetGrain = presetGrains[preset];
+        const allowedGrains = fieldPolicy?.allowed_grains ?? [
+            'student',
+            'session',
+            'cycle_program',
+        ];
+        if (presetGrain && allowedGrains.includes(presetGrain)) {
+            if (form.grain !== presetGrain && usedMasterDataLeaves.length > 0) {
+                warning('The current layout uses information fields. Review the layout for fields that may not be supported by the new print mode before saving or checking output.');
+            }
+            form.grain = presetGrain;
+            invalidatePreview();
+            const compatibleSlotKeys = availableMountSlotsForGrain(presetGrain).map(
+                (slot) => slot.slot_key,
+            );
+            form.mounted_slots = (form.mounted_slots ?? []).filter((slotKey) =>
+                compatibleSlotKeys.includes(slotKey),
+            );
+        }
+        if (!setSelectedLeaves(presetLeaves[preset] ?? [])) {
+            return;
+        }
     }
 
 
@@ -474,9 +665,31 @@
             : template.builder_json
               ? clone(template.builder_json)
               : mode === 'create'
-                ? clone(builderDefaults)
+                ? { ...clone(builderDefaults), ...(isDocumentTemplateStudio && builderDefaults?.layout_paradigm === 'flow' ? { branding_layout_version: 1 } : {}) }
                 : null,
     );
+    let uploadedDocumentImages = $state([]);
+    const reportImageAssets = $derived([...documentImageAssets, ...uploadedDocumentImages].filter(
+        (asset, index, assets) => assets.findIndex((candidate) => candidate.asset_id === asset.asset_id) === index,
+    ));
+    async function uploadReportImage(file) {
+        invalidatePreview();
+        const data = new FormData();
+        data.append('image', file);
+        const response = await fetch(`${basePath}/images`, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token },
+            credentials: 'same-origin',
+            body: data,
+        });
+        const payload = await response.json();
+        if (!editorAlive) return null;
+        if (!response.ok || !payload.asset?.asset_id) {
+            throw new Error(payload.message ?? 'Image upload failed. The previous image is retained.');
+        }
+        uploadedDocumentImages = [...uploadedDocumentImages.filter((asset) => asset.asset_id !== payload.asset.asset_id), payload.asset];
+        return payload.asset;
+    }
     let previewPdfUrl = $state('');
     let previewLoading = $state(false);
     let previewError = $state(null);
@@ -591,19 +804,28 @@
     let validationSequence = 0;
     let validationController = null;
     const resumedWordDraft = Boolean(draft && draftState.mode === 'docx');
-    const rawInitialStage = draft?.stage ?? 1;
+    const rawInitialStage =
+        draftState.stage_id ??
+        draft?.stage ??
+        (isDocumentTemplateStudio && mode === 'edit' ? 'setup' : 1);
     const initialStageId =
         typeof rawInitialStage === 'string' && rawInitialStage !== ''
             ? rawInitialStage
             : form.mode === 'docx'
               ? Number(rawInitialStage) === 1
                   ? 'copy'
-                  : 'upload'
-              : Number(rawInitialStage) === 2
-                ? 'design'
-                : Number(rawInitialStage) === 3
-                  ? 'verify'
-                  : 'setup';
+                  : Number(rawInitialStage) === 2
+                    ? 'upload'
+                    : Number(rawInitialStage) === 3
+                      ? 'preview'
+                      : 'setup'
+              : Number(rawInitialStage) === 1
+                ? 'setup'
+                : Number(rawInitialStage) === 2
+                  ? 'design'
+                  : Number(rawInitialStage) === 3
+                    ? 'verify'
+                    : 'setup';
     let currentStageId = $state(
         ['preview', 'verify'].includes(initialStageId) &&
             form.mode === 'docx' &&
@@ -705,11 +927,13 @@
         window.addEventListener('pagehide', handlePageHide);
         if (resumedWordDraft) {
             warning(
-                'Draft restored. Select the Word / ODT file again before analysis or preview.',
+                isDocumentTemplateStudio
+                    ? 'Draft restored. Select the Word (.docx) file again before analysis or checking output.'
+                    : 'Draft restored. Select the Word / ODT file again before analysis or preview.',
             );
         }
         if (
-            currentStage === 3 &&
+            ['verify', 'preview'].includes(currentStageId) &&
             (form.mode === 'html' ||
                 (template && !resumedWordDraft) ||
                 rawDocumentFile)
@@ -729,18 +953,37 @@
     let verifyPreviewContentNode = $state(null);
     let verifySafeBottom = $state(16);
 
-    const stages = $derived(
-        form.mode === 'docx'
-          ? [
-                { id: 'copy', number: 1, label: 'Copy', description: 'Placeholders' },
-                { id: 'upload', number: 2, label: 'Upload', description: 'Analyze document' },
-                { id: 'preview', number: 3, label: 'Preview', description: 'Verify and save' },
-            ]
-          : [
-                { id: 'setup', number: 1, label: 'Setup', description: 'Format and page' },
-                { id: 'design', number: 2, label: 'Design', description: 'Build and style' },
-                { id: 'verify', number: 3, label: 'Verify', description: 'PDF and save' },
-            ]);
+    const stages = $derived.by(() => {
+        if (!isDocumentTemplateStudio) {
+            return form.mode === 'docx'
+                ? [
+                      { id: 'copy', number: 1, label: 'Copy', description: 'Placeholders' },
+                      { id: 'upload', number: 2, label: 'Upload', description: 'Analyze document' },
+                      { id: 'preview', number: 3, label: 'Preview', description: 'Verify and save' },
+                  ]
+                : [
+                      { id: 'setup', number: 1, label: 'Setup', description: 'Format and page' },
+                      { id: 'design', number: 2, label: 'Design', description: 'Build and style' },
+                      { id: 'verify', number: 3, label: 'Verify', description: 'PDF and save' },
+                  ];
+        }
+
+        return form.mode === 'docx'
+            ? [
+                  { id: 'setup', number: 1, label: 'Basics', description: 'Name this document' },
+                  { id: 'copy', number: 2, label: 'Information', description: 'Choose fields and copy macros' },
+                  { id: 'upload', number: 3, label: 'Build', description: 'Upload and analyze the Word file' },
+                  { id: 'preview', number: 4, label: 'Check output', description: 'Review the generated PDF' },
+                  { id: 'availability', number: 5, label: 'Save & availability', description: 'Save and choose print placements' },
+              ]
+            : [
+                  { id: 'setup', number: 1, label: 'Basics', description: 'Name and format' },
+                  { id: 'information', number: 2, label: 'Information', description: 'Choose data this document may use' },
+                  { id: 'design', number: 3, label: 'Build', description: 'Place and edit content' },
+                  { id: 'verify', number: 4, label: 'Check output', description: 'Review the generated PDF' },
+                  { id: 'availability', number: 5, label: 'Save & availability', description: 'Save and choose print placements' },
+              ];
+    });
     const currentStageIndex = $derived(
         Math.max(
             0,
@@ -778,27 +1021,109 @@
                       : 'Saved',
     );
     const selectedPlaceholderGroups = $derived.by(() => {
-        if (!Array.isArray(form.selected_leaves) || form.selected_leaves.length === 0) {
+        const selected = new Set(form.selected_leaves ?? []);
+        const unrestricted = !isDocumentTemplateStudio || !form.field_selection_explicit;
+        if (unrestricted && selected.size === 0) {
             return placeholderGroups;
         }
-        const selected = new Set(form.selected_leaves);
+
         return Object.fromEntries(
             Object.entries(placeholderGroups).map(([group, items]) => [
                 group,
                 (items ?? []).filter((item) => {
-                    const key = String(item.placeholder ?? item.value ?? '').replace(/^\{\{|\}\}$/g, '');
-                    return selected.has(key);
+                    const reference = String(item.placeholder ?? item.value ?? '')
+                        .replace(/^\{\{|\}\}$/g, '')
+                        .trim();
+                    const canonical =
+                        masterDataCatalog?.reference_aliases?.[reference] ??
+                        reference;
+                    return selected.has(canonical);
                 }),
             ]),
         );
     });
-    const usedKeys = $derived.by(() =>
-        form.mode === 'docx'
+    const usedKeys = $derived.by(() => {
+        const rawKeys = form.mode === 'docx'
             ? (analysis?.found ?? [])
             : builderDocument
               ? bindingsFrom(builderDocument)
-              : bindingsFrom(form.content),
+              : bindingsFrom(form.content);
+
+        return [...new Set(rawKeys.map((key) => String(key).replace(/^\{\{\s*|\s*\}\}$/g, '').trim()))]
+            .filter(Boolean)
+            .sort();
+    });
+    const usedMasterDataLeaves = $derived.by(() => {
+        const availableLeaves = new Set(allowedMasterDataLeaves);
+        const aliases = masterDataCatalog?.reference_aliases ?? {};
+        const used = new Set();
+
+        for (const key of usedKeys) {
+            const canonical = aliases[key] ?? key;
+            if (availableLeaves.has(canonical)) {
+                used.add(canonical);
+            }
+
+            const separator = key.lastIndexOf('.');
+            if (separator >= 0) {
+                const rowKey = key.slice(0, separator);
+                const rowLeaf = aliases[rowKey] ?? rowKey;
+                if (availableLeaves.has(rowLeaf)) {
+                    used.add(rowLeaf);
+                }
+            }
+
+        }
+        return [...used].sort();
+    });
+    const unselectedUsedMasterDataLeaves = $derived.by(() =>
+        usedMasterDataLeaves.filter(
+            (leafId) => !isMasterDataLeafSelected(leafId),
+        ),
     );
+    const selectedInformationFields = $derived.by(() => {
+        const selected = new Set(
+            form.field_selection_explicit || (form.selected_leaves ?? []).length > 0
+                ? activeMasterDataLeaves
+                : [],
+        );
+        const used = new Set(usedMasterDataLeaves);
+
+        return visibleMasterDataBranches
+            .flatMap((branch) => branch.leaves)
+            .filter(
+                (leaf) =>
+                    selected.has(leaf.id) &&
+                    !used.has(leaf.id) &&
+                    (leaf.kind === 'field' ||
+                        (leaf.kind === 'image' &&
+                            (builderCatalog?.dynamic_qr ||
+                                builderCatalog?.dynamic_image))),
+            );
+    });
+    const selectedInformationDatasets = $derived.by(() => {
+        const selected = new Set(
+            form.field_selection_explicit || (form.selected_leaves ?? []).length > 0
+                ? activeMasterDataLeaves
+                : [],
+        );
+        const used = new Set(usedMasterDataLeaves);
+        const datasets = Array.isArray(masterDataCatalog?.datasets)
+            ? masterDataCatalog.datasets
+            : [];
+
+        return datasets.filter((dataset) => {
+            const fieldId = dataset.field_id ?? dataset.key;
+            return (
+                typeof fieldId === 'string' &&
+                selected.has(fieldId) &&
+                !used.has(fieldId) &&
+                Array.isArray(dataset.columns) &&
+                dataset.columns.length > 0 &&
+                Boolean(builderCatalog?.data_table)
+            );
+        });
+    });
 
     const isLegacyHtml = $derived(
         form.mode === 'html' &&
@@ -887,7 +1212,7 @@
             return 'Template conflict detected. Reload the template to resolve.';
         if (!hasValidName) return 'Enter a template name before saving.';
         if (analysisLoading)
-            return 'Wait for the current Word / ODT analysis to finish before saving.';
+            return `Wait for the current ${isDocumentTemplateStudio ? 'Word (.docx)' : 'Word / ODT'} analysis to finish before saving.`;
         if (hasFatalDocxIssues)
             return 'Upload a valid Word document with all required placeholders.';
         if (hasFatalHtmlIssues) {
@@ -929,7 +1254,7 @@
     $effect(() => {
         currentStage;
         const node = verifyPreviewContentNode;
-        if (typeof window === 'undefined' || !node || currentStage !== 3) {
+        if (typeof window === 'undefined' || !node || !['verify', 'preview'].includes(currentStageDescriptor.id)) {
             verifySafeBottom = 16;
             return;
         }
@@ -1007,7 +1332,9 @@
             case 'builder_invalid':
                 return 'The template layout contains compilation issues. Review the diagnostics below and adjust the layout in Design.';
             case 'template_document_required':
-                return 'A Word or ODT document is required before generating a preview.';
+                return isDocumentTemplateStudio
+                    ? 'A Word (.docx) document is required before checking output.'
+                    : 'A Word or ODT document is required before generating a preview.';
             case 'template_mode_mismatch':
                 return 'The selected template mode does not match the document format.';
             case 'template_conflict':
@@ -1038,8 +1365,15 @@
 
     function draftStatePayload() {
         return {
+            autosave_enabled: autosaveEnabled,
             name: form.name ?? '',
             mode: form.mode ?? 'html',
+            ...(surface?.surface_key === 'icat_application_form'
+                ? { download_filename_template: form.download_filename_template ?? '' }
+                : {}),
+            ...(isDocumentTemplateStudio
+                ? { stage_id: currentStageId }
+                : {}),
             source_kind:
                 form.mode === 'docx'
                     ? 'docx'
@@ -1063,9 +1397,22 @@
                       custom_group: form.custom_group ?? '',
                       grain: form.grain,
                       selected_leaves: [...(form.selected_leaves ?? [])],
+                      field_selection_explicit: Boolean(form.field_selection_explicit),
+                      field_policy_version: form.field_policy_version,
                   }
                 : {}),
         };
+    }
+    function appendDownloadFilenameToken(tokenName) {
+        if (!downloadFilenameTokens.some((token) => token.name === tokenName)) return;
+        const token = `{{${tokenName}}}`;
+        const current = String(form.download_filename_template ?? '').trim();
+        if (current.includes(token)) return;
+        form.download_filename_template = current ? `${current} ${token}` : token;
+        scheduleDraftSave();
+    }
+    function hasDownloadFilenameToken(tokenName) {
+        return String(form.download_filename_template ?? '').includes(`{{${tokenName}}}`);
     }
 
     function scheduleDraftSave() {
@@ -1104,6 +1451,12 @@
         form.grain = committedSnapshot?.grain ?? 'student';
         form.mounted_slots = clone(committedSnapshot?.mounted_slots) ?? [];
         form.selected_leaves = clone(committedSnapshot?.selected_leaves) ?? [];
+        if (isDocumentTemplateStudio) {
+            form.field_selection_explicit = Boolean(
+                committedSnapshot?.field_selection_explicit,
+            );
+            form.field_policy_version = committedSnapshot?.field_policy_version ?? 1;
+        }
         form.content = committedSnapshot?.content ?? '';
         builderDocument = clone(committedSnapshot?.builder_json);
         hasUnsavedCommittedEdits = false;
@@ -1290,7 +1643,9 @@
         if (lifecycleAction) return;
         if (form.mode === 'docx' && rawDocumentFile) {
             const confirmed = window.confirm(
-                'The selected Word / ODT file is not stored in drafts. Continue and select it again when you return?',
+                isDocumentTemplateStudio
+                    ? 'The selected Word (.docx) file is not stored in drafts. Continue and select it again when you return?'
+                    : 'The selected Word / ODT file is not stored in drafts. Continue and select it again when you return?',
             );
             if (!confirmed) return;
         }
@@ -1361,6 +1716,18 @@
                   ]
                 : [];
             form.custom_group = '';
+            if (isDocumentTemplateStudio) {
+                form.field_policy_version =
+                    fieldPolicy?.field_policy_version ??
+                    initialFieldPolicyVersion ??
+                    1;
+                form.field_selection_explicit = true;
+                form.selected_leaves = clone(
+                    activePack?.default_selected_leaves ??
+                        fieldPolicy?.default_selected_leaves,
+                ) ?? [];
+                selectionResolutionLeaves = [];
+            }
             form.clearErrors();
             currentStageId = 'setup';
             conflictDetected = false;
@@ -1382,13 +1749,72 @@
 
     function bindingsFrom(value) {
         const found = new Set();
+        const addBinding = (binding) => {
+            if (typeof binding === 'string' && binding.trim() !== '') {
+                found.add(binding.trim());
+            }
+        };
         const walk = (item) => {
-            if (Array.isArray(item)) return item.forEach(walk);
-            if (item && typeof item === 'object')
-                return Object.values(item).forEach(walk);
+            if (Array.isArray(item)) {
+                item.forEach(walk);
+                return;
+            }
+            if (item && typeof item === 'object') {
+                const tableProps =
+                    item.type === 'data_table' &&
+                    item.props &&
+                    typeof item.props === 'object'
+                        ? item.props
+                        : null;
+                if (tableProps) {
+                    const repeatKey =
+                        typeof tableProps.repeat_key === 'string'
+                            ? tableProps.repeat_key.trim()
+                            : '';
+                    addBinding(repeatKey);
+                    for (const column of Array.isArray(tableProps.columns)
+                        ? tableProps.columns
+                        : []) {
+                        const key =
+                            typeof column === 'string'
+                                ? column
+                                : column?.binding ?? column?.key;
+                        if (typeof key === 'string') {
+                            addBinding(
+                                repeatKey && !key.includes('.')
+                                    ? `${repeatKey}.${key}`
+                                    : key,
+                            );
+                        }
+                    }
+                    for (const [property, nested] of Object.entries(item)) {
+                        if (property === 'props') {
+                            for (const [propKey, propValue] of Object.entries(
+                                tableProps,
+                            )) {
+                                if (
+                                    propKey !== 'repeat_key' &&
+                                    propKey !== 'columns'
+                                ) {
+                                    walk(propValue);
+                                }
+                            }
+                        } else {
+                            walk(nested);
+                        }
+                    }
+                    return;
+                }
+
+                addBinding(item.binding);
+                addBinding(item.repeat_key);
+                Object.values(item).forEach(walk);
+                return;
+            }
             if (typeof item !== 'string') return;
-            for (const match of item.matchAll(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g))
-                found.add(match[1]);
+            for (const match of item.matchAll(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g)) {
+                addBinding(match[1]);
+            }
         };
         walk(value);
         return [...found].sort();
@@ -1407,6 +1833,8 @@
     }
 
     function validateBuilderState(doc, paperSize, orientation) {
+        const buildStageLabel = isDocumentTemplateStudio ? 'Build' : 'Design';
+        const outputStageLabel = isDocumentTemplateStudio ? 'Check output' : 'Verify';
         if (
             !doc ||
             !Array.isArray(doc.components) ||
@@ -1415,8 +1843,12 @@
             return {
                 valid: false,
                 message:
-                    'Add at least one printable component to the canvas in Design before proceeding to Verify.',
+                    `Add at least one printable component to the canvas in ${buildStageLabel} before proceeding to ${outputStageLabel}.`,
             };
+        }
+        if (doc.branding_layout_version === 1) {
+            const layout = documentBrandingLayout(doc);
+            if (layout.errors.length) return { valid: false, message: layout.errors[0] };
         }
 
         const page = doc.page || {};
@@ -1434,7 +1866,7 @@
                 if (!binding || !String(binding).trim()) {
                     return {
                         valid: false,
-                        message: `Field "${comp.props?.label || 'Bound Field'}" is missing a placeholder binding. Select the field in Design and choose a placeholder.`,
+                        message: `Field "${comp.props?.label || 'Bound Field'}" is missing a placeholder binding. Select the field in ${buildStageLabel} and choose a placeholder.`,
                     };
                 }
             }
@@ -1453,7 +1885,7 @@
             ) {
                 return {
                     valid: false,
-                    message: `Component "${comp.props?.label || comp.type || 'Item'}" extends beyond the printable page margins (${contentWidth} × ${contentHeight} mm). Adjust its position or dimensions in Design before verifying.`,
+                    message: `Component "${comp.props?.label || comp.type || 'Item'}" extends beyond the printable page margins (${contentWidth} × ${contentHeight} mm). Adjust its position or dimensions in ${buildStageLabel} before checking output.`,
                 };
             }
         }
@@ -1529,6 +1961,150 @@
         invalidatePreview();
         schedulePreview();
         scheduleDraftSave();
+    }
+    function insertSelectedInformation() {
+        if (!isDocumentTemplateStudio || form.mode !== 'html') return;
+        if (editorMode === 'viewing_committed') {
+            warning('Save as a working draft before editing the layout.');
+            return;
+        }
+
+        if (!builderDocument && form.content?.trim()) {
+            warning('Convert this HTML document to the structured builder before inserting fields.');
+            return;
+        }
+
+        const fields = selectedInformationFields;
+        const datasets = selectedInformationDatasets;
+        if (fields.length === 0 && datasets.length === 0) return;
+
+        const document = clone(builderDocument ?? builderDefaults) ?? {};
+        const components = Array.isArray(document.components)
+            ? [...document.components]
+            : [];
+        const page = document.page ?? {};
+        const margin = Number(page.margin_mm ?? 12);
+        const contentWidth = Math.max(20, Number(page.width_mm ?? 210) - margin * 2);
+        const contentHeight = Math.max(20, Number(page.height_mm ?? 297) - margin * 2);
+        const isFlow = document.layout_paradigm === 'flow';
+        const componentCatalog = builderCatalog ?? {};
+        const inserted = [];
+        let nextY = Math.max(
+            0,
+            ...components.map(
+                (component) =>
+                    Number(component.y ?? 0) + Number(component.h ?? 0),
+            ),
+        ) + 4;
+
+        const nextOrdinals = new Map();
+        for (const component of components) {
+            const type = String(component.type ?? '');
+            const prefix = `${type}-`;
+            if (!String(component.id ?? '').startsWith(prefix)) continue;
+            const ordinal = Number(String(component.id).slice(prefix.length));
+            if (Number.isInteger(ordinal)) {
+                nextOrdinals.set(type, Math.max(nextOrdinals.get(type) ?? 0, ordinal));
+            }
+        }
+        const allocateId = (type) => {
+            const ordinal = (nextOrdinals.get(type) ?? 0) + 1;
+            nextOrdinals.set(type, ordinal);
+
+            return `${type}-${ordinal}`;
+        };
+
+        const addComponent = (type, props) => {
+            const defaults = componentCatalog[type] ?? {};
+            const width = Number(defaults.default_w ?? contentWidth);
+            const height = Number(defaults.default_h ?? 10);
+            if (!isFlow && nextY + height > contentHeight) return false;
+
+            inserted.push({
+                id: allocateId(type),
+                type,
+                x: 0,
+                y: isFlow ? 0 : nextY,
+                w: Math.min(contentWidth, width),
+                h: height,
+                locked: false,
+                props,
+            });
+            nextY += height + 4;
+            return true;
+        };
+
+        const scalarFields = fields.filter((field) => field.kind !== 'image');
+        const imageFields = fields.filter((field) => field.kind === 'image');
+        if (scalarFields.length === 1) {
+            const field = scalarFields[0];
+            if (!addComponent('field', { label: field.label, binding: field.id })) {
+                warning('There is not enough space after the current layout. Move or resize existing content, then insert again.');
+                return;
+            }
+        } else if (scalarFields.length > 1) {
+            if (
+                !addComponent('metadata_grid', {
+                    title: 'Information',
+                    items: scalarFields.map((field) => ({
+                        label: field.label,
+                        binding: field.id,
+                    })),
+                })
+            ) {
+                warning('There is not enough space after the current layout. Move or resize existing content, then insert again.');
+                return;
+            }
+        }
+        for (const leaf of imageFields) {
+            const type = componentCatalog.dynamic_qr
+                ? 'dynamic_qr'
+                : 'dynamic_image';
+            const props = {
+                binding: leaf.id,
+                alt: leaf.label,
+                error_correction: 'M',
+                fit: 'contain',
+            };
+            if (!addComponent(type, props)) {
+                warning('There is not enough space after the current layout. Move or resize existing content, then insert again.');
+                return;
+            }
+        }
+
+        for (const dataset of datasets) {
+            if (
+                !addComponent('data_table', {
+                    title: dataset.label,
+                    repeat_key: dataset.key,
+                    columns: dataset.columns.map((column) => ({
+                        key: column.key,
+                        label: column.label,
+                    })),
+                })
+            ) {
+                warning('There is not enough space after the current layout. Move or resize existing content, then insert again.');
+                return;
+            }
+        }
+
+        if (inserted.length === 0) return;
+        const nextComponents = [...components];
+        const insertionIndex = isFlow
+            ? nextComponents.findIndex((component) =>
+                  ['signature', 'footer'].includes(component.type),
+              )
+            : -1;
+        if (insertionIndex >= 0) {
+            nextComponents.splice(insertionIndex, 0, ...inserted);
+        } else {
+            nextComponents.push(...inserted);
+        }
+
+        handleStudioChange({ ...document, components: nextComponents });
+        success(
+            `Inserted ${fields.length} field${fields.length === 1 ? '' : 's'} and ${datasets.length} table${datasets.length === 1 ? '' : 's'}.`,
+        );
     }
 
     function handleStudioSelectionChange(selection) {
@@ -1606,6 +2182,16 @@
             (s) => s.id === targetDescriptor.id,
         );
         if (targetIndex < 0 || targetIndex === currentIndex) return;
+        if (targetIndex < currentIndex) {
+            currentStageId = targetDescriptor.id;
+            if (
+                !isDocumentTemplateStudio ||
+                (editorMode !== 'viewing_committed' && autosaveEnabled)
+            ) {
+                scheduleDraftSave();
+            }
+            return;
+        }
 
         // Forward navigation may only advance to the next ordered descriptor.
         if (targetIndex > currentIndex + 1) {
@@ -1614,27 +2200,44 @@
         }
 
         if (targetIndex > 0 && !form.name?.trim()) {
-            warning('Enter a template name in Setup before proceeding.');
+            if (isDocumentTemplateStudio) {
+                warning('Enter a template name before proceeding.');
+                if (currentStageDescriptor.id !== 'setup') {
+                    currentStageId = 'setup';
+                    scheduleDraftSave();
+                }
+                await tick();
+                const nameInput = document.querySelector(
+                    '#result-sheet-template-form [id^="template-name-input"]',
+                );
+                if (nameInput instanceof HTMLInputElement) {
+                    nameInput.focus();
+                }
+            } else {
+                warning('Enter a template name in Setup before proceeding.');
+            }
             return;
         }
-
-        if (targetIndex === stages.length - 1) {
+        if (
+            targetIndex === stages.length - 1 ||
+            ['verify', 'preview'].includes(targetDescriptor.id)
+        ) {
             if (form.mode === 'docx') {
                 if (!rawDocumentFile && !(mode === 'edit' && template.id)) {
                     warning(
-                        'Upload a Word / ODT document before moving to Preview.',
+                        'Upload a Word document before checking output.',
                     );
                     return;
                 }
                 if (analysisLoading) {
                     warning(
-                        'Wait for the current Word / ODT analysis to finish before moving to Preview.',
+                        'Wait for Word analysis to finish before checking output.',
                     );
                     return;
                 }
                 if (!analysis?.valid) {
                     warning(
-                        'Resolve the missing, unknown, or malformed placeholders before moving to Preview.',
+                        'Resolve missing, unknown, or malformed placeholders before checking output.',
                     );
                     return;
                 }
@@ -1697,7 +2300,9 @@
             (nextMode === 'docx' || form.mode === 'docx') &&
             (rawDocumentFile || analysis) &&
             !window.confirm(
-                'Changing format clears the selected Word / ODT file and its analysis. Continue?',
+                isDocumentTemplateStudio
+                    ? 'Changing format clears the selected Word (.docx) file and its analysis. Continue?'
+                    : 'Changing format clears the selected Word / ODT file and its analysis. Continue?',
             )
         ) {
             return;
@@ -1722,14 +2327,18 @@
             form.source_kind = 'builder';
             form.builder_json = clone(builderDocument);
         }
-        currentStageId = nextMode === 'docx' ? 'copy' : 'setup';
+        currentStageId = isDocumentTemplateStudio
+            ? 'setup'
+            : nextMode === 'docx'
+              ? 'copy'
+              : 'setup';
         scheduleDraftSave();
     }
 
     function returnToWordCopy() {
         currentStageId = 'copy';
         info(
-            'Copy the missing fields below, update the external document, then return to Upload & Analyze.',
+            'Copy the missing fields below in Information, update the document, then return to Build.',
         );
         scheduleDraftSave();
     }
@@ -1941,8 +2550,8 @@
             previewLoading = false;
             isPdfStale = true;
             previewError = analysisLoading
-                ? 'Wait for the current Word / ODT analysis to finish before previewing.'
-                : 'Analyze a valid Word / ODT document before previewing.';
+                ? `Wait for the current ${isDocumentTemplateStudio ? 'Word (.docx)' : 'Word / ODT'} analysis to finish before checking output.`
+                : `Analyze a valid ${isDocumentTemplateStudio ? 'Word (.docx)' : 'Word / ODT'} document before checking output.`;
             return;
         }
 
@@ -1951,6 +2560,19 @@
         fd.append('paper_size', form.paper_size);
         fd.append('orientation', form.orientation);
         fd.append('logical_unit', 'full');
+        if (isDocumentTemplateStudio) {
+            fd.append('grain', String(form.grain ?? selectedGrain));
+            fd.append('field_selection_explicit', form.field_selection_explicit ? '1' : '0');
+            fd.append('field_policy_version', String(form.field_policy_version ?? 1));
+            fd.append(
+                'selected_leaves',
+                JSON.stringify(
+                    Array.isArray(form.selected_leaves)
+                        ? form.selected_leaves
+                        : [],
+                ),
+            );
+        }
 
         if (form.mode === 'html') {
             if (builderDocument) {
@@ -2005,7 +2627,10 @@
                     previewError = `Builder validation failed with ${data.diagnostics.length} diagnostic issue${data.diagnostics.length > 1 ? 's' : ''}. Correct the issues listed below.`;
                 } else {
                     previewDiagnostics = [];
-                    previewError = humanizeError(data.error);
+                    previewError =
+                        typeof data.message === 'string'
+                            ? data.message
+                            : humanizeError(data.error);
                 }
                 isPdfStale = true;
                 previewPdfUrl = '';
@@ -2307,7 +2932,7 @@
     }
 
     function buildPayload(data) {
-        return {
+        const payload = {
             ...data,
             document: rawDocumentFile,
             source_kind:
@@ -2344,6 +2969,11 @@
                 : {}),
             return_to: basePath.startsWith('/setup/document-templates') ? 'hub' : undefined,
         };
+        if (surface?.surface_key !== 'icat_application_form' || data.grain !== 'student') {
+            delete payload.download_filename_template;
+        }
+
+        return payload;
     }
 
     const saveTemplate = submit;
@@ -2403,6 +3033,93 @@
     }
 </script>
 
+{#snippet icatDownloadFilenameSettings()}
+    {#if isDocumentTemplateStudio && surface?.surface_key === 'icat_application_form' && form.grain === 'student' && downloadFilenameTokens.length > 0}
+        <section class="border-studio-border bg-studio-panel-muted/40 space-y-3 rounded-lg border p-3" data-testid="icat-download-filename-settings">
+            <div class="space-y-1.5">
+                <Label for="download_filename_template">PDF filename pattern</Label>
+                <Input
+                    id="download_filename_template"
+                    data-testid="download-filename-pattern-input"
+                    bind:value={form.download_filename_template}
+                    oninput={scheduleDraftSave}
+                    maxlength={160}
+                    disabled={editorMode === 'viewing_committed'}
+                    aria-describedby="download-filename-pattern-help"
+                    aria-invalid={Boolean(form.errors.download_filename_template)}
+                    class="min-h-[44px] font-mono text-xs"
+                />
+                {#if form.errors.download_filename_template}
+                    <p class="text-[11px] font-medium text-destructive" role="alert">{form.errors.download_filename_template}</p>
+                {/if}
+            </div>
+            <div class="space-y-2">
+                <span class="text-studio-panel-foreground text-[11px] font-semibold">Approved tokens</span>
+                <div class="flex flex-wrap gap-2">
+                    {#each downloadFilenameTokens as filenameToken (filenameToken.name)}
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            class="min-h-[44px] text-[11px]"
+                            disabled={editorMode === 'viewing_committed' || hasDownloadFilenameToken(filenameToken.name)}
+                            onclick={() => appendDownloadFilenameToken(filenameToken.name)}
+                        >Insert {filenameToken.label}</Button>
+                    {/each}
+                </div>
+            </div>
+            <p id="download-filename-pattern-help" class="text-studio-panel-muted-foreground text-[11px] leading-relaxed">
+                Use only Application Number (required) and Applicant Name (optional). The default uses the application number and a static ICAT label; it does not include a personal name. Applicant names may appear in device download history.
+            </p>
+        </section>
+    {/if}
+{/snippet}
+{#snippet documentAvailabilityControls()}
+    <fieldset
+        data-report-template-mount-slots
+        class="border-studio-focus/40 bg-studio-panel space-y-3 rounded-lg border p-3"
+    >
+        <legend class="px-1 text-xs font-bold text-foreground">Print button placements</legend>
+        <p class="text-studio-panel-muted-foreground text-[11px]">
+            Choose where staff can open and print this document. The Document Hub remains available.
+        </p>
+        <div class="space-y-2">
+            {#each availableMountSlotsForGrain(form.grain) as slot (slot.slot_key)}
+                {@const pageUrl = slot.page_url ?? slot.url ?? slot.label.match(/(\/[^ )]+)/)?.[1] ?? `/${slot.slot_key}`}
+                <label class="border-studio-border bg-studio-panel-muted/40 flex cursor-pointer items-start gap-2.5 rounded-md border p-2 text-[11px] leading-snug">
+                    <input
+                        type="checkbox"
+                        checked={Array.isArray(form.mounted_slots) && form.mounted_slots.includes(slot.slot_key)}
+                        onchange={(event) => toggleMountedSlot(slot.slot_key, event.currentTarget.checked)}
+                        class="border-studio-border text-studio-focus focus:ring-studio-focus mt-0.5 size-4 shrink-0 rounded"
+                    />
+                    <span class="min-w-0 flex-1">
+                        <span class="block font-bold text-studio-panel-foreground">{slot.label.split(' (')[0]}</span>
+                        <span class="text-studio-panel-muted-foreground mt-1 inline-flex max-w-full rounded bg-studio-selection/60 px-1.5 py-0.5 font-mono text-[10px]">{pageUrl}</span>
+                    </span>
+                </label>
+            {/each}
+        </div>
+        {#if availableMountSlotsForGrain(form.grain).length === 0}
+            <p class="text-studio-panel-muted-foreground text-[11px] leading-relaxed">
+                Hub-only for this print mode.
+            </p>
+        {/if}
+    </fieldset>
+    <div data-report-template-custom-group class="space-y-1.5">
+        <Label for="custom_group_availability" class="text-[11px] font-bold">
+            Custom Hub Group / Folder (Optional)
+        </Label>
+        <Input
+            id="custom_group_availability"
+            bind:value={form.custom_group}
+            oninput={scheduleDraftSave}
+            class="h-9 min-h-9 text-xs"
+            maxlength="120"
+            placeholder="e.g. Accreditation, Daily Counter Slips"
+        />
+    </div>
+{/snippet}
 <div
     use:bleedParent
     class="bg-studio-shell text-studio-shell-foreground relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden select-none"
@@ -2523,7 +3240,7 @@
                 {currentStageDescriptor?.label} · {currentStageIndex + 1} of {stages.length}
             </span>
             <div class="inline-flex items-center gap-1.5">
-                {#if mode === 'edit' && currentStageId !== 'verify'}
+                {#if mode === 'edit' && !isDocumentTemplateStudio}
                     <Button
                         form="result-sheet-template-form"
                         type="submit"
@@ -2559,6 +3276,41 @@
                 {/if}
             </div>
         </div>
+        {#if isDocumentTemplateStudio}
+            <div data-testid="mobile-draft-controls" class="flex w-full items-center gap-2 xl:hidden">
+                {#if editorMode === 'viewing_committed'}
+                    <button
+                        type="button"
+                        data-testid="mobile-save-as-working-draft"
+                        class="bg-studio-selection text-studio-selection-foreground hover:bg-studio-selection/90 focus-visible:ring-studio-focus inline-flex min-h-10 flex-1 items-center justify-center rounded-lg px-3 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none"
+                        onclick={startWorkingDraft}
+                    >
+                        Save as Working Draft
+                    </button>
+                    {#if hasUnsavedCommittedEdits}
+                        <button
+                            type="button"
+                            data-testid="mobile-discard-committed-changes"
+                            class="border-studio-border bg-studio-panel-muted text-studio-panel-foreground hover:bg-studio-panel focus-visible:ring-studio-focus inline-flex min-h-10 items-center rounded-lg border px-3 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none"
+                            onclick={discardCommittedChanges}
+                        >
+                            Discard Changes
+                        </button>
+                    {/if}
+                {:else}
+                    <button
+                        type="button"
+                        data-testid="mobile-autosave-toggle"
+                        class="border-studio-border bg-studio-panel-muted text-studio-panel-foreground hover:bg-studio-panel focus-visible:ring-studio-focus inline-flex min-h-10 w-full items-center justify-center rounded-lg border px-3 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none"
+                        aria-pressed={autosaveEnabled && editorMode === 'working_draft'}
+                        onclick={toggleAutosave}
+                    >
+                        Autosave: {autosaveEnabled && editorMode === 'working_draft' ? 'Enabled' : 'Paused'}
+                    </button>
+                {/if}
+            </div>
+        {/if}
+
 
 
         <div class="hidden shrink-0 items-center justify-end gap-3 xl:flex">
@@ -2673,7 +3425,7 @@
                 <div
                     class="border-studio-border bg-studio-panel inline-flex min-h-10 items-stretch rounded-lg border p-0.5 shadow-sm"
                 >
-                    {#if mode === 'edit'}
+                    {#if mode === 'edit' && !isDocumentTemplateStudio}
                         <Button
                             form="result-sheet-template-form"
                             type="submit"
@@ -2762,7 +3514,7 @@
                 data-result-sheet-mobile-design-stage
                 aria-current="step"
             >
-                Design · {currentStageIndex + 1} of {stages.length}
+                {currentStageDescriptor.label} · {currentStageIndex + 1} of {stages.length}
             </span>
             <span
                 data-result-sheet-mobile-zoom
@@ -2778,11 +3530,11 @@
             <button
                 type="button"
                 class="bg-studio-selection text-studio-selection-foreground hover:bg-studio-selection/80 focus-visible:ring-studio-focus inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-md px-2 text-[11px] font-semibold focus-visible:ring-2 focus-visible:outline-none"
-                aria-label="Continue to Verify"
-                title="Continue to Verify"
+                aria-label={isDocumentTemplateStudio ? 'Continue to Check output' : 'Continue to Verify'}
+                title={isDocumentTemplateStudio ? 'Continue to Check output' : 'Continue to Verify'}
                 onclick={() => goToStage(nextStageDescriptor?.id)}
             >
-                <span>Verify</span>
+                <span>{isDocumentTemplateStudio ? 'Check output' : 'Verify'}</span>
                 <ChevronRight class="size-4" aria-hidden="true" />
             </button>
             {#if mode === 'create'}
@@ -2864,20 +3616,21 @@
     <form
         id="result-sheet-template-form"
         class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+        data-walkthrough-dirty={form.isDirty || hasUnsavedCommittedEdits ? 'true' : 'false'}
         onsubmit={(event) => {
             event.preventDefault();
             submit();
         }}
     >
-        {#if currentStageDescriptor.id === 'setup' || currentStageDescriptor.id === 'copy'}
+        {#if ['setup', 'information', 'copy'].includes(currentStageDescriptor.id)}
             {#if form.mode === 'docx'}
                 <div
-                    data-result-sheet-stage="word-copy"
+                    data-result-sheet-stage={isDocumentTemplateStudio ? currentStageDescriptor.id : 'word-copy'}
                     data-result-sheet-word-copy
                     class="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)] lg:overflow-hidden lg:p-4"
                 >
                     <aside
-                        data-result-sheet-stage-card="word-copy"
+                        data-result-sheet-stage-card={isDocumentTemplateStudio ? currentStageDescriptor.id : 'word-copy'}
                         class="border-studio-focus/70 bg-studio-panel flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto rounded-xl border p-4 shadow-sm"
                     >
                         <div class="flex items-start gap-3">
@@ -2890,22 +3643,50 @@
                                 <p
                                     class="text-studio-panel-muted-foreground text-[10px] font-bold tracking-[0.16em] uppercase"
                                 >
-                                    Word / ODT workflow
+                                    {isDocumentTemplateStudio ? 'Word (.docx) workflow' : 'Word / ODT workflow'}
                                 </p>
                                 <h2
                                     class="text-studio-panel-foreground text-sm font-black"
                                 >
-                                    Copy placeholders
+                                    {currentStageDescriptor.id === 'setup' ? 'Basics' : 'Copy placeholders'}
                                 </h2>
-                                <p
-                                    class="text-studio-panel-muted-foreground mt-1 text-[11px] leading-relaxed"
-                                >
-                                    Copy the exact macros below into your Word
-                                    or LibreOffice document. Keep the braces and
-                                    spelling unchanged.
-                                </p>
+                                {#if currentStageDescriptor.id === 'setup'}
+                                    <p class="text-studio-panel-muted-foreground mt-1 text-[11px] leading-relaxed">
+                                        Name this document and confirm the Word format before choosing data and uploading the file.
+                                    </p>
+                                {:else}
+                                    <p class="text-studio-panel-muted-foreground mt-1 text-[11px] leading-relaxed">
+                                        Choose permitted fields, then copy only the macros needed by this Word template.
+                                    </p>
+                                {/if}
                             </div>
                         </div>
+                        {#if isDocumentTemplateStudio}
+                            {#if currentStageDescriptor.id === 'setup'}
+                                <div class="space-y-1.5">
+                                    <Label for="template-name-input-docx">Template Name</Label>
+                                    <Input
+                                        id="template-name-input-docx"
+                                        data-testid="template-name-input-docx"
+                                        bind:value={form.name}
+                                        oninput={scheduleDraftSave}
+                                        class="min-h-10"
+                                        placeholder="Name this document"
+                                        required
+                                    />
+                                </div>
+                                {@render icatDownloadFilenameSettings()}
+                            {:else}
+                                <div class="border-studio-border bg-studio-panel-muted/40 flex items-center justify-between gap-2 rounded-lg border p-3">
+                                    <div class="min-w-0">
+                                        <p class="text-studio-panel-muted-foreground text-[10px]">Document name</p>
+                                        <p data-testid="template-name-summary-docx" class="truncate text-xs font-bold">{form.name?.trim() || 'Untitled document'}</p>
+                                    </div>
+                                    <button type="button" class="text-studio-focus shrink-0 text-[10px] font-bold underline underline-offset-2" onclick={() => goToStage('setup')}>Edit Basics</button>
+                                </div>
+                            {/if}
+                        {/if}
+                        {#if !isDocumentTemplateStudio || currentStageDescriptor.id === 'setup'}
                         <section class="border-studio-border bg-studio-panel-muted/40 space-y-2 rounded-lg border p-3">
                             <Label>Template Format</Label>
                             <div class="flex gap-2">
@@ -2925,18 +3706,19 @@
                                 >Word</button>
                             </div>
                         </section>
-                        {#if isDocumentTemplateStudio}
-                        <section data-result-sheet-active-pack class="border-studio-border bg-studio-panel-muted/40 space-y-2.5 rounded-lg border p-3">
-                            <h3 class="text-studio-panel-foreground text-[11px] font-bold">Plugged-In Data Pack</h3>
-                            <p class="text-studio-panel-foreground text-xs font-semibold">
-                                {activePack?.title ?? (surface?.title ? `${surface.title} Pack` : 'Office Data Pack')}
-                            </p>
-                            <div class="flex flex-wrap gap-1.5">
-                                <span class="rounded-full border px-2 py-1 text-[10px]">{surface?.repeat_key ?? activePack?.repeat_key ?? 'qualifiers'}</span>
-                                <span class="rounded-full border px-2 py-1 text-[10px]">Institution</span>
-                                <span class="rounded-full border px-2 py-1 text-[10px]">Academic Cycle</span>
-                                <span class="rounded-full border px-2 py-1 text-[10px]">Pagination {'{{page_i}} of {{page_all}}'}</span>
-                            </div>
+                        {/if}
+                        {#if isDocumentTemplateStudio && currentStageDescriptor.id === 'copy'}
+                        <details data-result-sheet-active-pack class="border-studio-border bg-studio-panel-muted/40 rounded-lg border p-3">
+                            <summary class="text-studio-panel-foreground cursor-pointer text-xs font-semibold">
+                                Data details · {activePack?.title ?? (surface?.title ? `${surface.title} Pack` : 'Office Data Pack')}
+                            </summary>
+                            <div class="mt-2 space-y-2.5">
+                                <div class="flex flex-wrap gap-1.5">
+                                    <span class="rounded-full border px-2 py-1 text-[10px]">{surface?.repeat_key ?? activePack?.repeat_key ?? 'qualifiers'}</span>
+                                    <span class="rounded-full border px-2 py-1 text-[10px]">Institution</span>
+                                    <span class="rounded-full border px-2 py-1 text-[10px]">Academic Cycle</span>
+                                    <span class="rounded-full border px-2 py-1 text-[10px]">Pagination {'{{page_i}} of {{page_all}}'}</span>
+                                </div>
                                 <div
                                     data-report-template-grain-badge
                                     class="border-studio-focus/40 bg-studio-selection/40 text-studio-panel-foreground inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[10px] font-bold"
@@ -2946,93 +3728,49 @@
                                             ? 'Student Grain · 1 slip per applicant'
                                             : 'Cycle / Program Grain · Aggregate & roster report')}
                                 </div>
-                                <fieldset
-                                    data-report-template-mount-slots
-                                    class="border-studio-focus/40 bg-studio-panel space-y-2.5 rounded-lg border-2 p-3"
-                                >
-                                    <h3 class="text-xs font-bold text-foreground">Print Button Placements</h3>
-                                    <p class="text-[11px] text-muted-foreground">
-                                        Choose the pages in your Office where staff can click Print for this document.
-                                    </p>
-                                    <div class="space-y-2 pt-1">
-                                        {#each availableMountSlotsForGrain(form.grain) as slot (slot.slot_key)}
-                                            {@const pageUrl = slot.page_url ?? slot.url ?? slot.label.match(/(\/[^ )]+)/)?.[1] ?? `/${slot.slot_key}`}
-                                            <label class="border-studio-border bg-studio-panel-muted/40 flex cursor-pointer items-start gap-2.5 rounded-md border p-2 text-[11px] leading-snug">
-                                                <input type="checkbox" class="border-studio-border text-studio-focus focus:ring-studio-focus mt-0.5 size-4 shrink-0 rounded" value={slot.slot_key} checked={Array.isArray(form.mounted_slots) && form.mounted_slots.includes(slot.slot_key)} onchange={(event) => toggleMountedSlot(slot.slot_key, event.currentTarget.checked)} />
-                                                <span class="min-w-0 flex-1">
-                                                    <span class="block font-bold text-studio-panel-foreground">{slot.label.split(' (')[0]}</span>
-                                                    <span class="mt-1 inline-flex max-w-full rounded bg-studio-selection/60 px-1.5 py-0.5 font-mono text-[10px] text-studio-panel-muted-foreground">{pageUrl}</span>
-                                                </span>
-                                            </label>
-                                        {/each}
-                                    </div>
-                                    {#if availableMountSlotsForGrain(form.grain).length === 0}
-                                        <p class="text-[11px] leading-relaxed text-muted-foreground">
-                                            Hub-only for this print mode (staff can run and print this document directly from the Document &amp; Template Hub).
-                                        </p>
-                                    {/if}
-                                    <p class="text-studio-panel-muted-foreground text-[10px] leading-relaxed">
-                                        Optional. Even with no locations checked, this template can always be run from the Document &amp; Template Hub.
-                                    </p>
-                                </fieldset>
-                                <div
-                                    data-report-template-custom-group
-                                    class="border-studio-border/80 space-y-1 border-t pt-2.5"
-                                >
-                                    <Label
-                                        for="custom_group_docx"
-                                        class="text-[11px] font-bold"
-                                    >
-                                        Custom Hub Group / Folder (Optional)
-                                    </Label>
-                                    <Input
-                                        id="custom_group_docx"
-                                        bind:value={form.custom_group}
-                                        oninput={scheduleDraftSave}
-                                        class="h-8 min-h-8 text-xs"
-                                        maxlength="120"
-                                        placeholder="e.g. AACCUP Accreditation, Daily Counter Slips"
-                                    />
-                                </div>
-                        </section>
-
-                        <section class="border-studio-border bg-studio-panel-muted/40 space-y-2 rounded-lg border p-3">
-                            <div>
-                                <h3 class="text-studio-panel-foreground text-[11px] font-bold">Institutional Baseline Template</h3>
-                                <p class="text-studio-panel-muted-foreground mt-0.5 text-[10px] leading-relaxed">
-                                    Start with an institutional Word shell, then add the fields required by this document.
-                                </p>
                             </div>
-                            {#if Array.isArray(baselineInventory) && baselineInventory.length}
-                                <label class="text-studio-panel-muted-foreground block text-[10px]">
-                                    Baseline shell
-                                    <select
-                                        class="border-studio-border bg-studio-panel text-studio-panel-foreground mt-1 w-full rounded border px-2 py-1.5 text-xs"
-                                        value={selectedBaselineKey || String(selectedBaseline.key ?? selectedBaseline.id ?? '')}
-                                        onchange={(event) => (selectedBaselineKey = event.currentTarget.value)}
-                                    >
-                                        {#each baselineInventory as baseline (baseline.key ?? baseline.id)}
-                                            <option value={String(baseline.key ?? baseline.id ?? '')}>
-                                                {baseline.title ?? baseline.name ?? baseline.label ?? 'Institutional baseline'}
-                                            </option>
-                                        {/each}
-                                    </select>
-                                </label>
-                            {:else}
-                                <p class="text-studio-panel-foreground rounded-md bg-studio-panel px-2.5 py-2 text-[10px] font-semibold">
-                                    ISPSC Internal Communication Letterhead — QAD-F032a, Rev. 5
+                        </details>
+
+                        <details data-result-sheet-word-shell-disclosure class="border-studio-border bg-studio-panel-muted/40 rounded-lg border p-3">
+                            <summary class="text-studio-panel-foreground cursor-pointer text-xs font-semibold">
+                                Use an institutional Word shell (optional)
+                            </summary>
+                            <div class="mt-2 space-y-2">
+                                <p class="text-studio-panel-muted-foreground text-[10px] leading-relaxed">
+                                    Choose a shell only if this document needs the institutional letterhead.
                                 </p>
-                            {/if}
-                            <a
-                                class="border-studio-focus bg-studio-selection text-studio-selection-foreground hover:bg-studio-selection/80 inline-flex min-h-9 w-full items-center justify-center rounded-md border px-3 py-2 text-[10px] font-bold"
-                                href={selectedBaseline.download_url ?? '/setup/report-templates/baselines/ispsc_qad_f032a_rev5/download'}
-                                download
-                            >
-                                Download Word Shell (.docx)
-                            </a>
-                        </section>
+                                {#if Array.isArray(baselineInventory) && baselineInventory.length}
+                                    <label class="text-studio-panel-muted-foreground block text-[10px]">
+                                        Baseline shell
+                                        <select
+                                            class="border-studio-border bg-studio-panel text-studio-panel-foreground mt-1 w-full rounded border px-2 py-1.5 text-xs"
+                                            value={selectedBaselineKey || String(selectedBaseline.key ?? selectedBaseline.id ?? '')}
+                                            onchange={(event) => (selectedBaselineKey = event.currentTarget.value)}
+                                        >
+                                            {#each baselineInventory as baseline (baseline.key ?? baseline.id)}
+                                                <option value={String(baseline.key ?? baseline.id ?? '')}>
+                                                    {baseline.title ?? baseline.name ?? baseline.label ?? 'Institutional baseline'}
+                                                </option>
+                                            {/each}
+                                        </select>
+                                    </label>
+                                {:else}
+                                    <p class="text-studio-panel-foreground rounded-md bg-studio-panel px-2.5 py-2 text-[10px] font-semibold">
+                                        ISPSC Internal Communication Letterhead — QAD-F032a, Rev. 5
+                                    </p>
+                                {/if}
+                                <a
+                                    class="border-studio-focus bg-studio-selection text-studio-selection-foreground hover:bg-studio-selection/80 inline-flex min-h-9 w-full items-center justify-center rounded-md border px-3 py-2 text-[10px] font-bold"
+                                    href={selectedBaseline.download_url ?? '/setup/report-templates/baselines/ispsc_qad_f032a_rev5/download'}
+                                    download
+                                >
+                                    Download Word Shell (.docx)
+                                </a>
+                            </div>
+                        </details>
                         {/if}
 
+                        {#if !isDocumentTemplateStudio || currentStageDescriptor.id === 'copy'}
                         {#if prototypeTableRow()}
                             <button
                                 type="button"
@@ -3046,27 +3784,6 @@
                             </button>
                         {/if}
 
-                        <div
-                            class="border-studio-focus/40 bg-studio-selection/30 text-studio-panel-foreground space-y-2 rounded-xl border p-3 text-[11px] leading-relaxed"
-                        >
-                            <p class="font-bold">Required order</p>
-                            <ol class="list-decimal space-y-1 pl-4">
-                                <li>
-                                    Copy every required field used by your{' '}
-                                    {surface?.title
-                                        ? surface.title.toLowerCase()
-                                        : 'template'}
-                                    .
-                                </li>
-                                <li>
-                                    Save the external document as .docx or .odt.
-                                </li>
-                                <li>
-                                    Continue to Upload, choose that file, and
-                                    wait for analysis.
-                                </li>
-                            </ol>
-                        </div>
 
                         {#if analysis?.missing?.length}
                             <div
@@ -3096,28 +3813,73 @@
                             </div>
                         {/if}
 
-                        <div
-                            class="border-studio-border bg-studio-panel-muted text-studio-panel-muted-foreground rounded-xl border border-dashed p-3 text-[11px] leading-relaxed"
-                        >
-                            The Copy stage is the source of truth for field
-                            names. Do not type macros by hand when you can copy
-                            them from the categorized list.
-                        </div>
+                        {/if}
                     </aside>
 
                     <section
-                        data-result-sheet-stage-main="word-copy"
+                        data-result-sheet-stage-main={isDocumentTemplateStudio ? currentStageDescriptor.id : 'word-copy'}
                         class="border-studio-border bg-studio-canvas/40 text-studio-canvas-foreground min-h-0 min-w-0 overflow-hidden rounded-xl border"
                     >
                         {#if isDocumentTemplateStudio}
+                            {#if currentStageDescriptor.id === 'copy'}
                             <div class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-6 lg:p-8">
                                 <header class="space-y-1">
-                                    <h2 class="text-xl font-bold">Word / ODT Macro Reference</h2>
-                                    <p class="text-sm text-muted-foreground">Click any macro to copy it to your Word template.</p>
+                                    <h2 class="text-xl font-bold">{isDocumentTemplateStudio ? 'Available fields and Word macros' : 'Copy fields and Word macros'}</h2>
+                                    <p class="text-sm text-muted-foreground">Select fields this template may use. Selection does not add content to the page; copy field or table-row macros into Word, then upload the document to see which fields it uses.</p>
+                                    <p class="text-xs text-muted-foreground">Examples are illustrative, not applicant records. Word mode accepts .docx only; ODT is not supported here.</p>
                                 </header>
-                                <Input bind:value={macroSearch} placeholder="Search macros across all branches…" aria-label="Search macros" />
+                                <Input bind:value={macroSearch} placeholder="Search fields, descriptions, or table columns…" aria-label="Search fields" />
                                 {#if macroToast}
                                     <p role="status" aria-live="polite" class="text-xs text-muted-foreground">{macroToast}</p>
+                                {/if}
+                                {#if unselectedUsedMasterDataLeaves.length > 0}
+                                    <div
+                                        role="alert"
+                                        data-testid="unselected-used-fields-alert"
+                                        class="border-studio-warning bg-studio-warning text-studio-warning-foreground space-y-2 rounded-lg border p-3 text-xs"
+                                    >
+                                        <p>
+                                            This document uses fields that are not enabled:
+                                            {unselectedUsedMasterDataLeaves.map(masterDataFieldLabel).join(', ')}.
+                                        </p>
+                                        <button
+                                            type="button"
+                                            class="rounded-md border border-studio-warning-foreground/40 bg-studio-panel px-2.5 py-1.5 text-[11px] font-semibold"
+                                            onclick={selectUsedMasterDataLeaves}
+                                        >
+                                            Enable fields used in this document
+                                        </button>
+                                    </div>
+                                {/if}
+                                {#if selectionResolutionLeaves.length > 0}
+                                    <div
+                                        role="alert"
+                                        data-testid="field-selection-resolution"
+                                        class="border-studio-warning bg-studio-warning text-studio-warning-foreground space-y-2 rounded-lg border p-3 text-xs"
+                                    >
+                                        <p>
+                                            Cannot remove
+                                            {selectionResolutionLeaves.map(masterDataFieldLabel).join(', ')}.
+                                            These fields are required for this surface or referenced by the uploaded document.
+                                        </p>
+                                        <p>Keep required fields selected. To remove a field used by the file, edit its Word macros, re-upload, and analyze it again.</p>
+                                        <div class="flex gap-2">
+                                            <button
+                                                type="button"
+                                                class="rounded-md border border-studio-warning-foreground/40 bg-studio-panel px-2.5 py-1.5 text-[11px] font-semibold"
+                                                onclick={() => goToStage('upload')}
+                                            >
+                                                Return to Upload
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="rounded-md border border-studio-warning-foreground/40 px-2.5 py-1.5 text-[11px] font-semibold"
+                                                onclick={() => (selectionResolutionLeaves = [])}
+                                            >
+                                                Dismiss
+                                            </button>
+                                        </div>
+                                    </div>
                                 {/if}
                                 <div class="space-y-3">
                                     {#each filteredMasterDataBranches as branch (branch.id)}
@@ -3128,21 +3890,91 @@
                                             </button>
                                             {#if expandedBranches[branch.id]}
                                                 <div class="mt-3 space-y-2">
-                                                    {#each branch.leaves as [leafId, label] (leafId)}
-                                                        {#if ['program_quota_rows', 'student_requirements', 'qualifiers_or_clearance_roster', 'session_examinees', 'passing_or_score_roster', 'consultation_or_placement_roster'].includes(leafId)}
-                                                            <div class="space-y-1.5 rounded border bg-card/60 p-2.5">
-                                                                <div class="flex items-center justify-between">
-                                                                    <span class="text-xs font-bold">Table Repeater: {label}</span>
-                                                                    <Button size="sm" variant="default" class="h-7 text-xs" onclick={() => copyRepeaterRow(leafId)}>Copy Table Row</Button>
+                                                    {#each branch.leaves as leaf (leaf.id)}
+                                                        {@const selected = isMasterDataLeafSelected(leaf.id)}
+                                                        {@const datasets = datasetsByField[leaf.id] ?? []}
+                                                        {@const exampleValue = fieldExample(leaf)}
+                                                        <article class="space-y-2 rounded border bg-card/60 p-3">
+                                                            <label class="flex items-start gap-2">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    aria-label={`Allow ${leaf.label} in this template`}
+                                                                    aria-describedby={`field-usage-${leaf.id}`}
+                                                                    checked={selected}
+                                                                    disabled={requiredMasterDataLeaves.includes(leaf.id)}
+                                                                    onchange={(event) => toggleSelectedLeaf(leaf.id, event.currentTarget.checked, event.currentTarget)}
+                                                                    class="mt-0.5"
+                                                                />
+                                                                <span class="min-w-0 flex-1">
+                                                                    <span class="block text-xs font-bold">{leaf.label}</span>
+                                                                    <span data-testid={`field-shape-${leaf.id}`} class="text-[11px] text-muted-foreground">{leaf.kind === 'image' ? 'Image' : leaf.kind === 'repeater' ? 'Repeating rows' : 'Single value'} · {branch.label}</span>
+                                                                    <span data-testid={`field-usage-${leaf.id}`} class={`block text-[11px] font-semibold ${fieldUsageClass(leaf.id)}`}>
+                                                                        {fieldUsageLabel(leaf.id)}
+                                                                    </span>
+                                                                </span>
+                                                            </label>
+                                                            {#if leaf.kind === 'repeater'}
+                                                                {#if datasets.length > 0}
+                                                                    <div class="space-y-2 pl-6">
+                                                                        {#each datasets as dataset (dataset.key)}
+                                                                            <div class="rounded-md border bg-background p-2.5">
+                                                                                <p class="text-xs font-semibold">{dataset.label}</p>
+                                                                                <p class="mt-1 text-[11px] text-muted-foreground">
+                                                                                    Columns:
+                                                                                    {dataset.columns.map((column) => column.label).join(' · ')}
+                                                                                </p>
+                                                                                {#if dataset.example_row && Object.keys(dataset.example_row).length > 0}
+                                                                                    <p data-testid={`dataset-example-${leaf.id}`} class="mt-1 text-[11px] text-muted-foreground">
+                                                                                        Illustrative row:
+                                                                                        {dataset.columns
+                                                                                            .map((column) => dataset.example_row[column.key] ?? '—')
+                                                                                            .join(' · ')}
+                                                                                    </p>
+                                                                                {/if}
+                                                                                <Button
+                                                                                    size="sm"
+                                                                                    variant="outline"
+                                                                                    class="mt-2 h-7 text-xs"
+                                                                                    disabled={!selected}
+                                                                                    onclick={() => copyRepeaterRow(dataset)}
+                                                                                >
+                                                                                    Copy row field macros
+                                                                                </Button>
+                                                                            </div>
+                                                                        {/each}
+                                                                    </div>
+                                                                {:else}
+                                                                    <p class="pl-6 text-[11px] text-muted-foreground">
+                                                                        Repeating records are available, but this document has no verified table columns yet.
+                                                                    </p>
+                                                                {/if}
+                                                            {:else}
+                                                                <div class="flex items-center justify-between gap-2 pl-6">
+                                                                    <code class="font-mono text-xs">{`{{${leaf.id}}}`}</code>
+                                                                    <Button
+                                                                        size="sm"
+                                                                        variant="outline"
+                                                                        class="h-7 text-xs"
+                                                                        disabled={!selected}
+                                                                        onclick={() => copyMacro(leaf.id)}
+                                                                    >
+                                                                        Copy field macro
+                                                                    </Button>
                                                                 </div>
-                                                                <p class="text-[11px] text-muted-foreground">Inserts table row cells for all columns in this repeater.</p>
-                                                            </div>
-                                                        {:else}
-                                                            <div class="flex items-center justify-between rounded border bg-card p-2">
-                                                                <span><code class="font-mono text-xs">{`{{${leafId}}}`}</code> <span class="ml-2 text-xs text-muted-foreground">{label}</span></span>
-                                                                <Button size="sm" variant="outline" class="h-7 text-xs" onclick={() => copyMacro(leafId)}>Copy</Button>
-                                                            </div>
-                                                        {/if}
+                                                                <details class="ml-6 rounded-md bg-muted/40 px-2.5 py-2 text-[11px]">
+                                                                    <summary class="cursor-pointer font-semibold">What does this field contain?</summary>
+                                                                    <p data-testid={`field-source-${leaf.id}`} class="mt-2 font-medium">Data group: {branch.label}{#if leaf.source} · Source: {leaf.source}{/if}</p>
+                                                                    <p data-testid={`field-description-${leaf.id}`} class="mt-1 text-muted-foreground">
+                                                                        {leaf.description ?? 'The exact source or selection rule is not documented in the field catalog yet.'}
+                                                                    </p>
+                                                                    <p data-testid={`field-example-${leaf.id}`} class="mt-1 text-muted-foreground">
+                                                                        {exampleValue
+                                                                            ? `Illustrative example: ${exampleValue}`
+                                                                            : 'No illustrative sample is configured for this field.'}
+                                                                    </p>
+                                                                </details>
+                                                            {/if}
+                                                        </article>
                                                     {/each}
                                                 </div>
                                             {/if}
@@ -3153,6 +3985,20 @@
                                     {/if}
                                 </div>
                             </div>
+                            {:else}
+                                <div class="flex h-full items-center justify-center p-6">
+                                    <div class="border-studio-border bg-studio-panel-muted/40 w-full max-w-md space-y-3 rounded-xl border p-5">
+                                        <h2 class="text-sm font-bold">Basics ready</h2>
+                                        <p class="text-studio-panel-muted-foreground text-xs leading-relaxed">
+                                            {form.name?.trim() || 'Untitled document'} is set up as a Word template. Choose permitted information in the next step, then upload the .docx file.
+                                        </p>
+                                        <dl class="grid grid-cols-2 gap-3 text-[11px]">
+                                            <div><dt class="text-studio-panel-muted-foreground">Selected fields</dt><dd class="mt-1 font-semibold">{activeMasterDataLeaves.length}</dd></div>
+                                            <div><dt class="text-studio-panel-muted-foreground">Office</dt><dd class="mt-1 font-semibold">{activePack?.office_label ?? surface?.office_label ?? 'Authorized office'}</dd></div>
+                                        </dl>
+                                    </div>
+                                </div>
+                            {/if}
                         {:else}
                             <PlaceholderPicker
                                 open={true}
@@ -3171,14 +4017,15 @@
                 </div>
             {:else}
                 <div
-                    data-result-sheet-stage="setup"
+                    data-result-sheet-stage={currentStageDescriptor.id}
                     class="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] lg:overflow-hidden lg:p-4"
                 >
                     <aside
-                        data-result-sheet-stage-card="setup"
+                        data-result-sheet-stage-card={currentStageDescriptor.id}
                         class="border-studio-border bg-studio-panel flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border shadow-sm"
                     >
                         <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+                            {#if currentStageDescriptor.id === 'setup'}
                             <div class="space-y-1.5">
                                 <Label for="template-name-input">Template Name</Label>
                                 <Input
@@ -3191,21 +4038,6 @@
                                     required
                                 />
                             </div>
-                            {#if isDocumentTemplateStudio}
-                                <div data-report-template-custom-group class="space-y-1.5">
-                                    <Label for="custom_group_setup" class="text-[11px] font-bold">
-                                        Custom Hub Group / Folder (Optional)
-                                    </Label>
-                                    <Input
-                                        id="custom_group_setup"
-                                        bind:value={form.custom_group}
-                                        oninput={scheduleDraftSave}
-                                        class="h-8 min-h-8 text-xs"
-                                        maxlength="120"
-                                        placeholder="e.g. AACCUP Accreditation, Daily Counter Slips"
-                                    />
-                                </div>
-                            {/if}
                             <div class="space-y-1.5">
                                 <Label>Template Format</Label>
                                 <div class="flex gap-2">
@@ -3267,52 +4099,35 @@
                                     placeholder="Optional"
                                 />
                             </div>
-                            {#if isDocumentTemplateStudio}
-                                <fieldset data-report-template-mount-slots class="border-studio-focus/40 bg-studio-panel space-y-2 rounded-lg border p-3">
-                                    <legend class="px-1 text-xs font-bold text-foreground">Print Button Placements</legend>
-                                    <p class="text-[11px] font-semibold text-foreground">Print on pages</p>
-                                    <div class="space-y-2">
-                                        {#each availableMountSlotsForGrain(form.grain) as slot (slot.slot_key)}
-                                            {@const pageUrl = slot.page_url ?? slot.url ?? slot.label.match(/(\/[^ )]+)/)?.[1] ?? `/${slot.slot_key}`}
-                                            <label class="border-studio-border bg-studio-panel-muted/40 flex cursor-pointer items-start gap-2.5 rounded-md border p-2 text-[11px] leading-snug">
-                                                <input type="checkbox" class="border-studio-border text-studio-focus focus:ring-studio-focus mt-0.5 size-4 shrink-0 rounded" value={slot.slot_key} checked={Array.isArray(form.mounted_slots) && form.mounted_slots.includes(slot.slot_key)} onchange={(event) => toggleMountedSlot(slot.slot_key, event.currentTarget.checked)} />
-                                                <span class="min-w-0 flex-1">
-                                                    <span class="block font-bold text-studio-panel-foreground">{slot.label.split(' (')[0]}</span>
-                                                    <span class="mt-1 inline-flex max-w-full rounded bg-studio-selection/60 px-1.5 py-0.5 font-mono text-[10px] text-studio-panel-muted-foreground">{pageUrl}</span>
-                                                </span>
-                                            </label>
-                                        {/each}
-                                    </div>
-                                    {#if availableMountSlotsForGrain(form.grain).length === 0}
-                                        <p class="text-[11px] leading-relaxed text-muted-foreground">
-                                            Hub-only (staff can print this document from the Document &amp; Template Hub).
-                                        </p>
-                                    {/if}
-                                </fieldset>
+                            {@render icatDownloadFilenameSettings()}
+                            {:else}
+                                <section class="border-studio-border bg-studio-panel-muted/40 space-y-3 rounded-lg border p-3">
+                                    <h2 class="text-studio-panel-foreground text-sm font-bold">Information</h2>
+                                    <p class="text-studio-panel-muted-foreground text-[11px] leading-relaxed">
+                                        Choose what this document may use. Selection does not add content; placement happens in Build.
+                                    </p>
+                                    <dl class="grid grid-cols-2 gap-2 text-[11px]">
+                                        <div>
+                                            <dt class="text-studio-panel-muted-foreground">Selected</dt>
+                                            <dd class="font-semibold">{activeMasterDataLeaves.length}</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-studio-panel-muted-foreground">Not placed yet</dt>
+                                            <dd class="font-semibold">{selectedInformationFields.length + selectedInformationDatasets.length}</dd>
+                                        </div>
+                                    </dl>
+                                </section>
                             {/if}
                         </div>
                     </aside>
                     <section
-                        data-result-sheet-stage-main="setup"
+                        data-result-sheet-stage-main={currentStageDescriptor.id}
                         data-result-sheet-document-summary
                         class="border-studio-border bg-studio-canvas/60 text-studio-canvas-foreground flex min-h-0 min-w-0 flex-col justify-start overflow-y-auto rounded-xl border p-5 lg:p-8"
                     >
                         {#if isDocumentTemplateStudio}
                             <div class="mx-auto w-full max-w-5xl space-y-5">
-                                {#if form.mode === 'docx'}
-                                    <div class="space-y-1.5">
-                                        <Label for="template-name-input-docx">Template Name</Label>
-                                        <Input
-                                            id="template-name-input-docx"
-                                            data-testid="template-name-input-docx"
-                                            bind:value={form.name}
-                                            oninput={scheduleDraftSave}
-                                            class="min-h-10 font-medium"
-                                            placeholder="Name this Word template"
-                                            required
-                                        />
-                                    </div>
-                                {/if}
+                            {#if currentStageDescriptor.id === 'information'}
                                 <section class="space-y-2">
                                     <h2 class="text-studio-panel-foreground text-sm font-bold">Print Mode</h2>
                                     <div class="grid gap-2 md:grid-cols-3">
@@ -3323,7 +4138,11 @@
                                         ].filter((printMode) => (fieldPolicy?.allowed_grains ?? ['student', 'session', 'cycle_program']).includes(printMode.id)) as printMode (printMode.id)}
                                             <button type="button" aria-pressed={form.grain === printMode.id} class={`rounded-lg border p-3 text-left ${form.grain === printMode.id ? 'border-studio-focus bg-studio-selection text-studio-selection-foreground' : 'border-studio-border bg-studio-panel text-studio-panel-foreground'}`} onclick={() => {
                                                 if (!(fieldPolicy?.allowed_grains ?? ['student', 'session', 'cycle_program']).includes(printMode.id)) return;
+                                                if (form.grain !== printMode.id && usedMasterDataLeaves.length > 0) {
+                                                    warning('The current layout uses information fields. Review the layout for fields that may not be supported by the new print mode before saving or checking output.');
+                                                }
                                                 form.grain = printMode.id;
+                                                invalidatePreview();
                                                 const compatibleSlotKeys = availableMountSlotsForGrain(printMode.id).map((slot) => slot.slot_key);
                                                 form.mounted_slots = (form.mounted_slots ?? []).filter((slotKey) => compatibleSlotKeys.includes(slotKey));
                                                 scheduleDraftSave();
@@ -3335,12 +4154,73 @@
                                     </div>
                                     </section>
                                 <section class="space-y-3">
-                                    <h2 class="text-studio-panel-foreground text-sm font-bold">Data Fields</h2>
+                                    <h2 class="text-studio-panel-foreground text-sm font-bold">Available data fields</h2>
+                                    <p class="text-studio-panel-muted-foreground text-[11px] leading-relaxed">Selecting a field lets this template use it; it does not place content in the layout. Add the field or table in Build. Usage shows whether the layout references it. Examples are illustrative.</p>
+                                    <Input
+                                        bind:value={macroSearch}
+                                        placeholder="Search fields, descriptions, or table columns…"
+                                        aria-label="Search information fields"
+                                    />
+                                    {#if unselectedUsedMasterDataLeaves.length > 0}
+                                        <div
+                                            role="alert"
+                                            data-testid="unselected-used-fields-alert"
+                                            class="border-studio-warning bg-studio-warning text-studio-warning-foreground space-y-2 rounded-lg border p-3 text-[11px]"
+                                        >
+                                            <p>
+                                                The layout uses fields that are not enabled:
+                                                {unselectedUsedMasterDataLeaves.map(masterDataFieldLabel).join(', ')}.
+                                            </p>
+                                            <button
+                                                type="button"
+                                                class="rounded-md border border-studio-warning-foreground/40 bg-studio-panel px-2.5 py-1.5 font-semibold"
+                                                onclick={selectUsedMasterDataLeaves}
+                                            >
+                                                Enable fields used in the layout
+                                            </button>
+                                        </div>
+                                    {/if}
+                                    {#if selectionResolutionLeaves.length > 0}
+                                        <div
+                                            role="alert"
+                                            data-testid="field-selection-resolution"
+                                            class="border-studio-warning bg-studio-warning text-studio-warning-foreground space-y-2 rounded-lg border p-3 text-[11px]"
+                                        >
+                                            <p>
+                                                Cannot remove
+                                                {selectionResolutionLeaves.map(masterDataFieldLabel).join(', ')}.
+                                                These fields are required for this surface or referenced by the layout.
+                                            </p>
+                                            <p>Keep required fields selected. Remove or change a referenced field in Build first.</p>
+                                            <div class="flex gap-2">
+                                                <button
+                                                    type="button"
+                                                    class="rounded-md border border-studio-warning-foreground/40 bg-studio-panel px-2.5 py-1.5 font-semibold"
+                                                    onclick={() => goToStage('design')}
+                                                >
+                                                    Open Build
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    class="rounded-md border border-studio-warning-foreground/40 px-2.5 py-1.5 font-semibold"
+                                                    onclick={() => (selectionResolutionLeaves = [])}
+                                                >
+                                                    Dismiss
+                                                </button>
+                                            </div>
+                                        </div>
+                                    {/if}
                                     <div class="flex flex-wrap gap-2">
                                         {#each (effectiveOfficeKey === 'registrar'
                                             ? ['Clearance Slip', 'Admission Permit', 'Qualifiers Roster']
                                             : effectiveOfficeKey === 'guidance'
-                                              ? ['Passing Report', 'Reset Neutral']
+                                              ? [
+                                                    'Release Day Roster',
+                                                    'Release & Advising Slip',
+                                                    'Exam Attendance Roster',
+                                                    'Passing Report',
+                                                    'Reset Neutral',
+                                                ]
                                               : effectiveOfficeKey === 'admin'
                                                 ? ['Executive Summary', 'Reset Neutral']
                                                 : ['Reset Neutral']) as preset}
@@ -3349,48 +4229,139 @@
                                     </div>
                                     <section class="border-studio-focus/40 bg-studio-selection/20 space-y-2 rounded-lg border p-3">
                                         <div class="flex flex-wrap items-center justify-between gap-2">
-                                            <h3 class="text-xs font-bold text-studio-panel-foreground">Active in this template ({activeMasterDataLeaves.length} fields chosen)</h3>
+                                            <div>
+                                                <h3 class="text-xs font-bold text-studio-panel-foreground">Fields this template may use</h3>
+                                                <p class="text-studio-panel-muted-foreground mt-1 text-[10px]">
+                                                    {#if !form.field_selection_explicit && (form.selected_leaves ?? []).length === 0}
+                                                        All {allowedMasterDataLeaves.length} office-approved fields are available.
+                                                    {:else}
+                                                        {activeMasterDataLeaves.length} of {allowedMasterDataLeaves.length} office-approved fields are available.
+                                                    {/if}
+                                                </p>
+                                            </div>
                                             <div class="flex gap-2">
-                                                <button type="button" class="text-studio-focus text-[10px] font-bold underline underline-offset-2" onclick={clearSelectedLeaves}>Clear All</button>
-                                                <button type="button" class="text-studio-focus text-[10px] font-bold underline underline-offset-2" onclick={selectAllAllowedLeaves}>Select All Allowed</button>
+                                                <button type="button" class="text-studio-focus text-[10px] font-bold underline underline-offset-2" onclick={clearSelectedLeaves}>Select none</button>
+                                                <button type="button" class="text-studio-focus text-[10px] font-bold underline underline-offset-2" onclick={allowAllMasterDataLeaves}>Allow all approved</button>
                                             </div>
                                         </div>
-                                        {#if activeMasterDataLeaves.length > 0}
-                                            <div class="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto" aria-label="Active parameter fields">
+                                        {#if !form.field_selection_explicit && (form.selected_leaves ?? []).length === 0}
+                                            <p class="text-studio-panel-muted-foreground text-[10px]">This setting does not add data to the page. Use Design to place data fields or tables.</p>
+                                        {:else if activeMasterDataLeaves.length > 0}
+                                            <div class="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto" aria-label="Fields this template may use">
                                                 {#each activeMasterDataLeaves as leafId (leafId)}
-                                                    <span class="border-studio-border bg-studio-panel inline-flex items-center gap-1 rounded-full border px-2 py-1 font-mono text-[10px]">
-                                                        {leafId}
-                                                        <button type="button" class="text-studio-panel-muted-foreground hover:text-studio-panel-foreground text-xs font-bold leading-none" aria-label={`Remove ${leafId}`} onclick={() => removeSelectedLeaf(leafId)}>×</button>
+                                                    <span class="border-studio-border bg-studio-panel inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px]">
+                                                        {masterDataFieldLabel(leafId)}
+                                                        <button type="button" class="text-studio-panel-muted-foreground hover:text-studio-panel-foreground text-xs font-bold leading-none" aria-label={`Remove ${masterDataFieldLabel(leafId)}`} onclick={() => removeSelectedLeaf(leafId)}>×</button>
                                                     </span>
                                                 {/each}
                                             </div>
                                         {:else}
-                                            <p class="text-studio-panel-muted-foreground text-[10px]">No parameters selected yet.</p>
+                                            <p class="text-studio-panel-muted-foreground text-[10px]">No fields are allowed yet. Choose a field below or allow all approved fields.</p>
                                         {/if}
                                     </section>
                                     <div class="max-h-[55vh] space-y-2 overflow-y-auto">
-                                        {#each visibleMasterDataBranches as branch (branch.id)}
-                                            {@const registrarScoresDisabled = false}
-                                            {@const activeCount = branch.leaves.filter(([leafId]) => activeMasterDataLeaves.includes(leafId)).length}
+                                        {#each filteredMasterDataBranches as branch (branch.id)}
+                                            {@const activeCount = branch.leaves.filter((leaf) => activeMasterDataLeaves.includes(leaf.id)).length}
                                             <section class="border-studio-border bg-studio-panel rounded-lg border p-3">
                                                 <button type="button" class="flex w-full items-center justify-between gap-3 text-left text-xs font-bold" aria-expanded={Boolean(expandedBranches[branch.id])} onclick={() => (expandedBranches[branch.id] = !expandedBranches[branch.id])}>
-                                                    <span>{branch.label} {registrarScoresDisabled ? '· Registrar restricted' : ''}</span>
+                                                    <span>{branch.label}</span>
                                                     <span class="flex shrink-0 items-center gap-2">
-                                                        <span class={`rounded-full px-2 py-1 text-[10px] font-semibold ${activeCount > 0 ? 'bg-studio-selection text-studio-selection-foreground' : 'bg-studio-panel-muted text-studio-panel-muted-foreground'}`}>{activeCount} / {branch.leaves.length} active{activeCount > 0 ? ' ✓' : ''}</span>
+                                                        <span class={`rounded-full px-2 py-1 text-[10px] font-semibold ${activeCount > 0 ? 'bg-studio-selection text-studio-selection-foreground' : 'bg-studio-panel-muted text-studio-panel-muted-foreground'}`}>{activeCount} / {branch.leaves.length} allowed{activeCount > 0 ? ' ✓' : ''}</span>
                                                         <span>{expandedBranches[branch.id] ? '−' : '+'}</span>
                                                     </span>
                                                 </button>
                                                 {#if expandedBranches[branch.id]}
-                                                    <div class="mt-2 grid gap-2 sm:grid-cols-2">
-                                                        {#each branch.leaves as [leafId, label] (leafId)}
-                                                            <label class={`flex items-center gap-2 text-xs ${registrarScoresDisabled ? 'opacity-50' : ''}`}><input type="checkbox" disabled={registrarScoresDisabled} checked={(form.selected_leaves ?? []).includes(leafId)} onchange={(event) => toggleSelectedLeaf(leafId, event.currentTarget.checked)} /><span>{label}</span></label>
+                                                    <div class="mt-2 space-y-2">
+                                                        {#each branch.leaves as leaf (leaf.id)}
+                                                            {@const selected = isMasterDataLeafSelected(leaf.id)}
+                                                            {@const datasets = datasetsByField[leaf.id] ?? []}
+                                                            {@const exampleValue = fieldExample(leaf)}
+                                                            <article class="space-y-2 rounded-md border border-studio-border bg-studio-panel-muted p-2.5">
+                                                                <label class="flex items-start gap-2 text-xs">
+                                                                    <input type="checkbox" aria-label={`Allow ${leaf.label} in this template`} aria-describedby={`field-usage-${leaf.id}`} checked={selected} disabled={requiredMasterDataLeaves.includes(leaf.id)} onchange={(event) => toggleSelectedLeaf(leaf.id, event.currentTarget.checked, event.currentTarget)} class="mt-0.5" />
+                                                                    <span class="min-w-0 flex-1">
+                                                                        <span class="block font-semibold">{leaf.label}</span>
+                                                                        <span data-testid={`field-shape-${leaf.id}`} class="text-studio-panel-muted-foreground text-[10px]">{leaf.kind === 'image' ? 'Image' : leaf.kind === 'repeater' ? 'Repeating rows' : 'Single value'} · {branch.label}</span>
+                                                                        <span data-testid={`field-usage-${leaf.id}`} class={`block text-[10px] font-semibold ${fieldUsageClass(leaf.id)}`}>{fieldUsageLabel(leaf.id)}</span>
+                                                                    </span>
+                                                                </label>
+                                                                <details class="ml-6 rounded-md bg-studio-panel px-2.5 py-2 text-[10px]">
+                                                                    <summary class="cursor-pointer font-semibold">What does this contain?</summary>
+                                                                    <p data-testid={`field-source-${leaf.id}`} class="mt-2 font-medium">Data group: {branch.label}{#if leaf.source} · Source: {leaf.source}{/if}</p>
+                                                                    <p data-testid={`field-description-${leaf.id}`} class="mt-1 text-studio-panel-muted-foreground">
+                                                                        {leaf.description ?? 'The exact source or selection rule is not documented in the field catalog yet.'}
+                                                                    </p>
+                                                                    {#if exampleValue}
+                                                                        <p data-testid={`field-example-${leaf.id}`} class="mt-1 text-studio-panel-muted-foreground">
+                                                                            Illustrative example: {exampleValue}
+                                                                        </p>
+                                                                    {:else if leaf.kind !== 'repeater'}
+                                                                        <p data-testid={`field-example-${leaf.id}`} class="mt-1 text-studio-panel-muted-foreground">
+                                                                            No illustrative sample is configured for this field.
+                                                                        </p>
+                                                                    {/if}
+                                                                    {#if leaf.kind === 'repeater'}
+                                                                        {#if datasets.length > 0}
+                                                                            {#each datasets as dataset (dataset.key)}
+                                                                                <div class="mt-2 border-t border-studio-border pt-2">
+                                                                                    <p class="font-semibold">{dataset.label} · {dataset.columns.length} columns</p>
+                                                                                    <ul class="mt-1 space-y-1">
+                                                                                        {#each dataset.columns as column (column.key)}
+                                                                                            <li>
+                                                                                                {column.label}
+                                                                                                <code class="ml-1 font-mono">{`{{${dataset.key}.${column.key}}}`}</code>
+                                                                                                {#if column.example}
+                                                                                                    <span class="text-studio-panel-muted-foreground"> · illustrative: {column.example}</span>
+                                                                                                {/if}
+                                                                                            </li>
+                                                                                        {/each}
+                                                                                    </ul>
+                                                                                    {#if dataset.example_row && Object.keys(dataset.example_row).length > 0}
+                                                                                        <p data-testid={`dataset-example-${leaf.id}`} class="mt-1 text-studio-panel-muted-foreground">
+                                                                                            Illustrative row:
+                                                                                            {dataset.columns.map((column) => dataset.example_row[column.key] ?? '—').join(' · ')}
+                                                                                        </p>
+                                                                                    {/if}
+                                                                                </div>
+                                                                            {/each}
+                                                                        {:else}
+                                                                            <p class="mt-2 text-studio-panel-muted-foreground">Repeating records are available, but this document has no verified table columns yet.</p>
+                                                                        {/if}
+                                                                    {/if}
+                                                                </details>
+                                                            </article>
                                                         {/each}
                                                     </div>
                                                 {/if}
                                             </section>
                                         {/each}
+                                        {#if macroSearch.trim() && filteredMasterDataBranches.length === 0}
+                                            <p class="text-studio-panel-muted-foreground rounded-md border border-dashed p-3 text-xs">No information matches this search.</p>
+                                        {/if}
                                     </div>
                                 </section>
+                            {:else}
+                                <div class="mx-auto w-full max-w-3xl space-y-4">
+                                    <h2 class="text-studio-panel-foreground text-sm font-bold">Basics</h2>
+                                    <p class="text-studio-panel-muted-foreground text-xs leading-relaxed">
+                                        Name and format are set. Continue to Information to choose which data this document may use.
+                                    </p>
+                                    <dl class="border-studio-border bg-studio-panel grid gap-3 rounded-xl border p-4 text-xs sm:grid-cols-2">
+                                        <div>
+                                            <dt class="text-studio-panel-muted-foreground">Document</dt>
+                                            <dd class="mt-1 truncate font-semibold">{form.name?.trim() || 'Untitled draft'}</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-studio-panel-muted-foreground">Format</dt>
+                                            <dd class="mt-1 font-semibold">{form.mode === 'html' ? 'HTML Studio' : 'Word document'}</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-studio-panel-muted-foreground">Page</dt>
+                                            <dd class="mt-1 font-semibold">{form.paper_size} · {form.orientation}</dd>
+                                        </div>
+                                    </dl>
+                                </div>
+                            {/if}
                             </div>
                         {:else}
                             <div>
@@ -3433,7 +4404,7 @@
                                     <dd class="mt-1 font-semibold">
                                         {form.mode === 'html'
                                             ? 'HTML Studio'
-                                            : 'Word / ODT'}
+                                            : 'Word (.docx)'}
                                     </dd>
                                 </div>
                                 <div>
@@ -3476,9 +4447,8 @@
                                 <p
                                     class="border-studio-focus/40 bg-studio-selection/30 text-studio-panel-foreground rounded-lg border p-3 text-[11px] leading-relaxed"
                                 >
-                                    Copy required fields from the Copy stage
-                                    before uploading the completed Word or ODT
-                                    document.
+                                    Copy selected fields and macros from the Information step
+                                    before uploading the completed .docx document.
                                 </p>
                             {:else}
                                 <p
@@ -3496,11 +4466,11 @@
         {:else if currentStageDescriptor.id === 'design' || currentStageDescriptor.id === 'upload'}
             {#if form.mode === 'docx'}
                 <div
-                    data-result-sheet-stage="word-upload"
+                    data-result-sheet-stage={isDocumentTemplateStudio ? currentStageDescriptor.id : 'word-upload'}
                     class="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] lg:overflow-hidden lg:p-4"
                 >
                     <aside
-                        data-result-sheet-stage-card="word-upload"
+                        data-result-sheet-stage-card={isDocumentTemplateStudio ? currentStageDescriptor.id : 'word-upload'}
                         class="border-studio-focus/70 bg-studio-panel flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border shadow-sm"
                     >
                         <div
@@ -3519,7 +4489,7 @@
                             </div>
                             <span
                                 class="text-studio-panel-muted-foreground font-mono text-[10px]"
-                                >2 / 3</span
+                                >{currentStageDescriptor.number} / {stages.length}</span
                             >
                         </div>
                         <div
@@ -3543,13 +4513,11 @@
                             <p
                                 class="border-studio-warning/60 bg-studio-warning/20 text-studio-warning-foreground rounded-lg border p-3 text-[11px] leading-relaxed"
                             >
-                                Drafts save this stage and its metadata, not the
-                                selected document. If you leave, select the Word
-                                / ODT file again before analysis or preview.
+                                Drafts save the stage and metadata, not the file. If you return, select the .docx again before analysis.
                             </p>
                             <input
                                 type="file"
-                                accept=".docx,.odt"
+                                accept={isDocumentTemplateStudio ? '.docx' : '.docx,.odt'}
                                 onchange={handleDocument}
                                 disabled={analysisLoading}
                                 class="border-studio-border bg-studio-panel text-studio-panel-foreground file:bg-studio-panel-muted min-h-10 w-full rounded-md border text-xs file:mr-3 file:border-0 file:px-3 file:py-2.5 file:font-semibold"
@@ -3694,7 +4662,7 @@
                                                 class="border-studio-warning-foreground/40 bg-studio-panel text-studio-panel-foreground hover:bg-studio-panel-muted w-full rounded-lg border px-2 py-1.5 text-[10px] font-semibold"
                                                 onclick={returnToWordCopy}
                                             >
-                                                Back to Copy missing fields
+                                                Back to Information
                                             </button>
                                         </div>
                                     {/if}
@@ -3703,7 +4671,7 @@
                         </div>
                     </aside>
                     <main
-                        data-result-sheet-stage-main="word-upload"
+                        data-result-sheet-stage-main={isDocumentTemplateStudio ? currentStageDescriptor.id : 'word-upload'}
                         class="border-studio-focus/70 bg-studio-canvas/30 text-studio-canvas-foreground flex min-h-0 min-w-0 items-center justify-center overflow-hidden rounded-xl border"
                         aria-busy={analysisLoading}
                     >
@@ -3784,6 +4752,32 @@
                     data-result-sheet-stage="design"
                     class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
                 >
+                    {#if isDocumentTemplateStudio}
+                        <div
+                            data-testid="insert-selected-information-panel"
+                            class="border-studio-border bg-studio-panel text-studio-panel-foreground flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2"
+                        >
+                            <p class="text-studio-panel-muted-foreground text-[11px]">
+                                {#if selectedInformationFields.length + selectedInformationDatasets.length > 0}
+                                    Ready to insert {selectedInformationFields.length} field{selectedInformationFields.length === 1 ? '' : 's'} and {selectedInformationDatasets.length} table{selectedInformationDatasets.length === 1 ? '' : 's'}.
+                                {:else}
+                                    Select information first, then insert it here. Existing content is not changed by selection.
+                                {/if}
+                            </p>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                data-testid="insert-selected-information"
+                                disabled={
+                                    selectedInformationFields.length + selectedInformationDatasets.length === 0 ||
+                                    editorMode === 'viewing_committed'
+                                }
+                                onclick={insertSelectedInformation}
+                            >
+                                Insert selected information
+                            </Button>
+                        </div>
+                    {/if}
                     <ResultSheetStudio
                         fullBleed
                         {builderDocument}
@@ -3791,6 +4785,9 @@
                         {builderCatalog}
                         {builderCapabilities}
                         {sampleContext}
+                        allowDocumentBranding={isDocumentTemplateStudio}
+                        reportDocumentImageAssets={reportImageAssets}
+                        onReportDocumentImageUpload={isDocumentTemplateStudio ? uploadReportImage : null}
                         {selectedPlaceholderGroups}
                         legacyContent={form.content}
                         onChange={handleStudioChange}
@@ -3801,14 +4798,14 @@
                     />
                 </div>
             {/if}
-        {:else}
+        {:else if ['verify', 'preview'].includes(currentStageDescriptor.id)}
             <!-- Stage 3: Verification and Final Save -->
             <div
-                data-result-sheet-stage="verify"
+                data-result-sheet-stage={isDocumentTemplateStudio ? currentStageDescriptor.id : (form.mode === 'docx' ? 'word-preview' : 'verify')}
                 class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:grid lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden lg:p-4"
             >
                 <aside
-                    data-result-sheet-stage-card="verify"
+                    data-result-sheet-stage-card={isDocumentTemplateStudio ? currentStageDescriptor.id : (form.mode === 'docx' ? 'word-preview' : 'verify')}
                     class="border-studio-border bg-studio-panel flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border shadow-sm"
                 >
                     <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
@@ -3821,8 +4818,7 @@
                             <p
                                 class="text-studio-panel-muted-foreground mt-1 text-[11px] leading-relaxed"
                             >
-                                Review the production PDF before saving or
-                                activating the template.
+                                This PDF uses illustrative sample data; live print runs use authorized records.
                             </p>
                         </div>
 
@@ -3832,13 +4828,13 @@
                             <div class="flex justify-between">
                                 <span class="text-studio-panel-muted-foreground"
                                     >Format</span
-                                ><strong
-                                    >{form.mode === 'html'
+                                ><strong>
+                                    {form.mode === 'html'
                                         ? isLegacyHtml
                                             ? 'HTML (Legacy)'
                                             : 'HTML Studio'
-                                        : 'Word / ODT'}</strong
-                                >
+                                        : (isDocumentTemplateStudio ? 'Word (.docx)' : 'Word / ODT')}
+                                </strong>
                             </div>
                             <div class="flex justify-between">
                                 <span class="text-studio-panel-muted-foreground"
@@ -3994,38 +4990,11 @@
                             </p>
                         {/if}
 
-                        <!-- Activation Toggle -->
-                        <div class="border-studio-border border-t pt-3">
-                            <label
-                                class="flex cursor-pointer items-center gap-2 text-xs font-medium"
-                                class:opacity-60={!canSave && !form.is_active}
-                            >
-                                <input
-                                    type="checkbox"
-                                    bind:checked={form.is_active}
-                                    onchange={scheduleDraftSave}
-                                    disabled={!canSave && !form.is_active}
-                                    class="border-studio-border text-studio-success-foreground focus:ring-studio-focus size-4 rounded border"
-                                />
-                                <span
-                                    class="text-studio-panel-foreground font-semibold"
-                                    >Set as active template</span
-                                >
-                            </label>
-                            {#if !canSave && !form.is_active}
-                                <p
-                                    class="text-studio-panel-muted-foreground mt-1 text-[10px]"
-                                >
-                                    Verification and a valid current PDF preview
-                                    are required before activating.
-                                </p>
-                            {/if}
-                        </div>
                     </div>
                 </aside>
 
                 <main
-                    data-result-sheet-stage-main="verify"
+                    data-result-sheet-stage-main={isDocumentTemplateStudio ? currentStageDescriptor.id : (form.mode === 'docx' ? 'word-preview' : 'verify')}
                     class="border-studio-border bg-studio-panel flex h-[min(70dvh,52rem)] min-h-[28rem] min-w-0 flex-col overflow-hidden rounded-xl border lg:h-auto lg:min-h-0"
                     aria-busy={previewLoading}
                 >
@@ -4140,13 +5109,95 @@
                             >
                                 <AlertTriangle class="mb-2 size-8 opacity-40" />
                                 <p class="text-xs">
-                                    Continue from Design or click Refresh to
+                                    Continue from Build or click Refresh to
                                     generate a PDF preview.
                                 </p>
                             </div>
                         {/if}
                     </div>
                 </main>
+            </div>
+        {:else}
+            <div
+                data-result-sheet-stage="availability"
+                class="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] lg:overflow-hidden lg:p-4"
+            >
+                <aside class="border-studio-border bg-studio-panel flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto rounded-xl border p-4">
+                    <div class="space-y-2">
+                        <h2 class="text-studio-panel-foreground text-sm font-black">Save &amp; availability</h2>
+                        <p class="text-studio-panel-muted-foreground text-[11px] leading-relaxed">
+                            Save changes this template. Activation is separate, and a preview never records a print.
+                        </p>
+                        <dl class="border-studio-border bg-studio-panel-muted grid grid-cols-2 gap-3 rounded-lg border p-3 text-[11px]">
+                            <div>
+                                <dt class="text-studio-panel-muted-foreground">Document</dt>
+                                <dd class="mt-1 truncate font-semibold">{form.name?.trim() || 'Untitled document'}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-studio-panel-muted-foreground">Format</dt>
+                                <dd class="mt-1 font-semibold">{form.mode === 'docx' ? 'Word (.docx)' : 'HTML builder'}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-studio-panel-muted-foreground">Information selected</dt>
+                                <dd class="mt-1 font-semibold">{activeMasterDataLeaves.length}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-studio-panel-muted-foreground">Placed in layout</dt>
+                                <dd class="mt-1 font-semibold">{usedMasterDataLeaves.length}</dd>
+                            </div>
+                        </dl>
+                    </div>
+                    {#if isDocumentTemplateStudio}
+                        {@render documentAvailabilityControls()}
+                    {/if}
+                    {#if isDocumentTemplateStudio}
+                        <div class="border-studio-border border-t pt-3">
+                            <label
+                                class="flex cursor-pointer items-center gap-2 text-xs font-medium"
+                                class:opacity-60={!canSave && !form.is_active}
+                            >
+                                <input
+                                    type="checkbox"
+                                    bind:checked={form.is_active}
+                                    onchange={scheduleDraftSave}
+                                    disabled={!canSave && !form.is_active}
+                                    class="border-studio-border text-studio-success-foreground focus:ring-studio-focus size-4 rounded border"
+                                />
+                                <span class="text-studio-panel-foreground font-semibold">Set as active template</span>
+                            </label>
+                            {#if !canSave && !form.is_active}
+                                <p class="text-studio-panel-muted-foreground mt-1 text-[10px]">
+                                    A current verified PDF is required before activation.
+                                </p>
+                            {/if}
+                        </div>
+                    {/if}
+                </aside>
+                <section class="border-studio-border bg-studio-canvas/40 flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto rounded-xl border p-5 lg:p-8">
+                    <div class="space-y-2">
+                        <h2 class="text-studio-panel-foreground text-sm font-bold">Ready to save</h2>
+                        <p class="text-studio-panel-muted-foreground text-xs leading-relaxed">
+                            Review the generated output in Check output. Saving does not activate or publish this document.
+                        </p>
+                    </div>
+                    {#if form.mode === 'docx'}
+                        <p role="note" class="border-studio-warning/50 bg-studio-warning/20 text-studio-panel-foreground rounded-lg border p-3 text-xs leading-relaxed">
+                            Word formatting can change during PDF conversion. Check borders, tables, headers and page breaks in the generated PDF before printing.
+                        </p>
+                    {/if}
+                    {#if !canSave}
+                        <div role="status" class="border-studio-border bg-studio-panel rounded-lg border p-3 text-xs">
+                            <p class="font-semibold">Check output before saving</p>
+                            <p class="text-studio-panel-muted-foreground mt-1">
+                                The current preview must be complete and match this document's source, fields and layout.
+                            </p>
+                        </div>
+                    {:else}
+                        <div class="border-studio-success/40 bg-studio-success/10 text-studio-panel-foreground rounded-lg border p-3 text-xs">
+                            Current output is verified. Use the Save button to preserve these changes.
+                        </div>
+                    {/if}
+                </section>
             </div>
         {/if}
     </form>

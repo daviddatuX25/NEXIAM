@@ -195,6 +195,7 @@ export function diagnosticRecord(value) {
                         observation?.classification ?? null,
                     ),
                     crop_png_base64: null,
+                    geometry_provenance: raw.geometry_provenance ?? null,
                 });
             }
         }
@@ -258,12 +259,67 @@ export function diagnosticRecord(value) {
             sha256,
             url: assetUrl,
         };
+        const hasAssetIdentity =
+            asset.id !== null ||
+            asset.sha256 !== null ||
+            asset.url !== null ||
+            (asset.width !== null && asset.height !== null);
 
-        return Object.values(asset).some(
-            (value) => value !== null && value !== undefined,
-        )
-            ? asset
-            : null;
+        return hasAssetIdentity ? asset : null;
+    }
+    function diagnosticCropProvenance(
+        value,
+        captureId,
+        pageNo,
+        expectedMapHash = null,
+    ) {
+        const provenance = diagnosticRecord(value);
+        const pageAsset = diagnosticRecord(provenance.page_asset);
+        const validHash = (hash) =>
+            typeof hash === 'string' && /^[a-f0-9]{64}$/i.test(hash);
+        const attemptId = diagnosticPositiveInteger(provenance.attempt_id, null);
+        const provenanceCaptureId = diagnosticPositiveInteger(
+            provenance.capture_id,
+            null,
+        );
+
+        if (
+            attemptId === null ||
+            (provenanceCaptureId !== null && provenanceCaptureId !== captureId) ||
+            provenance.page_no !== pageNo ||
+            !['aligned', 'raw'].includes(provenance.frame) ||
+            (expectedMapHash !== null &&
+                String(provenance.map_hash).toLowerCase() !==
+                    String(expectedMapHash).toLowerCase()) ||
+            provenance.geometry_source !== 'detector_registered_items' ||
+            !validHash(provenance.aligned_image_hash) ||
+            !validHash(provenance.map_hash) ||
+            !validHash(pageAsset.sha256) ||
+            pageAsset.sha256.toLowerCase() !==
+                provenance.aligned_image_hash.toLowerCase() ||
+            !Number.isSafeInteger(pageAsset.width) ||
+            pageAsset.width < 1 ||
+            !Number.isSafeInteger(pageAsset.height) ||
+            pageAsset.height < 1
+        ) {
+            return null;
+        }
+
+        return {
+            attempt_id: attemptId,
+            capture_id: provenanceCaptureId,
+            source_image_hash: provenance.source_image_hash,
+            aligned_image_hash: provenance.aligned_image_hash,
+            map_hash: provenance.map_hash,
+            page_no: pageNo,
+            frame: provenance.frame,
+            page_asset: {
+                sha256: pageAsset.sha256,
+                width: pageAsset.width,
+                height: pageAsset.height,
+            },
+            geometry_source: provenance.geometry_source,
+        };
     }
 
     function diagnosticReview(value, machineHash) {
@@ -434,12 +490,6 @@ export function diagnosticRecord(value) {
             context.alignedCaptureAsset ??
                 diagnosticRecord(captureRecord.assets).aligned,
         );
-        const pageAsset = diagnosticAsset(
-            row.page_asset ?? alignedEvidence,
-            alignedCapture,
-            diagnosticRecord(context.assetUrls).aligned,
-            'aligned_page',
-        );
         const cropAsset = diagnosticAsset(
             row.asset ?? row.crop_asset,
             null,
@@ -478,15 +528,65 @@ export function diagnosticRecord(value) {
                     diagnosticRecord(evidence).page_no,
                 1,
             ) ?? 1;
+        const captureId = diagnosticPositiveInteger(
+            row.capture_id ?? captureRecord.id ?? context.captureId,
+            null,
+        );
+        const cropProvenance = diagnosticCropProvenance(
+            row.crop_provenance ??
+                proposal.crop_provenance ??
+                geometrySource.crop_provenance,
+            captureId,
+            pageNo,
+            diagnosticText(
+                row.geometry_manifest_hash ??
+                    geometrySource.geometry_manifest_hash ??
+                    context.geometryManifestHash,
+                null,
+            ),
+        );
+        const cropStatus =
+            (row.crop_status ?? proposal.crop_status) === 'available' &&
+            cropProvenance !== null &&
+            options.length > 0 &&
+            options.every((option) =>
+                ['matched', 'inferred'].includes(
+                    option.geometry_provenance?.status,
+                ),
+            )
+                ? 'available'
+                : 'unavailable';
+        const registeredPageAsset = cropProvenance
+            ? diagnosticAsset(
+                  cropProvenance.page_asset,
+                  alignedCapture,
+                  diagnosticRecord(context.assetUrls).aligned,
+                  'aligned_page',
+              )
+            : null;
+        const pageAsset = registeredPageAsset ?? diagnosticAsset(
+            row.page_asset ?? alignedEvidence,
+            alignedCapture,
+            diagnosticRecord(context.assetUrls).aligned,
+            'aligned_page',
+        );
+        const cropSource =
+            row.crop_source ??
+            proposal.crop_source ??
+            geometrySource.crop_source ??
+            null;
         const geometry = {
             item_rect: itemRect,
             crop_rect: cropRect,
             options,
             aligned_asset: pageAsset,
             crop_asset: cropAsset,
-            crop_source: row.crop_source ?? geometrySource.crop_source ?? null,
+            crop_source: cropStatus === 'available' ? cropSource : null,
+            crop_status: cropStatus,
+            crop_provenance: cropProvenance,
             geometry_manifest_hash: diagnosticText(
                 row.geometry_manifest_hash ??
+                    proposal.geometry_manifest_hash ??
                     geometrySource.geometry_manifest_hash ??
                     geometrySource.geometry_hash ??
                     context.geometryManifestHash,
@@ -507,10 +607,6 @@ export function diagnosticRecord(value) {
         const itemRevision = diagnosticInteger(
             row.item_revision ?? currentReview?.revision,
             0,
-        );
-        const captureId = diagnosticPositiveInteger(
-            row.capture_id ?? captureRecord.id ?? context.captureId,
-            null,
         );
         const itemId = diagnosticCode(
             row.item_id ??
@@ -571,10 +667,19 @@ export function diagnosticRecord(value) {
             review: currentReview,
             current_review: currentReview,
             review_history: reviews,
+            recommended_review_reason:
+                diagnosticText(
+                    currentReview?.reason_code ??
+                        context.recommendedReviewReason,
+                    'manual_visual_review',
+                ) ?? 'manual_visual_review',
             reviewable: context.reviewable !== false,
+            blind_review: context.blindReview === true,
             asset: cropAsset,
             page_asset: pageAsset,
             crop_source: geometry.crop_source,
+            crop_status: cropStatus,
+            crop_provenance: cropProvenance,
             geometry,
         };
     }
@@ -616,6 +721,13 @@ export function diagnosticRecord(value) {
                 geometryManifestHash:
                     evidence.geometry_manifest_hash ??
                     diagnosticRecord(evidence.geometry).geometry_manifest_hash,
+                recommendedReviewReason:
+                    input.recommended_review_reason ??
+                    evidence.recommended_review_reason,
+                blindReview:
+                    input.blind_review === true ||
+                    evidence.blind_review === true ||
+                    evidence.presentation === 'blind',
                 reviewable: input.reviewable !== false,
             }),
         );
@@ -730,15 +842,23 @@ export function diagnosticRecord(value) {
             evidence_hash: captureEvidenceHash,
             capture_page_no: pageNo,
             parent_version: diagnosticInteger(capture.version, 0),
-            reviewable: input.reviewable !== false,
-            blind_review: true,
-            presentation: 'blind',
-            lifecycle: diagnosticText(capture.status, null),
+            blind_review:
+                input.blind_review === true ||
+                evidence.blind_review === true ||
+                evidence.presentation === 'blind',
+            presentation:
+                input.blind_review === true ||
+                evidence.blind_review === true ||
+                evidence.presentation === 'blind'
+                    ? 'blind'
+                    : 'standard',
             status: diagnosticText(capture.status, null),
             review_note_max:
                 diagnosticInteger(evidence.review_note_max, 500) ?? 500,
             review_reasons: diagnosticArray(
-                evidence.review_reasons ?? evidence.reasons,
+                input.review_reasons ??
+                    evidence.review_reasons ??
+                    evidence.reasons,
             )
                 .map((reason) => {
                     const value = diagnosticRecord(reason);
@@ -750,11 +870,18 @@ export function diagnosticRecord(value) {
                                 value.label ?? value.name ?? value.code,
                                 null,
                             ) ?? '',
+                        requires_note: value.requires_note === true,
                     };
                 })
                 .filter(
                     (reason) => reason.code !== null && reason.label !== '',
                 ),
+            recommended_review_reason:
+                diagnosticText(
+                    input.recommended_review_reason ??
+                        evidence.recommended_review_reason,
+                    'manual_visual_review',
+                ) ?? 'manual_visual_review',
             groups,
             items: mappedItems,
             lazy_asset_urls: {

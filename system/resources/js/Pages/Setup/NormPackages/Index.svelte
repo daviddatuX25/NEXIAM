@@ -37,24 +37,29 @@
 <svelte:head><title>Norm packages · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="setup-norm-packages">
         <PageHeaderBar
             title="Norm packages"
             description="Manage confidential, versioned norm tables for verified forms. Drafts remain unavailable for conversion until an authorized source review and approval."
+            tourKey="setup-norm-packages"
+            context={{ page: 'index', pageState: page_state === 'empty' ? 'empty' : 'ready', editorDirty: false, dialogOpen: false }}
         >
             {#snippet actions()}
-                <Link href={`/setup/norm-packages/create${returnSuffix}`}>
-                    <Button class="min-h-10 gap-2">
-                        <FilePlus2 class="h-4 w-4" />Create package
-                    </Button>
-                </Link>
+                <div data-tour="norm-package-actions" data-tour-spotlight>
+                    <Link href={`/setup/norm-packages/create${returnSuffix}`}>
+                        <Button class="min-h-10 gap-2">
+                            <FilePlus2 class="h-4 w-4" />Create package
+                        </Button>
+                    </Link>
+                </div>
             {/snippet}
         </PageHeaderBar>
 
-        <div class="border-border bg-muted/20 text-muted-foreground rounded-xl border p-4 text-sm">
-            Norm tables are confidential Guidance data. Package names and entered rows do not establish scientific validity or applicability; verify the source and form before approval.
+        <div data-tour="norm-package-provenance-note" data-tour-spotlight class="border-border bg-muted/20 text-muted-foreground rounded-xl border p-4 text-sm">
+            Norm tables are confidential Guidance data. Package names and entered rows do not establish scientific validity or applicability to a result; verify the source and form before approval.
         </div>
 
+        <div data-tour="norm-package-catalog" data-tour-spotlight class="min-w-0">
         {#if page_state === 'empty' || packages.length === 0}
             <section
                 class="craft-card-depth border-border/70 rounded-xl border border-dashed px-6 py-14 text-center"
@@ -164,5 +169,6 @@
                 {/each}
             </ul>
         {/if}
+        </div>
     </div>
 </StaffLayout>

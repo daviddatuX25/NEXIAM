@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/svelte';
+import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/Pages/Applicant/ApplicantLayout.svelte', () => ({
@@ -34,6 +34,7 @@ function renderExamDay(
     status: string,
     overrides: Record<string, string | null> = {},
     serverNow = '2026-10-14T09:30:00.000Z',
+    refreshFails = false,
 ) {
     const exam_day = {
         page_state: 'ready' as const,
@@ -54,14 +55,38 @@ function renderExamDay(
 
     vi.stubGlobal(
         'fetch',
-        vi.fn(async () => ({
-            ok: true,
-            json: async () => ({ exam_day }),
-        })),
+        refreshFails
+            ? vi.fn(async () => {
+                  throw new Error('Snapshot refresh failed');
+              })
+            : vi.fn(async () => ({
+                  ok: true,
+                  json: async () => ({ exam_day }),
+              })),
     );
 
     render(ExamDay, { props: { exam_day } });
 }
+describe('applicant Exam Day print placement', () => {
+    it('keeps ICAT downloads and form-only schedule instructions off Exam Day', () => {
+        renderExamDay('published');
+
+        expect(screen.queryByText('Optional official ICAT copy')).toBeNull();
+        expect(screen.queryByRole('button', { name: /Download ICAT Form/i })).toBeNull();
+        expect(screen.getByText('Exam session')).toBeTruthy();
+    });
+
+    it('keeps Exam Day available when the current schedule refresh fails', async () => {
+        renderExamDay('published', {}, '2026-10-14T09:30:00.000Z', true);
+
+        await waitFor(() => {
+            expect(screen.getByText('Exam session')).toBeTruthy();
+        });
+        expect(screen.queryByText(/Could not confirm the latest schedule/i)).toBeNull();
+        expect(screen.queryByRole('button', { name: /Download ICAT Form/i })).toBeNull();
+    });
+});
+
 
 describe('applicant Exam Day lifecycle details', () => {
     it('shows actual start, effective end, and a readable live countdown while monitoring is active', async () => {

@@ -293,6 +293,42 @@ test('subject-grade schemas are not canonical live preview schemas', function ()
         ->and(fn () => BenchmarkInputSchema::assertCanonicalFeatureSchema($broadSchema))
         ->toThrow(InvalidArgumentException::class, 'aptitude measures and GWA');
 });
+test('canonical GWA feature declares the scale required by the feature validator', function (): void {
+    $gwa = collect(BenchmarkInputSchema::canonicalFeatureDefinitions())
+        ->firstWhere('feature_key', 'gwa');
+
+    expect($gwa['source_definition_json'])->toBe([
+        'unit' => 'gwa_scale',
+        'min_value' => 50,
+        'max_value' => 100,
+    ]);
+});
+test('benchmark rebase compatibility requires the exact saved schema as a successor prefix', function (): void {
+    $schema = array_map(static fn (array $definition, int $position): array => [
+        'feature_key' => $definition['feature_key'],
+        'label' => $definition['label'],
+        'logical_type' => $definition['logical_type'],
+        'aptitude_area_id' => $definition['aptitude_area_id'],
+        'is_required' => $definition['is_required'],
+        'position' => $position + 1,
+        'source_definition' => $definition['source_definition_json'],
+    ], BenchmarkInputSchema::canonicalFeatureDefinitions(), array_keys(BenchmarkInputSchema::canonicalFeatureDefinitions()));
+    $successor = [...$schema, [
+        'feature_key' => 'approved_extension',
+        'label' => 'Approved extension',
+        'logical_type' => 'numeric',
+        'aptitude_area_id' => null,
+        'is_required' => false,
+        'position' => count($schema) + 1,
+        'source_definition' => ['source_binding_id' => 10, 'unit' => 'count'],
+    ]];
+    $changedPrefix = $successor;
+    $changedPrefix[0]['label'] = 'Changed label';
+
+    expect(BenchmarkInputSchema::isRebaseCompatibleSuccessor($schema, $successor))->toBeTrue()
+        ->and(BenchmarkInputSchema::isRebaseCompatibleSuccessor($schema, $changedPrefix))->toBeFalse()
+        ->and(BenchmarkInputSchema::isRebaseCompatibleSuccessor($successor, $schema))->toBeFalse();
+});
 
 test('preview rejects bad scope, mismatched input, and stale draft schema before inference', function (): void {
     $actor = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();

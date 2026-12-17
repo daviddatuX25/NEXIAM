@@ -15,6 +15,7 @@ import { newIdempotencyKey } from '@/lib/utils';
   import { Button } from '@/Components/ui/button';
   import * as Card from '@/Components/ui/card';
   import * as Dialog from '@/Components/ui/dialog';
+  import * as DropdownMenu from '@/Components/ui/dropdown-menu';
   import * as Table from '@/Components/ui/table';
   import * as Tabs from '@/Components/ui/tabs';
   import { Textarea } from '@/Components/ui/textarea';
@@ -22,7 +23,8 @@ import { newIdempotencyKey } from '@/lib/utils';
   import { onMount } from 'svelte';
   import { subscribeRealtimePulse } from '@/lib/realtime-pulse.svelte';
   import { success as toastSuccess, error as toastError } from '@/lib/toast.js';
-  import { CheckCircle2, MessageSquare, MessageSquareWarning } from 'lucide-svelte';
+  import { displayApplicationNumber } from '@/lib/application-number';
+  import { CheckCircle2, EllipsisVertical, FlaskConical, MessageSquare, MessageSquareWarning, Pencil, Printer, Scale } from 'lucide-svelte';
   let {
     page_state = 'denied',
     dashboard = null,
@@ -48,11 +50,14 @@ import { newIdempotencyKey } from '@/lib/utils';
     entityKey: `program-show-${programCode}-${cycle ?? 'none'}`,
     safetyKey: `${page_state}:${programCode}:${pendingReviewCount}:${quota?.capacity ?? 0}`,
     freshness: 'current',
+    pageState: page_state,
     programCode,
     cycle,
     pendingReviews: pendingReviewCount,
     quotaCapacity: quota?.capacity ?? 0,
     quotaRemaining: quota?.remaining ?? 0,
+    quotaConfigured: Boolean(quota?.configured),
+    overCapacity: quota?.over_capacity ?? 0,
   }));
 
   onMount(() => subscribeRealtimePulse('messaging', () => {
@@ -234,7 +239,7 @@ import { newIdempotencyKey } from '@/lib/utils';
 
   const candidateSortOptions = [
     { value: 'name', label: 'Applicant Name' },
-    { value: 'reference_code', label: 'Reference Code / NOA' },
+    { value: 'reference_code', label: 'Application Number' },
     { value: 'gwa', label: 'GWA' },
     { value: 'opened_at', label: 'Date Opened' },
   ];
@@ -296,27 +301,73 @@ import { newIdempotencyKey } from '@/lib/utils';
 <svelte:head><title>Program workspace</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-6 p-4 sm:p-6">
+  <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="program-head-overview">
     {#if page_state !== 'ready'}
       <E2PageState state={page_state} />
     {:else if dashboard && lists}
+      {#snippet programTitle()}
+        <h1 class="min-w-0 break-words text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl" data-tour="program-head-show-heading" data-tour-spotlight>{dashboard.program.name}</h1>
+      {/snippet}
       <PageHeaderBar
-        title={dashboard.program.name}
+        title={programTitle}
         description={`Program ${dashboard.program.code}${cycle ? ` · cycle ${cycle}` : ''} — pipeline and follow-up workspace.`}
         tourKey="program-head-overview"
         context={programHeadContext}
       >
         {#snippet actions()}
-          <PrintDocumentsSlot slotKey="program_workspace_show" programCode={dashboard?.program?.code ?? null} />
-          {#if setup_links.studio}
-            <Link href={setup_links.studio} class="inline-flex min-h-9 items-center rounded-md border border-input px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Benchmark Studio</Link>
-          {/if}
-          {#if setup_links.quotas}
-            <Link href={setup_links.quotas} class="inline-flex min-h-9 items-center rounded-md border border-input px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Quotas</Link>
-          {/if}
-          {#if setup_links.public_details}
-            <Link href={setup_links.public_details} class="inline-flex min-h-9 items-center rounded-md border border-input px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Edit public details</Link>
-          {/if}
+          <PrintDocumentsSlot slotKey="program_workspace_show" programCode={dashboard?.program?.code ?? null}>
+            {#snippet children({ templates, openTemplate })}
+              {#if templates.length > 0 || setup_links.studio || setup_links.quotas || setup_links.public_details}
+                <DropdownMenu.Root>
+                <DropdownMenu.Trigger>
+                  {#snippet child({ props })}
+                    <Button {...props} type="button" variant="outline" size="icon" class="min-h-[44px] min-w-[44px] shrink-0" aria-label="Program actions">
+                      <EllipsisVertical class="size-4" aria-hidden="true" />
+                    </Button>
+                  {/snippet}
+                </DropdownMenu.Trigger>
+                  <DropdownMenu.Content align="end" sideOffset={6} collisionPadding={8} class="w-60">
+                    {#each templates as template (template.id)}
+                      <DropdownMenu.Item onSelect={() => openTemplate(template)} class="flex min-h-[44px] cursor-pointer gap-2.5 px-3 text-sm">
+                        <Printer class="size-4 text-muted-foreground" aria-hidden="true" />
+                        <span class="truncate">Print {template.name}</span>
+                      </DropdownMenu.Item>
+                    {/each}
+                    {#if setup_links.studio}
+                      <DropdownMenu.Item class="min-h-[44px] p-0 text-sm">
+                        {#snippet child({ props })}
+                          <Link {...props} href={setup_links.studio} class="flex min-h-[44px] w-full items-center gap-2.5 px-3">
+                            <FlaskConical class="size-4 text-muted-foreground" aria-hidden="true" />
+                            <span>Benchmark Studio</span>
+                          </Link>
+                        {/snippet}
+                      </DropdownMenu.Item>
+                    {/if}
+                    {#if setup_links.quotas}
+                      <DropdownMenu.Item class="min-h-[44px] p-0 text-sm">
+                        {#snippet child({ props })}
+                          <Link {...props} href={setup_links.quotas} class="flex min-h-[44px] w-full items-center gap-2.5 px-3">
+                            <Scale class="size-4 text-muted-foreground" aria-hidden="true" />
+                            <span>Quotas</span>
+                          </Link>
+                        {/snippet}
+                      </DropdownMenu.Item>
+                    {/if}
+                    {#if setup_links.public_details}
+                      <DropdownMenu.Item class="min-h-[44px] p-0 text-sm">
+                        {#snippet child({ props })}
+                          <Link {...props} href={setup_links.public_details} class="flex min-h-[44px] w-full items-center gap-2.5 px-3">
+                            <Pencil class="size-4 text-muted-foreground" aria-hidden="true" />
+                            <span>Edit public details</span>
+                          </Link>
+                        {/snippet}
+                      </DropdownMenu.Item>
+                    {/if}
+                  </DropdownMenu.Content>
+                </DropdownMenu.Root>
+              {/if}
+            {/snippet}
+          </PrintDocumentsSlot>
         {/snippet}
       </PageHeaderBar>
       {#if usePage().props.flash?.status}
@@ -333,7 +384,7 @@ import { newIdempotencyKey } from '@/lib/utils';
       {/if}
 
       <!-- Metrics -->
-      <div class="grid gap-4 sm:grid-cols-3" aria-label="Program overview" data-tour="program-head-kpis">
+      <div class="grid gap-4 sm:grid-cols-3" aria-label="Program overview" data-tour="program-head-kpis" data-tour-spotlight>
         {#each metricCards as card (card.label)}
           <KpiCard label={card.label} value={card.value} />
         {/each}
@@ -341,7 +392,7 @@ import { newIdempotencyKey } from '@/lib/utils';
 
       <!-- Quota card -->
       {#if quota}
-        <section class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border px-4 py-3 text-sm" aria-label="Program quota" data-tour="program-head-quota">
+        <section class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border px-4 py-3 text-sm" aria-label="Program quota" data-tour="program-head-quota" data-tour-spotlight>
           {#if quota.configured}
             <dl class="flex flex-wrap gap-x-6 gap-y-2">
               <div class="flex items-baseline gap-2">
@@ -362,9 +413,10 @@ import { newIdempotencyKey } from '@/lib/utils';
         </section>
       {/if}
       <!-- Candidate Filter Toolbar -->
+      <div data-tour="program-head-filter-toolbar" data-tour-spotlight>
       <FilterToolbar
         bind:search={candidateSearch}
-        searchPlaceholder="Search by name, NOA, strand, school, reason..."
+        searchPlaceholder="Search by name, application number, strand, school, reason..."
         searchLabel="Filter candidate lists"
         sortOptions={candidateSortOptions}
         sortValue={candidateSort}
@@ -403,10 +455,11 @@ import { newIdempotencyKey } from '@/lib/utils';
           </label>
         {/snippet}
       </FilterToolbar>
+      </div>
 
       <!-- Candidate lists -->
       <Tabs.Root bind:value={activeTab}>
-        <Tabs.List variant="line" data-tour="program-head-candidate-tabs">
+        <Tabs.List variant="line" data-tour="program-head-candidate-tabs" data-tour-spotlight>
           <Tabs.Trigger value="upcoming">Upcoming ({tabCount('upcoming')})</Tabs.Trigger>
           <Tabs.Trigger value="follow_ups">
             Follow-up ({tabCount('follow_ups')})
@@ -425,7 +478,7 @@ import { newIdempotencyKey } from '@/lib/utils';
             <Table.Root class="w-full min-w-[720px] text-sm">
               <Table.Header>
                 <Table.Row>
-                  <Table.Head>Reference</Table.Head>
+                  <Table.Head>Application No.</Table.Head>
                   <Table.Head>Name</Table.Head>
                   <Table.Head>Basis</Table.Head>
                   <Table.Head>Stage</Table.Head>
@@ -434,7 +487,7 @@ import { newIdempotencyKey } from '@/lib/utils';
               <Table.Body>
                 {#each displayedList('potential') as row (row.attempt_id)}
                   <Table.Row>
-                    <Table.Cell class="font-mono text-xs">{row.reference_code}</Table.Cell>
+                    <Table.Cell class="font-mono text-xs">{displayApplicationNumber(row.reference_code)}</Table.Cell>
                     <Table.Cell class="font-medium">{row.name}</Table.Cell>
                     <Table.Cell>
                       <div class="flex flex-wrap gap-1">
@@ -464,7 +517,7 @@ import { newIdempotencyKey } from '@/lib/utils';
             <Table.Root class="w-full min-w-[720px] text-sm">
               <Table.Header>
                 <Table.Row>
-                  <Table.Head>Reference</Table.Head>
+                  <Table.Head>Application No.</Table.Head>
                   <Table.Head>Name</Table.Head>
                   <Table.Head>Basis</Table.Head>
                   <Table.Head>Stage</Table.Head>
@@ -473,7 +526,7 @@ import { newIdempotencyKey } from '@/lib/utils';
               <Table.Body>
                 {#each displayedList('upcoming') as row (row.attempt_id)}
                   <Table.Row>
-                    <Table.Cell class="font-mono text-xs">{row.reference_code}</Table.Cell>
+                    <Table.Cell class="font-mono text-xs">{displayApplicationNumber(row.reference_code)}</Table.Cell>
                     <Table.Cell class="font-medium">{row.name}</Table.Cell>
                     <Table.Cell>
                       <div class="flex flex-wrap gap-1">
@@ -507,7 +560,7 @@ import { newIdempotencyKey } from '@/lib/utils';
                     <div class="flex flex-wrap items-start justify-between gap-3">
                       <div class="min-w-0">
                         <h3 class="font-semibold">{row.name}</h3>
-                        <p class="mt-1 font-mono text-xs text-muted-foreground">{row.reference_code}</p>
+                        <p class="mt-1 font-mono text-xs text-muted-foreground">{displayApplicationNumber(row.reference_code)}</p>
                       </div>
                       <div class="flex flex-wrap items-center gap-2">
                         <Badge variant={followUpStatusVariant(row.status)}>{followUpStatusLabel(row.status)}</Badge>
@@ -573,7 +626,7 @@ import { newIdempotencyKey } from '@/lib/utils';
             <Table.Root class="w-full min-w-[720px] text-sm">
               <Table.Header>
                 <Table.Row>
-                  <Table.Head>Reference</Table.Head>
+                  <Table.Head>Application No.</Table.Head>
                   <Table.Head>Name</Table.Head>
                   <Table.Head>Clearance receipt</Table.Head>
                   <Table.Head>Confirmed</Table.Head>
@@ -582,7 +635,7 @@ import { newIdempotencyKey } from '@/lib/utils';
               <Table.Body>
                 {#each displayedList('ready_for_enrollment') as row (row.attempt_id)}
                   <Table.Row>
-                    <Table.Cell class="font-mono text-xs">{row.reference_code}</Table.Cell>
+                    <Table.Cell class="font-mono text-xs">{displayApplicationNumber(row.reference_code)}</Table.Cell>
                     <Table.Cell class="font-medium">{row.name}</Table.Cell>
                     <Table.Cell class="font-mono text-xs">{row.clearance_receipt_number}</Table.Cell>
                     <Table.Cell class="text-muted-foreground">{formatDateTime(row.cleared_at)}</Table.Cell>
@@ -612,7 +665,7 @@ import { newIdempotencyKey } from '@/lib/utils';
                 {conversationsList.length} shown
               </Badge>
               <Link
-                href={`/staff/inquiries?group=case_threads&program_code=${encodeURIComponent(programCode)}&cycle_code=${encodeURIComponent(cycle ?? '')}`}
+                href={`/communications/messages?group=case_threads&program_code=${encodeURIComponent(programCode)}&cycle_code=${encodeURIComponent(cycle ?? '')}`}
                 class="text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 View all in Messages
@@ -642,11 +695,11 @@ import { newIdempotencyKey } from '@/lib/utils';
                     <Table.Cell>
                       <div class="space-y-0.5">
                         <div class="font-medium text-foreground">
-                          {conv.applicant?.display_name ?? conv.applicant?.reference_code ?? `Attempt #${conv.attempt_id}`}
+                          {conv.applicant?.display_name ?? (conv.applicant?.reference_code ? displayApplicationNumber(conv.applicant.reference_code) : `Attempt #${conv.attempt_id}`)}
                         </div>
                         {#if conv.applicant?.reference_code && conv.applicant?.display_name}
                           <div class="font-mono text-xs text-muted-foreground">
-                            {conv.applicant.reference_code}
+                            {displayApplicationNumber(conv.applicant.reference_code)}
                           </div>
                         {/if}
                       </div>
@@ -696,7 +749,7 @@ import { newIdempotencyKey } from '@/lib/utils';
       <Dialog.Header>
         <Dialog.Title>Record academic review outcome</Dialog.Title>
         <Dialog.Description>
-          {activeFollowUp ? `${activeFollowUp.name} (${activeFollowUp.reference_code})` : ''} — record the program head's resolution. The server re-checks scope and state.
+          {activeFollowUp ? `${activeFollowUp.name} (${displayApplicationNumber(activeFollowUp.reference_code)})` : ''} — record the program head's resolution. The server re-checks scope and state.
         </Dialog.Description>
       </Dialog.Header>
       <div class="space-y-5">

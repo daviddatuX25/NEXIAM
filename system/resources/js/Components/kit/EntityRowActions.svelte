@@ -1,5 +1,5 @@
 <script>
-    import { Button } from '@/Components/ui/button';
+    import { Button, buttonVariants } from '@/Components/ui/button';
     import { Link } from '@inertiajs/svelte';
     import { Ellipsis, ArrowRight } from 'lucide-svelte';
     import { getContext } from 'svelte';
@@ -41,6 +41,8 @@
         visibleOverflowItems.length > 0 &&
             visibleOverflowItems.every((i) => i.disabled),
     );
+    const menuItemTargetClass = $derived(comfortable ? 'min-h-[44px] whitespace-normal' : 'whitespace-nowrap');
+    const menuLabelClass = $derived(comfortable ? 'min-w-0 flex-1 whitespace-normal break-words' : 'truncate');
 
     const standardItems = $derived(
         visibleOverflowItems.filter((item) => !item.destructive),
@@ -58,7 +60,7 @@
             {#if primaryAction.href && !primaryAction.disabled}
                 <Link
                     href={primaryAction.href}
-                    class="text-foreground hover:bg-muted flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors"
+                    class="text-foreground hover:bg-muted flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors {menuItemTargetClass}"
                     role="menuitem"
                 >
                     {#if primaryAction.icon !== false}
@@ -71,7 +73,7 @@
             {:else}
                 <button
                     type="button"
-                    class="text-foreground hover:bg-muted flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                    class="text-foreground hover:bg-muted flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 {menuItemTargetClass}"
                     role="menuitem"
                     disabled={Boolean(primaryAction.disabled)}
                     onclick={() => primaryAction.onclick?.()}
@@ -86,10 +88,10 @@
             {/if}
         {/if}
         {#each standardItems as item, idx (idx)}
-            {#if item.href}
+            {#if item.href && !item.disabled}
                 <Link
                     href={item.href}
-                    class="text-foreground hover:bg-muted flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors"
+                    class="text-foreground hover:bg-muted flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors {menuItemTargetClass}"
                     role="menuitem"
                     aria-disabled={Boolean(item.disabled)}
                 >
@@ -102,7 +104,7 @@
             {:else}
                 <button
                     type="button"
-                    class="text-foreground hover:bg-muted flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                    class="text-foreground hover:bg-muted flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 {menuItemTargetClass}"
                     role="menuitem"
                     disabled={Boolean(item.disabled)}
                     onclick={() => item.onclick?.()}
@@ -120,10 +122,10 @@
                 <div class="border-border/60 my-1 border-t"></div>
             {/if}
             {#each destructiveItems as item, idx (idx)}
-                {#if item.href}
+                {#if item.href && !item.disabled}
                     <Link
                         href={item.href}
-                        class="text-destructive hover:bg-destructive/10 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors"
+                        class="text-destructive hover:bg-destructive/10 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors {menuItemTargetClass}"
                         role="menuitem"
                         aria-disabled={Boolean(item.disabled)}
                     >
@@ -136,7 +138,7 @@
                 {:else}
                     <button
                         type="button"
-                        class="text-destructive hover:bg-destructive/10 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                        class="text-destructive hover:bg-destructive/10 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 {menuItemTargetClass}"
                         role="menuitem"
                         disabled={Boolean(item.disabled)}
                         onclick={() => item.onclick?.()}
@@ -164,28 +166,24 @@
             {#if primaryAction.href && !primaryAction.disabled}
                 <Link
                     href={primaryAction.href}
-                    class="inline-block shrink-0 whitespace-nowrap"
+                    class="{buttonVariants({
+                        size: dense ? 'xs' : 'sm',
+                        variant: primaryAction.variant ?? 'outline',
+                    })} motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.96] transition-transform shrink-0 whitespace-nowrap {comfortable
+                        ? 'min-h-[44px] text-[length:max(12px,0.857143rem)]'
+                        : ''}"
                 >
-                    <Button
-                        size={dense ? 'xs' : 'sm'}
-                        variant={primaryAction.variant ?? 'outline'}
-                        class="shrink-0 whitespace-nowrap {comfortable
-                            ? 'min-h-11'
-                            : ''}"
-                        disabled={Boolean(primaryAction.disabled)}
-                    >
-                        <span>{primaryAction.label}</span>
-                        {#if primaryAction.icon !== false}
-                            <PrimaryIcon class="ml-1 size-3.5" />
-                        {/if}
-                    </Button>
+                    <span>{primaryAction.label}</span>
+                    {#if primaryAction.icon !== false}
+                        <PrimaryIcon class="ml-1 size-3.5" />
+                    {/if}
                 </Link>
             {:else}
                 <Button
                     size={dense ? 'xs' : 'sm'}
                     variant={primaryAction.variant ?? 'outline'}
                     class="shrink-0 whitespace-nowrap {comfortable
-                        ? 'min-h-11'
+                        ? 'min-h-[44px] text-[length:max(12px,0.857143rem)]'
                         : ''}"
                     disabled={Boolean(primaryAction.disabled)}
                     onclick={(e) => {
@@ -210,9 +208,9 @@
                             {...props}
                             type="button"
                             size={dense ? 'icon-xs' : 'icon-sm'}
-                            variant="ghost"
+                            variant={comfortable ? 'outline' : 'ghost'}
                             class="shrink-0 whitespace-nowrap {comfortable
-                                ? 'min-h-11 min-w-11'
+                                ? 'min-h-[44px] min-w-[44px]'
                                 : ''}"
                             aria-label={triggerLabel}
                             disabled={allOverflowDisabled}
@@ -227,7 +225,7 @@
                     align={align === 'left' ? 'start' : 'end'}
                     collisionPadding={8}
                     preventScroll={false}
-                    class="min-w-48 whitespace-nowrap"
+                    class="min-w-48 {comfortable ? 'w-max max-w-[calc(100vw-1rem)] whitespace-normal' : 'whitespace-nowrap'}"
                 >
                     <!-- Standard Operations -->
                     {#each standardItems as item, idx (idx)}
@@ -238,12 +236,11 @@
                             }}
                         >
                             {#snippet child({ props })}
-                                {#if item.href}
+                                {#if item.href && !item.disabled}
                                     <Link
                                         {...props}
                                         href={item.href}
-                                        class="text-foreground hover:bg-muted flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium whitespace-nowrap transition-colors"
-                                        aria-disabled={Boolean(item.disabled)}
+                                        class="text-foreground hover:bg-muted flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium transition-colors {menuItemTargetClass}"
                                     >
                                         {#if item.icon}
                                             {@const Icon = item.icon}
@@ -251,7 +248,7 @@
                                                 class="text-muted-foreground size-3.5 shrink-0"
                                             />
                                         {/if}
-                                        <span class="truncate"
+                                        <span class={menuLabelClass}
                                             >{item.label}</span
                                         >
                                     </Link>
@@ -259,7 +256,7 @@
                                     <button
                                         {...props}
                                         type="button"
-                                        class="text-foreground hover:bg-muted flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                                        class="text-foreground hover:bg-muted flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 {menuItemTargetClass}"
                                         disabled={Boolean(item.disabled)}
                                     >
                                         {#if item.icon}
@@ -268,7 +265,7 @@
                                                 class="text-muted-foreground size-3.5 shrink-0"
                                             />
                                         {/if}
-                                        <span class="truncate"
+                                        <span class={menuLabelClass}
                                             >{item.label}</span
                                         >
                                     </button>
@@ -290,14 +287,11 @@
                                 }}
                             >
                                 {#snippet child({ props })}
-                                    {#if item.href}
+                                    {#if item.href && !item.disabled}
                                         <Link
                                             {...props}
                                             href={item.href}
-                                            class="text-destructive hover:bg-destructive/10 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium whitespace-nowrap transition-colors"
-                                            aria-disabled={Boolean(
-                                                item.disabled,
-                                            )}
+                                            class="text-destructive hover:bg-destructive/10 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium transition-colors {menuItemTargetClass}"
                                         >
                                             {#if item.icon}
                                                 {@const Icon = item.icon}
@@ -305,7 +299,7 @@
                                                     class="text-destructive size-3.5 shrink-0"
                                                 />
                                             {/if}
-                                            <span class="truncate"
+                                            <span class={menuLabelClass}
                                                 >{item.label}</span
                                             >
                                         </Link>
@@ -313,7 +307,7 @@
                                         <button
                                             {...props}
                                             type="button"
-                                            class="text-destructive hover:bg-destructive/10 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                                            class="text-destructive hover:bg-destructive/10 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 {menuItemTargetClass}"
                                             disabled={Boolean(item.disabled)}
                                         >
                                             {#if item.icon}
@@ -322,7 +316,7 @@
                                                     class="text-destructive size-3.5 shrink-0"
                                                 />
                                             {/if}
-                                            <span class="truncate"
+                                            <span class={menuLabelClass}
                                                 >{item.label}</span
                                             >
                                         </button>

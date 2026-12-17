@@ -63,7 +63,7 @@ class ApplicantQrController extends Controller
             $attempt = $references === [] ? null : AdmissionAttempt::query()->forWorkspace()->whereIn('reference_code', $references)->first();
         }
         $payload = $attempt === null
-            ? ['scan_result' => ['state' => 'no_destination', 'message' => 'No applicant destination is available in your current scope.'], 'destinations' => [], 'default_destination' => null, 'requires_choice' => false]
+            ? ['scan_result' => ['state' => 'no_destination', 'message' => 'No applicant destination is available in your current scope.'], 'destinations' => [], 'requires_choice' => false, 'suggested_destination_key' => null]
             : $menu->projection($attempt, $request->user(), $input);
         if (($payload['scan_result']['state'] ?? null) === 'resolved') {
             $audit->handle('applicant.qr_resolved', [

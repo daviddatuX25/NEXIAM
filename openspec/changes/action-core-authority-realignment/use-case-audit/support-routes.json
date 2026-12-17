@@ -1,0 +1,526 @@
+{
+  "domain": "support",
+  "prefix": "SUP",
+  "title": "Admission support, benchmarks, program governance, and quotas",
+  "routes": [
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "consultation/applicants/{attempt}",
+      "name": "admission-support.show",
+      "action": "App\\Http\\Controllers\\Admission\\AdmissionSupportController@show",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0055",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "consultation/applicants/{attempt}/support",
+      "name": "admission-support.support",
+      "action": "App\\Http\\Controllers\\Admission\\AdmissionSupportController@supportJson",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0057",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/admission-support",
+      "name": "setup.admission-support.index",
+      "action": "App\\Http\\Controllers\\Setup\\AdmissionSupportSetupController@index",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.catalog"
+      ],
+      "path": null,
+      "route_id": "R0224",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/applicants/{attempt}/advising-note/use",
+      "name": "setup.admission-support.advising-note.use",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@useNote",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0225",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/cycles/{cycle}/benchmarks/activate",
+      "name": "setup.admission-support.benchmarks.activate",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@activateBenchmark",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0226",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/cycles/{cycle}/benchmarks/import",
+      "name": "setup.admission-support.benchmarks.import",
+      "action": "App\\Http\\Controllers\\Setup\\AdmissionSupportSetupController@importBenchmarks",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.catalog"
+      ],
+      "path": null,
+      "route_id": "R0227",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/cycles/{cycle}/benchmarks/publish",
+      "name": "setup.admission-support.benchmarks.publish",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@publishBenchmark",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0228",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/advising-note/copy",
+      "name": "setup.admission-support.advising-note.copy",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@copyNote",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0229",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/advising-note/draft",
+      "name": "setup.admission-support.advising-note.save",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@saveNote",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0230",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/advising-note/publish",
+      "name": "setup.admission-support.advising-note.publish",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@publishNote",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0231",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/advising-note/restore",
+      "name": "setup.admission-support.advising-note.restore",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@restoreNote",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0232",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/advising-note/retract",
+      "name": "setup.admission-support.advising-note.retract",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@retractNote",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0233",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/benchmarks/draft",
+      "name": "setup.admission-support.benchmarks.draft.save",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@saveBenchmark",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0234",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/benchmarks/draft/rebase",
+      "name": "setup.admission-support.benchmarks.draft.rebase",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@rebaseBenchmark",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0235",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/benchmarks/draft/restore",
+      "name": "setup.admission-support.benchmarks.draft.restore",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@restoreBenchmark",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0236",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/benchmarks/history",
+      "name": "setup.admission-support.benchmarks.history",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@benchmarkHistory",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0237",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/discussions",
+      "name": "setup.admission-support.discussions.open",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@openDiscussion",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0238",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/discussions/history",
+      "name": "setup.admission-support.discussions.history",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@discussionHistory",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0239",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/discussions/messages",
+      "name": "setup.admission-support.discussions.send",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@sendDiscussion",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0240",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/discussions/read",
+      "name": "setup.admission-support.discussions.read",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@readDiscussion",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0241",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/discussions/state",
+      "name": "setup.admission-support.discussions.state",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@stateDiscussion",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0242",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/governance",
+      "name": "setup.admission-support.governance.show",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@show",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0243",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/sandbox/preview",
+      "name": "setup.admission-support.sandbox.governance-preview",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@preview",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0244",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/admission-support/tabfm",
+      "name": "setup.admission-support.tabfm",
+      "action": "App\\Http\\Controllers\\Setup\\AdmissionSupportSetupController@tabfmStudio",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0245",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/admission-support/yukee",
+      "name": "setup.admission-support.yukee",
+      "action": "App\\Http\\Controllers\\Setup\\AdmissionSupportSetupController@yukeeStudio",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.catalog"
+      ],
+      "path": null,
+      "route_id": "R0246",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/departments",
+      "name": "setup.departments",
+      "action": "App\\Http\\Controllers\\Setup\\DepartmentController@index",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0268",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/departments",
+      "name": "setup.departments.store",
+      "action": "App\\Http\\Controllers\\Setup\\DepartmentController@store",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0269",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/departments/{department}",
+      "name": "setup.departments.update",
+      "action": "App\\Http\\Controllers\\Setup\\DepartmentController@update",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0270",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/departments/{department}/toggle",
+      "name": "setup.departments.toggle",
+      "action": "App\\Http\\Controllers\\Setup\\DepartmentController@toggleActive",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0271",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/programs",
+      "name": "setup.programs",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramController@programs",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0411",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/programs",
+      "name": "setup.programs.store",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramController@storeProgram",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0412",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/programs/{program}",
+      "name": "setup.programs.update",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramController@updateProgram",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0413",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/quotas",
+      "name": "setup.quotas",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramQuotaController@quotas",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0414",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/quotas",
+      "name": "setup.quotas.store",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramQuotaController@storeQuota",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0415",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/quotas/programs/{program}/cycles/{cycle}/registrar-grants",
+      "name": "setup.quotas.registrar-grants.issue",
+      "action": "App\\Http\\Controllers\\Setup\\RegistrarQuotaGovernanceGrantController@issue",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0416",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/quotas/programs/{program}/cycles/{cycle}/registrar-grants/revoke",
+      "name": "setup.quotas.registrar-grants.revoke",
+      "action": "App\\Http\\Controllers\\Setup\\RegistrarQuotaGovernanceGrantController@revoke",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0417",
+      "audit_domain": "support"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/admission-support/programs/{program}/cycles/{cycle}/benchmarks/draft/recover",
+      "name": "setup.admission-support.benchmarks.draft.recover",
+      "action": "App\\Http\\Controllers\\Setup\\ProgramGovernanceController@recoverBenchmark",
+      "middleware": ["web", "auth"],
+      "path": null,
+      "route_id": "R0537",
+      "audit_domain": "support",
+      "added_during_reconciliation": true
+    }
+  ]
+}

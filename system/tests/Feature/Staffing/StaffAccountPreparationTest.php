@@ -4,6 +4,7 @@ use App\Models\Foundation\Department;
 use App\Models\Foundation\Program;
 use App\Models\User;
 use App\Staffing\Actions\CreateStaffAccount;
+use App\Staffing\Data\StaffIdentityData;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -12,7 +13,8 @@ function preparationPayload(Program $program, string $operationId): array
     return [
         'operation_id' => $operationId,
         'mode' => 'create',
-        'name' => 'Reviewed Program Head',
+        'first_name' => 'Reviewed',
+        'last_name' => 'Program Head',
         'email' => null,
         'office' => 'program',
         'roles' => ['program_head'],
@@ -81,7 +83,7 @@ it('rejects reviewed preparation when program coverage appears before commit', f
     $preview = $this->actingAs($hr)->postJson(route('staff.personnel.prepare.preview'), $payload)->assertOk();
     $coveredHead = app(CreateStaffAccount::class)->handle(
         $hr,
-        'Concurrent Program Head',
+        new StaffIdentityData('Concurrent', null, 'Program Head', null, null),
         null,
         ['program_head'],
         'program',
@@ -109,7 +111,8 @@ it('prepares an identified academic recipient for Dean assignment without claimi
         'mode' => 'prepare_dean',
         'department_id' => $department->id,
         'operation_id' => (string) Str::uuid(),
-        'name' => 'Prepared Department Dean',
+        'first_name' => 'Prepared',
+        'last_name' => 'Department Dean',
         'email' => null,
         'office' => 'program',
     ];
@@ -145,7 +148,8 @@ it('commits an identified multi-recipient batch with independent row receipts', 
     foreach ($codes as $index => $code) {
         $recipients[] = [
             'operation_id' => (string) Str::uuid(),
-            'name' => 'Batch Program Head '.($index + 1),
+            'first_name' => 'Batch',
+            'last_name' => 'Program Head '.($index + 1),
             'email' => null,
             'office' => 'program',
             'roles' => ['program_head'],

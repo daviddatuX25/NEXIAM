@@ -70,16 +70,21 @@ final class PublishKnowledgeSourceVersion
     private function assertConsensusSignatures(KnowledgeSourceVersion $version, string $currentDigest): void
     {
         $signatures = $version->consensusSignatures()->get();
-        if ($signatures->isEmpty()) {
-            return;
+        $requiredOffices = $version->consensus_required_offices;
+        if (! is_array($requiredOffices) || $requiredOffices === []) {
+            if ($signatures->isEmpty()) {
+                return;
+            }
+            $requiredOffices = $signatures->pluck('office')->unique()->values()->all();
         }
 
-        $signedOffices = $signatures->pluck('office')->sort()->values()->all();
+        sort($requiredOffices, SORT_STRING);
         $supportedParticipantSets = [
             ['admin', 'registrar'],
             ['guidance', 'registrar'],
         ];
-        if (! in_array($signedOffices, $supportedParticipantSets, true)) {
+        if (! in_array($requiredOffices, $supportedParticipantSets, true)
+            || $signatures->pluck('office')->sort()->values()->all() !== $requiredOffices) {
             throw new RuntimeException('consensus_signatures_required');
         }
 

@@ -137,6 +137,15 @@ final class PracticeRecordGuard
         }
 
         $command = $operation->type;
+        if ($command === 'cmi.evaluation') {
+            $scope = $payload['scope'] ?? [];
+            $attemptId = is_array($scope) ? ($scope['attempt_id'] ?? null) : null;
+            if (! $this->isPositiveId($attemptId)) {
+                return [];
+            }
+            $attempt = AdmissionAttempt::query()->find($attemptId);
+            return $attempt !== null && (int) ($scope['institution_id'] ?? 0) === (int) $attempt->institution_id ? [$attempt] : [];
+        }
         if ($command === 'admission.office-inquiry.create') {
             $attemptId = $payload['attempt_id'] ?? null;
             if (! $this->isPositiveId($attemptId)

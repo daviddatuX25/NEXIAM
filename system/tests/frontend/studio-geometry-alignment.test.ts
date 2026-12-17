@@ -502,7 +502,7 @@ describe('Studio recognition geometry parity', () => {
         ).toBe(true);
     });
     it('normalizes persisted unsafe component geometry before the Stage-3 save', async () => {
-        const fetchMock = vi.fn(async (url: string) => {
+        const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
             if (url.includes('/preview')) {
                 return {
                     ok: true,
@@ -591,7 +591,8 @@ describe('Studio recognition geometry parity', () => {
             String(url).includes('/studio'),
         );
         expect(saveCall).toBeDefined();
-        const request = saveCall?.[1] as RequestInit;
+        const request = saveCall?.[1];
+        if (!request) throw new Error('Expected the Studio save request');
         const payload = JSON.parse(String(request.body));
         const savedSection = payload.studio.sections.find(
             (section: { id: string }) => section.id === 'Examinee_ID',
@@ -610,7 +611,7 @@ describe('Studio recognition geometry parity', () => {
         expect(savedBlock.row_pitch_px).toBe(mmToPx(5.76));
     });
     it('discards stale Recognition Mapping sections when the rebuilt Sheet Designer has no recognition components', async () => {
-        const fetchMock = vi.fn(async (url: string) => {
+        const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
             if (url.includes('/preview')) {
                 return {
                     ok: true,
@@ -673,7 +674,9 @@ describe('Studio recognition geometry parity', () => {
         const saveCall = fetchMock.mock.calls.find(([url]) =>
             String(url).includes('/studio/78'),
         );
-        const payload = JSON.parse(String((saveCall?.[1] as RequestInit).body));
+        const request = saveCall?.[1];
+        if (!request) throw new Error('Expected the rebuilt Studio save request');
+        const payload = JSON.parse(String(request.body));
         expect(payload.studio.sections).toEqual([]);
         expect(payload.mapping.blocks).toEqual([]);
         expect(container.textContent).not.toContain(
@@ -1208,7 +1211,7 @@ describe('Studio recognition geometry parity', () => {
     it('sets absolute section tilt without cumulative drift and preserves multi-row metadata', () => {
         const section = {
             id: 'TILTED_MULTI',
-            type: 'mcq',
+            type: 'mcq' as const,
             page_no: 2,
             questionsCount: 2,
             optionsCount: 3,

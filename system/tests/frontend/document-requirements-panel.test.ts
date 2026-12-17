@@ -3,20 +3,26 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+type MockFlash = {
+    document_correction_request_recorded?: { id: number };
+    document_correction_request_delivery?: string;
+    document_correction_request_outcome?: string;
+};
+
 const mocks = vi.hoisted(() => ({
     post: vi.fn(),
     reload: vi.fn(),
-    page: { props: { flash: {} } },
+    page: { props: { flash: {} as MockFlash } },
 }));
 
 vi.mock('@inertiajs/svelte', async (importOriginal) => {
-    const actual = (await importOriginal()) || {};
-    const router = actual.router ?? {};
+    const actual = await importOriginal<Record<string, unknown>>();
+    const actualRouter = (actual.router as Record<string, unknown>) ?? {};
 
     return {
         ...actual,
         usePage: () => mocks.page,
-        router: { ...router, post: mocks.post, reload: mocks.reload },
+        router: { ...actualRouter, post: mocks.post, reload: mocks.reload },
     };
 });
 
@@ -584,7 +590,6 @@ describe('shared admission document checklist', () => {
                 documents_verify: true,
                 documents_request: true,
             },
-            initializeUrl: '/registrar/44/initialize',
             verifyUrl: '/registrar/44/verify',
             requestUrl: '/admissions/44/document-correction-requests',
         });
@@ -654,7 +659,6 @@ describe('shared admission document checklist', () => {
                 documents_verify: true,
                 documents_request: true,
             },
-            initializeUrl: '/registrar/44/initialize',
             verifyUrl: '/registrar/44/verify',
             requestUrl: '/admissions/44/document-correction-requests',
         });
@@ -698,7 +702,6 @@ describe('shared admission document checklist', () => {
                 documents_verify: true,
                 documents_request: true,
             },
-            initializeUrl: '/registrar/45/initialize',
             verifyUrl: '/registrar/45/verify',
             requestUrl: '/admissions/45/document-correction-requests',
         });
@@ -780,7 +783,6 @@ describe('shared admission document checklist', () => {
                 documents_verify: true,
                 documents_request: true,
             },
-            initializeUrl: '/registrar/44/initialize',
             verifyUrl: '/registrar/44/verify',
             requestUrl: '/admissions/44/document-correction-requests',
         });
@@ -857,7 +859,6 @@ describe('shared admission document checklist', () => {
                 documents_verify: true,
                 documents_request: true,
             },
-            initializeUrl: '/registrar/44/initialize',
             verifyUrl: '/registrar/44/verify',
             requestUrl: '/admissions/44/document-correction-requests',
         });
@@ -962,8 +963,6 @@ describe('shared admission document checklist', () => {
                 documents_verify: true,
                 documents_request: true,
             },
-            initializeUrl:
-                '/registrar/enrollment-eligibility/44/requirements/initialize',
             verifyUrl: '/registrar/44/verify',
             requestUrl: '/admissions/44/document-correction-requests',
         });

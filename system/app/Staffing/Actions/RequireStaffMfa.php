@@ -6,6 +6,7 @@ namespace App\Staffing\Actions;
 
 use App\Auth\Actions\InvalidateStaffAuthentication;
 use App\Authorization\CapabilityAuthorizer;
+use App\Authorization\CapabilityCatalog;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Auth\StaffAuthenticationState;
 use App\Models\User;

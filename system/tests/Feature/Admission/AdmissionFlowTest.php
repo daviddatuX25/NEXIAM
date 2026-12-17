@@ -4,6 +4,7 @@ use App\Admission\Actions\AuthenticateApplicantWithAccessKey;
 use App\Admission\Actions\SubmitAdmissionAttempt;
 use App\Admission\Data\AdmissionIntakeData;
 use App\Admission\Exceptions\DuplicateAdmissionAttemptException;
+use App\Admission\Support\AdmissionEducationFields;
 use App\Admission\Support\ApplicantAccessKey;
 use App\Models\Admission\AdmissionAttemptRequirementSet;
 use App\Models\Admission\ApplicantIdentity;
@@ -14,6 +15,7 @@ use App\Models\Examination\ExamSession;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\ApplicationWindow;
 use App\Models\Foundation\Institution;
+use App\Models\Foundation\IntakeGradeField;
 use App\Models\Foundation\Room;
 use App\Models\User;
 use Database\Seeders\PublicIntakeConsentDemoSeeder;
@@ -258,10 +260,11 @@ test('apply form exposes the current designated published privacy revision for c
             ->where('privacy_policy.revision_number', $revision->revision)
             ->where('privacy_policy.digest', $revision->contentDigest())
             ->where('grade_fields', [])
+            ->where('shs_options', AdmissionEducationFields::NEW_APPLICANT_SHS_OPTIONS)
         );
 });
 
-test('submit ignores legacy GWA values and persists no catalog grades', function (): void {
+test('public submit does not collect or persist retired catalog grades', function (): void {
     seedE2Foundation();
 
     $institution = Institution::query()->where('code', 'SYN-INST-001')->firstOrFail();
@@ -280,10 +283,7 @@ test('submit ignores legacy GWA values and persists no catalog grades', function
         sex: 'female',
         contactEmail: 'optional.grades.'.uniqid('', true).'@example.test',
         applicantType: 'new',
-        programPreferenceCodes: ['BSIT'],
-        grades: [
-            'GWA' => '1.50',
-        ],
+        programPreferenceCodes: ['BSIT', 'BA-Psych'],
         middleName: null,
         suffix: null,
         contactPhone: null,
@@ -297,6 +297,16 @@ test('submit ignores legacy GWA values and persists no catalog grades', function
         publicPolicyId: (int) $policy->getKey(),
         publicPolicyRevisionId: (int) $revision->getKey(),
         publicPolicyRevisionDigest: $revision->contentDigest(),
+        citizenship: 'Filipino',
+        placeOfBirth: 'Tagudin, Ilocos Sur',
+        shsCompletionStatus: 'graduated',
+        shsSchoolAddress: 'Tagudin, Ilocos Sur',
+        shsCompletionMonth: 5,
+        shsCompletionYear: 2020,
+        indigenousPeoplesStatus: 'no',
+        pwdStatus: 'no',
+        soloParentStatus: 'no',
+        fourPsStatus: 'no',
     );
 
     $result = app(SubmitAdmissionAttempt::class)->handle(
@@ -310,7 +320,36 @@ test('submit ignores legacy GWA values and persists no catalog grades', function
     $attempt = $result['attempt']->fresh();
     expect($attempt->status)->toBe('pending')
         ->and($attempt->gwa)->toBeNull()
-        ->and($attempt->gradeValues()->exists())->toBeFalse();
+        ->and($attempt->gradeValues()->exists())->toBeFalse()
+        ->and($attempt->payload)->not->toHaveKey('gwa_meta');
+});
+
+test('new admission submissions do not delete historical grade evidence', function (): void {
+    seedE2Foundation();
+
+    $historical = submitSyntheticApplicant('historical-grade@example.test')['attempt'];
+    $gradeField = IntakeGradeField::query()->create([
+        'institution_id' => $historical->institution_id,
+        'code' => 'GWA',
+        'label' => 'Historical GWA',
+        'field_kind' => IntakeGradeField::KIND_GWA,
+        'is_required' => false,
+        'is_active' => false,
+        'sort_order' => 1,
+        'min_value' => 1,
+        'max_value' => 5,
+    ]);
+    $historicalGrade = $historical->gradeValues()->create([
+        'intake_grade_field_id' => $gradeField->id,
+        'field_code' => 'GWA',
+        'field_label' => 'Historical GWA',
+        'value' => '1.50',
+    ]);
+
+    submitSyntheticApplicant('new-grade-free@example.test', 'New Grade-free Applicant');
+
+    expect($historicalGrade->fresh())->not->toBeNull()
+        ->and($historicalGrade->fresh()->value)->toBe('1.50');
 });
 
 test('applicant authentication provisions account using synthetic email fallback when email is empty', function (): void {

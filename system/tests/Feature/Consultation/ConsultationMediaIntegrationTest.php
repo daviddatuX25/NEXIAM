@@ -10,6 +10,8 @@ use App\Models\Admission\AdmissionAttempt;
 use App\Models\Consultation\ConsultationEncounter;
 use App\Models\Consultation\ConsultationPolicy;
 use App\Models\Foundation\AcademicCycle;
+use App\Models\Foundation\AuditEvent;
+use App\Models\Foundation\Institution;
 use App\Models\Release\ResultDocument;
 use App\Models\User;
 use Database\Seeders\OnlineConsultationDemoSeeder;
@@ -420,4 +422,115 @@ test('online decision workspace binds the admitted host encounter without physic
         ->and($encounter->fresh()->media_close_status)->toBe(ConsultationEncounter::MEDIA_CLOSE_STATUS_NONE)
         ->and(ConsultationEncounter::query()->where('admission_attempt_id', $attempt->id)->where('medium', ConsultationEncounter::MEDIUM_F2F)->exists())->toBeFalse();
     $this->get($workspace)->assertOk();
+});
+
+test('disabled-online reconciliation preserves outcomes and retries the same fenced room close', function (): void {
+    $attempt = createMediaAcceptedAttempt('media-reconcile.'.Str::uuid().'@example.test');
+    $encounter = createMediaEncounter($attempt, $this->guidance, [
+        'status' => ConsultationEncounter::STATUS_OUTCOME_RECORDED,
+    ]);
+    $f2f = createMediaEncounter($attempt, $this->guidance, [
+        'medium' => ConsultationEncounter::MEDIUM_F2F,
+        'status' => ConsultationEncounter::STATUS_IN_PROGRESS,
+        'room_name' => null,
+    ]);
+    $terminateResults = [false, true];
+    $media = Mockery::mock(JitsiMediaAdapter::class);
+    $media->shouldReceive('terminationRequestId')->twice()->andReturn('stable-request');
+    $media->shouldReceive('terminateConference')->twice()->andReturnUsing(
+        function (ConsultationEncounter $requestedEncounter, string $requestId) use (&$terminateResults, $encounter): bool {
+            expect($requestedEncounter->getKey())->toBe($encounter->getKey())
+                ->and((int) $requestedEncounter->schedule_generation)->toBe(5)
+                ->and($requestId)->toBe('stable-request');
+
+            return array_shift($terminateResults);
+        },
+    );
+    $this->app->instance(JitsiMediaAdapter::class, $media);
+    config(['jitsi.online_consultation_enabled' => false]);
+
+    $this->artisan('consultation:reconcile-disabled-online')->assertFailed();
+    expect($encounter->fresh()->status)->toBe(ConsultationEncounter::STATUS_OUTCOME_RECORDED)
+        ->and($encounter->fresh()->schedule_generation)->toBe(5)
+        ->and($encounter->fresh()->media_close_status)->toBe(ConsultationEncounter::MEDIA_CLOSE_STATUS_PENDING)
+        ->and($encounter->fresh()->closed_at)->toBeNull()
+        ->and($f2f->fresh()->status)->toBe(ConsultationEncounter::STATUS_IN_PROGRESS)
+        ->and($f2f->fresh()->schedule_generation)->toBe(4);
+
+    $this->artisan('consultation:reconcile-disabled-online')->assertSuccessful();
+    expect($encounter->fresh()->status)->toBe(ConsultationEncounter::STATUS_CLOSED_WITH_OUTCOME)
+        ->and($encounter->fresh()->schedule_generation)->toBe(5)
+        ->and($encounter->fresh()->media_close_status)->toBe(ConsultationEncounter::MEDIA_CLOSE_STATUS_ACKNOWLEDGED)
+        ->and($encounter->fresh()->closed_at)->not->toBeNull()
+        ->and($f2f->fresh()->status)->toBe(ConsultationEncounter::STATUS_IN_PROGRESS);
+
+    $fenceAudits = AuditEvent::query()->where('event_type', 'consultation.online_encounter_fenced');
+    expect($fenceAudits->count())->toBe(1);
+    $fenceAudit = $fenceAudits->firstOrFail();
+    expect($fenceAudit->actor)->toBe('system:consultation-disable-reconciliation')
+        ->and($fenceAudit->payload)->toMatchArray([
+            'academic_cycle_id' => (int) $this->cycle->getKey(),
+            'encounter_id' => (int) $encounter->getKey(),
+            'schedule_generation' => 5,
+            'reason' => 'Online consultation disabled by deployment configuration',
+        ]);
+});
+
+test('disabled-online reconciliation fails while a missing-room close remains pending', function (): void {
+    $attempt = createMediaAcceptedAttempt('media-reconcile-no-room.'.Str::uuid().'@example.test');
+    $encounter = createMediaEncounter($attempt, $this->guidance, ['room_name' => null]);
+    $media = Mockery::mock(JitsiMediaAdapter::class);
+    $media->shouldNotReceive('terminateConference');
+    $media->shouldNotReceive('terminationRequestId');
+    $this->app->instance(JitsiMediaAdapter::class, $media);
+    config(['jitsi.online_consultation_enabled' => false]);
+
+    $this->artisan('consultation:reconcile-disabled-online')
+        ->expectsOutputToContain('remain active or pending')
+        ->assertFailed();
+
+    expect($encounter->fresh()->status)->toBe(ConsultationEncounter::STATUS_CLOSED_WITHOUT_OUTCOME)
+        ->and($encounter->fresh()->schedule_generation)->toBe(5)
+        ->and($encounter->fresh()->media_close_status)->toBe(ConsultationEncounter::MEDIA_CLOSE_STATUS_PENDING)
+        ->and($encounter->fresh()->closed_at)->not->toBeNull();
+});
+
+test('disabled-online reconciliation does not run while online consultation is enabled', function (): void {
+    $attempt = createMediaAcceptedAttempt('media-reconcile-enabled.'.Str::uuid().'@example.test');
+    $encounter = createMediaEncounter($attempt, $this->guidance);
+    $media = Mockery::mock(JitsiMediaAdapter::class);
+    $media->shouldNotReceive('terminateConference');
+    $this->app->instance(JitsiMediaAdapter::class, $media);
+    config(['jitsi.online_consultation_enabled' => true]);
+
+    $this->artisan('consultation:reconcile-disabled-online')
+        ->expectsOutputToContain('Online consultation is enabled')
+        ->assertFailed();
+
+    expect($encounter->fresh()->status)->toBe(ConsultationEncounter::STATUS_INVITED)
+        ->and($encounter->fresh()->schedule_generation)->toBe(4)
+        ->and($encounter->fresh()->media_close_status)->toBe(ConsultationEncounter::MEDIA_CLOSE_STATUS_NONE);
+});
+
+test('disabled-online reconciliation fails for active online encounters outside valid cycle scope', function (): void {
+    $attempt = createMediaAcceptedAttempt('media-reconcile-foreign.'.Str::uuid().'@example.test');
+    $foreignInstitution = Institution::query()->create([
+        'code' => 'RECONCILE-'.Str::upper(Str::random(12)),
+        'name' => 'Reconciliation Scope Fixture',
+    ]);
+    $encounter = createMediaEncounter($attempt, $this->guidance, [
+        'institution_id' => $foreignInstitution->id,
+    ]);
+    $media = Mockery::mock(JitsiMediaAdapter::class);
+    $media->shouldNotReceive('terminateConference');
+    $this->app->instance(JitsiMediaAdapter::class, $media);
+    config(['jitsi.online_consultation_enabled' => false]);
+
+    $this->artisan('consultation:reconcile-disabled-online')
+        ->expectsOutputToContain('remain active or pending')
+        ->assertFailed();
+
+    expect($encounter->fresh()->status)->toBe(ConsultationEncounter::STATUS_INVITED)
+        ->and($encounter->fresh()->schedule_generation)->toBe(4)
+        ->and($encounter->fresh()->media_close_status)->toBe(ConsultationEncounter::MEDIA_CLOSE_STATUS_NONE);
 });

@@ -3,6 +3,7 @@
 namespace App\Admission\Actions;
 
 use App\Admission\Mail\ApplicantAccessCredentialMail;
+use App\Admission\Support\ApplicantAccessKey;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\ApplicantAccessChallenge;
@@ -71,7 +72,7 @@ class IssueApplicantAccessChallenge
         $voucherToken = bin2hex(random_bytes(16));
         $expiresAt = now()->addHours(24);
 
-        $this->handle(
+        $voucherChallenge = $this->handle(
             $identity,
             $attempt,
             hash('sha256', $voucherToken),
@@ -94,12 +95,26 @@ class IssueApplicantAccessChallenge
                 $emailStatus = 'suppressed_practice';
             } else {
                 try {
+                    $accessChallenge = ApplicantAccessChallenge::query()
+                        ->where('applicant_identity_id', $identity->id)
+                        ->where('admission_attempt_id', $attempt->id)
+                        ->where('purpose', 'access_key')
+                        ->where('token_hash', ApplicantAccessKey::hash($accessKey))
+                        ->whereNull('consumed_at')
+                        ->where('expires_at', '>', now())
+                        ->latest('id')
+                        ->firstOrFail();
                     Mail::to($recipientEmail)->send(new ApplicantAccessCredentialMail(
                         applicantName: $applicantName,
                         referenceCode: (string) $attempt->reference_code,
                         accessKey: $accessKey,
                         qrLoginUrl: $qrUrl,
                         expiresAtIso: $expiresAtIso,
+                        applicantIdentityId: (int) $identity->id,
+                        admissionAttemptId: (int) $attempt->id,
+                        accessChallengeId: (int) $accessChallenge->id,
+                        loginVoucherChallengeId: (int) $voucherChallenge->id,
+                        loginVoucherTokenHash: hash('sha256', $voucherToken),
                     ));
                     $emailStatus = 'queued';
                 } catch (\Throwable) {

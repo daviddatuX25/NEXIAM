@@ -3,6 +3,7 @@
 namespace App\ResultSheet\Queries;
 
 use App\DocumentTemplate\Services\DocumentThumbnailService;
+use App\Jobs\ResultSheet\RenderResultSheetThumbnailJob;
 use App\Models\ResultSheet\ResultSheetTemplate;
 use Illuminate\Support\Collection;
 
@@ -27,7 +28,10 @@ final class ResultSheetTemplatesListQuery
                 'is_active' => (bool) $template->is_active,
                 'document_extension' => $template->document_extension,
                 'updated_at' => $template->updated_at,
-                'thumbnail_url' => route('setup.result-templates.thumbnail', $template).'?v='.$thumbnailService->fingerprint($template->printChecksum()),
+                'thumbnail_url' => route('setup.result-templates.thumbnail', $template).'?v='.$thumbnailService->fingerprint(
+                    $template->printChecksum(),
+                    RenderResultSheetThumbnailJob::THUMBNAIL_RENDER_VERSION,
+                ),
             ]);
     }
 

@@ -10,6 +10,7 @@ use App\Models\Foundation\Institution;
 use App\Models\Foundation\IntakeFieldKey;
 use App\Models\Foundation\IntakeFieldPolicy;
 use App\Models\Foundation\IntakeRequirementLevel;
+use App\Models\Foundation\Program;
 use App\Models\Ingestion\ImportBatch;
 use Illuminate\Validation\ValidationException;
 
@@ -30,13 +31,43 @@ final class ImportTemplateCatalog
         $fields = [];
         $requiredHeaders = [];
 
+        $programExamples = $type === ImportBatch::TYPE_SCORES_ONLY
+            ? []
+            : Program::query()
+                ->where('institution_id', $institution->id)
+                ->where('is_active', true)
+                ->where('is_admission_offered', true)
+                ->orderBy('code')
+                ->limit(2)
+                ->pluck('code')
+                ->all();
         if ($type !== ImportBatch::TYPE_SCORES_ONLY) {
             foreach (IntakeFieldKey::cases() as $key) {
+                if ($key === IntakeFieldKey::CoursePreference3) {
+                    continue;
+                }
+
                 $policy = $policies->get($key->value);
-                $level = $key->isSystemMandatory()
-                    ? IntakeRequirementLevel::SystemMandatory
-                    : ($policy?->requirement_level ?? $key->defaultLevel());
-                if (! $policy?->is_active && $policy !== null && ! $key->isSystemMandatory()) {
+                $isConditionalEducation = in_array($key, [
+                    IntakeFieldKey::ApplicantType,
+                    IntakeFieldKey::Strand,
+                    IntakeFieldKey::LastSchoolEnrolled,
+                ], true);
+                $isIntakeFloor = in_array($key, [
+                    IntakeFieldKey::CoursePreference1,
+                    IntakeFieldKey::CoursePreference2,
+                ], true);
+                $level = $isConditionalEducation
+                    ? IntakeRequirementLevel::Optional
+                    : ($isIntakeFloor
+                        ? IntakeRequirementLevel::SystemMandatory
+                        : ($key === IntakeFieldKey::ContactEmail
+                            ? IntakeRequirementLevel::Optional
+                            : ($key->isSystemMandatory()
+                                ? IntakeRequirementLevel::SystemMandatory
+                                : ($policy?->requirement_level ?? $key->defaultLevel()))));
+                if (! $policy?->is_active && $policy !== null && ! $key->isSystemMandatory() && ! $isIntakeFloor && ! $isConditionalEducation
+                    && $key !== IntakeFieldKey::ContactEmail) {
                     $level = IntakeRequirementLevel::Disabled;
                 }
                 if (in_array($level, [IntakeRequirementLevel::SystemMandatory, IntakeRequirementLevel::InstitutionRequired], true)) {
@@ -54,11 +85,75 @@ final class ImportTemplateCatalog
                     'description' => $this->descriptionFor($key->value),
                     'source' => in_array($key, [IntakeFieldKey::CoursePreference1, IntakeFieldKey::CoursePreference2, IntakeFieldKey::CoursePreference3], true) ? 'Active Academic Program catalog' : 'Applicant application form',
                     'format' => $this->formatFor($key->value),
-                    'example' => $this->exampleFor($key->value),
+                    'example' => match ($key) {
+                        IntakeFieldKey::CoursePreference1 => (string) ($programExamples[0] ?? ''),
+                        IntakeFieldKey::CoursePreference2 => (string) ($programExamples[1] ?? ''),
+                        default => $this->exampleFor($key->value),
+                    },
                     'aliases' => array_values(array_filter(
                         $key->importAliases(),
                         fn (string $alias): bool => SpreadsheetParser::normalizeHeader($alias) === $key->value,
                     )),
+                ];
+            }
+            foreach ([
+                'lrn' => ['label' => 'Learner Reference Number', 'format' => '12 digits', 'required' => false, 'group' => 'identity'],
+                'place_of_birth' => ['label' => 'Place of Birth', 'format' => 'Text', 'required' => true, 'group' => 'identity'],
+                'citizenship' => ['label' => 'Citizenship', 'format' => 'Text', 'required' => true, 'group' => 'identity'],
+                'religion' => ['label' => 'Religion', 'format' => 'Text', 'required' => false, 'group' => 'identity'],
+                'cultural_minority_group' => ['label' => 'Cultural Minority Group (optional)', 'format' => 'Free text, max 255 characters; saved only for a Yes declaration', 'required' => false, 'group' => 'declarations'],
+                'shs_completion_status' => ['label' => 'SHS Completion Status', 'format' => 'currently_enrolled | graduated', 'required' => false, 'group' => 'education'],
+                'shs_school_address' => ['label' => 'SHS School Address', 'format' => 'Text (max 500)', 'required' => false, 'group' => 'education'],
+                'shs_completion_month' => ['label' => 'SHS Completion Month', 'format' => '1-12', 'required' => false, 'group' => 'education'],
+                'shs_completion_year' => ['label' => 'SHS Completion Year', 'format' => 'YYYY', 'required' => false, 'group' => 'education'],
+                'prior_school_address' => ['label' => 'Previous School Address', 'format' => 'Text (max 500)', 'required' => false, 'group' => 'education'],
+                'prior_attended_month' => ['label' => 'Last Attended Month', 'format' => '1-12', 'required' => false, 'group' => 'education'],
+                'prior_attended_year' => ['label' => 'Last Attended Year', 'format' => 'YYYY', 'required' => false, 'group' => 'education'],
+                'als_provider_name' => ['label' => 'ALS Provider / Learning Center', 'format' => 'Full name', 'required' => false, 'group' => 'education'],
+                'als_provider_address' => ['label' => 'ALS Provider Address', 'format' => 'Text (max 500)', 'required' => false, 'group' => 'education'],
+                'als_completion_month' => ['label' => 'ALS Completion Month', 'format' => '1-12', 'required' => false, 'group' => 'education'],
+                'als_completion_year' => ['label' => 'ALS Completion Year', 'format' => 'YYYY', 'required' => false, 'group' => 'education'],
+            ] as $header => $metadata) {
+                if ($metadata['required']) {
+                    $requiredHeaders[] = $header;
+                }
+                $fields[] = [
+                    'header' => $header,
+                    'label' => $metadata['label'],
+                    'group' => $metadata['group'],
+                    'required' => $metadata['required'],
+                    'requirement_reason' => $metadata['required'] ? 'Required for every new admission.' : null,
+                    'description' => $this->descriptionFor($header),
+                    'source' => 'Applicant application form',
+                    'format' => $metadata['format'],
+                    'example' => match ($header) {
+                        'lrn' => '012345678901',
+                        'shs_completion_status' => 'graduated',
+                        'shs_completion_month', 'prior_attended_month', 'als_completion_month' => '5',
+                        'shs_completion_year', 'prior_attended_year', 'als_completion_year' => '2026',
+                        default => '',
+                    },
+                    'aliases' => [],
+                ];
+            }
+            foreach ([
+                'indigenous_peoples_status' => 'Member of Cultural Minority / Indigenous Peoples (IP) status',
+                'pwd_status' => 'Person with Disability (PWD) status',
+                'solo_parent_status' => 'Solo Parent status',
+                'four_ps_status' => '4Ps beneficiary status',
+            ] as $header => $label) {
+                $requiredHeaders[] = $header;
+                $fields[] = [
+                    'header' => $header,
+                    'label' => $label,
+                    'group' => 'declarations',
+                    'required' => true,
+                    'requirement_reason' => 'An explicit applicant response (yes, no, or prefer_not_to_disclose) is required.',
+                    'description' => "Required applicant status declaration ({$label}). Choose yes, no, or prefer_not_to_disclose.",
+                    'source' => 'Applicant status declaration',
+                    'format' => 'yes | no | prefer_not_to_disclose',
+                    'example' => 'no',
+                    'aliases' => [],
                 ];
             }
         }
@@ -212,8 +307,11 @@ final class ImportTemplateCatalog
             'contact_email' => 'Email address',
             'contact_phone' => 'Phone number as entered on the application form',
             'zip_code' => 'Postal or ZIP code',
-            'applicant_type' => 'Applicant classification accepted by the application form',
-            'course_preference_1', 'course_preference_2', 'course_preference_3' => 'Active program code',
+            'applicant_type' => 'new | transferee | als',
+            'shs_completion_status' => 'currently_enrolled | graduated',
+            'shs_completion_month', 'prior_attended_month', 'als_completion_month' => 'Month number 1-12',
+            'shs_completion_year', 'prior_attended_year', 'als_completion_year' => 'Four-digit year',
+            'course_preference_1', 'course_preference_2' => 'Active program code',
             default => 'Text',
         };
     }
@@ -235,8 +333,17 @@ final class ImportTemplateCatalog
             'zip_code' => '1630',
             'strand' => 'STEM',
             'last_school_enrolled' => 'Example Senior High School',
-            'applicant_type' => 'New',
-            'course_preference_1', 'course_preference_2', 'course_preference_3' => 'BSIT',
+            'applicant_type' => 'new',
+            'citizenship' => 'Filipino',
+            'place_of_birth' => 'Tagudin, Ilocos Sur',
+            'shs_completion_status' => 'graduated',
+            'shs_school_address' => 'Example School Road, Tagudin',
+            'shs_completion_month', 'prior_attended_month', 'als_completion_month' => '5',
+            'shs_completion_year', 'prior_attended_year', 'als_completion_year' => '2026',
+            'prior_school_address' => 'Example College Road, Tagudin',
+            'als_provider_name' => 'Example ALS Learning Center',
+            'als_provider_address' => 'Example Center Road, Tagudin',
+            'course_preference_1', 'course_preference_2' => 'BSIT',
             default => '',
         };
     }
@@ -256,12 +363,23 @@ final class ImportTemplateCatalog
             'city' => 'Applicant city or municipality.',
             'province' => 'Applicant province or region.',
             'zip_code' => 'Applicant postal or ZIP code.',
-            'strand' => 'Senior high school strand, when applicable.',
-            'last_school_enrolled' => 'Name of the applicant’s last school enrolled.',
-            'applicant_type' => 'Applicant classification used by the application form.',
+            'strand' => 'SHS Strand (new) or Previous Course (transferee); blank for ALS.',
+            'last_school_enrolled' => 'Full official SHS name (new) or last-attended school (transferee); blank for ALS.',
+            'citizenship' => 'Required for every new admission.',
+            'place_of_birth' => 'Required for every new admission; distinct from the applicant address.',
+            'shs_completion_status' => 'Required for SHS applicants: currently_enrolled or graduated.',
+            'shs_school_address' => 'Required for SHS applicants; school address, not applicant residence.',
+            'shs_completion_month' => 'Required for new SHS applicants: expected completion month when currently_enrolled, actual completion month when graduated.',
+            'shs_completion_year' => 'Required for new SHS applicants: expected completion year when currently_enrolled, actual completion year when graduated.',
+            'prior_school_address' => 'Required for transferees; address of the last attended school.',
+            'prior_attended_month' => 'Required for transferees; month last attended.',
+            'prior_attended_year' => 'Required for transferees; year last attended.',
+            'als_provider_name' => 'Required for ALS applicants; full provider or learning-center name.',
+            'als_provider_address' => 'Required for ALS applicants; provider address.',
+            'als_completion_month' => 'Required for ALS applicants; completion month.',
+            'als_completion_year' => 'Required for ALS applicants; completion year.',
             'course_preference_1' => 'Applicant first-choice active academic program code.',
-            'course_preference_2' => 'Applicant second-choice active academic program code, if provided.',
-            'course_preference_3' => 'Applicant third-choice active academic program code, if provided.',
+            'course_preference_2' => 'Applicant second-choice active academic program code.',
             default => 'Applicant information accepted by the current intake field policy.',
         };
     }

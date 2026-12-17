@@ -119,17 +119,18 @@ final class BenchmarkInputSchema
                 return false;
             }
 
-            if ($key === 'gwa') {
-                $source = $feature['source_definition'] ?? null;
-                if ($source !== null && (! is_array($source) || ($source['unit'] ?? null) !== 'gwa_scale')) {
-                    return false;
-                }
-            } else {
-                $source = $feature['source_definition'] ?? null;
-                if (! is_array($source) || ($source['source_code'] ?? null) !== $key) {
-                    return false;
-                }
+            $source = $feature['source_definition'] ?? null;
+            if (! is_array($source)
+                || ($source['unit'] ?? null) !== ($key === 'gwa' ? 'gwa_scale' : 'percentile_rank')
+                || ($source['min_value'] ?? null) !== ($key === 'gwa' ? 50 : 0)
+                || ($source['max_value'] ?? null) !== 100) {
+                return false;
             }
+
+            if ($key !== 'gwa' && ($source['source_code'] ?? null) !== $key) {
+                return false;
+            }
+
         }
 
         return true;
@@ -179,8 +180,12 @@ final class BenchmarkInputSchema
                     'source_id' => (string) $area->id,
                     'source_code' => $code,
                     'source_version' => '2026-v1',
+                    'unit' => 'percentile_rank',
+                    'min_value' => 0,
+                    'max_value' => 100,
                     'scale' => 'percentile',
                     'norm_version' => '2026-v1',
+                    'source_kind' => 'aptitude_area',
                 ],
             ];
         }
@@ -190,7 +195,11 @@ final class BenchmarkInputSchema
             'logical_type' => 'numeric',
             'aptitude_area_id' => null,
             'is_required' => true,
-            'source_definition_json' => null,
+            'source_definition_json' => [
+                'unit' => 'gwa_scale',
+                'min_value' => 50,
+                'max_value' => 100,
+            ],
         ];
 
         return $definitions;
@@ -375,6 +384,19 @@ final class BenchmarkInputSchema
         }
 
         return hash('sha256', json_encode($definitions, JSON_THROW_ON_ERROR));
+    }
+
+    /** @param list<array<string,mixed>> $savedSchema @param list<array<string,mixed>> $successorSchema */
+    public static function isRebaseCompatibleSuccessor(array $savedSchema, array $successorSchema): bool
+    {
+        if (count($successorSchema) < count($savedSchema)) {
+            return false;
+        }
+
+        return hash_equals(
+            self::digest($savedSchema),
+            self::digest(array_slice($successorSchema, 0, count($savedSchema))),
+        );
     }
 
     /** @param list<array<string,mixed>> $baseSchema @param list<array<string,mixed>> $candidateSchema */

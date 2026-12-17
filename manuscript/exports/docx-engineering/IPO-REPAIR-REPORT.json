@@ -1,0 +1,29 @@
+{
+  "source": "manuscript/exports/docx-engineering/NEXIAM-formatting-trial-02.docx",
+  "output": "manuscript/exports/docx-engineering/NEXIAM-formatting-trial-03.docx",
+  "pdf": "manuscript/exports/docx-engineering/preview/NEXIAM-formatting-trial-03.pdf",
+  "source_sha256": "d2fbac3c17755288d084f7ae912b2407fd5677d581b6b14f59d44d88f09fb6a8",
+  "output_sha256": "a771eb709fa084a4f41f538a26c9c45f4aee07a953b78d1a921fec628b170d37",
+  "pdf_sha256": "2de20797f00b67ac58adbde4308f9295387712b5a45cef6305720ae3461ef070",
+  "pdf_pages": 39,
+  "ipo_pdf_page": 20,
+  "changed_parts": [
+    "word/document.xml"
+  ],
+  "other_parts_byte_identical": true,
+  "source_text_preserved_in_order": true,
+  "editable_native_group_count": 1,
+  "ipo_text": "Stakeholder Data & PreferencesApplicant profiles Exam and schedule preferencesAdmission inquiriesAdvisory notesInstitutional ParametersProgram quotasVenue catalogRole definitionsDevelopment FoundationsComputer vision OMR engineAI orchestration frameworkAdmission support modelsDevelopment of NEXIAM through Rapid Application DevelopmentCommunicationChatbot responsesIn-app messagingEmail updatesRole-Based InterfacesApplicant portal Staff interface Operational Artifacts and ReportsOptimized exam schedulesExam scores and printed resultsPre-enrolment listsHMAC-SHA256 audit trailsAnalyticsAdmission support dashboardsCourse slots monitoringInputProcessOutput",
+  "arrows": 2,
+  "live_sequence_caption": true,
+  "caption_style_specimen": "Figure 3 Caption",
+  "objectives_heading_keep_next": true,
+  "opening_paragraph_keep_lines": true,
+  "ipo_pdf_text_guard": "passed; caption, all three headers, bottom labels, opening paragraph, and footer are present in order on IPO page",
+  "section_properties_identical": true,
+  "limitations": [
+    "PDF text order guard is not a pixel/bounding-box collision analysis.",
+    "LibreOffice render only; Word/Google Docs native editor and XSD verification not performed.",
+    "No research-claim validation implied."
+  ]
+}

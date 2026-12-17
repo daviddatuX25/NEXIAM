@@ -1085,7 +1085,7 @@ describe('Studio tactile mapping & underlay stability', () => {
                 sections: [verticalRoll],
                 activeSectionIndex: 0,
                 activePageNo: 1,
-                canvasLocked: false,
+                readOnly: false,
             },
         });
 
@@ -1099,7 +1099,7 @@ describe('Studio tactile mapping & underlay stability', () => {
                 sections: [horizontalRoll],
                 activeSectionIndex: 0,
                 activePageNo: 1,
-                canvasLocked: false,
+                readOnly: false,
             },
         });
 
@@ -1345,7 +1345,7 @@ describe('Studio tactile mapping & underlay stability', () => {
                 activeSectionIndex,
                 plottingConfig,
                 activePageNo: 1,
-                canvasLocked: false,
+                readOnly: false,
             },
         });
 
@@ -1412,6 +1412,35 @@ describe('Studio tactile mapping & underlay stability', () => {
         expect(groupRotated).toHaveLength(2);
         expect(groupRotated[0].rotationDeg).toBe(1.5);
         expect(groupRotated[1].rotationDeg).toBe(1.5);
+    });
+
+    it('excludes applicant-number grids from mixed question-group rotation and its pivot', () => {
+        const first = buildSolidItemFromOptionPoints({
+            id: 'GROUP_Q1', pageNo: 1, areaCode: 'GROUP', itemNumber: 1,
+            optionLabels: ['A', 'B'], bubbleDiameterMm: 4.5,
+            pointsMm: [{ x: 10, y: 10 }, { x: 20, y: 10 }],
+        });
+        const second = buildSolidItemFromOptionPoints({
+            id: 'GROUP_Q2', pageNo: 1, areaCode: 'GROUP', itemNumber: 2,
+            optionLabels: ['A', 'B'], bubbleDiameterMm: 4.5,
+            pointsMm: [{ x: 30, y: 10 }, { x: 40, y: 10 }],
+        });
+        const identityGrid = {
+            type: 'roll' as const, id: 'APPLICANT_NUMBER', posX: 1000, posY: 1000,
+            optionPointsMm: [{ label: '0', x_mm: 1000, y_mm: 1000 }],
+        };
+
+        const rotated = rotateGroupOfItems([first, identityGrid, second], [0, 1, 2], 90);
+
+        expect(rotated[1]).toBe(identityGrid);
+        expect(rotated[0]).toMatchObject({
+            rotationDeg: 90,
+            optionPointsMm: [{ label: 'A', x_mm: 25, y_mm: -5 }, { label: 'B', x_mm: 25, y_mm: 5 }],
+        });
+        expect(rotated[2]).toMatchObject({
+            rotationDeg: 90,
+            optionPointsMm: [{ label: 'A', x_mm: 25, y_mm: 15 }, { label: 'B', x_mm: 25, y_mm: 25 }],
+        });
     });
 
     it('propagates question items with slantAngleDeg down a tilted page', () => {

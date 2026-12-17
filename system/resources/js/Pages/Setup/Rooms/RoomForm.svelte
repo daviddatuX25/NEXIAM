@@ -8,7 +8,7 @@
     import { Link, useForm } from '@inertiajs/svelte';
     import { LocateFixed, MapPin } from 'lucide-svelte';
 
-    let { room = null, space_kinds = [] } = $props();
+    let { room = null, space_kinds = [], can_toggle_room_status = false } = $props();
     let gpsAccuracy = $state(null);
     let locationError = $state('');
     const editing = Boolean(room);
@@ -60,9 +60,9 @@
     }
 </script>
 
-<form onsubmit={submit} class="space-y-6">
+<form onsubmit={submit} data-walkthrough-dirty={form.isDirty ? 'true' : 'false'} class="space-y-6">
     <div class="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(18rem,0.8fr)] max-w-6xl items-start">
-        <div class="border-border bg-card space-y-5 rounded-xl border p-5 sm:p-6 shadow-xs">
+        <div class="border-border bg-card space-y-5 rounded-xl border p-5 sm:p-6 shadow-xs" data-tour="setup-room-form-basics" data-tour-spotlight>
     <div class="space-y-2">
         <div class="flex items-center gap-1.5">
             <Label>Space kind</Label>
@@ -197,7 +197,7 @@
         {#if form.errors.latitude || form.errors.longitude}<p class="text-sm text-destructive">{form.errors.latitude ?? form.errors.longitude}</p>{/if}
         <CoordinatePicker bind:latitude={form.latitude} bind:longitude={form.longitude} />
     </section>
-    {#if editing}
+    {#if editing && can_toggle_room_status}
         <label
             class="border-border flex items-start gap-3 rounded-lg border p-4"
         >
@@ -217,6 +217,11 @@
         {#if form.errors.is_active}<p class="text-destructive text-sm">
                 {form.errors.is_active}
             </p>{/if}
+    {:else if editing}
+        <div class="border-border bg-muted/20 flex items-center justify-between rounded-lg border px-4 py-3 text-xs">
+            <span class="font-medium text-foreground">Status: {form.is_active ? 'Active for scheduling' : 'Inactive'}</span>
+            <span class="text-muted-foreground">Activation changes stay restricted to Institutional Administrators.</span>
+        </div>
     {/if}
     <div class="flex flex-wrap gap-2 pt-1">
         <Button type="submit" disabled={form.processing} class="min-h-11"
@@ -232,7 +237,7 @@
     </div>
     </div>
 
-        <div class="border-border bg-card space-y-5 rounded-xl border p-5 sm:p-6 shadow-xs">
+        <div class="border-border bg-card space-y-5 rounded-xl border p-5 sm:p-6 shadow-xs" data-tour="setup-room-form-specs" data-tour-spotlight>
             <div class="space-y-1 border-b border-border pb-3">
                 <h3 class="font-semibold text-sm text-foreground">Venue Specifications</h3>
                 <p class="text-xs text-muted-foreground">Configuration and operational behavior</p>
@@ -258,7 +263,7 @@
             </div>
 
             <div class="rounded-lg border border-dashed border-border bg-muted/20 p-3.5 text-xs text-muted-foreground leading-relaxed">
-                Venue capacity sets the hard upper ceiling during examination scheduling and applicant auto-distribution. Exam rooms support deterministic desk assignments, while assembly venues and service windows utilize bulk attendance without seating grids.
+                Venue capacity sets the upper limit used during examination scheduling. Exam rooms support desk assignments, while assembly venues and service windows use headcount without seating grids. Configuring a room does not assign applicants to it.
             </div>
         </div>
 

@@ -7,7 +7,6 @@ use App\Assessment\Support\ScoreConverter;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
 use App\Foundation\Actions\RecordAuditEvent;
-use App\Models\Admission\AdmissionAttempt;
 use App\Models\Assessment\AssessmentConversionRevision;
 use App\Models\Assessment\AssessmentNormPackageVersion;
 use App\Models\Assessment\AssessmentNormTable;
@@ -81,7 +80,7 @@ class ConvertAssessmentResults
                     || $assignment === null
                     || ! $assignment->isActive()
                     || (int) $assignment->admission_attempt_id !== (int) $lockedAdmin->admission_attempt_id
-                    || $lockedAdmin->admissionAttempt?->status !== AdmissionAttempt::STATUS_ACCEPTED
+                    || ! ($lockedAdmin->admissionAttempt?->canContinueExistingExamSitting($assignment) ?? false)
                     || (int) $lockedAdmin->admissionAttempt?->institution_id !== $institutionId
                     || $lockedAdmin->test_kit_version_id === null
                     || (int) $lockedAdmin->testKitVersion?->test_instrument_version_id !== (int) $lockedAdmin->test_instrument_version_id

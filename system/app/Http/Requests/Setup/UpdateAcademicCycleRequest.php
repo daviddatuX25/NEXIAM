@@ -22,6 +22,9 @@ class UpdateAcademicCycleRequest extends FormRequest
             'semester' => ['required', Rule::in(['1', '2'])],
             'application_start_date' => ['nullable', 'date'],
             'application_end_date' => ['nullable', 'date', 'after_or_equal:application_start_date'],
+            'exam_scheduling_requires_acceptance' => ['sometimes', 'boolean'],
+            'window_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'expected_window_version' => ['sometimes', 'nullable', 'integer', 'min:1'],
         ];
     }
 }

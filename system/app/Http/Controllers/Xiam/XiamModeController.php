@@ -2,40 +2,42 @@
 
 namespace App\Http\Controllers\Xiam;
 
+use App\Ai\Conversation\XiamLocalDraftKey;
 use App\Ai\Policy\XiamModePreference;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Xiam\XiamModeRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 final class XiamModeController extends Controller
 {
-    public function show(Request $request, XiamModePreference $preference): JsonResponse
-    {
+    public function show(
+        Request $request,
+        XiamModePreference $preference,
+        XiamLocalDraftKey $draftKeys,
+    ): JsonResponse {
         try {
-            return $this->noStore(response()->json($preference->view($request)));
-        } catch (RuntimeException $exception) {
-            $status = $exception->getMessage() === 'surface_denied' ? 403 : 503;
+            $view = $preference->view($request);
+            $scope = $preference->staffDraftScope($request);
+            if ($scope !== null) {
+                $view['draft_key'] = $draftKeys->forRequest($request, $scope);
+            }
 
-            return $this->noStore(response()->json(['error' => $exception->getMessage()], $status));
+            return $this->noStore(response()->json($view));
+        } catch (RuntimeException $exception) {
+            $error = $exception->getMessage() === 'surface_denied'
+                ? 'surface_denied'
+                : 'mode_session_unavailable';
+            $status = $error === 'surface_denied' ? 403 : 503;
+
+            return $this->noStore(response()->json(['error' => $error], $status));
         }
     }
 
-    public function update(Request $request, XiamModePreference $preference): JsonResponse
+    public function update(XiamModeRequest $request, XiamModePreference $preference): JsonResponse
     {
-        try {
-            $validated = $request->validate([
-                'mode' => ['required', 'string', 'in:inquiry,assistant'],
-                'context_epoch' => ['sometimes', 'nullable', 'string', 'uuid'],
-            ]);
-        } catch (ValidationException $exception) {
-            return $this->noStore(response()->json([
-                'message' => $exception->getMessage(),
-                'errors' => $exception->errors(),
-            ], 422));
-
-        }
+        $validated = $request->validated();
 
         try {
             return $this->noStore(response()->json($preference->change(

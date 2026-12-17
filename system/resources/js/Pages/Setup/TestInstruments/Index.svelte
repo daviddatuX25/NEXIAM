@@ -43,22 +43,30 @@
 <svelte:head><title>Test instruments · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/TestInstruments/Index">
+        <div data-tour="setup-test-instruments-header" data-tour-spotlight>
         <PageHeaderBar
             title="Test Setup & Scoring Rules"
             description="Manage versioned test setups, subtest sections, raw-score formulas, and percentile conversion tables."
+            tourKey="page:Setup/TestInstruments/Index"
+            context={{ page: 'index', pageState: page_state }}
         >
             {#snippet actions()}
-                <Link href="/setup/test-instruments/create">
-                    <Button class="min-h-10 gap-2"
-                        ><FilePlus2 class="h-4 w-4" />Create Test Setup</Button
-                    >
-                </Link>
+                <div data-tour="setup-test-instruments-actions" data-tour-spotlight>
+                    <Link href="/setup/test-instruments/create">
+                        <Button class="min-h-10 gap-2"
+                            ><FilePlus2 class="h-4 w-4" />Create Test Setup</Button
+                        >
+                    </Link>
+                </div>
             {/snippet}
         </PageHeaderBar>
+        </div>
 
         {#if page_state === 'empty_scope' || instruments.length === 0}
             <section
+                data-tour="setup-test-instruments-catalog"
+                data-tour-spotlight
                 class="craft-card-depth border-border/70 rounded-xl border border-dashed px-6 py-14 text-center"
                 aria-labelledby="empty-instruments-heading"
             >
@@ -84,6 +92,7 @@
                 </Link>
             </section>
         {:else}
+            <div data-tour="setup-test-instruments-catalog" data-tour-spotlight class="space-y-4">
             <div
                 class="craft-card-depth border-border/70 hidden overflow-x-auto rounded-xl border md:block"
             >
@@ -266,6 +275,7 @@
                     </li>
                 {/each}
             </ul>
+            </div>
         {/if}
     </div>
 </StaffLayout>

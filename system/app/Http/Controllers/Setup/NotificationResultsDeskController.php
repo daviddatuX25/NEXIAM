@@ -32,6 +32,8 @@ class NotificationResultsDeskController extends Controller
         $notices = $scope->projectMetadataCollection(CommunicationTemplate::query()
             ->where('institution_id', $institutionId)
             ->where('domain', 'results')
+            ->when(! config('jitsi.online_consultation_enabled', false), fn ($query) => $query
+                ->where('slug', '!=', 'consultation-online-invited'))
             ->with('draft:id,communication_template_id')
             ->orderBy('name')
             ->get(['id', 'domain', 'event_key', 'slug', 'active_version', 'family_revision', 'updated_at']));

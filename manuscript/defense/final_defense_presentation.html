@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXIAM — Capstone Defense</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --navy: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --blue: #2563eb;
+    --blue-bg: #eff6ff;
+    --gold: #d97706;
+    --gold-bg: #fffbeb;
+    --green: #16a34a;
+    --green-bg: #f0fdf4;
+    --red: #dc2626;
+    --red-bg: #fef2f2;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font);
+    background-color: var(--bg);
+    color: var(--navy);
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Minimal Top Bar */
+  #header {
+    height: 52px;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 32px;
+    z-index: 100;
+  }
+
+  .brand {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: var(--navy);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .tag {
+    background: var(--navy);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--navy);
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .btn:hover {
+    background: var(--navy);
+    color: #fff;
+  }
+
+  .btn.active {
+    background: var(--blue);
+    color: #fff;
+    border-color: var(--blue);
+  }
+
+  #progress {
+    position: absolute;
+    top: 51px;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: var(--border);
+  }
+
+  #bar {
+    height: 100%;
+    width: 9.09%;
+    background: var(--blue);
+    transition: width 0.2s ease;
+  }
+
+  /* Main Deck Canvas */
+  #stage {
+    flex: 1;
+    display: flex;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #viewport {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 60px;
+  }
+
+  .slide {
+    width: 100%;
+    max-width: 1180px;
+    height: 580px;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    
+  }
+
+  .slide.active { display: flex; }
+
+
+
+  /* Slide Typography */
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 24px;
+  }
+
+  .cat {
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--blue);
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+
+  .title {
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--navy);
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+  }
+
+  .cue-pill {
+    background: var(--gold-bg);
+    border: 1px solid var(--gold);
+    color: #92400e;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 20px;
+  }
+
+  .content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  /* Grid & Card Primitives */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .card.highlight {
+    background: var(--blue-bg);
+    border-color: #bfdbfe;
+  }
+
+  .card.gold {
+    background: var(--gold-bg);
+    border-color: #fde68a;
+  }
+
+  .stat-hero {
+    font-size: 52px;
+    font-weight: 900;
+    letter-spacing: -1.5px;
+    line-height: 1;
+    font-feature-settings: "tnum";
+    color: var(--navy);
+  }
+
+  .stat-hero.blue { color: var(--blue); }
+  .stat-hero.gold { color: var(--gold); }
+  .stat-hero.green { color: var(--green); }
+  .stat-hero.red { color: var(--red); }
+
+  .stat-label {
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+    margin-top: 8px;
+  }
+
+  .stat-sub {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--navy);
+    margin-top: 4px;
+    line-height: 1.35;
+  }
+
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  .speaker-badge {
+    background: var(--navy);
+    color: #fff;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 11px;
+  }
+
+  /* Presenter Drawer */
+  #drawer {
+    width: 450px;
+    background: #fff;
+    border-left: 1px solid var(--border);
+    box-shadow: -8px 0 24px rgba(0,0,0,0.05);
+    display: none;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 24px;
+    z-index: 50;
+  }
+
+  #drawer.open { display: flex; }
+
+  .d-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+  }
+
+  .d-title {
+    font-size: 13px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--navy);
+  }
+
+  .d-section { margin-bottom: 16px; }
+
+  .d-label {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--blue);
+    margin-bottom: 4px;
+  }
+
+  .d-cue {
+    background: var(--gold-bg);
+    border: 1px solid var(--gold);
+    color: #92400e;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 8px 12px;
+    border-radius: 6px;
+  }
+
+  .d-script {
+    background: var(--surface);
+    border-left: 3px solid var(--blue);
+    padding: 12px;
+    border-radius: 4px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--navy);
+  }
+
+  .d-shield {
+    background: var(--red-bg);
+    border-left: 3px solid var(--red);
+    padding: 10px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #991b1b;
+  }
+
+  /* Printable View */
+  @media print {
+    body { height: auto; overflow: visible; background: #fff; }
+    #header, #progress, #stage { display: none !important; }
+    #print-sheet { display: block !important; padding: 10mm; }
+    .print-card {
+      page-break-inside: avoid;
+      border: 1px solid #cbd5e1;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      border-radius: 6px;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <div id="header">
+    <div class="brand">
+      <span class="tag">DEFENSE</span>
+      <span>NEXIAM</span>
+      <span style="color: var(--muted); font-weight: 500;">· ISPSC Tagudin Campus</span>
+    </div>
+    <div class="nav">
+      <span id="slide-num" style="font-size: 12px; font-weight: 800; margin-right: 8px;">1 / 11</span>
+      <button class="btn" onclick="prev()">◀ Prev</button>
+      <button class="btn" onclick="next()">Next ▶</button>
+      <button class="btn" id="notes-btn" onclick="toggleNotes()">Presenter Notes (S)</button>
+      <button class="btn" onclick="fullscreen()">Fullscreen (F)</button>
+    </div>
+  </div>
+
+  <div id="progress"><div id="bar"></div></div>
+
+  <div id="stage">
+    <div id="viewport">
+
+      <!-- SLIDE 1: Title -->
+      <div class="slide active" id="s1">
+        <div class="meta-row">
+          <div>
+            <div class="cat">Bachelor of Science in Information Technology · Final Defense</div>
+            <h1 class="title">NEXIAM</h1>
+            <div style="font-size: 18px; font-weight: 700; color: var(--muted); margin-top: 4px;">
+              A Role-Based College Admission Testing System
+            </div>
+          </div>
+          <span class="cue-pill">📖 Page i (Title Page)</span>
+        </div>
+        <div class="content">
+          <div class="grid-3" style="margin-top: 20px;">
+            <div class="card">
+              <div class="stat-label">Full-Stack / ML Architecture</div>
+              <div style="font-size: 20px; font-weight: 800; color: var(--navy); margin-top: 4px;">David D. Sarmiento</div>
+              <div class="stat-sub">Backend, PostgreSQL 16, TabPFN Service, Cryptographic Audit Ledger</div>
+            </div>
+            <div class="card">
+              <div class="stat-label">Frontend Engineering / UI</div>
+              <div style="font-size: 20px; font-weight: 800; color: var(--navy); margin-top: 4px;">Jaypee G. Pagaduan</div>
+              <div class="stat-sub">Inertia.js v3, Svelte 5, Responsive Design, 7-Step Operational Lifecycle</div>
+            </div>
+            <div class="card">
+              <div class="stat-label">TAM Evaluation / Governance</div>
+              <div style="font-size: 20px; font-weight: 800; color: var(--navy); margin-top: 4px;">Christine M. Lopez</div>
+              <div class="stat-sub">TAM Statistical Analysis, Thematic Codebook Matrix, RA 10173 Compliance</div>
+            </div>
+          </div>
+          <div style="margin-top: 24px; padding: 14px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 13px; font-weight: 600; color: var(--navy);">
+              <strong>Adviser:</strong> Dr. Zeus Vincent Mendoza &nbsp;|&nbsp; 
+              <strong>Setting:</strong> Guidance &amp; Registrar Offices, ISPSC Tagudin Campus
+            </span>
+            <span style="font-size: 12px; font-weight: 700; color: var(--muted);">October 2026</span>
+          </div>
+        </div>
+        <div class="footer">
+          <span>Navigate using <strong>Arrow Keys (← / →)</strong> or <strong>Spacebar</strong></span>
+          <span class="speaker-badge">David D. Sarmiento</span>
+        </div>
+      </div>
+
+      <!-- SLIDE 2: The Problem (Big Numbers) -->
+      <div class="slide" id="s2">
+        <div class="meta-row">
+          <div>
+            <div class="cat">Chapter 1 · The Baseline Problem</div>
+            <h1 class="title">The Operational Bottleneck: Macro to Micro</h1>
+          </div>
+          <span class="cue-pill">📖 Page 22 (Table 5)</span>
+        </div>
+        <div class="content">
+          <div class="grid-3">
+            <div class="card" style="border-top: 4px solid var(--red);">
+              <div class="stat-hero red">5+ DAYS</div>
+              <div class="stat-label">Scoring Turnaround Delay (FM1)</div>
+              <div class="stat-sub">Manual grading of ICAT answer sheets using cut-out plastic stencils.</div>
+            </div>
+            <div class="card" style="border-top: 4px solid var(--gold);">
+              <div class="stat-hero gold">~60%</div>
+              <div class="stat-label">Out-of-Town Travel Burden (FM2)</div>
+              <div class="stat-sub">Applicants traveling repeatedly from outlying municipalities for status checks.</div>
+            </div>
+            <div class="card" style="border-top: 4px solid var(--navy);">
+              <div class="stat-hero">70–80</div>
+              <div class="stat-label">Daily Counseling Encounters (FM4)</div>
+              <div class="stat-sub">High peak encounter volume without standardized decision support or live quota visibility.</div>
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top: 20px;">
+            <div class="card" style="padding: 16px;">
+              <div class="stat-label">FM3 · Notification Gap</div>
+              <div class="stat-sub">Fragmented scheduling notices and informal unrecorded social media announcements.</div>
+            </div>
+            <div class="card" style="padding: 16px;">
+              <div class="stat-label">FM5 · Disconnected Records</div>
+              <div class="stat-sub">Physical paper folders vulnerable to loss, disputed referrals, and clearance delays.</div>
+            </div>
+          </div>
+        </div>
+        <div class="footer">
+          <span>Descriptive Inquiry Evidence (Field Record, Appendix H, Page 72)</span>
+          <span class="speaker-badge">David D. Sarmiento</span>
+        </div>
+      </div>
+
+      <!-- SLIDE 3: Conceptual Framework (Figure 1: IPO Model) -->
+      <div class="slide" id="s3">
+        <div class="meta-row">
+          <div>
+            <div class="cat">Chapter 1 · Conceptual Framework</div>
+            <h1 class="title">Input–Process–Output (IPO) Conceptual Model</h1>
+          </div>
+          <span class="cue-pill">📖 Page 5, Figure 1</span>
+        </div>
+        <div class="content">
+          <div class="grid-3" style="height: 100%;">
+            <!-- INPUT -->
+            <div class="card" style="border-top: 4px solid var(--blue);">
+              <div>
+                <div class="stat-label" style="color: var(--blue);">INPUT</div>
+                <div style="font-size: 22px; font-weight: 800; color: var(--navy); margin-top: 4px;">Foundational Data</div>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px;">
+                <div style="font-size: 13px; font-weight: 600;">• Applicant profiles, Senior High GWA, Form 1a/1b.</div>
+                <div style="font-size: 13px; font-weight: 600;">• ICAT 6 cognitive subtest raw scores.</div>
+                <div style="font-size: 13px; font-weight: 600;">• Stanine norm tables &amp; degree program quotas.</div>
+                <div style="font-size: 13px; font-weight: 600;">• RA 10931 (Free Tuition) &amp; RA 10173 (Data Privacy).</div>
+              </div>
+              <div class="stat-label" style="margin-top: 20px;">Three Foundational Groups</div>
+            </div>
+
+            <!-- PROCESS -->
+            <div class="card highlight" style="border-top: 4px solid var(--gold);">
+              <div>
+                <div class="stat-label" style="color: var(--gold);">PROCESS</div>
+                <div style="font-size: 22px; font-weight: 800; color: var(--navy); margin-top: 4px;">Methodology &amp; Engine</div>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px;">
+                <div style="font-size: 13px; font-weight: 600;">• Rapid Application Development (4 RAD Phases).</div>
+                <div style="font-size: 13px; font-weight: 600;">• Role-Based Capability Authorization (5 Roles).</div>
+                <div style="font-size: 13px; font-weight: 600;">• Automated stanine scoring conversion.</div>
+                <div style="font-size: 13px; font-weight: 600;">• TabPFN Course Match Index (0–100%) inference.</div>
+                <div style="font-size: 13px; font-weight: 600;">• Append-only SHA-256 cryptographic audit ledger.</div>
+                <div style="font-size: 13px; font-weight: 600;">• TAM (Davis, 1989) evaluation across PU &amp; PEOU.</div>
+              </div>
+              <div class="stat-label" style="margin-top: 20px;">Engineering &amp; Governance</div>
+            </div>
+
+            <!-- OUTPUT -->
+            <div class="card" style="border-top: 4px solid var(--green);">
+              <div>
+                <div class="stat-label" style="color: var(--green);">OUTPUT</div>
+                <div style="font-size: 22px; font-weight: 800; color: var(--navy); margin-top: 4px;">Delivered System</div>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px;">
+                <div style="font-size: 13px; font-weight: 600;">• NEXIAM role-governed web application.</div>
+                <div style="font-size: 13px; font-weight: 600;">• Multi-role administrative dashboards.</div>
+                <div style="font-size: 13px; font-weight: 600;">• Permanent NOA tracking codes &amp; QR passes.</div>
+                <div style="font-size: 13px; font-weight: 600;">• Official printable ICAT rating slips.</div>
+                <div style="font-size: 13px; font-weight: 600;">• Evaluated User Acceptance (Composite Mean = 4.15).</div>
+              </div>
+              <div class="stat-label" style="margin-top: 20px;">Institutional Transformation</div>
+            </div>
+          </div>
+        </div>
+        <div class="footer">
+          <span>Figure 1: Input-Process-Output (IPO) Conceptual Framework of NEXIAM</span>
+          <span class="speaker-badge">Jaypee G. Pagaduan</span>
+        </div>
+      </div>
+
+      <!-- SLIDE 4: Specific Objectives (SOP 1–3) -->
+      <div class="slide" id="s4">
+        <div class="meta-row">
+          <div>
+            <div class="cat">Chapter 1 · Statement of the Problem</div>
+            <h1 class="title">Specific Objectives of the Study (SOP 1–3)</h1>
+          </div>
+          <span class="cue-pill">📖 Page 7 (Objectives)</span>
+        </div>
+        <div class="content">
+          <div class="grid-3" style="height: 100%;">
+            <div class="card" style="border-top: 4px solid var(--blue);">
+              <div>
+                <div class="stat-hero blue">01</div>
+                <div class="stat-label">Analyze Baseline</div>
+                <div style="font-size: 18px; font-weight: 800; color: var(--navy); margin-top: 4px;">Operational Gaps</div>
+              </div>
+              <div class="stat-sub" style="margin-top: 16px;">
+                Examine existing admission-testing workflows and bottlenecks at ISPSC Tagudin Campus through descriptive inquiry.
+              </div>
+              <div class="stat-label" style="margin-top: 24px; color: var(--blue);">
+                Deliverable: 5 Bottlenecks (FM1–FM5) &amp; Traceability Matrix
+              </div>
+            </div>
+
+            <div class="card highlight" style="border-top: 4px solid var(--gold);">
+              <div>
+                <div class="stat-hero gold">02</div>
+                <div class="stat-label">Engineer System</div>
+                <div style="font-size: 18px; font-weight: 800; color: var(--navy); margin-top: 4px;">RAD Development</div>
+              </div>
+              <div class="stat-sub" style="margin-top: 16px;">
+                Determine requirements and develop functional modules of NEXIAM using the RAD model to resolve bottlenecks across 13 Functional Requirements.
+              </div>
+              <div class="stat-label" style="margin-top: 24px; color: var(--gold);">
+                Deliverable: 13 Core Requirements &amp; Multi-Role Architecture
+              </div>
+            </div>
+
+            <div class="card" style="border-top: 4px solid var(--green);">
+              <div>
+                <div class="stat-hero green">03</div>
+                <div class="stat-label">Evaluate Acceptance</div>
+                <div style="font-size: 18px; font-weight: 800; color: var(--navy); margin-top: 4px;">TAM Assessment</div>
+              </div>
+              <div class="stat-sub" style="margin-top: 16px;">
+                Evaluate user acceptance across Perceived Usefulness, Perceived Ease of Use, and qualitative feedback across Registrar, Guidance, and Students.
+              </div>
+              <div class="stat-label" style="margin-top: 24px; color: var(--green);">
+                Deliverable: N = 77 Stakeholders, Mean = 4.15 (High Acceptance)
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="footer">
+          <span>Methodological Triad: 3 Objectives $
+ightarrow$ 3 Findings $
+ightarrow$ 3 Conclusions $
+ightarrow$ 3 Recommendations</span>
+          <span class="speaker-badge">Jaypee G. Pagaduan</span>
+        </div>
+      </div>
+
+      <!-- SLIDE 5: Population & Sampling -->
+      <div class="slide" id="s5">
+        <div class="meta-row">
+          <div>
+            <div class="cat">Chapter 2 · Methodology &amp; Sampling</div>
+            <h1 class="title">Evaluation Cohort &amp; Sampling Distribution</h1>
+          </div>
+          <span class="cue-pill">📖 Page 15 (Table 2)</span>
+        </div>
+        <div class="content">
+          <div class="grid-4" style="margin-bottom: 24px;">
+            <div class="card highlight">
+              <div class="stat-hero blue">77</div>
+              <div class="stat-label">Total Valid Evaluators</div>
+              <div class="stat-sub">80.2% Complete of 96 Returns.</div>
+            </div>
+            <div class="card">
+              <div class="stat-hero">2</div>
+              <div class="stat-label">Guidance Staff</div>
+              <div class="stat-sub">100% Office Census.</div>
+            </div>
+            <div class="card">
+              <div class="stat-hero">2</div>
+              <div class="stat-label">Registrar Staff</div>
+              <div class="stat-sub">100% Office Census.</div>
+            </div>
+            <div class="card">
+              <div class="stat-hero">73</div>
+              <div class="stat-label">First-Year Students</div>
+              <div class="stat-sub">Purposive Sampling (CAS 35, CBME 31, CTE 7).</div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="card gold" style="padding: 16px;">
+              <div class="stat-label" style="color: #92400e;">Authentic Post-Simulation Evaluation</div>
+              <div class="stat-sub">
+                Evaluators completed authentic, hands-on tasks across the admission workflow. Describes the completed evaluator cohort with zero speculative survey polling.
+              </div>
+            </div>
+            <div class="card" style="padding: 16px;">
+              <div class="stat-label">Instrument Architecture (Davis, 1989 · Table 3, Page 17)</div>
+              <div class="stat-sub">
+                Part I: Profile &amp; RA 10173 Consent · Part II: 5-Point Likert Benchmarks · Part III: 14 Evaluative Items (PU &amp; PEOU) · Part IV: Qualitative Feedback.
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="footer">
+          <span>Table 2: Distribution of Evaluation Respondents (ISPSC Tagudin Campus)</span>
+          <span class="speaker-badge">Christine M. Lopez</span>
+        </div>
+      </div>
+
+      <!-- SLIDE 6: Objective 1: Process Transformation -->
+      <div class="slide" id="s6">
+        <div class="meta-row">
+          <div>
+            <div class="cat">Chapter 3 · Results for Objective 1</div>
+            <h1 class="title">Process Transformation: Baseline vs. NEXIAM</h1>
+          </div>
+          <span class="cue-pill">📖 Page 20 (Figure 4) &amp; Page 23 (Figure 5)</span>
+        </div>
+        <div class="content">
+          <div class="grid-2">
+            <div class="card" style="border-left: 4px solid var(--red);">
+              <div class="stat-hero red">16 STEPS</div>
+              <div class="stat-label">Baseline Manual Process (Figure 4, Page 20)</div>
+              <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 14px; font-size: 13px; font-weight: 600;">
+                <div>❌ In-person Form 1a/1b split filing; travel burden.</div>
+                <div>❌ Handwritten paper logbooks; room overcrowding.</div>
+                <div>❌ <strong>5+ days manual plastic cut-out stencil grading.</strong></div>
+                <div>❌ Informal FB score notices; unrecorded quota queries.</div>
+                <div>❌ Physical folder transit across campus; clearance gridlock.</div>
+              </div>
+            </div>
+            <div class="card highlight" style="border-left: 4px solid var(--green);">
+              <div class="stat-hero green">7 STEPS</div>
+              <div class="stat-label">NEXIAM Operational Lifecycle (Appendix J, Page 74)</div>
+              <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 14px; font-size: 13px; font-weight: 600;">
+                <div>✓ Online intake &amp; 1-click Registrar credential verification.</div>
+                <div>✓ Room desk-capacity limits &amp; 1-tap attendance roll lock.</div>
+                <div>✓ <strong>Instant automated 6-subtest stanine scoring.</strong></div>
+                <div>✓ Scheduled release &amp; TabPFN Course Match Index (0–100%).</div>
+                <div>✓ Digital admission clearance stamp &amp; SHA-256 audit ledger.</div>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top: 18px; padding: 12px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--navy); display: flex; justify-content: space-between;">
+            <span><strong>Traceability Mapping (Figure 5, Page 23):</strong> FM1 $
+ightarrow$ FR-05/06 | FM2 $
+ightarrow$ FR-01/02/11/13 | FM3 $
+ightarrow$ FR-03/04/11/13 | FM4 $
+ightarrow$ FR-07/08/13 | FM5 $
+ightarrow$ FR-01/02/12</span>
+            <span style="color: var(--blue);">100% Bottleneck Coverage</span>
+          </div>
+        </div>
+        <div class="footer">
+          <span>Objective 1 Achieved: Baseline Operational Bottlenecks Analyzed and Traceable</span>
+          <span class="speaker-badge">David D. Sarmiento</span>
+        </div>
+      </div>
+
+      <!-- SLIDE 7: Objective 2: Core Engineering Matrix -->
+      <div class="slide" id="s7">
+        <div class="meta-row">
+          <div>
+            <div class="cat">Chapter 3 · Results for Objective 2</div>
+            <h1 class="title">System Engineering: 13 Core Requirements</h1>
+          </div>
+          <span class="cue-pill">📖 Page 24 (Table 6) &amp; Pages 27–39 (Plates 1–13)</span>
+        </div>
+        <div class="content">
+          <div class="grid-4" style="margin-bottom: 20px;">
+            <div class="card">
+              <div class="stat-hero blue">Phase 1</div>
+              <div class="stat-label">Application Intake</div>
+              <div class="stat-sub">FR-01, FR-02 · Online form, permanent NOA tracking, 1-click credential review.</div>
+            </div>
+            <div class="card">
+              <div class="stat-hero green">Phase 2</div>
+              <div class="stat-label">Examination</div>
+              <div class="stat-sub">FR-03 to FR-06 · Room-capped scheduling, 1-tap roll lock, instant stanine scoring.</div>
+            </div>
+            <div class="card">
+              <div class="stat-hero gold">Phase 3</div>
+              <div class="stat-label">Release of Results</div>
+              <div class="stat-sub">FR-07 to FR-09 · TabPFN Course Match Index (0–100%), batch rating sheets, Dean quotas.</div>
+            </div>
+            <div class="card">
+              <div class="stat-hero">Phase 4</div>
+              <div class="stat-label">Admission Clearance</div>
+              <div class="stat-sub">FR-10 · Attributable digital clearance stamp &amp; enrollment authorization.</div>
+            </div>
+          </div>
+          <div class="card highlight" style="padding: 16px 20px;">
+            <div class="stat-label">Cross-Cutting Foundation (FR-11 to FR-13)</div>
+            <div style="font-size: 13px; font-weight: 700; color: var(--navy); margin-top: 4px;">
+              Laravel 13 · Svelte 5 · PostgreSQL 16 · Python TabPFN Foundation Model · Append-Only SHA-256 Audit Ledger · Xiam Policy Assistant
+            </div>
+          </div>
+        </div>
+        <div class="footer">
+          <span>Objective 2 Achieved: Full 13 Functional Requirements Engineered (Documented in Plates 1–13)</span>
+          <span class="speaker-badge">Jaypee G. Pagaduan</span>
+        </div>
+      </div>
+
+      <!-- SLIDE 8: Objective 3: Quantitative Findings (Big Stat Heroes) -->
+      <div class="slide" id="s8">
+        <div class="meta-row">
+          <div>
+            <div class="cat">Chapter 3 · Results for Objective 3</div>
+            <h1 class="title">Quantitative Acceptance Evaluation (TAM)</h1>
+          </div>
+          <span class="cue-pill">📖 Pages 41–43 (Tables 7, 8, 9)</span>
+        </div>
+        <div class="content">
+          <div class="grid-3" style="margin-bottom: 20px;">
+            <div class="card highlight">
+              <div class="stat-hero blue">4.26</div>
+              <div class="stat-label">Perceived Usefulness (Table 7)</div>
+              <div class="stat-sub">SD = 0.62 · <strong>Strongly Agree</strong><br>Very High Acceptance Level</div>
+            </div>
+            <div class="card highlight">
+              <div class="stat-hero blue">4.05</div>
+              <div class="stat-label">Perceived Ease of Use (Table 8)</div>
+              <div class="stat-sub">SD = 0.68 · <strong>Agree</strong><br>High Acceptance Level</div>
+            </div>
+            <div class="card gold">
+              <div class="stat-hero gold">4.15</div>
+              <div class="stat-label">Composite Overall Acceptance (Table 9)</div>
+              <div class="stat-sub">SD = 0.65 · <strong>High Acceptance</strong><br>Evaluated across N = 77 Stakeholders</div>
+            </div>
+          </div>
+          <div class="grid-3">
+            <div class="card" style="padding: 16px;">
+              <div class="stat-label">Guidance Personnel (n = 2)</div>
+              <div style="font-size: 24px; font-weight: 800; color: var(--navy); margin-top: 4px;">4.54 Mean</div>
+              <div style="font-size: 11.5px; color: var(--muted);">PU: 4.57 (0.00) · PEOU: 4.50 (0.24) · Very High</div>
+            </div>
+            <div class="card" style="padding: 16px;">
+              <div class="stat-label">Registrar Personnel (n = 2)</div>
+              <div style="font-size: 24px; font-weight: 800; color: var(--navy); margin-top: 4px;">4.44 Mean</div>
+              <div style="font-size: 11.5px; color: var(--muted);">PU: 4.63 (0.53) · PEOU: 4.25 (0.35) · Very High</div>
+            </div>
+            <div class="card" style="padding: 16px;">
+              <div class="stat-label">First-Year Students (n = 73)</div>
+              <div style="font-size: 24px; font-weight: 800; color: var(--navy); margin-top: 4px;">4.14 Mean</div>
+              <div style="font-size: 11.5px; color: var(--muted);">PU: 4.24 (0.63) · PEOU: 4.03 (0.69) · High</div>
+            </div>
+          </div>
+        </div>
+        <div class="footer">
+          <span>Objective 3 Achieved: High Level of Acceptance (Likert Benchmarks: Table 4, Page 19)</span>
+          <span class="speaker-badge">Christine M. Lopez</span>
+        </div>
+      </div>
+
+      <!-- SLIDE 9: Qualitative Findings & Triadic Congruence -->
+      <div class="slide" id="s9">
+        <div class="meta-row">
+          <div>
+            <div class="cat">Chapter 3 · Synthesis &amp; Recommendations</div>
+            <h1 class="title">The Triadic Congruence Spine: SOP $
+ightarrow$ Action</h1>
+          </div>
+          <span class="cue-pill">📖 Pages 45–46 &amp; Appendix Q (Page 90)</span>
+        </div>
+        <div class="content">
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="card" style="padding: 16px 20px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="stat-label" style="color: var(--blue);">Objective 1 · Process Analysis</span>
+                <span class="stat-label">Theme: Operational Utility</span>
+              </div>
+              <div style="font-size: 13.5px; font-weight: 700; color: var(--navy); margin-top: 4px;">
+                Conclusion 1: Baseline constrained by manual stenciling $\longrightarrow$ Recommendation 1: Campus adoption to decommission paper stencils.
+              </div>
+            </div>
+            <div class="card highlight" style="padding: 16px 20px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="stat-label" style="color: var(--gold);">Objective 2 · System Engineering</span>
+                <span class="stat-label">Theme: Interface Usability</span>
+              </div>
+              <div style="font-size: 13.5px; font-weight: 700; color: var(--navy); margin-top: 4px;">
+                Conclusion 2: NEXIAM successfully engineered across 13 FRs $\longrightarrow$ Recommendation 2: Institutional server deployment with automated backups.
+              </div>
+            </div>
+            <div class="card" style="padding: 16px 20px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="stat-label" style="color: var(--green);">Objective 3 · Acceptance Evaluation</span>
+                <span class="stat-label">Theme: Institutional Governance</span>
+              </div>
+              <div style="font-size: 13.5px; font-weight: 700; color: var(--navy); margin-top: 4px;">
+                Conclusion 3: High Acceptance established ($M = 4.15$) $\longrightarrow$ Recommendation 3: Joint Guidance-Registrar pre-intake user orientation.
+              </div>
+            </div>
+          </div>
+          <div style="margin-top: 14px; font-size: 11.5px; color: var(--muted); text-align: center;">
+            *Inductive Qualitative Codebook tabulated in Appendix Q (Page 90) following Braun &amp; Clarke (2006).
+          </div>
+        </div>
+        <div class="footer">
+          <span>Triadic Congruence: Every Objective directly anchors a Finding, Conclusion, and Recommendation</span>
+          <span class="speaker-badge">Christine M. Lopez</span>
+        </div>
+      </div>
+
+      <!-- SLIDE 10: System Demonstration Transition (One Anchor Slide) -->
+      <div class="slide" id="s10">
+        <div class="meta-row">
+          <div>
+            <div class="cat">System Demonstration · Handoff Anchor</div>
+            <h1 class="title">Live System Demonstration</h1>
+          </div>
+          <span class="cue-pill">📖 Pages 75–81 (Appendix K, Steps 1 to 7)</span>
+        </div>
+        <div class="content" style="align-items: center; text-align: center;">
+          <div style="background: var(--blue-bg); border: 2px solid var(--blue); padding: 24px 36px; border-radius: 12px; max-width: 820px; width: 100%;">
+            <div class="stat-hero blue" style="font-size: 40px; margin-bottom: 8px;">NEXIAM OPERATIONAL LIFECYCLE</div>
+            <div style="font-size: 14px; font-weight: 700; color: var(--navy); margin-bottom: 20px;">
+              Local Demonstration Network · Physical Multi-Device Verification
+            </div>
+            <!-- 7 Steps Ribbon -->
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 24px;">
+              <div style="background: #fff; border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px; font-size: 11px; font-weight: 800;">1. Intake</div>
+              <div style="color: var(--blue);">→</div>
+              <div style="background: #fff; border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px; font-size: 11px; font-weight: 800;">2. Schedule</div>
+              <div style="color: var(--blue);">→</div>
+              <div style="background: #fff; border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px; font-size: 11px; font-weight: 800;">3. Room Lock</div>
+              <div style="color: var(--blue);">→</div>
+              <div style="background: #fff; border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px; font-size: 11px; font-weight: 800;">4. Score</div>
+              <div style="color: var(--blue);">→</div>
+              <div style="background: #fff; border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px; font-size: 11px; font-weight: 800;">5. Release</div>
+              <div style="color: var(--blue);">→</div>
+              <div style="background: #fff; border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px; font-size: 11px; font-weight: 800;">6. Advising</div>
+              <div style="color: var(--blue);">→</div>
+              <div style="background: #fff; border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px; font-size: 11px; font-weight: 800;">7. Clearance</div>
+            </div>
+            <!-- Physical Device Anchor Callouts -->
+            <div class="grid-2" style="text-align: left; gap: 16px;">
+              <div style="background: #fff; padding: 12px 16px; border-radius: 8px; border: 1px solid var(--border);">
+                <strong style="color: var(--blue); font-size: 12px;">DEVICE 1: Staff Workstation (Laptop)</strong>
+                <div style="font-size: 11.5px; color: var(--muted); margin-top: 4px;">Registrar Verification Desk, Guidance Scheduling, Room Attendance Lock, 6-Subtest Stanine Scoring, TabPFN Advisory Match, Program Head Quota Workspace, Digital Clearance Stamping.</div>
+              </div>
+              <div style="background: #fff; padding: 12px 16px; border-radius: 8px; border: 1px solid var(--border);">
+                <strong style="color: var(--gold); font-size: 12px;">DEVICE 2: Applicant Mobile (Tablet)</strong>
+                <div style="font-size: 11.5px; color: var(--muted); margin-top: 4px;">Online Form 1a/1b Submission, Permanent NOA Reference Tracking, Mobile Admission Pass with QR, Live Schedule Notification, Official ICAT Rating Sheet PDF Download.</div>
+              </div>
+            </div>
+            <div style="margin-top: 20px; font-size: 12.5px; font-weight: 800; color: #92400e;">
+              [ SLIDES CONCLUDED · PLEASE DIRECT ATTENTION TO PHYSICAL HARDWARE ]
+            </div>
+          </div>
+        </div>
+        <div class="footer">
+          <span>Handoff to Live Multi-Device Hardware Demonstration</span>
+          <span class="speaker-badge">David D. Sarmiento &amp; Jaypee G. Pagaduan</span>
+        </div>
+      </div>
+
+      <!-- SLIDE 11: Acknowledgements & Q&A -->
+      <div class="slide" id="s11">
+        <div class="meta-row">
+          <div>
+            <div class="cat">Acknowledgements</div>
+            <h1 class="title">Acknowledgements &amp; Open for Defense Q&amp;A</h1>
+          </div>
+          <span class="cue-pill">📖 Page iv (Acknowledgements)</span>
+        </div>
+        <div class="content" style="align-items: center; text-align: center;">
+          <h2 style="font-size: 24px; color: var(--navy); margin-bottom: 14px;">Ilocos Sur Polytechnic State College · Tagudin Campus</h2>
+          <p style="font-size: 15px; color: var(--muted); max-width: 760px; line-height: 1.6; margin-bottom: 24px;">
+            We express our deepest gratitude to our Capstone Project Adviser, <strong>Dr. Zeus Vincent Mendoza</strong>, to our esteemed <strong>Faculty Defense Panelists</strong>, to the <strong>Campus Guidance and Counseling Office</strong>, to the <strong>Office of the Registrar</strong>, and to our beloved <strong>Families and Almighty God</strong>.
+          </p>
+          <div style="background: var(--blue-bg); border: 1px solid var(--blue); padding: 14px 28px; border-radius: 8px;">
+            <span style="font-size: 14px; font-weight: 800; color: var(--blue);">Thank you very much. We welcome your questions, critique, and guidance.</span>
+          </div>
+        </div>
+        <div class="footer">
+          <span>Open for Panel Questions and Deliberation</span>
+          <span class="speaker-badge">The Research Team</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Presenter Drawer (Synced) -->
+    <div id="drawer">
+      <div class="d-head">
+        <div class="d-title">Presenter Cue Sheet</div>
+        <button class="btn" onclick="toggleNotes()">✕</button>
+      </div>
+      <div class="d-section">
+        <div class="d-label">Active Speaker</div>
+        <div id="d-speaker" style="font-size: 14px; font-weight: 800; color: var(--navy);">Speaker</div>
+      </div>
+      <div class="d-section">
+        <div class="d-label">📖 Manuscript Page Guide</div>
+        <div id="d-cue" class="d-cue">Guide</div>
+      </div>
+      <div class="d-section">
+        <div class="d-label">Spoken Script (~45s)</div>
+        <div id="d-script" class="d-script">Script</div>
+      </div>
+      <div class="d-section">
+        <div class="d-label">Key Metrics to Highlight</div>
+        <div id="d-metrics" style="font-size: 12px; font-weight: 700; color: var(--blue); line-height: 1.4;">Metrics</div>
+      </div>
+      <div class="d-section">
+        <div class="d-label">Panel Trap Shield</div>
+        <div id="d-shield" class="d-shield">Shield</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print Sheet (Ctrl+P) -->
+  <div id="print-sheet" style="display: none;">
+    <div style="text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 6px; margin-bottom: 12px;">
+      <h1 style="font-size: 15pt; margin: 0; color: #0f172a;">NEXIAM Final Capstone Defense · Presenter's Cue Sheet</h1>
+      <p style="font-size: 8.5pt; margin: 3px 0 0; color: #475569;">ISPSC Tagudin Campus · Bachelor of Science in Information Technology · October 2026</p>
+      <p style="font-size: 8pt; margin: 2px 0 0; color: #64748b;">Researchers: David D. Sarmiento, Jaypee G. Pagaduan, Christine M. Lopez | Adviser: Dr. Zeus Vincent Mendoza</p>
+    </div>
+    <div id="print-cards"></div>
+  </div>
+
+  <script>
+    const total = 11;
+    let cur = 1;
+
+    const data = {
+      1: {
+        speaker: "David D. Sarmiento",
+        cue: "📖 Page i (Title Page)",
+        script: "Good morning, respected members of the panel, our distinguished adviser Dr. Zeus Vincent Mendoza, and guests. Today, we are proud to present NEXIAM: A Role-Based College Admission Testing System for the Guidance and Registrar Offices at ISPSC Tagudin Campus. My name is David Sarmiento, and together with my co-researchers Jaypee Pagaduan and Christine Lopez, we have engineered an integrated, auditable, cloud-ready solution to solve our campus admission bottlenecks.",
+        metrics: "Team: 3 Researchers · Adviser: Dr. Zeus Vincent Mendoza · Target: Guidance & Registrar Offices.",
+        shield: "Maintain an upright, confident posture. Do not read the screen. Look directly at the panel chairman."
+      },
+      2: {
+        speaker: "David D. Sarmiento",
+        cue: "📖 Direct Panel to: Page 22, Table 5 (Operational Bottlenecks FM1–FM5)",
+        script: "Panelists, if you turn to Table 5 on Page 22 of your manuscript, you will see our baseline analysis from macro to micro. Globally, higher education has transitioned to cloud-native platforms with automated assessment. Nationally, RA 10931 surged applicant volumes across Philippine SUCs, while RA 10173 mandates data privacy. Locally at ISPSC Tagudin, our Guidance and Registrar offices were constrained by manual cut-out stencil grading that caused 5 or more working days delay, severe applicant travel burdens with 60% traveling from outside Tagudin, and high counseling volumes reaching 70 to 80 daily encounters without standardized decision support.",
+        metrics: "Table 5, Page 22 · 5 Bottlenecks (FM1–FM5) · 5+ days scoring delay · 60% out-of-town applicants · 70–80 encounters/day.",
+        shield: "If asked: 'Is this problem unique to Tagudin?' Answer: 'The influx of applicants is nationwide due to RA 10931, but the physical bottlenecks of manual cut-out stencil grading and paper folder handoffs were specifically documented through our descriptive inquiry with the Guidance Counselor and Registrar at Tagudin Campus (Appendix H, Page 72).'"
+      },
+      3: {
+        speaker: "Jaypee G. Pagaduan",
+        cue: "📖 Direct Panel to: Page 5, Figure 1 (IPO Conceptual Framework)",
+        script: "Panelists, please refer to Figure 1 on Page 5 of your manuscript, which illustrates our Conceptual Framework through an Input-Process-Output model. In the Input box, we map applicant profiles, the 6 ICAT cognitive subtests, institutional quota benchmarks, and statutory policies. In the Process box, we execute the Rapid Application Development lifecycle, role-based capability authorization, TabPFN tabular foundation inference for our Course Match Index, and SHA-256 audit logging. In the Output box, we deliver the NEXIAM platform, multi-role workspaces, and verified TAM acceptance.",
+        metrics: "Figure 1, Page 5 (IPO Framework) · 3 Foundational Groups: Stakeholder Data, Institutional Parameters, Regulatory Mandates.",
+        shield: "Explain that the IPO model maps foundational inputs and processes directly to software deliverables and empirical acceptance."
+      },
+      4: {
+        speaker: "Jaypee G. Pagaduan",
+        cue: "📖 Direct Panel to: Page 7 (Specific Objectives 1 to 3)",
+        script: "On Page 7 of your manuscript, our study is guided by three specific objectives. First, to analyze the existing admission-testing process and operational bottlenecks through descriptive inquiry. Second, to determine requirements and develop the functional modules of NEXIAM using the Rapid Application Development model to address these bottlenecks across 13 functional requirements. And third, to evaluate user acceptance across Guidance, Registrar, and First-Year College Students using the Technology Acceptance Model.",
+        metrics: "Page 7 · 3 Specific Objectives (SOP 1, 2, 3) · 4 RAD Phases · 13 Functional Requirements.",
+        shield: "Emphasize that the entire manuscript maintains strict triadic congruence: each objective leads directly to an empirical finding, a conclusion, and an actionable recommendation."
+      },
+      5: {
+        speaker: "Christine M. Lopez",
+        cue: "📖 Direct Panel to: Page 15, Table 2 (Evaluation Respondents Distribution)",
+        script: "Panelists, please turn to Table 2 on Page 15 of your manuscript. The study evaluated NEXIAM across 77 authentic stakeholders following an end-to-end task simulation. This comprises a 100% census of our two Guidance personnel and two Registrar personnel, and 73 first-year college students across CAS, CBME, and CTE. Of 96 submitted forms, 77 were complete and valid, representing an 80.2% completion rate. While Slovin's formula yields an aspirational target of 255 for passive population surveys, in software acceptance evaluation, having 77 authenticated users directly perform operational tasks provides solid empirical evidence of system viability.",
+        metrics: "Table 2, Page 15 · N = 77 Evaluators · 2 Guidance (100%) · 2 Registrar (100%) · 73 Students (CAS: 35, CBME: 31, CTE: 7) · 80.2% Completion Rate.",
+        shield: "If the statistician asks about Slovin: 'Slovin’s formula applies to passive opinion polling. In system acceptance and usability research, 77 authenticated task-performing evaluators provides empirical validity under authentic simulation without fabricating paper responses.'"
+      },
+      6: {
+        speaker: "David D. Sarmiento",
+        cue: "📖 Direct Panel to: Page 20, Figure 4 & Page 23, Figure 5 (Traceability Matrix)",
+        script: "Panelists, if you examine Figure 4 on Page 20 and Figure 5 on Page 23, you will see how Objective 1 was achieved. Figure 4 maps the legacy 16-step paper-dependent process. The severe failure mode was Step 4—manual scoring using plastic cut-out stencils, taking 5 or more working days during peak intake. Figure 5 demonstrates our Traceability Matrix, proving that every single bottleneck FM1 through FM5 is resolved by NEXIAM. We restructured these 16 fragmented steps into four streamlined macro-phases and a 7-step unified lifecycle, as detailed in Appendix J on Page 74.",
+        metrics: "Figure 4, Page 20 · Figure 5, Page 23 · Appendix J, Page 74 · 16 Steps -> 4 Macro-Phases & 7-Step Lifecycle · 5 Days -> Real-time.",
+        shield: "Point the panel directly to Figure 5 on Page 23. It visually proves that no baseline bottleneck was ignored."
+      },
+      7: {
+        speaker: "Jaypee G. Pagaduan",
+        cue: "📖 Direct Panel to: Page 24, Table 6 & Pages 27–39 (Plates 1 to 13)",
+        script: "For Objective 2, please refer to Table 6 on Page 24. NEXIAM was engineered across thirteen functional requirements. Phase 1 covers online application intake and permanent NOA issuance. Phase 2 handles room-capped exam scheduling, proctor attendance roll locking, and instant 6-subtest stanine conversion. Phase 3 delivers configurable Test Kit norms, batch rating slip printing, TabPFN Course Match Index advisory support, and Program Head quota tracking. Phase 4 confirms digital admission clearance. Cross-cutting features include an append-only SHA-256 audit ledger and our Xiam assistant. Panelists, all 13 features are documented with high-resolution screenshots in Plates 1 to 13 on Pages 27 through 39 of your manuscript.",
+        metrics: "Table 6, Page 24 · Plates 1–13, Pages 27–39 · Stack: Laravel 13, Svelte 5, Postgres 16, TabPFN.",
+        shield: "Explain that because all 13 Plates are printed in their manuscript, you will demonstrate the complete live system across your physical devices instead of flipping through 13 slides."
+      },
+      8: {
+        speaker: "Christine M. Lopez",
+        cue: "📖 Direct Panel to: Pages 41–43, Tables 7, 8, and 9 (TAM Results)",
+        script: "For Objective 3, panelists, please look at Tables 7, 8, and 9 on Pages 41 through 43. Table 7 shows Perceived Usefulness achieved a pooled mean of 4.26 with an SD of 0.62, verbally interpreted as Strongly Agree or Very High Acceptance. Table 8 shows Perceived Ease of Use achieved a mean of 4.05 with an SD of 0.68, interpreted as High Acceptance. Table 9 presents our composite overall acceptance mean of 4.15 with an SD of 0.65. Notably, our administrative stakeholders rated the platform highest—Guidance at 4.54 and Registrar at 4.44—reflecting immediate operational relief from manual stenciling and paper folder tracking.",
+        metrics: "Tables 7, 8, 9, Pages 41–43 · PU: 4.26 (SD 0.62, Very High) · PEOU: 4.05 (SD 0.68, High) · Composite Mean: 4.15 (SD 0.65, High Acceptance) · Guidance: 4.54 · Registrar: 4.44 · Students: 4.14.",
+        shield: "Emphasize that the administrative staff who bore the manual burden rated the system highest, proving strong operational utility."
+      },
+      9: {
+        speaker: "Christine M. Lopez",
+        cue: "📖 Direct Panel to: Pages 45–46 (Conclusions & Recommendations) & Appendix Q, Page 90",
+        script: "Panelists, please look at Pages 45 and 46 of your manuscript to see our complete Triadic Congruence Spine. Every Specific Objective connects directly to an Empirical Finding, a Conclusion on Page 45, and an Actionable Recommendation on Page 46. SOP 1's bottleneck analysis leads to Conclusion 1 and Recommendation 1: that ISPSC Tagudin formally adopt NEXIAM to decommission manual stencils. SOP 2's development leads to Conclusion 2 and Recommendation 2: that Campus IT maintain dedicated deployment on institutional servers with automated backups. And SOP 3's evaluation leads to Conclusion 3 and Recommendation 3: that Guidance and Registrar conduct joint pre-intake user orientations. Qualitative feedback is documented in our Codebook Matrix in Appendix Q on Page 90.",
+        metrics: "Pages 45–46 (Conclusions & Recommendations) · Appendix Q, Page 90 · 1-to-1-to-1 Triadic Congruence.",
+        shield: "If asked: 'What did you use for qualitative analysis?' Answer: 'Inductive thematic analysis following Braun and Clarke’s (2006) 6-phase framework, documented in our qualitative codebook in Appendix Q (Page 90).'"
+      },
+      10: {
+        speaker: "David D. Sarmiento & Jaypee G. Pagaduan",
+        cue: "📖 Direct Panel to: Pages 75–81, Appendix K (7-Step Activity Diagrams)",
+        script: "Panelists, this concludes our formal presentation slides. We now transition to the Live System Demonstration. Please refer to Appendix K on Pages 75 through 81 as we demonstrate the full 7-step operational lifecycle across our physical hardware: David operating the Staff Workstation Laptop and Jaypee operating the Applicant Mobile Portal on the tablet.",
+        metrics: "Appendix K, Pages 75–81 · Transition to Physical Hardware Demo · Slides Concluded.",
+        shield: "Step forward, shift the panel's attention to the laptop and tablet screens, and open the live demonstration."
+      },
+      11: {
+        speaker: "The Research Team",
+        cue: "📖 Page iv (Acknowledgements)",
+        script: "We express our sincere gratitude to our Capstone Project Adviser, Dr. Zeus Vincent Mendoza, to our faculty defense panel, and to the ISPSC administration for their guidance throughout this journey. Thank you very much, and we now welcome your questions and recommendations.",
+        metrics: "Formal Presentation Concluded · Open for Defense Q&A.",
+        shield: "Stand attentively together as a united team. Allow the team member best suited for each question to speak without interrupting each other."
+      }
+    };
+
+    function update() {
+      document.querySelectorAll('.slide').forEach((el, idx) => {
+        el.classList.toggle('active', idx + 1 === cur);
+      });
+      document.getElementById('slide-num').textContent = `${cur} / ${total}`;
+      document.getElementById('bar').style.width = `${(cur / total) * 100}%`;
+
+      const d = data[cur] || {};
+      document.getElementById('d-speaker').textContent = d.speaker || "";
+      document.getElementById('d-cue').textContent = d.cue || "";
+      document.getElementById('d-script').textContent = d.script || "";
+      document.getElementById('d-metrics').textContent = d.metrics || "";
+      document.getElementById('d-shield').innerHTML = `<strong>Panel Trap Defense:</strong> ${d.shield || ""}`;
+    }
+
+    function next() { if (cur < total) { cur++; update(); } }
+    function prev() { if (cur > 1) { cur--; update(); } }
+
+    function toggleNotes() {
+      const drawer = document.getElementById('drawer');
+      drawer.classList.toggle('open');
+      document.getElementById('notes-btn').classList.toggle('active', drawer.classList.contains('open'));
+    }
+
+    function fullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen();
+      } else {
+        if (document.exitFullscreen) document.exitFullscreen();
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') next();
+      else if (e.key === 'ArrowLeft') prev();
+      else if (e.key === 's' || e.key === 'S') toggleNotes();
+      else if (e.key === 'f' || e.key === 'F') fullscreen();
+    });
+
+    // Populate Print Sheet
+    const pContainer = document.getElementById('print-cards');
+    const titles = {
+      1: "Title & Research Team",
+      2: "The Operational Bottleneck: Macro to Micro",
+      3: "Input-Process-Output (IPO) Conceptual Model",
+      4: "Specific Objectives of the Study (SOP 1–3)",
+      5: "Evaluation Cohort & Sampling Distribution",
+      6: "Process Transformation: Baseline vs. NEXIAM",
+      7: "System Engineering: 13 Core Requirements",
+      8: "Quantitative Acceptance Evaluation (TAM)",
+      9: "The Triadic Congruence Spine: SOP to Action",
+      10: "Live System Demonstration (Handoff Anchor)",
+      11: "Acknowledgements & Open for Defense Q&A"
+    };
+
+    let pHTML = "";
+    for (let i = 1; i <= total; i++) {
+      const d = data[i];
+      pHTML += `
+        <div class="print-card">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; margin-bottom: 5px;">
+            <strong style="font-size: 10.5pt; color: #0f172a;">Slide ${i}: ${titles[i]}</strong>
+            <span style="font-size: 8.5pt; font-weight: bold; color: #b45309;">Speaker: ${d.speaker}</span>
+          </div>
+          <div style="font-size: 8.5pt; font-weight: bold; color: #92400e; background: #fffbeb; padding: 3px 6px; border-radius: 3px; margin-bottom: 4px;">
+            ${d.cue}
+          </div>
+          <p style="font-size: 9pt; line-height: 1.4; color: #0f172a; margin: 0 0 4px;"><strong>Spoken Script (~45s):</strong> "${d.script}"</p>
+          <div style="font-size: 8pt; color: #1e40af; background: #eff6ff; padding: 3px 6px; border-radius: 3px; margin-bottom: 3px;"><strong>Key Metrics:</strong> ${d.metrics}</div>
+          <div style="font-size: 8pt; color: #991b1b; background: #fef2f2; padding: 3px 6px; border-radius: 3px;"><strong>Panel Trap Shield:</strong> ${d.shield}</div>
+        </div>
+      `;
+    }
+    pContainer.innerHTML = pHTML;
+
+    update();
+  </script>
+</body>
+</html>

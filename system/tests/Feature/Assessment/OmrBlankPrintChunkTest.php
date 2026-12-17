@@ -50,7 +50,6 @@ use RuntimeException;
 use setasign\Fpdi\Fpdi;
 use Spatie\Permission\Models\Permission;
 use ZipArchive;
-
 require_once __DIR__.'/../../Support/OmrAssistedCaptureTestRequests.php';
 
 uses(RefreshDatabase::class);

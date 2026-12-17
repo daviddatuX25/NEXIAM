@@ -119,38 +119,41 @@ describe('audio service synthesis (system/resources/js/lib/sound.js)', () => {
         resume: Mock;
     }>;
 
+    class MockAudioContext {
+        state = 'running';
+        currentTime = 0;
+        destination = {};
+        createOscillator = vi.fn().mockReturnValue({
+            type: 'sine',
+            frequency: {
+                setValueAtTime: vi.fn(),
+                exponentialRampToValueAtTime: vi.fn(),
+            },
+            connect: vi.fn(),
+            start: vi.fn(),
+            stop: vi.fn(),
+        });
+        createGain = vi.fn().mockReturnValue({
+            gain: {
+                setValueAtTime: vi.fn(),
+                linearRampToValueAtTime: vi.fn(),
+                exponentialRampToValueAtTime: vi.fn(),
+            },
+            connect: vi.fn(),
+        });
+        resume = vi.fn().mockResolvedValue(undefined);
+
+        constructor() {
+            contexts.push(this);
+        }
+    }
+
     beforeEach(() => {
         sound.ctx = null;
         sound.enabled = false;
         localStorage.removeItem('snd_sine_enabled');
-
         contexts = [];
-        const mockContext = {
-            state: 'running',
-            currentTime: 0,
-            destination: {},
-            createOscillator: vi.fn().mockReturnValue({
-                type: 'sine',
-                frequency: {
-                    setValueAtTime: vi.fn(),
-                    exponentialRampToValueAtTime: vi.fn(),
-                },
-                connect: vi.fn(),
-                start: vi.fn(),
-                stop: vi.fn(),
-            }),
-            createGain: vi.fn().mockReturnValue({
-                gain: {
-                    setValueAtTime: vi.fn(),
-                    linearRampToValueAtTime: vi.fn(),
-                    exponentialRampToValueAtTime: vi.fn(),
-                },
-                connect: vi.fn(),
-            }),
-            resume: vi.fn().mockResolvedValue(undefined),
-        };
-        contexts.push(mockContext);
-        sound.ctx = mockContext as typeof sound.ctx;
+        Object.defineProperty(window, 'AudioContext', { configurable: true, value: MockAudioContext });
         sound.enable();
     });
 
@@ -285,8 +288,8 @@ describe('audio service synthesis (system/resources/js/lib/sound.js)', () => {
         const replacedCue = sound.expired();
         const oscillatorBaselineBeforeReplacement =
             ctx.createOscillator.mock.calls.length;
-        const replacementContext = { ...ctx };
-        sound.ctx = replacementContext as typeof sound.ctx;
+        const ContextConstructor = window.AudioContext;
+        sound.ctx = new ContextConstructor();
         ctx.state = 'running';
         settleReplacementResume();
         await expect(replacedCue).resolves.toBe(false);

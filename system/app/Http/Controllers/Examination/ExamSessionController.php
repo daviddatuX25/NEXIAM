@@ -10,6 +10,7 @@ use App\Examination\Actions\CancelExamSession;
 use App\Examination\Actions\CloseExamSession;
 use App\Examination\Actions\CloseExamSessionReservation;
 use App\Examination\Actions\CreateExamSession;
+use App\Examination\Actions\CreateExamSessionBatch;
 use App\Examination\Actions\ExtendExamSession;
 use App\Examination\Actions\OpenExamSessionReservation;
 use App\Examination\Actions\PublishExamSession;
@@ -31,6 +32,7 @@ use App\Http\Requests\Examination\BulkExamSessionActionRequest;
 use App\Http\Requests\Examination\CancelExamSessionRequest;
 use App\Http\Requests\Examination\CloseExamSessionRequest;
 use App\Http\Requests\Examination\CloseReservationRequest;
+use App\Http\Requests\Examination\CreateExamSessionBatchRequest;
 use App\Http\Requests\Examination\CreateExamSessionRequest;
 use App\Http\Requests\Examination\ExtendExamSessionRequest;
 use App\Http\Requests\Examination\OpenReservationRequest;
@@ -289,7 +291,26 @@ class ExamSessionController extends Controller
         if (! $authorizer->allowsAny($request->user(), CapabilityCatalog::examSessionManagementCapabilities())) {
             abort(403);
         }
-        $enableSeatingArrangements = Institution::current()->usesSeatingArrangements();
+
+        return Inertia::render('Examination/Create', $this->creationProps($authorizer, $request, $codeSuggestions));
+    }
+
+    public function bulkCreate(CapabilityAuthorizer $authorizer, Request $request, SessionCodeSuggestions $codeSuggestions): Response|RedirectResponse
+    {
+        if (! $authorizer->allowsAny($request->user(), CapabilityCatalog::examSessionManagementCapabilities())) {
+            abort(403);
+        }
+
+        return Inertia::render('Examination/BulkCreate', $this->creationProps($authorizer, $request, $codeSuggestions));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function creationProps(CapabilityAuthorizer $authorizer, Request $request, SessionCodeSuggestions $codeSuggestions): array
+    {
+        $institution = Institution::current();
+        $enableSeatingArrangements = $institution->usesSeatingArrangements();
         $arrangementPreview = $enableSeatingArrangements
             && $request->string('seating_mode')->toString() === ExamSession::SEATING_MODE_ASSIGNED_SEATING
             && $request->filled('seating_arrangement_id')
@@ -300,24 +321,29 @@ class ExamSessionController extends Controller
 
         $cycles = $this->presenter->cycleOptions();
         $cycleIds = AcademicCycle::query()
-            ->where('institution_id', Institution::current()->id)
+            ->where('institution_id', $institution->id)
             ->whereIn('id', array_column($cycles, 'id'))
             ->pluck('id')
             ->map(fn ($id): int => (int) $id)
             ->all();
 
-        return Inertia::render('Examination/Create', [
+        $activeCycle = AcademicCycle::active();
+        $defaultCycleId = ($activeCycle !== null && (int) $activeCycle->institution_id === (int) $institution->id)
+            ? $activeCycle->id
+            : null;
+
+        return [
             'session_code_suggestions' => $codeSuggestions->forCycles('exam', $cycleIds),
             'cycles' => $cycles,
             'rooms' => $this->presenter->roomOptions(),
             'test_kits' => $this->presenter->testKitOptions(),
             'seating_arrangements' => $enableSeatingArrangements ? $this->presenter->seatingArrangementOptions() : [],
             'arrangement_preview' => $arrangementPreview,
-            'default_cycle_id' => AcademicCycle::active()?->id,
-            'cycle_exam_notification_policy' => ExamNotificationPolicy::fromStorage(AcademicCycle::active()?->exam_notification_policy)->toArray(),
+            'default_cycle_id' => $defaultCycleId,
+            'cycle_exam_notification_policy' => ExamNotificationPolicy::fromStorage($activeCycle?->exam_notification_policy)->toArray(),
             'enable_seating_arrangements' => $enableSeatingArrangements,
             'can_manage_test_kits' => $authorizer->allows($request->user(), CapabilityCatalog::GUIDANCE_ASSESSMENT_CATALOG),
-        ]);
+        ];
     }
 
     public function store(CreateExamSessionRequest $request, CreateExamSession $action): RedirectResponse
@@ -350,6 +376,36 @@ class ExamSessionController extends Controller
         return redirect()
             ->route('exams.sessions.show', $session)
             ->with('status', 'Exam session created.');
+    }
+
+    public function storeBatch(
+        CreateExamSessionBatchRequest $request,
+        CreateExamSessionBatch $action,
+        CapabilityAuthorizer $authorizer,
+    ): RedirectResponse {
+        abort_unless($authorizer->allowsAny($request->user(), CapabilityCatalog::examSessionManagementCapabilities()), 403);
+
+        try {
+            $created = $action->handle(
+                [
+                    'academic_cycle_id' => $request->integer('academic_cycle_id'),
+                    'test_kit_version_id' => $request->filled('test_kit_version_id') ? $request->integer('test_kit_version_id') : null,
+                    'auto_assign_enabled' => $request->has('auto_assign_enabled') ? $request->boolean('auto_assign_enabled') : true,
+                    'seating_mode' => $request->string('seating_mode')->toString(),
+                    'notification_policy' => $request->notificationPolicy(),
+                ],
+                $request->validated('sessions'),
+                $request->user(),
+            );
+        } catch (ValidationException $exception) {
+            return back()->withErrors($exception->errors())->with('page_state', 'conflict');
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['schedule' => $exception->getMessage()])->with('page_state', 'conflict');
+        }
+
+        return redirect()
+            ->route('exams.sessions.index')
+            ->with('status', "Successfully created {$created->count()} exam sessions.");
     }
 
     public function show(
@@ -972,8 +1028,8 @@ class ExamSessionController extends Controller
     {
         $this->authorizer->authorize($request->user(), CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE);
 
-        if ($session->status !== ExamSession::STATUS_DRAFT || $session->booking_mode !== ExamSession::BOOKING_STAFF_ONLY) {
-            return back()->withErrors(['auto_assign' => 'Auto-assign toggle is only available for draft staff-only sessions.'])->with('page_state', 'conflict');
+        if ($session->status !== ExamSession::STATUS_DRAFT) {
+            return back()->withErrors(['auto_assign' => 'Auto-assign toggle is only available for draft sessions.'])->with('page_state', 'conflict');
         }
 
         try {
@@ -982,8 +1038,8 @@ class ExamSessionController extends Controller
                 (int) $session->academic_cycle_id,
                 function () use ($request, $session): void {
                     $locked = ExamSession::query()->lockForUpdate()->findOrFail($session->id);
-                    if ($locked->status !== ExamSession::STATUS_DRAFT || $locked->booking_mode !== ExamSession::BOOKING_STAFF_ONLY) {
-                        throw new RuntimeException('Auto-assign toggle is only available for draft staff-only sessions.');
+                    if ($locked->status !== ExamSession::STATUS_DRAFT) {
+                        throw new RuntimeException('Auto-assign toggle is only available for draft sessions.');
                     }
 
                     $targetState = $request->has('auto_assign_enabled')

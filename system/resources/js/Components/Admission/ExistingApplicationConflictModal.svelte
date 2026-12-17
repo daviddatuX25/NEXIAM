@@ -3,6 +3,7 @@
     import * as Dialog from '@/Components/ui/dialog';
     import { AlertTriangle, ArrowRight, Home, KeyRound } from 'lucide-svelte';
     import { router } from '@inertiajs/svelte';
+    import { displayApplicationNumber } from '@/lib/application-number';
 
     let {
         open = $bindable(false),
@@ -59,8 +60,8 @@
                 <span class="text-right font-medium">{conflict?.applicant_name ?? '—'}</span>
             </div>
             <div class="flex justify-between gap-4">
-                <span class="text-muted-foreground">Application Reference No</span>
-                <span class="font-mono font-bold text-primary text-right">{conflict?.reference_code ?? '—'}</span>
+                <span class="text-muted-foreground">Application Number</span>
+                <span class="font-mono font-bold text-primary text-right">{displayApplicationNumber(conflict?.reference_code)}</span>
             </div>
             <div class="flex justify-between gap-4">
                 <span class="text-muted-foreground">Date Submitted</span>

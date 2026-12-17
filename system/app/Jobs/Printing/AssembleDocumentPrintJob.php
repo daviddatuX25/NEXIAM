@@ -6,6 +6,8 @@ use App\Models\Printing\PrintJob;
 use App\Models\Printing\PrintJobItem;
 use App\ResultSheet\Rendering\PdfMerger;
 use App\Support\SensitiveAssetStore;
+use DateTimeImmutable;
+use DateTimeInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -19,29 +21,63 @@ final class AssembleDocumentPrintJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $tries = 3;
+    /** Post-visibility buffer for the item lease, render retries, and an assembly attempt. */
+    private const POST_VISIBILITY_RETRY_BUFFER_SECONDS = 1800;
+
+    public int $tries = 0;
 
     public int $timeout = 240;
 
-    public function __construct(public readonly int $printJobId) {}
+    /** @var list<int> */
+    public array $backoff = [10];
+
+    private readonly DateTimeImmutable $retryDeadline;
+
+    public function __construct(public readonly int $printJobId)
+    {
+        $connection = (string) config('queue.default', 'database');
+        $retryAfter = max(0, (int) config('queue.connections.'.$connection.'.retry_after', 90));
+        $this->retryDeadline = new DateTimeImmutable('@'.(now()->timestamp + $retryAfter + self::POST_VISIBILITY_RETRY_BUFFER_SECONDS));
+    }
+
+    public function retryUntil(): DateTimeInterface
+    {
+        return $this->retryDeadline;
+    }
 
     public function handle(PdfMerger $merger, SensitiveAssetStore $assetStore): void
     {
         $job = PrintJob::query()->findOrFail($this->printJobId);
-        $items = $job->items()->orderBy('item_index')->get();
+        if (in_array($job->status, [PrintJob::STATUS_READY, PrintJob::STATUS_FAILED], true)) {
+            return;
+        }
 
-        if ($items->contains(static fn (PrintJobItem $item): bool => $item->status === PrintJobItem::STATUS_FAILED)) {
-            $job->update(['status' => PrintJob::STATUS_FAILED, 'stage' => null]);
+        $items = $job->items()->orderBy('item_index')->get();
+        $pinnedInput = is_array($job->pinned_input_json) ? $job->pinned_input_json : [];
+
+        $failedItem = $items->firstWhere('status', PrintJobItem::STATUS_FAILED);
+        if ($failedItem !== null) {
+            PrintJob::query()->whereKey($job->getKey())
+                ->where('status', '!=', PrintJob::STATUS_READY)
+                ->update([
+                    'status' => PrintJob::STATUS_FAILED,
+                    'stage' => null,
+                    'safe_error' => $failedItem->safe_error ?? $job->safe_error,
+                ]);
 
             return;
         }
         if ($items->isEmpty()) {
-            $job->update(['status' => PrintJob::STATUS_FAILED, 'stage' => null]);
+            PrintJob::query()->whereKey($job->getKey())
+                ->where('status', '!=', PrintJob::STATUS_READY)
+                ->update(['status' => PrintJob::STATUS_FAILED, 'stage' => null]);
 
             return;
         }
         if ($items->count() !== (int) $job->progress_total) {
-            $job->update(['status' => PrintJob::STATUS_FAILED, 'stage' => null]);
+            PrintJob::query()->whereKey($job->getKey())
+                ->where('status', '!=', PrintJob::STATUS_READY)
+                ->update(['status' => PrintJob::STATUS_FAILED, 'stage' => null]);
 
             return;
         }
@@ -50,14 +86,18 @@ final class AssembleDocumentPrintJob implements ShouldQueue
 
             return;
         }
-        $job->update(['stage' => 'assembling']);
+        PrintJob::query()->whereKey($job->getKey())
+            ->whereIn('status', [PrintJob::STATUS_QUEUED, PrintJob::STATUS_RENDERING])
+            ->update(['stage' => 'assembling']);
 
         $chunks = [];
         $manifestItems = [];
         foreach ($items as $item) {
             $path = (string) $item->file_path;
             if ($path === '' || ! is_string($item->file_checksum) || $item->file_checksum === '') {
-                $job->update(['status' => PrintJob::STATUS_FAILED, 'stage' => null]);
+                PrintJob::query()->whereKey($job->getKey())
+                    ->where('status', '!=', PrintJob::STATUS_READY)
+                    ->update(['status' => PrintJob::STATUS_FAILED, 'stage' => null]);
 
                 return;
             }
@@ -83,6 +123,13 @@ final class AssembleDocumentPrintJob implements ShouldQueue
             $path = 'print-artifacts/'.$this->printJobId.'_'.$sha256.'.pdf';
             $storedPath = $assetStore->store($pdf, $path);
             $checksum = $assetStore->hmac($pdf);
+            $filenameManifest = [];
+            if (is_string($pinnedInput['download_filename'] ?? null)) {
+                $filenameManifest = [
+                    'download_filename_template' => $pinnedInput['download_filename_template'] ?? null,
+                    'download_filename' => $pinnedInput['download_filename'],
+                ];
+            }
             $manifest = [
                 'artifact_type' => 'office_document',
                 'item_count' => count($manifestItems),
@@ -90,10 +137,16 @@ final class AssembleDocumentPrintJob implements ShouldQueue
                 'checksum' => $checksum,
                 'sha256' => $sha256,
                 'file_path' => $storedPath,
+                ...$filenameManifest,
             ];
-            DB::transaction(function () use ($job, $checksum, $storedPath, $manifest): void {
+            $settled = DB::transaction(function () use ($job, $checksum, $storedPath, $manifest): bool {
                 $locked = PrintJob::query()->lockForUpdate()->findOrFail($job->getKey());
-                if ($locked->items()->where('status', '!=', PrintJobItem::STATUS_READY)->exists()) {
+                if ($locked->status === PrintJob::STATUS_READY) {
+                    return false;
+                }
+                $currentItems = $locked->items();
+                if ($currentItems->count() !== (int) $locked->progress_total
+                    || $currentItems->where('status', '!=', PrintJobItem::STATUS_READY)->exists()) {
                     throw new RuntimeException('document_items_not_settled');
                 }
                 $locked->update([
@@ -105,15 +158,25 @@ final class AssembleDocumentPrintJob implements ShouldQueue
                     'completed_at' => now(),
                     'safe_error' => null,
                 ]);
+
+                return true;
             });
+            if (! $settled) {
+                return;
+            }
             foreach ($items as $item) {
                 $assetStore->delete((string) $item->file_path);
             }
         } catch (Throwable $exception) {
+            if (PrintJob::query()->whereKey($this->printJobId)->where('status', PrintJob::STATUS_READY)->exists()) {
+                return;
+            }
             if ($storedPath !== null) {
                 $assetStore->delete($storedPath);
             }
-            $job->update(['status' => PrintJob::STATUS_FAILED, 'stage' => null]);
+            PrintJob::query()->whereKey($this->printJobId)
+                ->where('status', '!=', PrintJob::STATUS_READY)
+                ->update(['status' => PrintJob::STATUS_FAILED, 'stage' => null]);
 
             throw $exception;
         }
@@ -121,9 +184,11 @@ final class AssembleDocumentPrintJob implements ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
-        PrintJob::query()->whereKey($this->printJobId)->update([
-            'status' => PrintJob::STATUS_FAILED,
-            'stage' => null,
-        ]);
+        PrintJob::query()->whereKey($this->printJobId)
+            ->where('status', '!=', PrintJob::STATUS_READY)
+            ->update([
+                'status' => PrintJob::STATUS_FAILED,
+                'stage' => null,
+            ]);
     }
 }

@@ -4,12 +4,13 @@
     import { Button } from '@/Components/ui/button';
     import { Input } from '@/Components/ui/input';
     import { AlertCircle, Search, LoaderCircle } from 'lucide-svelte';
+    import { displayApplicationNumber } from '@/lib/application-number';
 
     let {
         onSelect = () => {},
         contextKey = '',
         label = 'Find an applicant',
-        placeholder = 'Search name or reference number',
+        placeholder = 'Search name or application number',
     } = $props();
 
     let query = $state('');
@@ -151,7 +152,7 @@
     </div>
 
     {#if query.trim().length < 2}
-        <p class="text-xs text-muted-foreground">Enter at least two characters to search by name or reference.</p>
+        <p class="text-xs text-muted-foreground">Enter at least two characters to search by name or application number.</p>
     {:else if isLoading && results.length === 0}
         <p class="flex items-center gap-2 text-sm text-muted-foreground" role="status"><LoaderCircle class="size-4 animate-spin" aria-hidden="true" /> Searching applicants…</p>
     {:else if errorMessage}
@@ -165,7 +166,7 @@
                     <button type="button" class="flex min-h-14 w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onclick={() => onSelect(result)}>
                         <span class="min-w-0">
                             <span class="block truncate text-sm font-medium text-foreground">{result.name}</span>
-                            <span class="block truncate text-xs text-muted-foreground">{result.reference_code} · {result.cycle_label}</span>
+                            <span class="block truncate text-xs text-muted-foreground">{displayApplicationNumber(result.reference_code)} · {result.cycle_label}</span>
                         </span>
                         <span class="shrink-0 text-xs font-medium text-primary">Open</span>
                     </button>

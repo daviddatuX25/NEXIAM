@@ -1,0 +1,477 @@
+{
+  "domain": "consultation",
+  "prefix": "CON",
+  "use_cases": [
+    {
+      "id": "UC-CON-001",
+      "title": "Applicant consultation calendar and reservation",
+      "route_ids": ["R0023", "R0024"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Applicant/ApplicantConsultationController.php:21-27,29-152",
+        "system/app/Consultation/Actions/ReserveConsultationSlot.php:20-127",
+        "system/app/Consultation/Queries/ApplicantConsultationCalendar.php:11-29,35-42",
+        "system/app/Consultation/Support/AttemptResultReadiness.php",
+        "openspec/changes/consultation-delivery-print-and-online-cohesion/IMPLEMENTATION-CONTRACT.md:261-278"
+      ],
+      "test_evidence": ["system/tests/Feature/Consultation/ConsultationSessionFlowTest.php:197-276,278-327,461-550"],
+      "runtime_evidence": [],
+      "gaps": [
+        "Applicant slot expiry, reschedule, and self-cancellation policy not established in this audit.",
+        "Notification provider delivery status is not proof of reservation and belongs to Communications owner."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-CON-002",
+      "title": "Applicant program choice and assisted-default acknowledgement",
+      "route_ids": ["R0028", "R0029", "R0030", "R0031", "R0032"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Applicant/ApplicantProgramChoiceController.php:21-140",
+        "system/app/Admission/Actions/AcknowledgeAssistedProgramSelection.php",
+        "system/app/Admission/Actions/SelectApplicantProgram.php",
+        "system/app/Admission/Actions/TransferApplicantProgramSelection.php",
+        "system/app/Admission/Actions/CancelApplicantProgramSelection.php",
+        "system/app/Consultation/Queries/ConsultationAdmissionSupportQuery.php:24-55,142-147"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Admission/ProgramSelectionTest.php:23-46,47-80",
+        "system/tests/Feature/Admission/ScopedApplicantProjectionTest.php:93-128"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Full action-level lifecycle matrix for pre-enrolling, enrolling, and post-enrollment program-choice operations was not inspected; Admission owns these guards, selection receipts, and quota semantics.",
+        "Do not represent program choice as a Consultation-owned quota or decision mutation."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-CON-003",
+      "title": "Guidance daily queue, lookup, and applicant advisory workspace",
+      "route_ids": ["R0054", "R0063"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Consultation/ConsultationDashboardController.php:24-79,81-186",
+        "system/app/Consultation/Queries/ConsultationDashboardQuery.php:32-84,174-182",
+        "system/app/Consultation/Queries/ConsultationAdmissionSupportQuery.php:24-55,142-147,328-358",
+        "openspec/changes/consultation-lifecycle-and-navigation-cohesion/HANDOFF.md:22-40,54-68"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Admission/AdmissionSupportEngineTest.php:165-242",
+        "openspec/changes/consultation-lifecycle-and-navigation-cohesion/HANDOFF.md:61-68 (dated historical browser observations, not current runtime evidence)"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Dashboard index search and queue source lacks visible institution/cycle predicates for accepted attempts and today's sessions; `R0054` scope isolation is blocked pending owner review.",
+        "The entire dashboard/lookup response projection and serializers were not inspected for clinical-field exclusion; do not publish clinical fields until verified.",
+        "Historical frontend no-match and intercepted-error checks are not a current runtime pass."
+      ],
+      "manual_disposition": "blocked"
+    },
+    {
+      "id": "UC-CON-004",
+      "title": "Plan, publish, reserve, assign, and close consultation sessions",
+      "route_ids": ["R0064", "R0065", "R0066", "R0067", "R0068", "R0069", "R0070", "R0071", "R0072", "R0073", "R0074", "R0075", "R0076", "R0077", "R0078", "R0079", "R0080", "R0081", "R0082", "R0083"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Consultation/ConsultationSessionController.php:68-215,217-277,279-409,411-566",
+        "system/app/Consultation/Actions/CreateConsultationSession.php:13-45",
+        "system/app/Consultation/Actions/AssignApplicantToConsultationSession.php:13-52",
+        "system/app/Consultation/Actions/CancelConsultationAssignment.php:12-50",
+        "system/app/Consultation/Actions/CancelConsultationSession.php:12-60",
+        "system/app/Consultation/Actions/CompleteConsultationSession.php:12-58",
+        "system/app/Consultation/Actions/OpenConsultationSessionReservation.php:12-44",
+        "system/app/Consultation/Actions/PublishConsultationSession.php:16-73",
+        "system/app/Consultation/Actions/ReassignApplicantConsultationSession.php:16-87",
+        "system/app/Consultation/Actions/ReserveConsultationSlot.php:20-127",
+        "system/app/Consultation/Actions/UnpublishConsultationSession.php:11-43",
+        "system/app/Consultation/Actions/UpdateDraftConsultationSession.php:13-59",
+        "system/app/Scheduling/Actions/PreviewCohortDistribution.php",
+        "system/app/Scheduling/Actions/CommitCohortDistribution.php",
+        "openspec/changes/consultation-delivery-print-and-online-cohesion/IMPLEMENTATION-CONTRACT.md:261-278"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Consultation/ConsultationSessionFlowTest.php:114-195,197-389,407-489",
+        "system/tests/Feature/Consultation/BulkConsultationSessionActionsTest.php (file exists; exact assertions not inspected)"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "All request validation classes and all lifecycle action bodies were not exhaustively inspected.",
+        "Cohort distribution internals, stale-plan algorithm, and all bulk test assertions require owner-level review.",
+        "Session completion fences active online encounter access but is not evidence of acknowledged media-room termination."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-CON-005",
+      "title": "Record consultation decision, supplemental evidence, pool, and referral",
+      "route_ids": ["R0084", "R0085", "R0086", "R0087"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Consultation/ConsultationDecisionController.php:14-57",
+        "system/app/Http/Controllers/Consultation/ConsultationEvidenceController.php:9-20",
+        "system/app/Http/Controllers/Admission/ProgramPoolController.php:14-49",
+        "system/app/Release/Actions/RecordConsultationDecision.php:28-202,216-398",
+        "system/app/Consultation/Actions/RecordSupplementalEvidence.php:19-110",
+        "system/app/Admission/Actions/SetGuidanceProgramPool.php:24-167",
+        "system/app/Admission/Actions/OpenProgramFollowUp.php:22-110",
+        "openspec/changes/consultation-delivery-print-and-online-cohesion/IMPLEMENTATION-CONTRACT.md:282-304"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Consultation/UnifiedConsultationDecisionTest.php:117-417,451-608,610-706,707-862",
+        "system/tests/Feature/Consultation/DepartmentReferralLifecycleTest.php:104-299"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "All request validation and the Program Head follow-up resolution lifecycle Action were not fully inspected.",
+        "Clinical-data access and publication boundary is not fully verified across workspace serializers and protected views.",
+        "Final Registrar enrollment command guards were not reviewed; only handoff contract and prior tests describe the later gate.",
+        "OpenProgramFollowUp source/contract conflict: current action requires result released, while IMPLEMENTATION-CONTRACT.md:299-304 requires accepted plus current AttemptResultReadiness::isReady; R0086 is blocked pending owner reconciliation."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-CON-006",
+      "title": "Configure cycle-scoped online consultation policy",
+      "route_ids": ["R0255", "R0256"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/ConsultationPolicyController.php:19-88",
+        "system/app/Consultation/Actions/ManageConsultationPolicyAction.php:18-108",
+        "system/app/Consultation/Support/ConsultationMediaReadiness.php",
+        "openspec/changes/consultation-delivery-print-and-online-cohesion/IMPLEMENTATION-CONTRACT.md:152-154,239-258"
+      ],
+      "test_evidence": ["system/tests/Feature/Consultation/ConsultationOnlinePolicyToggleTest.php:105-183"],
+      "runtime_evidence": [],
+      "gaps": [
+        "Notification validity callbacks, delivery retries, and provider semantics belong to Communications and were not inspected.",
+        "Saving policy On is not equivalent to proven media readiness."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-CON-007",
+      "title": "Explicit online consultation start, encounter, token, callback, and close",
+      "route_ids": ["R0056", "R0058", "R0059", "R0060", "R0061", "R0062"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Consultation/OnlineConsultationStartController.php:13-22",
+        "system/app/Consultation/Actions/StartOnlineConsultation.php:30-47,60-128",
+        "system/app/Http/Controllers/Consultation/ConsultationEncounterController.php:17-64",
+        "system/app/Http/Controllers/Consultation/ConsultationMediaController.php:20-76,78-128,130-207",
+        "system/app/Consultation/Services/JitsiMediaAdapter.php",
+        "system/app/Consultation/Services/JitsiTokenService.php",
+        "openspec/changes/consultation-delivery-print-and-online-cohesion/HANDOFF.md:9-17,90-95",
+        "openspec/changes/consultation-delivery-print-and-online-cohesion/IMPLEMENTATION-CONTRACT.md:239-258"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Consultation/ConsultationOnlinePolicyToggleTest.php:185-355",
+        "system/tests/Feature/Consultation/ConsultationMediaIntegrationTest.php (file exists; exact assertions not inspected)"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Historical handoff records an undersized signing key; this audit did not inspect current secret values or exercise live token issuance.",
+        "Historical handoff records unverified Jitsi origin/service/control readiness; no fresh media deployment or paired-call observation was performed by this audit.",
+        "Historical handoff records authenticated policy/encounter navigation failures; current online UI was not exercised here and is not certified.",
+        "No real invite delivery, paired applicant/counselor call, Prosody admission, presence callback, token issuance, or acknowledged room-close evidence."
+      ],
+      "manual_disposition": "blocked"
+    },
+    {
+      "id": "UC-CON-008",
+      "title": "Program Head and Dean scoped department review, referral clearance, decline, and thread",
+      "route_ids": ["R0503", "R0504", "R0505", "R0506", "R0508", "R0509", "R0510"],
+      "source_evidence": [
+        "system/app/Http/Controllers/ProgramHead/ProgramHeadController.php:20-34,36-138",
+        "system/app/Http/Controllers/ProgramHead/ProgramHeadActionController.php:23-145",
+        "system/app/Admission/Actions/ResolveProgramFollowUp.php",
+        "system/app/Admission/Actions/DeclineApplicantProgramSelection.php",
+        "system/app/ProgramHead/Queries/ProgramHeadApplicantQueries.php",
+        "system/app/ProgramHead/Queries/ProgramHeadCandidateListsQuery.php",
+        "openspec/changes/dean-program-head-tabfm-governance/design.md",
+        "openspec/changes/dean-program-head-tabfm-governance/READINESS.md"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Admission/AdmissionSupportWorkflowTest.php:36-286",
+        "system/tests/Feature/Consultation/DepartmentReferralLifecycleTest.php:104-299",
+        "system/tests/Feature/Admission/DepartmentalGovernanceAndThreadsTest.php:74-111",
+        "system/tests/Feature/Admission/ScopedApplicantProjectionTest.php:37-128"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Complete Program Head/Dean serialized response and tier projections were not exhaustively inspected.",
+        "Enrolling/post-enrollment resolution branches are only partially evidenced; final Registrar transition is outside assigned route set.",
+        "Program support benchmarks, quotas, and model setup belong to Support owner and are excluded."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    }
+  ],
+  "route_coverage": [
+    {"route_id":"R0023","use_case_ids":["UC-CON-001"],"classification":"source_reviewed","reason":"Applicant calendar adapter and same-identity attempt projection reviewed."},
+    {"route_id":"R0024","use_case_ids":["UC-CON-001"],"classification":"source_reviewed","reason":"Reservation adapter delegates to result-ready, applicant-scoped reservation Action."},
+    {"route_id":"R0028","use_case_ids":["UC-CON-002"],"classification":"source_reviewed","reason":"Applicant program choice read projection; Admission support details remain owner boundary."},
+    {"route_id":"R0029","use_case_ids":["UC-CON-002"],"classification":"source_reviewed","reason":"Applicant acknowledgement adapter inspected; final receipt/eligibility owner is Admission."},
+    {"route_id":"R0030","use_case_ids":["UC-CON-002"],"classification":"source_reviewed","reason":"Applicant cancellation adapter inspected; final cancellation guard is Admission-owned."},
+    {"route_id":"R0031","use_case_ids":["UC-CON-002"],"classification":"source_reviewed","reason":"Applicant select adapter inspected; pool/quota guards are Admission-owned."},
+    {"route_id":"R0032","use_case_ids":["UC-CON-002"],"classification":"source_reviewed","reason":"Applicant transfer adapter inspected; lifecycle guards are Admission-owned."},
+    {"route_id":"R0054","use_case_ids":["UC-CON-003"],"classification":"blocked","reason":"Dashboard adapter/query source reviewed but accepted-attempt search and queue/session reads show no institution/cycle predicates; scope isolation requires owner review, while projection privacy is also unverified."},
+    {"route_id":"R0056","use_case_ids":["UC-CON-007"],"classification":"blocked","reason":"Start adapter/action reviewed; real media readiness, provider, UI, and end-to-end behavior are not verified and handoff records blockers."},
+    {"route_id":"R0058","use_case_ids":["UC-CON-007"],"classification":"blocked","reason":"Encounter adapter source reviewed; handoff records authenticated GET failure and media deployment blockers."},
+    {"route_id":"R0059","use_case_ids":["UC-CON-007"],"classification":"blocked","reason":"Close adapter source reviewed; actual control-service acknowledgment is not evidenced."},
+    {"route_id":"R0060","use_case_ids":["UC-CON-007"],"classification":"blocked","reason":"Token adapter source reviewed; signing configuration and real service use are blocked/unverified."},
+    {"route_id":"R0061","use_case_ids":["UC-CON-007"],"classification":"blocked","reason":"Admission callback adapter source reviewed; live authenticated Prosody callback not exercised."},
+    {"route_id":"R0062","use_case_ids":["UC-CON-007"],"classification":"blocked","reason":"Presence callback adapter source reviewed; live media service callback not exercised."},
+    {"route_id":"R0063","use_case_ids":["UC-CON-003"],"classification":"source_reviewed","reason":"Lookup source query explicitly filters accepted attempts by actor institution; full published response clinical-field allowlist remains unverified."},
+    {"route_id":"R0064","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Session list query and capability gate reviewed."},
+    {"route_id":"R0065","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Create adapter/action reviewed; request details and every constraint not exhaustive."},
+    {"route_id":"R0066","use_case_ids":["UC-CON-004"],"classification":"unverified","reason":"Commit adapter and stale-plan response reviewed; scheduling commit internals not exhaustively inspected."},
+    {"route_id":"R0067","use_case_ids":["UC-CON-004"],"classification":"unverified","reason":"Preview adapter is read-only by contract; full planner algorithm not inspected."},
+    {"route_id":"R0068","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Bulk booking-mode adapter branches open versus staff-only and reports skipped cases."},
+    {"route_id":"R0069","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Bulk cancel adapter branches terminal skip and per-session failures."},
+    {"route_id":"R0070","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Bulk publish adapter skips non-drafts and aggregates action failures."},
+    {"route_id":"R0071","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Create page capability gate and form projection reviewed."},
+    {"route_id":"R0072","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Detail projection and separate plan/decide capabilities reviewed."},
+    {"route_id":"R0073","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Draft update adapter and conflict mapping reviewed."},
+    {"route_id":"R0074","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Manual assignment adapter and invariant-owning action reviewed."},
+    {"route_id":"R0075","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Assignment cancellation adapter reviewed; action prevents wrong-session and terminal-session mutation."},
+    {"route_id":"R0076","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Session cancellation adapter/action reviewed; reason, version, state branches are source-backed."},
+    {"route_id":"R0077","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Reservation closure adapter reviewed; expected version and state errors surfaced."},
+    {"route_id":"R0078","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Completion adapter/action reviewed; terminal/retry behavior observed in source."},
+    {"route_id":"R0079","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Edit adapter only accepts draft session; non-draft redirects with error."},
+    {"route_id":"R0080","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Open-reservation adapter/evaluator reviewed in part; eligibility details bounded by evaluator."},
+    {"route_id":"R0081","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Publish adapter checks block reason and Action enforces draft/version/active assignment."},
+    {"route_id":"R0082","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Reassign adapter and action source branches inspected; multi-row loop is not atomic as a whole."},
+    {"route_id":"R0083","use_case_ids":["UC-CON-004"],"classification":"source_reviewed","reason":"Unpublish adapter/action require published state, version, and nonblank reason."},
+    {"route_id":"R0084","use_case_ids":["UC-CON-005"],"classification":"source_reviewed","reason":"Decision controller capabilities and decision Action branches reviewed."},
+    {"route_id":"R0085","use_case_ids":["UC-CON-005"],"classification":"source_reviewed","reason":"Evidence adapter reviewed; admission-engine evidence snapshot details not exhaustively audited."},
+    {"route_id":"R0086","use_case_ids":["UC-CON-005"],"classification":"blocked","reason":"OpenProgramFollowUp adapter/action source reviewed, but source requires result released while approved IMPLEMENTATION-CONTRACT.md:299-304 requires current result readiness; owner reconciliation needed."},
+    {"route_id":"R0087","use_case_ids":["UC-CON-005"],"classification":"source_reviewed","reason":"ProgramPoolController adapter and SetGuidanceProgramPool owner reviewed; pool/quota states are Admission-owned."},
+    {"route_id":"R0255","use_case_ids":["UC-CON-006"],"classification":"source_reviewed","reason":"Cycle-specific policy projection and media readiness reason reviewed."},
+    {"route_id":"R0256","use_case_ids":["UC-CON-006"],"classification":"source_reviewed","reason":"Policy update version validation and scoped action reviewed."},
+    {"route_id":"R0503","use_case_ids":["UC-CON-008"],"classification":"source_reviewed","reason":"Program Head index adapter reviewed; program projection implementation not exhaustive."},
+    {"route_id":"R0504","use_case_ids":["UC-CON-008"],"classification":"source_reviewed","reason":"Program detail adapter reviewed with capability/scope helper; underlying projections partial."},
+    {"route_id":"R0505","use_case_ids":["UC-CON-008"],"classification":"source_reviewed","reason":"Applicant detail adapter reviewed; complete serialized field allowlist not verified."},
+    {"route_id":"R0506","use_case_ids":["UC-CON-008"],"classification":"source_reviewed","reason":"Decline adapter reviewed; action/test support covers separate decline record."},
+    {"route_id":"R0508","use_case_ids":["UC-CON-008"],"classification":"unverified","reason":"Internal thread route adapter inspected but full thread service policy and assertions not exhaustively audited."},
+    {"route_id":"R0509","use_case_ids":["UC-CON-008"],"classification":"source_reviewed","reason":"Endorsement adapter reviewed; this is not an enrollment stamp."},
+    {"route_id":"R0510","use_case_ids":["UC-CON-008"],"classification":"source_reviewed","reason":"Follow-up resolution adapter reviewed; Admission owner command is only partially audited across lifecycle stages."}
+  ],
+  "non_http_entrypoints": [
+    {
+      "id": "CMD-demo-stage-consultation",
+      "source": "system/app/Console/Commands/Demo/StageCommand.php:106-125; system/app/Testing/Seeders/Stages/SeedConsultationStage.php",
+      "use_case_ids": ["UC-CON-004", "UC-CON-005"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Synthetic/demo seeding path only. Not a live business transition; command was not executed."
+    },
+    {
+      "id": "CMD-touch-consultation-sessions",
+      "source": "system/app/Console/Commands/Demo/TouchCommand.php:64-82",
+      "use_case_ids": ["UC-CON-004"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Developer time-shift fixture helper, not ordinary production workflow; command was not executed."
+    },
+    {
+      "id": "NOTIFICATION-consultation-after-commit-intents",
+      "source": "system/app/Consultation/Actions/ReserveConsultationSlot.php:125-127; system/app/Consultation/Actions/PublishConsultationSession.php:55-73; system/app/Consultation/Actions/StartOnlineConsultation.php:20-21",
+      "use_case_ids": ["UC-CON-001", "UC-CON-004", "UC-CON-007"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Domain actions enqueue after-commit notification intents; queue delivery, retry, and provider success belong to Communications and were not inspected."
+    },
+    {
+      "id": "JOB-notification-delivery",
+      "source": "system/app/Jobs/Notifications/ProcessNotificationDelivery.php:18-40,77-80; system/app/Console/Commands/Notifications/RecoverNotificationDeliveriesCommand.php:48-50",
+      "use_case_ids": ["UC-CON-001", "UC-CON-004", "UC-CON-007"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Generic delivery job claims one durable delivery, performs channel I/O outside its transaction, and persists fenced outcome. Consultation-specific delivery policy and provider evidence belong to Communications."
+    },
+    {
+      "id": "XIAM-consultation-capabilities",
+      "source": "system/app/Application/Capabilities/CapabilityDefinitions.php:559-577,802-928; system/app/Application/Capabilities/Handlers/Consultation/ConsultationSessionsListHandler.php:11-61; system/app/Application/Capabilities/Handlers/Consultation/ConsultationSessionCreateHandler.php:21-160; system/app/Application/Capabilities/Handlers/Consultation/ConsultationSessionReservationOpenHandler.php:15-141; system/app/Application/Capabilities/Handlers/Consultation/ConsultationDecisionRecordHandler.php:14-157",
+      "use_case_ids": ["UC-CON-003", "UC-CON-004", "UC-CON-005"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Xiam exposes scoped read/propose/confirm handlers that invoke ordinary Consultation Actions. Proposal/confirm ingress and runtime behavior are not part of assigned routes or exercised here."
+    },
+    {
+      "id": "SCHEDULED-consultation-transitions",
+      "source": "system/routes/console.php:7-16; system/app/Console/Commands/Examination/AutoCloseExamSessionsCommand.php:17-20",
+      "use_case_ids": ["UC-CON-004"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Inspected schedules cover Xiam/OMR/result-sheet cleanup, exam reminders, generic notification recovery, and exam-only auto-close. No consultation state transition was found in this registration file; external schedulers remain uninspected."
+    }
+  ],
+  "handoffs": [
+    {
+      "from": "UC-CON-001",
+      "to_domain": "identity/admissions",
+      "condition": "Applicant requests calendar or reserves a consultation slot for own attempt.",
+      "contract": "system/app/Consultation/Queries/ApplicantConsultationCalendar.php:11-29; system/app/Consultation/Actions/ReserveConsultationSlot.php:41-109",
+      "gap": "Expiry, rescheduling and applicant self-cancellation are not established."
+    },
+    {
+      "from": "UC-CON-002",
+      "to_domain": "admissions",
+      "condition": "Applicant acknowledges, selects, transfers or cancels a program choice.",
+      "contract": "system/app/Http/Controllers/Applicant/ApplicantProgramChoiceController.php:37-126",
+      "gap": "Admission-owned action guards for every pre/enrolling/post-enrollment state were not fully inspected."
+    },
+    {
+      "from": "UC-CON-003",
+      "to_domain": "assessment/results",
+      "condition": "Readiness and current prepared result document determine whether Guidance may decide.",
+      "contract": "system/app/Consultation/Queries/ConsultationAdmissionSupportQuery.php:24-55,142-147; openspec/changes/consultation-delivery-print-and-online-cohesion/IMPLEMENTATION-CONTRACT.md:35-50",
+      "gap": "Current artifact revocation/supersession and safe exposed-field allowlist need complete owner review."
+    },
+    {
+      "from": "UC-CON-004",
+      "to_domain": "communications",
+      "condition": "Session publish/reservation changes create notification intents after commit.",
+      "contract": "system/app/Consultation/Actions/PublishConsultationSession.php:55-73; system/app/Consultation/Actions/ReserveConsultationSlot.php:125-127",
+      "gap": "Delivery, retry, and truthful recipient status not exercised or audited here."
+    },
+    {
+      "from": "UC-CON-005",
+      "to_domain": "admissions",
+      "condition": "Guidance sets program pool or refers applicant to a program.",
+      "contract": "system/app/Release/Actions/RecordConsultationDecision.php:247-333,349-388; openspec/changes/consultation-delivery-print-and-online-cohesion/IMPLEMENTATION-CONTRACT.md:294-304",
+      "gap": "Complete downstream pool/quota/follow-up transaction owners were not fully reviewed."
+    },
+    {
+      "from": "UC-CON-005",
+      "to_domain": "result-documents/release",
+      "condition": "Face-to-face decision requires current attributable print evidence.",
+      "contract": "system/app/Release/Actions/RecordConsultationDecision.php:204-229; openspec/changes/consultation-delivery-print-and-online-cohesion/IMPLEMENTATION-CONTRACT.md:92-117,282-289",
+      "gap": "Correction, supersession, printer/device provenance and current physical print receipt recovery require document owner evidence."
+    },
+    {
+      "from": "UC-CON-005",
+      "to_domain": "program-head",
+      "condition": "Referral creates/refreshes program follow-up for scoped department action.",
+      "contract": "system/app/Release/Actions/RecordConsultationDecision.php:247-333; system/app/Http/Controllers/ProgramHead/ProgramHeadActionController.php:45-64",
+      "gap": "Department resolution is a separate receipt and not applicant selection or enrollment."
+    },
+    {
+      "from": "UC-CON-008",
+      "to_domain": "registrar/enrollment",
+      "condition": "Department follow-up cleared and candidate later meets enrollment eligibility.",
+      "contract": "openspec/changes/consultation-lifecycle-and-navigation-cohesion/HANDOFF.md:24-32",
+      "gap": "Registrar final action guard and current receipt checks were not inspected in this audit."
+    },
+    {
+      "from": "UC-CON-008",
+      "to_domain": "support",
+      "condition": "Program Head/Dean needs program benchmark or quota support setup.",
+      "contract": "openspec/changes/dean-program-head-tabfm-governance/design.md; openspec/changes/dean-program-head-tabfm-governance/tasks.md",
+      "gap": "Benchmark, quota, and model setup is explicitly outside Consultation ownership."
+    },
+    {
+      "from": "UC-CON-006",
+      "to_domain": "media-deployment/communications",
+      "condition": "Online toggle On and eligible actor starts online encounter.",
+      "contract": "openspec/changes/consultation-delivery-print-and-online-cohesion/IMPLEMENTATION-CONTRACT.md:239-258",
+      "gap": "Signing key, live Jitsi/Prosody admission, media control, online GET UI and real invite are not proven in current handoff."
+    }
+  ],
+  "inspected_files": [
+    "openspec/changes/action-core-authority-realignment/use-case-audit/AUDIT-PROTOCOL.md",
+    "openspec/changes/action-core-authority-realignment/use-case-audit/consultation-routes.json",
+    "docs/GREENFIELD-MASTER-REFERENCE.md",
+    "docs/project-context.md",
+    "docs/legacy-reference/02-feature-replication-catalog.md",
+    "docs/legacy-reference/03-legacy-to-greenfield-crosswalk.md",
+    "docs/legacy-reference/06-open-clarifications.md",
+    "openspec/changes/consultation-delivery-print-and-online-cohesion/IMPLEMENTATION-CONTRACT.md",
+    "openspec/changes/consultation-delivery-print-and-online-cohesion/HANDOFF.md",
+    "openspec/changes/consultation-lifecycle-and-navigation-cohesion/HANDOFF.md",
+    "openspec/changes/dean-program-head-tabfm-governance/design.md",
+    "openspec/changes/dean-program-head-tabfm-governance/tasks.md",
+    "openspec/changes/dean-program-head-tabfm-governance/HANDOFF.md",
+    "openspec/changes/dean-program-head-tabfm-governance/READINESS.md",
+    "system/app/Http/Controllers/Consultation/ConsultationDashboardController.php",
+    "system/app/Http/Controllers/Consultation/ConsultationSessionController.php",
+    "system/app/Http/Controllers/Consultation/ConsultationDecisionController.php",
+    "system/app/Http/Controllers/Consultation/ConsultationEvidenceController.php",
+    "system/app/Http/Controllers/Consultation/OnlineConsultationStartController.php",
+    "system/app/Http/Controllers/Consultation/ConsultationEncounterController.php",
+    "system/app/Http/Controllers/Consultation/ConsultationMediaController.php",
+    "system/app/Http/Controllers/Applicant/ApplicantConsultationController.php",
+    "system/app/Http/Controllers/Applicant/ApplicantProgramChoiceController.php",
+    "system/app/Http/Controllers/Setup/ConsultationPolicyController.php",
+    "system/app/Http/Controllers/ProgramHead/ProgramHeadController.php",
+    "system/app/Http/Controllers/ProgramHead/ProgramHeadActionController.php",
+    "system/app/Consultation/Actions/ReserveConsultationSlot.php",
+    "system/app/Consultation/Actions/AssignApplicantToConsultationSession.php",
+    "system/app/Consultation/Actions/ManageConsultationPolicyAction.php",
+    "system/app/Consultation/Actions/StartOnlineConsultation.php",
+    "system/app/Consultation/Actions/RecordSupplementalEvidence.php",
+    "system/app/Consultation/Actions/CreateConsultationSession.php",
+    "system/app/Consultation/Actions/UpdateDraftConsultationSession.php",
+    "system/app/Consultation/Actions/CancelConsultationAssignment.php",
+    "system/app/Consultation/Actions/CancelConsultationSession.php",
+    "system/app/Consultation/Actions/CloseConsultationSessionReservation.php",
+    "system/app/Consultation/Actions/CompleteConsultationSession.php",
+    "system/app/Consultation/Actions/OpenConsultationSessionReservation.php",
+    "system/app/Consultation/Actions/PublishConsultationSession.php",
+    "system/app/Consultation/Actions/ReassignApplicantConsultationSession.php",
+    "system/app/Consultation/Actions/UnpublishConsultationSession.php",
+    "system/app/Consultation/Queries/ConsultationDashboardQuery.php",
+    "system/app/Consultation/Queries/ConsultationAdmissionSupportQuery.php",
+    "system/app/Consultation/Queries/ApplicantConsultationCalendar.php",
+    "system/app/Consultation/Support/AttemptResultReadiness.php",
+    "system/app/Consultation/Support/ConsultationMediaReadiness.php",
+    "system/app/Consultation/Services/JitsiMediaAdapter.php",
+    "system/app/Consultation/Services/JitsiTokenService.php",
+    "system/app/Release/Actions/RecordConsultationDecision.php",
+    "system/app/Admission/Actions/SetGuidanceProgramPool.php",
+    "system/app/Admission/Actions/OpenProgramFollowUp.php",
+    "system/app/Admission/Actions/ResolveProgramFollowUp.php",
+    "system/app/Admission/Actions/DeclineApplicantProgramSelection.php",
+    "system/app/Admission/Actions/AcknowledgeAssistedProgramSelection.php",
+    "system/app/Admission/Actions/SelectApplicantProgram.php",
+    "system/app/Admission/Actions/TransferApplicantProgramSelection.php",
+    "system/app/Admission/Actions/CancelApplicantProgramSelection.php",
+    "system/app/Scheduling/Actions/PreviewCohortDistribution.php",
+    "system/app/Scheduling/Actions/CommitCohortDistribution.php",
+    "system/app/Console/Commands/Demo/StageCommand.php",
+    "system/app/Console/Commands/Demo/TouchCommand.php",
+    "system/app/Http/Controllers/Admission/ProgramPoolController.php",
+    "system/app/Application/Capabilities/CapabilityDefinitions.php",
+    "system/app/Application/Capabilities/Handlers/Consultation/ConsultationSessionsListHandler.php",
+    "system/app/Application/Capabilities/Handlers/Consultation/ConsultationSessionCreateHandler.php",
+    "system/app/Application/Capabilities/Handlers/Consultation/ConsultationSessionReservationOpenHandler.php",
+    "system/app/Application/Capabilities/Handlers/Consultation/ConsultationDecisionRecordHandler.php",
+    "system/app/Jobs/Notifications/ProcessNotificationDelivery.php",
+    "system/app/Console/Commands/Notifications/RecoverNotificationDeliveriesCommand.php",
+    "system/app/Console/Commands/Notifications/SendExamRemindersCommand.php",
+    "system/app/Console/Commands/Examination/AutoCloseExamSessionsCommand.php",
+    "system/routes/console.php",
+    "system/tests/Feature/Consultation/ConsultationSessionFlowTest.php",
+    "system/tests/Feature/Consultation/UnifiedConsultationDecisionTest.php",
+    "system/tests/Feature/Consultation/DepartmentReferralLifecycleTest.php",
+    "system/tests/Feature/Consultation/ConsultationOnlinePolicyToggleTest.php",
+    "system/tests/Feature/Consultation/BulkConsultationSessionActionsTest.php",
+    "system/tests/Feature/Consultation/ConsultationMediaIntegrationTest.php",
+    "system/tests/Feature/Admission/ProgramSelectionTest.php",
+    "system/tests/Feature/Admission/AdmissionSupportEngineTest.php",
+    "system/tests/Feature/Admission/AdmissionSupportWorkflowTest.php",
+    "system/tests/Feature/Admission/DepartmentalGovernanceAndThreadsTest.php",
+    "system/tests/Feature/Admission/ScopedApplicantProjectionTest.php"
+  ],
+  "uninspected_dependencies": [
+    "All Consultation, Applicant, Setup, Admission and ProgramHead FormRequest validation branches",
+    "Every consultation session Action beyond selected branches cited in Markdown",
+    "Full Scheduling CommitCohortDistribution and preview planner algorithm",
+    "Notification intent dispatcher, worker, delivery policies, retry and provider callbacks",
+    "ResultDocument preparation, print receipt correction, ResultRelease, reversal and supersession Actions",
+    "Complete consultation dashboard, applicant workspace, and Program Head serialized response allowlists",
+    "Full Admission program selection, pool, quota, follow-up and enrollment lifecycle Action guards",
+    "Registrar enrollment eligibility Action and final enrollment stamp owner",
+    "Jitsi/Prosody runtime deployment, signing secret provisioning, external admission and room-control service",
+    "All scheduler registrations, externally invoked jobs, and routes outside the captured local runtime snapshot",
+    "All possible request combinations, every route caller, and institutional/stakeholder validation"
+  ],
+  "limitations": [
+    "The 536 captured runtime routes are an endpoint denominator, not 536 use cases and not proof of all possible input combinations.",
+    "This register covers only the 48 assigned consultation route IDs. Route mapping complete does not imply complete application-code review, runtime validation, or exhaustive state-space coverage.",
+    "No builds, tests, lint, formatter, database mutation, seeding, reset, message send, worker drain, provider request, Jitsi call, or live runtime observation was performed.",
+    "All runtime_evidence arrays are empty; historical HANDOFF results are labeled as dated historical evidence, not current passes.",
+    "Clinical fields are excluded from this published artifact. Applicant and Program Head field allowlists remain a blocker until inspected and demonstrated.",
+    "Current online flow is blocked for claims of working Jitsi: handoff records undersized signing key, unverified media origin, absent observed Jitsi services, unconfigured control URL, and authenticated encounter/setup GET failure.",
+    "No physical meeting, printer, device, or human attestation was observed. A current application print receipt is software evidence, not printer provenance."
+  ],
+  "diagram_count": 3
+}

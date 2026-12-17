@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class IntakeRequirement extends Model
 {
@@ -30,9 +31,12 @@ class IntakeRequirement extends Model
 
     public const KIND_CONTAINER = 'container';
 
+    public const KIND_OTHER = 'other';
+
     public const KINDS = [
         self::KIND_DOCUMENT,
         self::KIND_CONTAINER,
+        self::KIND_OTHER,
     ];
 
     protected $fillable = [
@@ -45,6 +49,8 @@ class IntakeRequirement extends Model
         'is_active',
         'sort_order',
         'version',
+        'details_plain_text',
+        'current_policy_id',
     ];
 
     /**
@@ -73,9 +79,14 @@ class IntakeRequirement extends Model
     public static function kindOptions(): array
     {
         return [
-            self::KIND_DOCUMENT => 'Document / Paper',
-            self::KIND_CONTAINER => 'Folder / Envelope',
+            self::KIND_DOCUMENT => 'Document',
+            self::KIND_OTHER => 'Other',
         ];
+    }
+
+    public function displayKind(): string
+    {
+        return $this->item_kind === self::KIND_CONTAINER ? self::KIND_OTHER : $this->item_kind;
     }
 
     /**
@@ -88,6 +99,7 @@ class IntakeRequirement extends Model
             'is_active' => 'boolean',
             'sort_order' => 'integer',
             'version' => 'integer',
+            'current_policy_id' => 'integer',
         ];
     }
 
@@ -97,6 +109,22 @@ class IntakeRequirement extends Model
     public function institution(): BelongsTo
     {
         return $this->belongsTo(Institution::class);
+    }
+
+    /**
+     * @return BelongsTo<IntakeRequirementPolicy, $this>
+     */
+    public function currentPolicy(): BelongsTo
+    {
+        return $this->belongsTo(IntakeRequirementPolicy::class, 'current_policy_id');
+    }
+
+    /**
+     * @return HasMany<IntakeRequirementPolicy, $this>
+     */
+    public function policies(): HasMany
+    {
+        return $this->hasMany(IntakeRequirementPolicy::class, 'intake_requirement_id');
     }
 
     /**

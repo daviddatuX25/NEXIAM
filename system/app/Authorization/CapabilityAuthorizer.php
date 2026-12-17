@@ -2,6 +2,8 @@
 
 namespace App\Authorization;
 
+use App\Models\Foundation\AcademicCycle;
+use App\Models\Foundation\Program;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -14,6 +16,8 @@ use Spatie\Permission\Exceptions\PermissionDoesNotExist;
  */
 class CapabilityAuthorizer
 {
+    public function __construct(private readonly CatalogDelegationResolver $catalogDelegations) {}
+
     /**
      * @param  array<string, mixed>  $scope
      */
@@ -26,6 +30,26 @@ class CapabilityAuthorizer
         if (! $actor instanceof User) {
             return AuthorizationDecision::deny('capability_missing', $capability);
         }
+        if ($capability === CapabilityCatalog::SETUP_EDUCATION_CATALOGS_MANAGE) {
+            $principal = User::query()
+                ->with(['roles', 'permissions', 'staffProfile'])
+                ->find($actor->getKey());
+            if ($principal === null) {
+                return AuthorizationDecision::deny('capability_missing', $capability);
+            }
+            if ($scope !== [] && ! $this->scopeAllows($principal->actorScope(), $scope, $principal->isInstitutionalSuperadmin())) {
+                return AuthorizationDecision::deny('scope_mismatch', $capability);
+            }
+            $catalogScope = $scope;
+            if (! array_key_exists('institution_id', $catalogScope)) {
+                $catalogScope['institution_id'] = $principal->staffProfile?->institution_id;
+            }
+            if (! $this->catalogDelegations->allows($principal, $capability, $catalogScope)) {
+                return AuthorizationDecision::deny('capability_missing', $capability);
+            }
+
+            return AuthorizationDecision::allow($capability);
+        }
 
         try {
             $granted = $actor->hasPermissionTo($capability);
@@ -37,7 +61,7 @@ class CapabilityAuthorizer
             return AuthorizationDecision::deny('capability_missing', $capability);
         }
 
-        if ($scope !== [] && ! $this->scopeAllows($actor->actorScope(), $scope)) {
+        if ($scope !== [] && ! $this->scopeAllows($actor->actorScope(), $scope, $actor->isInstitutionalSuperadmin())) {
             return AuthorizationDecision::deny('scope_mismatch', $capability);
         }
 
@@ -55,6 +79,9 @@ class CapabilityAuthorizer
     public function decideFresh(?Authenticatable $actor, string $capability, array $scope = []): AuthorizationDecision
     {
         if (! $actor instanceof User) {
+            return $this->decide($actor, $capability, $scope);
+        }
+        if ($capability === CapabilityCatalog::SETUP_EDUCATION_CATALOGS_MANAGE) {
             return $this->decide($actor, $capability, $scope);
         }
 
@@ -128,22 +155,34 @@ class CapabilityAuthorizer
     /**
      * @param  array<string, mixed>  $scope
      */
-    private function scopeAllows(ActorScope $actorScope, array $scope): bool
+    private function scopeAllows(ActorScope $actorScope, array $scope, bool $isInstitutionalSuperadmin = false): bool
     {
-        if (isset($scope['office']) && $actorScope->office !== $scope['office']) {
-            return false;
-        }
+        $superadminInstitutionId = $isInstitutionalSuperadmin ? $actorScope->institutionId : null;
 
         if (isset($scope['institution_id']) && $actorScope->institutionId !== (int) $scope['institution_id']) {
             return false;
         }
 
-        if (isset($scope['cycle']) && $actorScope->activeCycleCode !== $scope['cycle']) {
+        if (isset($scope['office']) && $actorScope->office !== $scope['office'] && $superadminInstitutionId === null) {
             return false;
         }
 
-        if (isset($scope['program'])) {
-            if (! in_array($scope['program'], $actorScope->programCodes, true)) {
+        if (isset($scope['cycle']) && $actorScope->activeCycleCode !== $scope['cycle']) {
+            if ($superadminInstitutionId === null || ! AcademicCycle::query()
+                ->where('institution_id', $superadminInstitutionId)
+                ->where('code', $scope['cycle'])
+                ->where('is_active', true)
+                ->exists()) {
+                return false;
+            }
+        }
+
+        if (isset($scope['program']) && ! in_array($scope['program'], $actorScope->programCodes, true)) {
+            if ($superadminInstitutionId === null || ! Program::query()
+                ->where('institution_id', $superadminInstitutionId)
+                ->where('code', $scope['program'])
+                ->where('is_active', true)
+                ->exists()) {
                 return false;
             }
         }

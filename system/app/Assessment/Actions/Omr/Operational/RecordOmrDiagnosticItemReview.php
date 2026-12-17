@@ -7,6 +7,7 @@ namespace App\Assessment\Actions\Omr\Operational;
 use App\Assessment\Omr\Operational\OmrDiagnosticEffectiveAnswerProjector;
 use App\Assessment\Omr\Review\OmrReviewDecision;
 use App\Assessment\Omr\Review\OmrReviewDecisionValidator;
+use App\Assessment\Omr\Review\OmrItemReviewReasonCatalog;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
 use App\Foundation\Actions\RecordAuditEvent;
@@ -77,7 +78,7 @@ final class RecordOmrDiagnosticItemReview
         $reviewedEvidenceHash = strtolower(trim($reviewedEvidenceHash));
         $idempotencyKey = trim($idempotencyKey);
         $finalOption = $this->nullableString($finalOption);
-        $reason = $this->nullableString($reason);
+        $reason = $this->nullableString($reason) ?? OmrItemReviewReasonCatalog::RECOMMENDED;
         $note = $this->nullableString($note);
         if ($finalOption !== null && mb_strlen($finalOption) > 32) {
             throw new RuntimeException('omr_diagnostic_review_option_invalid');
@@ -419,7 +420,7 @@ final class RecordOmrDiagnosticItemReview
     ): array {
         $machine = $this->machineProposal($item);
 
-        return OmrReviewDecisionValidator::validate(
+        [$option, $validatedReason, $validatedNote] = OmrReviewDecisionValidator::validate(
             $machine['state'],
             $machine['selected_option'],
             $this->declaredOptions($item),
@@ -429,6 +430,16 @@ final class RecordOmrDiagnosticItemReview
             $note,
             'omr_diagnostic_review',
         );
+        if ($validatedReason !== null && ! OmrItemReviewReasonCatalog::contains($validatedReason)) {
+            throw new RuntimeException('omr_diagnostic_review_reason_code_invalid');
+        }
+        if ($validatedReason !== null
+            && OmrItemReviewReasonCatalog::requiresNote($validatedReason)
+            && trim((string) $validatedNote) === '') {
+            throw new RuntimeException('omr_diagnostic_review_note_required');
+        }
+
+        return [$option, $validatedReason, $validatedNote];
     }
 
     /**

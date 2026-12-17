@@ -7,7 +7,7 @@
     import { router, usePage } from '@inertiajs/svelte';
     import { ArrowLeft } from 'lucide-svelte';
 
-    let { academic_cycles = [], selected_cycle_id = null, policy = null, return_to = null } = $props();
+    let { academic_cycles = [], selected_cycle_id = null, policy = null, return_to = null, online_consultation_enabled = false } = $props();
     const page = usePage();
     const status = $derived(page.props.flash?.status ?? '');
     const errors = $derived(page.props.errors ?? {});
@@ -133,7 +133,18 @@
     <div class="min-w-0 space-y-6 p-4 pb-40 sm:p-6 sm:pb-40">
         <PageHeaderBar
             title="Consultation Policy"
+            tourKey="page:Setup/ConsultationPolicy"
             description="Choose the normal consultation method for this academic cycle."
+            context={{
+                onlineEnabled: online_consultation_enabled,
+                hasCycle: academic_cycles.some((cycle) => cycle.id === selected_cycle_id),
+                cycleLabel: academic_cycles.find((cycle) => cycle.id === selected_cycle_id)?.label ?? null,
+                normalMethod,
+                allowOnlineExceptions,
+                mediaReady: policy?.media_ready === true,
+                dirty,
+                saving,
+            }}
         >
             {#snippet actions()}
                 {#if return_to}
@@ -158,8 +169,10 @@
             <p role="status" class="text-sm text-muted-foreground">Consultation policy saved.</p>
         {/if}
 
-        {#if academic_cycles.length > 0}
-            <div class="space-y-2">
+        {#if online_consultation_enabled && academic_cycles.length > 0}
+            {@const policyReady = academic_cycles.some((cycle) => cycle.id === selected_cycle_id) && !dirty && !saving}
+            <div data-xiam-surface={policyReady ? 'page:Setup/ConsultationPolicy' : undefined} class="space-y-6">
+            <div class="space-y-2" data-tour={policyReady ? 'setup-consultation-policy-cycle' : undefined} data-tour-spotlight={policyReady ? true : undefined}>
                 <Label for="cycle-select">Academic cycle</Label>
                 <select id="cycle-select" value={selected_cycle_id ?? ''} onchange={selectCycle} class="h-10 min-w-64 rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-xs">
                     {#each academic_cycles as cycle (cycle.id)}
@@ -170,10 +183,10 @@
 
             <section aria-labelledby="consultation-policy-heading" class="overflow-hidden rounded-xl border border-border/70 bg-card shadow-xs">
                 <div class="border-b border-border/60 bg-muted/20 p-5 sm:p-6">
-                    <h2 id="consultation-policy-heading" class="text-base font-semibold text-foreground">Consultation method</h2>
-                    <p class="mt-1 text-sm text-muted-foreground">The default applies the consultation preference for the cycle. Staff explicitly start each online encounter; saving this policy never converts bookings or changes results.</p>
+                    <h2 id="consultation-policy-heading" data-tour={policyReady ? 'setup-consultation-policy-method' : undefined} data-tour-spotlight={policyReady ? true : undefined} class="text-base font-semibold text-foreground">Consultation method</h2>
+                    <p class="mt-1 text-sm text-muted-foreground" data-tour={policyReady ? 'setup-consultation-policy-summary' : undefined} data-tour-spotlight={policyReady ? true : undefined}>The default applies the consultation preference for the cycle. Staff explicitly start each online encounter; saving this policy never converts bookings or changes results.</p>
                 </div>
-                <form onsubmit={updatePolicy} class="space-y-5 p-5 sm:p-6">
+                <form onsubmit={updatePolicy} data-walkthrough-dirty={dirty || saving ? 'true' : 'false'} class="space-y-5 p-5 sm:p-6">
                     <fieldset class="space-y-3">
                         <legend class="text-sm font-medium text-foreground">Normal method</legend>
                         <label for="normal-method-online" class="flex items-start gap-3 text-sm text-foreground">
@@ -209,6 +222,9 @@
                     Online consultation is temporarily unavailable. Face-to-face consultation remains available.
                 </p>
             {/if}
+            </div>
+        {:else if !online_consultation_enabled}
+            <section class="rounded-xl border border-border/70 bg-card p-6 text-sm text-muted-foreground">Online consultation is disabled.</section>
         {:else}
             <section class="rounded-xl border border-border/70 bg-card p-6 text-sm text-muted-foreground">Create an academic cycle before configuring its consultation method.</section>
         {/if}

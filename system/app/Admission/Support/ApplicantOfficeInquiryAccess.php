@@ -58,10 +58,6 @@ final class ApplicantOfficeInquiryAccess
 
     public function actor(User $actor): User
     {
-        if (! app()->environment(['local', 'testing'])) {
-            throw new RuntimeException('office_inquiry_not_found');
-        }
-
         $fresh = User::query()->with(['applicantAccount', 'staffProfile'])->find($actor->getKey());
         if ($fresh === null || ($fresh->applicantAccount !== null && $fresh->staffProfile !== null)
             || ($fresh->applicantAccount === null && $fresh->staffProfile === null)) {
@@ -71,6 +67,7 @@ final class ApplicantOfficeInquiryAccess
         if ($fresh->applicantAccount !== null) {
             $identity = ApplicantIdentity::query()->find($fresh->applicantAccount->applicant_identity_id);
             if ($identity === null || (int) $identity->institution_id <= 0
+                || (! app()->environment(['local', 'testing']) && ($identity->practice_fixture_set_id !== null || app(PracticeWorkspace::class)->currentId() !== null))
                 || ! $this->authorizer->decideFresh($fresh, CapabilityCatalog::APPLICANT_OFFICE_INQUIRY_USE)->allowed) {
                 throw new RuntimeException('office_inquiry_not_found');
             }
@@ -158,11 +155,34 @@ final class ApplicantOfficeInquiryAccess
         }
 
         $attempt = $this->applicantAttempt($actor);
-        if ($this->officeStaffFor($attempt, $office)->isEmpty()) {
+        if ($attempt->practice_fixture_set_id !== null && $this->officeStaffFor($attempt, $office)->isEmpty()) {
             throw new RuntimeException('office_inquiry_destination_unavailable');
         }
 
         return $attempt;
+    }
+
+    /**
+     * @return list<array{code: string, label: string}>
+     */
+    public function destinationsFor(AcademicCycle $cycle, ?AdmissionAttempt $attempt = null): array
+    {
+        if (! $cycle->is_active) {
+            return [];
+        }
+
+        $destinations = [];
+        foreach (['registrar' => 'Registrar', 'guidance' => 'Guidance'] as $office => $label) {
+            if ($attempt !== null
+                && $attempt->practice_fixture_set_id !== null
+                && $this->officeStaffFor($attempt, $office)->isEmpty()) {
+                continue;
+            }
+
+            $destinations[] = ['code' => $office, 'label' => $label];
+        }
+
+        return $destinations;
     }
 
     public function canRead(User $actor, ApplicantOfficeInquiry $inquiry): bool
@@ -282,7 +302,7 @@ final class ApplicantOfficeInquiryAccess
      */
     public function officeStaffFor(AdmissionAttempt $attempt, string $office): Collection
     {
-        if (! app()->environment(['local', 'testing']) || ! in_array($office, ['registrar', 'guidance'], true)) {
+        if (! in_array($office, ['registrar', 'guidance'], true)) {
             return collect();
         }
 
@@ -327,8 +347,7 @@ final class ApplicantOfficeInquiryAccess
      */
     public function officeStaffForCycle(int $institutionId, AcademicCycle $cycle, string $office): Collection
     {
-        if (! app()->environment(['local', 'testing'])
-            || ! in_array($office, ['registrar', 'guidance'], true)
+        if (! in_array($office, ['registrar', 'guidance'], true)
             || ! $cycle->is_active
             || (int) $cycle->institution_id !== $institutionId) {
             return collect();
@@ -365,35 +384,30 @@ final class ApplicantOfficeInquiryAccess
      */
     public function preApplicationContext(): ?array
     {
-        if (! app()->environment(['local', 'testing']) || app(PracticeWorkspace::class)->currentId() !== null) {
+        if (app(PracticeWorkspace::class)->currentId() !== null) {
             return null;
         }
 
         $institution = Institution::query()->where('code', 'SYN-INST-001')->first();
-        if ($institution === null) {
-            return null;
-        }
-
-        $cycle = AcademicCycle::query()
-            ->where('institution_id', $institution->id)
-            ->where('is_active', true)
-            ->orderByDesc('id')
-            ->first();
+        $cycle = $institution === null
+            ? null
+            : AcademicCycle::query()
+                ->where('institution_id', $institution->id)
+                ->where('is_active', true)
+                ->orderByDesc('id')
+                ->first();
         if ($cycle === null) {
-            return null;
+            $cycle = AcademicCycle::query()->where('is_active', true)->orderByDesc('id')->first();
+            $institution = $cycle === null ? null : Institution::query()->find($cycle->institution_id);
         }
-
-        $destinations = [];
-        foreach (['registrar' => 'Registrar', 'guidance' => 'Guidance'] as $office => $label) {
-            if ($this->officeStaffForCycle((int) $institution->id, $cycle, $office)->isNotEmpty()) {
-                $destinations[] = ['code' => $office, 'label' => $label];
-            }
+        if ($institution === null || $cycle === null) {
+            return null;
         }
 
         return [
             'institution' => $institution,
             'cycle' => $cycle,
-            'destinations' => $destinations,
+            'destinations' => $this->destinationsFor($cycle),
         ];
     }
 
@@ -409,8 +423,7 @@ final class ApplicantOfficeInquiryAccess
 
     public function canReadPreApplication(string $deviceTokenHash, ApplicantOfficeInquiry $inquiry): bool
     {
-        if (! app()->environment(['local', 'testing'])
-            || app(PracticeWorkspace::class)->currentId() !== null
+        if (app(PracticeWorkspace::class)->currentId() !== null
             || preg_match('/^[0-9a-f]{64}$/D', $deviceTokenHash) !== 1) {
             return false;
         }
@@ -495,6 +508,9 @@ final class ApplicantOfficeInquiryAccess
             return false;
         }
         if ($attempt->practice_fixture_set_id !== null) {
+            if (! app()->environment(['local', 'testing'])) {
+                return false;
+            }
             $set = PracticeFixtureSet::query()->find($attempt->practice_fixture_set_id);
             if ($set === null || $set->status !== 'active'
                 || (int) $set->institution_id !== (int) $attempt->institution_id

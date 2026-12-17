@@ -69,7 +69,7 @@ class TestSource implements OmrCameraSource {
     }
 
     attachPreview(): void {}
-    async configure(): Promise<void> {}
+    async configure(_config: OmrCameraSourceConfig): Promise<void> {}
 
     async acquire(operation: OmrCaptureOperation): Promise<OmrCapturedFrame> {
         this.acquisitions.push(operation);

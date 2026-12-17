@@ -31,6 +31,7 @@ final class ReservationGuard
      * @param  callable(Model, Model, AdmissionAttempt): void  $onCreated
      * @param  callable(AdmissionAttempt): ?RuntimeException  $eligibilityError
      * @param  callable(Model): ?RuntimeException  $availabilityError
+     * @param  ?callable(): void  $beforeSessionLock
      */
     public function handle(
         Model $session,
@@ -45,6 +46,7 @@ final class ReservationGuard
         callable $availabilityError,
         string $duplicateConflictMessage,
         string $sessionFullMessage,
+        ?callable $beforeSessionLock = null,
     ): Model {
         return DB::transaction(function () use (
             $session,
@@ -59,7 +61,12 @@ final class ReservationGuard
             $availabilityError,
             $duplicateConflictMessage,
             $sessionFullMessage,
+            $beforeSessionLock,
         ): Model {
+            if ($beforeSessionLock !== null) {
+                $beforeSessionLock();
+            }
+
             $lockedSession = $session->newQuery()->lockForUpdate()->findOrFail($session->getKey());
             $lockedAttempt = $attempt->newQuery()->lockForUpdate()->findOrFail($attempt->getKey());
 

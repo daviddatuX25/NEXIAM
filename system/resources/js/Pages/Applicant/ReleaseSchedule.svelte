@@ -26,6 +26,7 @@
         formatInstantTime,
         formatTimeRange,
     } from '@/lib/date-utils.js';
+    import { displayApplicationNumber } from '@/lib/application-number';
 
     let {
         page_state = 'denied',
@@ -50,9 +51,10 @@
     let tourOpen = $state(false);
 
     const isTentative = $derived(
-        page_state === 'assigned_tentative' ||
-            slot_switch !== null ||
-            Boolean(assignment?.session && !assignment.session.published),
+        page_state !== 'advised_completed' &&
+            (page_state === 'assigned_tentative' ||
+                slot_switch !== null ||
+                Boolean(assignment?.session && !assignment.session.published)),
     );
     const tentativeDays = $derived(slot_switch?.target_calendar_days ?? []);
     const bookingCalendarDays = $derived.by(() => {
@@ -145,7 +147,7 @@
 
     const releaseScheduleContext = $derived.by(() => ({
         entityKey: String(attempt?.id ?? 'anonymous'),
-        safetyKey: `${page_state}:${attempt?.advised ? 'advised' : 'unadvised'}`,
+        safetyKey: `${page_state}:${assignment?.status ?? 'none'}:${assignment?.session?.id ?? 'none'}:${attempt?.advised ? 'advised' : 'unadvised'}`,
         freshness: 'current',
         pageState: page_state,
         isAdvised: Boolean(attempt?.advised),
@@ -346,8 +348,8 @@
 <svelte:head><title>Release Day Scheduling</title></svelte:head>
 
 <ApplicantLayout title="Release Day Scheduling">
-    <div class="mx-auto max-w-lg space-y-5">
-        <div class="space-y-1" data-tour="release-schedule-header">
+    <div class="mx-auto max-w-lg space-y-5" data-xiam-surface="applicant-consultation">
+        <div class="space-y-1" data-tour="release-schedule-header" data-tour-spotlight>
             <div class="flex flex-wrap items-center gap-2">
                 <h1 class="text-2xl font-semibold tracking-tight">
                     {headline}
@@ -360,7 +362,7 @@
             </div>
             {#if attempt}
                 <p class="text-muted-foreground font-mono text-sm">
-                    Ref {attempt.reference_code}
+                    Application No. {displayApplicationNumber(attempt.reference_code)}
                 </p>
             {/if}
         </div>
@@ -377,7 +379,7 @@
             </Card.Root>
         {/if}
         <!-- CONTENT PANELS -->
-        <div data-tour="release-schedule-content">
+        <div>
             {#if assignment?.scoring_blocker}
                 <p role="status" class="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
                     {assignment.scoring_blocker}
@@ -386,14 +388,14 @@
             {#if isTentative && assignment?.session}
                 <Card.Root
                     class="overflow-hidden border-amber-500/40 shadow-sm"
+                    data-tour="release-schedule-appointment"
+                    data-tour-spotlight
                 >
                     <Card.Header class="border-b bg-amber-500/10 pb-3">
                         <div
                             class="flex flex-wrap items-center justify-between gap-2"
                         >
-                            <Card.Title class="text-lg"
-                                >Release Day appointment</Card.Title
-                            >
+                            <Card.Title class="text-lg">Release Day appointment</Card.Title>
                             <Badge
                                 class="border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200"
                                 variant="outline">Tentative</Badge
@@ -508,7 +510,7 @@
                     </p>
                 {/if}
             {:else if page_state === 'booking_open'}
-                <Card.Root class="border-primary/25 overflow-hidden shadow-sm">
+                <Card.Root class="border-primary/25 overflow-hidden shadow-sm" data-tour="release-schedule-appointment" data-tour-spotlight>
                     <Card.Header class="bg-primary/5 border-b pb-3">
                         <div>
                             <Card.Title class="text-lg"
@@ -565,7 +567,7 @@
                     </Card.Content>
                 </Card.Root>
             {:else if page_state === 'assigned_or_reserved' && assignment?.session}
-                <Card.Root class="border-primary/25 overflow-hidden shadow-sm">
+                <Card.Root class="border-primary/25 overflow-hidden shadow-sm" data-tour="release-schedule-appointment" data-tour-spotlight>
                     <Card.Header class="bg-primary/5 border-b pb-3">
                         <Card.Title class="text-lg"
                             >Release Day appointment</Card.Title
@@ -625,34 +627,55 @@
                     </Card.Content>
                 </Card.Root>
             {:else if page_state === 'advised_completed'}
-                <Card.Root
-                    class="border-emerald-500/40 bg-emerald-500/5 shadow-sm"
-                >
-                    <Card.Content class="space-y-4 p-6 text-center">
-                        <CheckCircle2
-                            class="mx-auto size-10 text-emerald-600 dark:text-emerald-400"
-                        />
-                        <div class="space-y-1">
-                            <h2 class="text-foreground text-lg font-semibold">
-                                No appointment is listed here
-                            </h2>
-                            <p class="text-muted-foreground text-sm">
-                                Your completed encounter is shown separately on
-                                Release Day.
-                            </p>
+                <Card.Root data-tour="release-schedule-appointment" data-tour-spotlight class="border-emerald-500/40 bg-emerald-500/5 shadow-sm">
+                    <Card.Content class="space-y-4 p-6">
+                        <div class="flex items-start gap-3">
+                            <CheckCircle2 class="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                            <div class="space-y-1">
+                                <h2 class="text-foreground text-lg font-semibold">
+                                    {assignment?.session && assignment.status === 'consulted' ? 'Completed Release Day appointment' : 'Release Day encounter completed'}
+                                </h2>
+                                {#if assignment?.session}
+                                    <p class="text-muted-foreground text-sm">Your recorded appointment details are kept here for reference.</p>
+                                {:else}
+                                    <p class="text-muted-foreground text-sm">No Release Day appointment was recorded for your completed encounter.</p>
+                                {/if}
+                            </div>
                         </div>
+                        {#if assignment?.session}
+                            <div class="space-y-3 border-t pt-4">
+                                <div class="flex items-start gap-3">
+                                    <CalendarDays class="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+                                    <div>
+                                        <p class="font-medium">{formatDate(assignment.session.date ?? assignment.session.scheduled_at, 'long')}</p>
+                                        {#if assignment.session.start_time || assignment.session.end_time}
+                                            <p class="text-muted-foreground text-sm">{formatTimeRange(assignment.session.start_time, assignment.session.end_time)}</p>
+                                        {:else if assignment.session.scheduled_at}
+                                            <p class="text-muted-foreground text-sm">{formatInstantTime(assignment.session.scheduled_at)}</p>
+                                        {/if}
+                                        {#if assignment.session.code}
+                                            <p class="text-muted-foreground text-sm">{assignment.session.code}</p>
+                                        {/if}
+                                    </div>
+                                </div>
+                                <div class="flex items-start gap-3">
+                                    <MapPin class="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+                                    <p class="font-medium">
+                                        {assignment.session.venue?.name ?? assignment.session.venue?.code ?? assignment.session.room ?? 'Venue not recorded'}
+                                    </p>
+                                </div>
+                            </div>
+                        {/if}
                         <Link
                             href="/applicant/release-day"
-                            class="inline-block pt-1"
+                            class="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                            <Button type="button" class="min-h-11"
-                                >View Release Day</Button
-                            >
+                            View Release Day
                         </Link>
                     </Card.Content>
                 </Card.Root>
             {:else if page_state === 'not_result_ready'}
-                <Card.Root>
+                <Card.Root data-tour="release-schedule-appointment" data-tour-spotlight>
                     <Card.Content class="space-y-3 p-6 text-center">
                         <Clock3 class="text-muted-foreground mx-auto size-8" />
                         <p class="font-medium">
@@ -665,8 +688,8 @@
                     </Card.Content>
                 </Card.Root>
             {:else if page_state === 'no_open_sessions'}
-                <Card.Root class="overflow-hidden shadow-sm">
-                    <Card.Header class="bg-muted/20 border-b pb-3">
+                <Card.Root class="overflow-hidden shadow-sm" data-tour="release-schedule-appointment" data-tour-spotlight>
+                    <Card.Header class="border-b pb-3">
                         <div class="flex items-center gap-2.5">
                             <CalendarDays
                                 class="text-muted-foreground size-5"
@@ -692,10 +715,8 @@
                     </Card.Content>
                 </Card.Root>
             {:else if page_state === 'denied'}
-                <Card.Root>
-                    <Card.Content
-                        class="text-muted-foreground p-6 text-center text-sm"
-                    >
+                <Card.Root data-tour="release-schedule-appointment" data-tour-spotlight>
+                    <Card.Content class="text-muted-foreground p-6 text-center text-sm">
                         {message ||
                             'This account cannot access Release Day appointment scheduling.'}
                     </Card.Content>

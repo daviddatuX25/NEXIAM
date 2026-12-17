@@ -148,3 +148,85 @@ it('renders role-tailored registrar desk with admissions verification and confir
     expect(screen.queryByText('Score Finalization')).toBeNull();
     expect(screen.queryByText('Release Day Advising')).toBeNull();
 });
+
+it('renders dedicated HR operations dashboard without admissions or quota clutter', () => {
+    render(Home, {
+        staff: { name: 'Clara Santos', scope: { office: 'admin' } },
+        dashboard: {
+            ...dashboard,
+            role_profile: 'hr_administrator',
+            actor: { name: 'Clara Santos', office: 'admin' },
+            hr_operations: {
+                kpis: {
+                    total_staff: 14,
+                    inactive_staff: 2,
+                    awaiting_activation: 3,
+                    mfa_pending: 1,
+                    needs_rollover: 2,
+                    academic_gaps: 1,
+                    active_vouchers: 2,
+                    online_staff: 5,
+                    recent_staff: 3,
+                },
+                cycle_summary: { status: 'needs_rollover' },
+                office_distribution: [{ key: 'admin', label: 'Admin & HR', count: 3 }],
+                attention_items: [
+                    { key: 'program:1', name: 'BSCS Chair', role: 'program head', scope_code: 'BSCS', office: 'program', issue: 'Unassigned program head', severity: 'warning', href: '/staff/personnel' },
+                ],
+                online_sessions: [{ name: 'Clara Santos', office: 'admin', workspace_area: 'Personnel', device_type: 'desktop', status: 'online', last_active_human: 'Just now' }],
+            },
+        },
+    });
+
+    expect(screen.getByText('Active Staff')).toBeDefined();
+    expect(screen.getByText('Activation & MFA')).toBeDefined();
+    expect(screen.getByText('Cycle Rollover & Gaps')).toBeDefined();
+    expect(screen.getByText('Live Staff Presence')).toBeDefined();
+    expect(screen.getByText('Staffing & Access Attention Queue')).toBeDefined();
+    expect(screen.queryByText('Pending Review')).toBeNull();
+    expect(screen.queryByText('Program Quota & Admissions Demand')).toBeNull();
+});
+
+it('keeps guidance cockpit active even when guidance has scoped setup readiness and adapts registrar pending labels in direct-to-exam mode', () => {
+    const view = render(Home, {
+        staff: { name: 'Paolo Garcia', scope: { office: 'guidance' } },
+        dashboard: {
+            ...dashboard,
+            role_profile: 'guidance_counselor',
+            actor: { name: 'Paolo Garcia', office: 'guidance' },
+            setup_readiness: {
+                overall_percent: 80,
+                passed: 4,
+                total: 5,
+                scoped_categories: [
+                    { key: 'rooms', label: 'Rooms & Venues', passed: 1, total: 1, ready: true, detail: '4 active rooms', href: '/setup/rooms', action_label: 'Review' },
+                ],
+            },
+            guidance: {
+                kpis: { today_release_appointments: 4, pending_scoring: 0, pending_referrals: 1, open_inquiries: 2, pending_advising_qualifiers: 8, candidates_tested: 40, completed_sessions: 3, scheduled_sessions: 3, attendance_percentage: 95 },
+            },
+            academic_scope: { departments: [], programs: [] },
+        },
+    });
+
+    expect(screen.getByText('Release Day Advising')).toBeDefined();
+    expect(screen.getByText('Guidance Configuration & Venues')).toBeDefined();
+    expect(screen.getByText('Rooms & Venues')).toBeDefined();
+
+    view.rerender({
+        staff: { name: 'Lina Cruz', scope: { office: 'registrar' } },
+        dashboard: {
+            ...dashboard,
+            role_profile: 'registrar_admin',
+            cycle_policy: { exam_scheduling_requires_acceptance: false, direct_to_exam_enabled: true },
+            actor: { name: 'Lina Cruz', office: 'registrar' },
+            registrar: {
+                kpis: { total: 50, pending_count: 12, in_pipeline: 20, completed: 25, dismissed: 2, admission_clearances_confirmed: 25, yoy_growth: '+10 YoY' },
+            },
+            academic_scope: { departments: [], programs: [] },
+        },
+    });
+
+    expect(screen.queryByText('Pending Review')).toBeNull();
+    expect(screen.getByText('Direct-to-Exam · Doc Check')).toBeDefined();
+});

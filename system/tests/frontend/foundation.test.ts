@@ -44,7 +44,7 @@ async function openPreferences() {
             name: 'Accessibility and display preferences',
         }),
     );
-    await screen.findByRole('button', { name: 'Dark', exact: true });
+    await screen.findByRole('button', { name: 'Dark' });
 }
 
 describe('staff display preferences', () => {
@@ -52,7 +52,7 @@ describe('staff display preferences', () => {
         render(PreferencesMenu);
         await openPreferences();
         await fireEvent.click(
-            screen.getByRole('button', { name: 'Dark', exact: true }),
+            screen.getByRole('button', { name: 'Dark' }),
         );
         expect(document.documentElement.classList.contains('dark')).toBe(true);
         expect(localStorage.getItem('theme')).toBe('dark');

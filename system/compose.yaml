@@ -34,6 +34,13 @@ services:
             SESSION_DRIVER: database
             CACHE_STORE: database
             QUEUE_CONNECTION: database
+            CMI_PREPARATION_ENABLED: ${CMI_PREPARATION_ENABLED:-true}
+            CMI_PREPARATION_CONSUMERS: '1'
+            CMI_PREPARATION_WORKER_TIMEOUT_SECONDS: '240'
+            CMI_PREPARATION_PROVIDER_TIMEOUT_SECONDS: '120'
+            CMI_PREPARATION_COMMAND_DEADLINE_SECONDS: '180'
+            TABPFN_REGRESSION_TIMEOUT: '120'
+            CMI_COMMAND_DEADLINE_SECONDS: '180'
             FILESYSTEM_DISK: local
             MAIL_MAILER: ${MAIL_MAILER:-smtp}
             MAIL_HOST: ${MAIL_HOST:-mailpit}
@@ -127,6 +134,69 @@ services:
             - app_storage:/var/www/html/storage
         healthcheck:
             test: ['CMD-SHELL', "pgrep -f 'queue:work' >/dev/null"]
+            interval: 10s
+            timeout: 3s
+            retries: 5
+
+    cmi-preparation-worker:
+        build:
+            context: .
+            dockerfile: docker/php/Dockerfile
+            args:
+                APP_KEY: ${APP_KEY}
+        command:
+            [
+                'php',
+                'artisan',
+                'queue:work',
+                '--queue=cmi-preparation',
+                '--sleep=1',
+                '--tries=1',
+                '--timeout=240',
+            ]
+        restart: unless-stopped
+        stop_grace_period: 270s
+        deploy:
+            replicas: 1
+        logging: *default-logging
+        env_file:
+            - .env
+        environment:
+            APP_NAME: NEXIAM System
+            APP_ENV: local
+            APP_DEBUG: 'true'
+            DB_CONNECTION: pgsql
+            DB_HOST: postgres
+            DB_PORT: 5432
+            DB_DATABASE: nexiam
+            DB_USERNAME: nexiam
+            DB_PASSWORD: nexiam-local-only
+            SESSION_DRIVER: database
+            CACHE_STORE: database
+            QUEUE_CONNECTION: cmi-preparation
+            CMI_PREPARATION_ENABLED: ${CMI_PREPARATION_ENABLED:-true}
+            CMI_PREPARATION_CONSUMERS: '1'
+            CMI_PREPARATION_WORKER_TIMEOUT_SECONDS: '240'
+            CMI_PREPARATION_PROVIDER_TIMEOUT_SECONDS: '120'
+            CMI_PREPARATION_COMMAND_DEADLINE_SECONDS: '180'
+            TABPFN_REGRESSION_TIMEOUT: '120'
+            CMI_COMMAND_DEADLINE_SECONDS: '180'
+            OMR_WORKER_ENABLED: ${OMR_WORKER_ENABLED:-true}
+            OMR_WORKER_ENDPOINT: ${OMR_WORKER_ENDPOINT:-http://inference:8100}
+            OMR_WORKER_SIGNING_SECRET: ${OMR_WORKER_SIGNING_SECRET:-nexiam-local-omr-worker-signing-secret-change-me}
+            OMR_WORKER_ENGINE_NAME: OMRChecker
+            OMR_WORKER_ENGINE_COMMIT: de3f6982822895491be760325fd43e65e90fa293
+            OMR_WORKER_PATCH_IDENTITY: nexiam-explicit-bubble-positions-v1
+        depends_on:
+            postgres:
+                condition: service_healthy
+            app:
+                condition: service_healthy
+        volumes:
+            - .:/var/www/html
+            - app_storage:/var/www/html/storage
+        healthcheck:
+            test: ['CMD-SHELL', "pgrep -f 'queue:work.*cmi-preparation' >/dev/null"]
             interval: 10s
             timeout: 3s
             retries: 5

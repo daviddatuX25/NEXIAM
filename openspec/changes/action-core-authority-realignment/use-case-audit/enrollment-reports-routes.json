@@ -1,0 +1,418 @@
+{
+  "domain": "enrollment-reports",
+  "prefix": "ENR",
+  "title": "Enrollment handoff, reporting, and analytics",
+  "routes": [
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "registrar/enrollment-eligibility",
+      "name": "registrar.enrollment-eligibility.index",
+      "action": "App\\Http\\Controllers\\Registrar\\EnrollmentEligibilityController@index",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.enrollment.eligibility"
+      ],
+      "path": null,
+      "route_id": "R0203",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "registrar/enrollment-eligibility/{attempt}",
+      "name": "registrar.enrollment-eligibility.show",
+      "action": "App\\Http\\Controllers\\Registrar\\EnrollmentEligibilityController@show",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.enrollment.eligibility"
+      ],
+      "path": null,
+      "route_id": "R0204",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "registrar/enrollment-eligibility/{attempt}/enrolled",
+      "name": "enrollment.stamp-enrolled",
+      "action": "App\\Http\\Controllers\\Registrar\\EnrollmentStampController@stampEnrolled",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.enrollment.stamp"
+      ],
+      "path": null,
+      "route_id": "R0205",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "registrar/enrollment-eligibility/{attempt}/enrolling",
+      "name": "enrollment.stamp-enrolling",
+      "action": "App\\Http\\Controllers\\Registrar\\EnrollmentStampController@stampEnrolling",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.enrollment.stamp"
+      ],
+      "path": null,
+      "route_id": "R0206",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "registrar/enrollment-eligibility/{attempt}/reverse",
+      "name": "enrollment.reverse",
+      "action": "App\\Http\\Controllers\\Registrar\\EnrollmentStampController@reverse",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.enrollment.stamp"
+      ],
+      "path": null,
+      "route_id": "R0207",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "reports",
+      "name": "reports.index",
+      "action": "App\\Http\\Controllers\\Reports\\ReportController@index",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0217",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "reports/export/{type}",
+      "name": "reports.export",
+      "action": "App\\Http\\Controllers\\Reports\\ReportController@export",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0218",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "reports/templates",
+      "name": "reports.templates.index",
+      "action": "App\\Http\\Controllers\\Reports\\ReportController@templates",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0219",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "reports/templates",
+      "name": "reports.templates.store",
+      "action": "App\\Http\\Controllers\\Reports\\ReportController@storeTemplate",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0220",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "reports/templates/preview",
+      "name": "reports.templates.preview",
+      "action": "App\\Http\\Controllers\\Reports\\ReportController@previewTemplate",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0221",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "reports/templates/{template}/activate",
+      "name": "reports.templates.activate",
+      "action": "App\\Http\\Controllers\\Reports\\ReportController@activateTemplate",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0222",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/report-templates",
+      "name": "setup.report-templates.index",
+      "action": "App\\Http\\Controllers\\Setup\\ReportTemplateController@index",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0418",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/report-templates/{surface}",
+      "name": "setup.report-templates.surface",
+      "action": "App\\Http\\Controllers\\Setup\\ReportTemplateController@surface",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0419",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/report-templates/{surface}",
+      "name": "setup.report-templates.store",
+      "action": "App\\Http\\Controllers\\Setup\\ReportTemplateController@store",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0420",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/report-templates/{surface}/create",
+      "name": "setup.report-templates.create",
+      "action": "App\\Http\\Controllers\\Setup\\ReportTemplateController@create",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0421",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/report-templates/{surface}/drafts",
+      "name": "setup.report-templates.drafts.store",
+      "action": "App\\Http\\Controllers\\Setup\\ReportTemplateController@storeDraft",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0422",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/report-templates/{surface}/drafts/{draft}",
+      "name": "setup.report-templates.drafts.update",
+      "action": "App\\Http\\Controllers\\Setup\\ReportTemplateController@updateDraft",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0423",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "setup/report-templates/{surface}/drafts/{draft}",
+      "name": "setup.report-templates.drafts.destroy",
+      "action": "App\\Http\\Controllers\\Setup\\ReportTemplateController@destroyDraft",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0424",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/report-templates/{surface}/preview",
+      "name": "setup.report-templates.preview",
+      "action": "App\\Http\\Controllers\\Setup\\ReportTemplateController@preview",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0425",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/report-templates/{surface}/validate-document",
+      "name": "setup.report-templates.validate-document",
+      "action": "App\\Http\\Controllers\\Setup\\ReportTemplateController@validateDocument",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0426",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/report-templates/{surface}/{reportTemplate}",
+      "name": "setup.report-templates.update",
+      "action": "App\\Http\\Controllers\\Setup\\ReportTemplateController@update",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0427",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "setup/report-templates/{surface}/{reportTemplate}",
+      "name": "setup.report-templates.destroy",
+      "action": "App\\Http\\Controllers\\Setup\\ReportTemplateController@destroy",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0428",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/report-templates/{surface}/{reportTemplate}/activate",
+      "name": "setup.report-templates.activate",
+      "action": "App\\Http\\Controllers\\Setup\\ReportTemplateController@activate",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0429",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/report-templates/{surface}/{reportTemplate}/deactivate",
+      "name": "setup.report-templates.deactivate",
+      "action": "App\\Http\\Controllers\\Setup\\ReportTemplateController@deactivate",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0430",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/report-templates/{surface}/{reportTemplate}/edit",
+      "name": "setup.report-templates.edit",
+      "action": "App\\Http\\Controllers\\Setup\\ReportTemplateController@edit",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0431",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/report-templates/{surface}/{reportTemplate}/thumbnail",
+      "name": "setup.report-templates.thumbnail",
+      "action": "App\\Http\\Controllers\\Setup\\ReportTemplateController@thumbnail",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0432",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "staff",
+      "name": "staff.home",
+      "action": "App\\Http\\Controllers\\Staff\\HomeController",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0468",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "staff/logs",
+      "name": "staff.logs.index",
+      "action": "App\\Http\\Controllers\\Staff\\AuditLogController@index",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0476",
+      "audit_domain": "enrollment-reports"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "staff/logs/export",
+      "name": "staff.logs.export",
+      "action": "App\\Http\\Controllers\\Staff\\AuditLogController@export",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0477",
+      "audit_domain": "enrollment-reports"
+    }
+  ]
+}

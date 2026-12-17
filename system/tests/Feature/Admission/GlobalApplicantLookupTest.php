@@ -10,7 +10,7 @@ use App\Models\Examination\ExamSubmissionRecord;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\User;
 
-test('registrar lookup opens pending clearance without changing applicant state', function (): void {
+test('registrar lookup offers application and clearance without changing applicant state', function (): void {
     seedE2Foundation();
     $attempt = submitSyntheticApplicant('qr-clearance@example.test')['attempt'];
     $registrar = User::query()->where('email', 'registrar.clerk@nexiam.test')->firstOrFail();
@@ -19,9 +19,9 @@ test('registrar lookup opens pending clearance without changing applicant state'
         ->postJson('/staff/scan/resolve', ['code' => ApplicantQrCode::issue($attempt)])
         ->assertOk()
         ->assertJsonPath('scan_result.state', 'resolved')
-        ->assertJsonPath('default_destination.key', 'enrollment_eligibility')
-        ->assertJsonPath('default_destination.url', route('registrar.enrollment-eligibility.show', $attempt))
-        ->assertJsonPath('requires_choice', false);
+        ->assertJsonFragment(['key' => 'enrollment_eligibility', 'url' => route('registrar.enrollment-eligibility.show', $attempt)])
+        ->assertJsonPath('suggested_destination_key', 'application_facts')
+        ->assertJsonPath('requires_choice', true);
 
     expect($attempt->fresh()->status)->toBe($attempt->status)
         ->and($attempt->fresh()->version)->toBe($attempt->version);
@@ -39,19 +39,19 @@ test('academic lookup and name search disclose no unrelated applicant identity',
         ->assertOk()->assertJsonMissingPath('scanned_attempt')->assertJsonCount(0, 'destinations');
 });
 
-test('scheduling-only staff and counselors reach their own furthest viewable applicant surface', function (): void {
+test('scheduling-only staff and counselors receive their own authorized applicant surfaces', function (): void {
     seedE2Foundation();
     $attempt = submitSyntheticApplicant('qr-scheduling@example.test')['attempt'];
     $attempt->update(['status' => 'accepted']);
     $clerk = User::query()->where('email', 'guidance.clerk@nexiam.test')->firstOrFail();
     $lookup = $this->actingAs($clerk)->postJson('/staff/scan/resolve', ['code' => $attempt->reference_code])
-        ->assertOk()->assertJsonPath('default_destination.key', 'exam_waitlist')->json();
-    expect(array_column($lookup['destinations'], 'key'))->not->toContain('admission_support');
-    expect($lookup['default_destination']['url'])->toContain('focus_attempt_id='.$attempt->id);
+        ->assertOk()->json();
+    expect(array_column($lookup['destinations'], 'key'))->toContain('exam_waitlist')->not->toContain('admission_support');
+    expect(collect($lookup['destinations'])->firstWhere('key', 'exam_waitlist')['url'])->toContain('focus_attempt_id='.$attempt->id);
 
     $counselor = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
     $this->actingAs($counselor)->postJson('/staff/scan/resolve', ['code' => $attempt->reference_code])
-        ->assertOk()->assertJsonPath('default_destination.key', 'admission_support');
+        ->assertOk()->assertJsonFragment(['key' => 'admission_support']);
 });
 
 test('name discovery disambiguates identities and keeps current and historical cycles separate', function (): void {
@@ -83,9 +83,9 @@ test('Dean must choose between legitimate programs instead of an arbitrary first
     $attempt->update(['status' => 'accepted', 'program_preference_2_code' => 'BA-Psych']);
     $dean = User::query()->where('email', 'cas.dean@nexiam.test')->firstOrFail();
     $this->actingAs($dean)->postJson('/staff/scan/resolve', ['code' => $attempt->reference_code])
-        ->assertOk()->assertJsonPath('requires_choice', true)->assertJsonPath('default_destination', null);
+        ->assertOk()->assertJsonPath('requires_choice', true)->assertJsonMissingPath('default_destination');
     $this->postJson('/staff/scan/resolve', ['code' => $attempt->reference_code, 'program_code' => 'BSIT'])
-        ->assertOk()->assertJsonPath('requires_choice', false)->assertJsonPath('default_destination.key', 'program_record_BSIT')
+        ->assertOk()->assertJsonPath('requires_choice', true)->assertJsonFragment(['key' => 'program_record_BSIT'])
         ->assertJsonFragment(['key' => 'program_record_BA-Psych']);
 });
 
@@ -103,7 +103,7 @@ test('manual scorer gets exact score context without being granted counseling', 
     ExamSubmissionRecord::query()->create(['exam_assignment_id' => $assignment->id, 'recorded_by_user_id' => $scorer->id, 'idempotency_key' => 'qr-submission', 'submitted_at' => now()]);
 
     $payload = $this->actingAs($scorer)->postJson('/staff/scan/resolve', ['code' => $attempt->reference_code])
-        ->assertOk()->assertJsonPath('default_destination.url', route('scoring.sessions.attempts.scores', ['examSession' => $exam->id, 'attempt' => $attempt->id]))->json();
+        ->assertOk()->assertJsonFragment(['url' => route('scoring.sessions.attempts.scores', ['examSession' => $exam->id, 'attempt' => $attempt->id])])->json();
     expect(array_column($payload['destinations'], 'key'))->not->toContain('admission_support', 'case_analysis');
 });
 

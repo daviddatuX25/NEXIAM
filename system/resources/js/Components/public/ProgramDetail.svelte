@@ -2,6 +2,7 @@
     import { Link } from '@inertiajs/svelte';
     import HomeLayout from '@/Layouts/HomeLayout.svelte';
     import PolicyBulletinCard from '@/Components/public/PolicyBulletinCard.svelte';
+    import ManualPageGuideTrigger from '@/Components/kit/Walkthrough/ManualPageGuideTrigger.svelte';
 
     let {
         institution = {},
@@ -43,8 +44,9 @@
 <HomeLayout {institution} {alerts} {homeHref} {navigation}>
     <article
         class="mx-auto w-full max-w-7xl space-y-12 px-4 py-8 sm:space-y-16 sm:px-6 sm:py-12 lg:px-8"
+        data-xiam-surface="page:Public/Program"
     >
-        <header class="space-y-5">
+        <header class="space-y-5" data-tour="public-program-header" data-tour-spotlight>
             <Link
                 href={programsHref}
                 class="text-primary focus-visible:ring-ring inline-flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm font-semibold underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none"
@@ -57,11 +59,14 @@
                 >
                     {program.code}
                 </p>
-                <h1
-                    class="text-foreground mt-2 text-3xl leading-tight font-semibold tracking-[-0.035em] sm:text-5xl"
-                >
-                    {program.name}
-                </h1>
+                <div class="mt-2 flex items-center gap-3">
+                    <h1
+                        class="text-foreground text-3xl leading-tight font-semibold tracking-[-0.035em] sm:text-5xl"
+                    >
+                        {program.name}
+                    </h1>
+                    <ManualPageGuideTrigger tourKey="page:Public/Program" label="Program Information guide" location="beside the program heading" />
+                </div>
                 {#if publicProfile?.short_description}
                     <p
                         class="text-muted-foreground mt-5 max-w-[65ch] text-base leading-7 sm:text-lg"
@@ -100,6 +105,8 @@
         <section
             aria-labelledby="program-about-heading"
             class="max-w-3xl space-y-5"
+            data-tour="public-program-about"
+            data-tour-spotlight
         >
             <h2
                 id="program-about-heading"
@@ -158,6 +165,8 @@
         <section
             aria-labelledby="program-announcements-heading"
             class="border-border/60 border-t pt-8"
+            data-tour="public-program-notices"
+            data-tour-spotlight
         >
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Staff;
 
+use App\Authorization\CapabilityAuthorizer;
+use App\Authorization\CapabilityCatalog;
 use App\Models\User;
 use App\Staffing\Support\StaffRoleCeiling;
 use Illuminate\Foundation\Http\FormRequest;

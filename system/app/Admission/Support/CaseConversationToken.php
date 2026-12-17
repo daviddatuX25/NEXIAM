@@ -150,7 +150,6 @@ final class CaseConversationToken
 
         return hash('sha256', $sessionId);
     }
-
     private static function base64UrlEncode(string $value): string
     {
         return rtrim(strtr(base64_encode($value), '+/', '-_'), '=');

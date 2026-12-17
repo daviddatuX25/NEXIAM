@@ -40,18 +40,69 @@ test('staff can view their profile and security overview', function (): void {
         );
 });
 
-test('staff can update their display name', function (): void {
+test('staff can update their structured name and their own separate credentials', function (): void {
     seedE2Foundation();
     $staff = profileStaff();
+    $staff->staffProfile->forceFill(['credentials' => 'RGC'])->save();
+    $session = [
+        'auth.surface' => 'staff',
+        'auth.session_version' => (int) $staff->authenticationState->session_version,
+    ];
+
+    $this->actingAs($staff)->withSession($session)
+        ->put('/staff/profile/name', [
+            'first_name' => 'Updated',
+            'middle_name' => 'Staff',
+            'last_name' => 'Name',
+            'suffix' => 'Jr.',
+            'credentials' => 'RGC, RPm',
+        ])
+        ->assertRedirect('/staff/profile');
+
+    $updated = $staff->fresh()->load('staffProfile');
+    expect($updated->name)->toBe('Updated Staff Name Jr.')
+        ->and($updated->staffProfile->first_name)->toBe('Updated')
+        ->and($updated->staffProfile->credentials)->toBe('RGC, RPm');
+
+    $this->actingAs($updated)->withSession([
+        'auth.surface' => 'staff',
+        'auth.session_version' => (int) $updated->authenticationState->session_version,
+    ])
+        ->put('/staff/profile/name', [
+            'first_name' => 'Updated',
+            'middle_name' => 'Staff',
+            'last_name' => 'Name',
+            'suffix' => 'Jr.',
+            'credentials' => null,
+        ])
+        ->assertRedirect('/staff/profile');
+
+    expect($updated->fresh()->name)->toBe('Updated Staff Name Jr.')
+        ->and($updated->fresh()->staffProfile->credentials)->toBeNull();
+});
+
+test('a legacy staff member can update credentials without changing the old name', function (): void {
+    seedE2Foundation();
+    $staff = profileStaff();
+    $staff->forceFill(['name' => 'Legacy Free-Text Name'])->save();
+    $staff->staffProfile->forceFill([
+        'first_name' => null,
+        'middle_name' => null,
+        'last_name' => null,
+        'suffix' => null,
+    ])->save();
 
     $this->actingAs($staff)->withSession([
         'auth.surface' => 'staff',
         'auth.session_version' => (int) $staff->authenticationState->session_version,
     ])
-        ->put('/staff/profile/name', ['name' => 'Updated Staff Name'])
+        ->put('/staff/profile/name', ['credentials' => 'RGC, RPm'])
         ->assertRedirect('/staff/profile');
 
-    expect($staff->fresh()->name)->toBe('Updated Staff Name');
+    $updated = $staff->fresh()->load('staffProfile');
+    expect($updated->name)->toBe('Legacy Free-Text Name')
+        ->and($updated->staffProfile->first_name)->toBeNull()
+        ->and($updated->staffProfile->credentials)->toBe('RGC, RPm');
 });
 
 test('staff can update their password with valid current password', function (): void {

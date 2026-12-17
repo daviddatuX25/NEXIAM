@@ -15,8 +15,8 @@ use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Program;
 use App\Models\User;
 use Database\Seeders\AdmissionBenchmarkSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Client\Request;
-use Illuminate\Http\Client\Response;
 
 beforeEach(function (): void {
     config([
@@ -131,6 +131,25 @@ function benchmarkRebaseNeuralSuccessFixture(array $request): array
     ];
 }
 
+test('an exact committed draft save retry returns its receipt after a newer set is activated', function (): void {
+    [$actor, $program, $cycle, $base, $published, $first] = benchmarkRebaseFixture();
+
+    $replayed = app(SaveProgramBenchmarkDraft::class)->handle(
+        $actor,
+        $program,
+        $cycle,
+        $first->content,
+        0,
+        'Reviewed synthetic programme cells',
+        'rebase-fixture-save',
+    );
+
+    expect($replayed->id)->toBe($first->id)
+        ->and(AdmissionBenchmarkDraft::query()->findOrFail($first->draft_id)->current_version)->toBe(1)
+        ->and(AdmissionBenchmarkRevision::query()->where('draft_id', $first->draft_id)->count())->toBe(1)
+        ->and(AdmissionBenchmarkActivation::currentForCycle((int) $cycle->id)->benchmark_set_id)->toBe($published->id)
+        ->and($base->fresh()->content_sha256)->toBe($base->computedContentDigest());
+});
 test('real rebase endpoint unblocks editing after activation and preserves historical preview context', function (): void {
     [$actor, $program, $cycle, $base, $published, $first] = benchmarkRebaseFixture();
     $draft = AdmissionBenchmarkDraft::query()->findOrFail($first->draft_id);
@@ -140,7 +159,14 @@ test('real rebase endpoint unblocks editing after activation and preserves histo
     $changed['authoring']['ranges']['cutoff']['gwa'][0] = 82;
     actingAsAdmissionSupportStaff($this, $actor)->postJson(route('setup.admission-support.benchmarks.draft.save', [$program, $cycle]), [
         'content' => $changed, 'expected_version' => 1, 'reason' => 'Post activation edit', 'idempotency_key' => 'rebase-save-conflict',
-    ])->assertConflict()->assertJsonPath('status', 'conflict');
+    ])->assertConflict()->assertJsonPath('status', 'conflict')->assertJsonPath('conflict_code', 'published_base_changed');
+
+    $this->getJson(route('setup.admission-support.governance.show', [$program, $cycle]))
+        ->assertOk()
+        ->assertJsonPath('active_set.id', $published->id)
+        ->assertJsonPath('draft.current_version', 1)
+        ->assertJsonPath('draft_rebase.status', 'available')
+        ->assertJsonPath('tab_badges.benchmarks.state', 'published_base_changed');
 
     $rebasePayload = [
         'expected_version' => 1, 'benchmark_set_id' => $published->id, 'expected_content_sha256' => $published->content_sha256,
@@ -167,10 +193,12 @@ test('real rebase endpoint unblocks editing after activation and preserves histo
         ->and(AdmissionBenchmarkDraft::query()->where('academic_cycle_id', $cycle->id)->where('program_id', '!=', $program->id)->value('base_benchmark_set_id'))->toBe($base->id)
         ->and(AdmissionBenchmarkSet::query()->count())->toBe(2);
     $submittedProgramCodes = [];
+    $submittedUrls = [];
     config(['admission_engine.tabfm.driver' => 'http', 'admission_engine.tabfm.endpoint' => 'http://tabfm-inference:8101']);
     Http::preventStrayRequests();
     Http::fake([
-        'http://tabfm-inference:8101/inference/tabpfn' => function (Request $request) use (&$submittedProgramCodes): Response {
+        'http://tabfm-inference:8101/inference/tabpfn' => function (Request $request) use (&$submittedProgramCodes, &$submittedUrls) {
+            $submittedUrls[] = $request->url();
             $payload = $request->data();
             $submittedProgramCodes[] = collect($payload['context_exemplars'])
                 ->pluck('program_code')
@@ -191,6 +219,7 @@ test('real rebase endpoint unblocks editing after activation and preserves histo
     );
     $historical = app(ProgramBenchmarkPreviewQuery::class)->handle($actor, $program, $cycle, $input, 'draft', $first->id, 'historical-rebase-preview');
     $reviewed = app(ProgramBenchmarkPreviewQuery::class)->handle($actor, $program, $cycle, $input, 'draft', $rebased->id, 'reviewed-rebase-preview');
+    expect($historical->fallbackReason)->toBeNull();
     expect($historical->status)->toBe('evaluated')
         ->and($historical->engineVersion)->toBe('9.1.0')
         ->and($reviewed->status)->toBe('evaluated')
@@ -198,7 +227,7 @@ test('real rebase endpoint unblocks editing after activation and preserves histo
         ->and($reviewed->inferenceBackend)->toBe('tabpfn_pytorch')
         ->and(collect($historical->recommendations)->pluck('programCode')->all())->toBe([$program->code])
         ->and(collect($reviewed->recommendations)->pluck('programCode')->all())->toBe([$program->code])
-        ->and($submittedProgramCodes)->toBe([[$program->code], [$program->code]])
+        ->and($submittedUrls)->toBe(['http://tabfm-inference:8101/inference/tabpfn', 'http://tabfm-inference:8101/inference/tabpfn'])
         ->and($historical->evaluationContext?->benchmarkSetId)->toBe($base->id)
         ->and($historical->evaluationContext?->benchmarkRevisionId)->toBe($first->id)
         ->and($reviewed->evaluationContext?->benchmarkSetId)->toBe($published->id)

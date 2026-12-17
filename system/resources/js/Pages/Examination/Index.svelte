@@ -18,15 +18,18 @@
      */
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
     import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
-    import HeaderActions from '@/Components/kit/HeaderActions.svelte';
+    import ResponsiveSessionActions from '@/Components/kit/ResponsiveSessionActions.svelte';
     import BulkActionBar from '@/Components/kit/BulkActionBar.svelte';
     import SortDropdown from '@/Components/kit/SortDropdown.svelte';
     import EntityRowActions from '@/Components/kit/EntityRowActions.svelte';
     import ActiveFilterChips from '@/Components/kit/ActiveFilterChips.svelte';
+    import PrintDocumentsSlot from '@/Components/DocumentTemplate/PrintDocumentsSlot.svelte';
     
     import { Checkbox } from '@/Components/ui/checkbox';
     import SwitchableListView from '@/Components/kit/SwitchableListView.svelte';
     import OperationalCard from '@/Components/kit/OperationalCard.svelte';
+    import ExamSessionCalendar from '@/Components/Examination/ExamSessionCalendar.svelte';
+    import ExamSessionViewToggle from '@/Components/Examination/ExamSessionViewToggle.svelte';
     import SearchSuggestionDropdown from '@/Components/kit/SearchSuggestionDropdown.svelte';
     import { Badge } from '@/Components/ui/badge';
     import { Button } from '@/Components/ui/button';
@@ -47,11 +50,11 @@
         Building2,
         Users,
         ClipboardList,
-        EllipsisVertical,
         ChevronDown,
+        Filter,
         School,
+        Layers,
     } from 'lucide-svelte';
-    import ActionDropdown from '@/Components/kit/ActionDropdown.svelte';
     import CohortAutoDistributeModal from '@/Components/scheduling/CohortAutoDistributeModal.svelte';
     import { Sparkles } from 'lucide-svelte';
     import {
@@ -71,7 +74,26 @@
         selected_cycle_id = null,
         sort_options = [],
         waitlist_counts = {},
+        errors = {},
     } = $props();
+
+    const actionError = $derived(
+        errors?.open_reservation ||
+            errors?.close_reservation ||
+            errors?.expected_version ||
+            errors?.auto_assign ||
+            errors?.publish ||
+            errors?.cancel ||
+            errors?.schedule ||
+            page.props.errors?.open_reservation ||
+            page.props.errors?.close_reservation ||
+            page.props.errors?.expected_version ||
+            page.props.errors?.auto_assign ||
+            page.props.errors?.publish ||
+            page.props.errors?.cancel ||
+            page.props.errors?.schedule ||
+            null,
+    );
 
 
     let filterSort = $state(filters.sort ?? 'starts_at');
@@ -84,8 +106,8 @@
     );
     const waitlistCount = $derived(Number(waitlist_counts?.ready ?? 0));
     const waitlistUrl = $derived(
-        typeof route === 'function'
-            ? route('exams.sessions.waitlist', {
+        typeof globalThis.route === 'function'
+            ? globalThis.route('exams.sessions.waitlist', {
                 academic_cycle_id: filterCycleId || undefined,
             })
             : (filterCycleId ? `/exams/sessions/waitlist?academic_cycle_id=${filterCycleId}` : '/exams/sessions/waitlist')
@@ -234,7 +256,8 @@
     const page = usePage();
     let autoDistributeOpen = $state(false);
 
-    let viewMode = $state('responsive');
+    let viewMode = $state('calendar');
+    let selectedCalendarDate = $state(null);
     let suggestionDropdown = $state();
     let searchInput = $state(null);
     let draftRevision = $state(0);
@@ -551,8 +574,16 @@
         (sessions ?? []).reduce((acc, s) => acc + (s.assigned_count || 0), 0),
     );
 
+    const selectedCycleAllowsPendingScheduling = $derived.by(() => {
+        const targetId = filterCycleId || selected_cycle_id;
+        const selectedCycle = (cycles ?? []).find((cycle) => (
+            targetId ? String(cycle.id) === String(targetId) : cycle.is_active === true
+        ));
+        return selectedCycle?.exam_scheduling_requires_acceptance === false;
+    });
+
     const sessionsContext = $derived.by(() => {
-        const safetyKey = `${page_state}:${sessions?.length ?? 0}:${draftCount}:${publishedCount}:${selectedSessionIds.length}:${openReservationCount}`;
+        const safetyKey = `${page_state}:${sessions?.length ?? 0}:${draftCount}:${publishedCount}:${selectedSessionIds.length}:${openReservationCount}:${selectedCycleAllowsPendingScheduling}`;
 
         return {
             entityKey: 'exam-sessions-hub',
@@ -567,6 +598,7 @@
             selectedSessionsCount: selectedSessionIds.length,
             totalCapacity,
             totalAssigned,
+            selectedCycleAllowsPendingScheduling,
         };
     });
     function toggleSession(id) {
@@ -630,18 +662,18 @@
         return 'Staff only';
     }
 
-    function isDraftStaffOnly(session) {
-        return (
-            session.status === 'draft' &&
-            (session.booking_mode === 'staff_only' || !session.booking_mode)
-        );
+    function isDraftSession(session) {
+        return session.status === 'draft';
     }
 
     function assignmentModeLabel(session) {
+        const isAutoAssign = isDraftSession(session) && Boolean(session.auto_assign_enabled);
         if (session.booking_mode === 'open_for_reservation') {
-            return 'Open for reservation';
+            return isAutoAssign
+                ? 'Open for reservation · Auto-Assign: ON'
+                : 'Open for reservation';
         }
-        if (isDraftStaffOnly(session) && session.auto_assign_enabled) {
+        if (isAutoAssign) {
             return 'Auto-Assign: ON';
         }
         return 'Staff only';
@@ -649,22 +681,30 @@
 
     function toggleAutoAssign(session) {
         const url =
-            typeof route === 'function'
-                ? route('exams.sessions.toggle-auto-assign', session.id)
+            typeof globalThis.route === 'function'
+                ? globalThis.route('exams.sessions.toggle-auto-assign', session.id)
                 : `/exams/sessions/${session.id}/toggle-auto-assign`;
         router.patch(url, {}, { preserveScroll: true });
     }
     function openSessionReservation(session) {
+        const url =
+            typeof globalThis.route === 'function'
+                ? globalThis.route('exams.sessions.open-reservation', session.id)
+                : `/exams/sessions/${session.id}/open-reservation`;
         router.post(
-            route('exams.sessions.open-reservation', session.id),
+            url,
             { expected_version: session.version },
             { preserveScroll: true },
         );
     }
 
     function closeSessionReservation(session) {
+        const url =
+            typeof globalThis.route === 'function'
+                ? globalThis.route('exams.sessions.close-reservation', session.id)
+                : `/exams/sessions/${session.id}/close-reservation`;
         router.post(
-            route('exams.sessions.close-reservation', session.id),
+            url,
             { expected_version: session.version },
             { preserveScroll: true },
         );
@@ -676,53 +716,43 @@
 <svelte:head><title>Exam Scheduling</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="exam-sessions">
         <PageHeaderBar
             title="Exam Scheduling"
             description="Schedule examination sessions, allocate seating arrangements, assign applicants, and publish sessions for exam-day administration."
+            class="sm:flex-wrap [&>div:first-child]:sm:min-w-[min(100%,20rem)] [&>div:last-child]:ml-auto [&>div:last-child]:justify-end"
             tourKey="exam-sessions"
             context={sessionsContext}
         >
             {#snippet actions()}
-                <HeaderActions>
-                    {#snippet primaryAction()}
-                        <Link href="/exams/sessions/create">
-                            <Button
-                                class="h-9 gap-1.5 px-3 text-xs font-semibold shadow-xs transition-all duration-200 hover:shadow-sm active:scale-[0.98]"
-                            >
+                <div data-tour="exam-sessions-cycle-bar" data-tour-spotlight>
+                <ResponsiveSessionActions compact={true}>
+                    {#snippet primary()}
+                        <div class="flex flex-wrap items-center gap-2">
+                            <Button href="/exams/sessions/create" class="min-h-[44px] gap-1.5 px-3 text-xs font-semibold">
                                 <Plus class="size-3.5" />
                                 <span>Create session</span>
                             </Button>
-                        </Link>
-                    {/snippet}
-                    {#snippet alertAction()}
-                        {#if waitlistCount > 0}
-                            <Link href={waitlistUrl}>
-                                <Button
-                                    variant="outline"
-                                    class="h-9 gap-1.5 px-2.5 sm:px-3 text-xs font-medium border-primary/30 bg-primary/5 hover:bg-primary/10 text-foreground shadow-xs"
-                                    title={`Applicant Waitlist: ${waitlistCount} ready for assignment`}
-                                >
+                            {#if waitlistCount > 0}
+                                <Button href={waitlistUrl} variant="outline" class="min-h-[44px] gap-1.5 px-3 text-xs" title={`Applicant Waitlist: ${waitlistCount} ready for assignment`}>
                                     <Users class="size-3.5 text-primary" />
-                                    <span class="hidden sm:inline">Waitlist</span>
-                                    <Badge variant="default" class="h-5 px-1.5 text-[10px] font-mono font-semibold">
-                                        {waitlistCount}
-                                    </Badge>
+                                    <span>Waitlist</span>
+                                    <Badge variant="default" class="h-5 px-1.5 text-[10px] font-mono font-semibold">{waitlistCount}</Badge>
                                 </Button>
-                            </Link>
-                        {/if}
+                            {/if}
+                        </div>
                     {/snippet}
-                    {#snippet secondaryActions()}
-                        <Link href="/exams/direct-assessment">
-                            <Button variant="outline" class="h-9 gap-1.5 px-3 text-xs">
-                                <ClipboardList class="size-3.5" />
-                                <span>Direct assessment</span>
-                            </Button>
-                        </Link>
+                    <div class="flex w-full flex-col gap-2">
+                        <Button href="/exams/sessions/bulk-create" variant="outline" class="min-h-[44px] gap-1.5">
+                            <Layers class="size-3.5" /> Bulk Create
+                        </Button>
+                        <Button href="/exams/direct-assessment" variant="outline" class="min-h-[44px] gap-1.5">
+                            <ClipboardList class="size-3.5" /> Direct assessment
+                        </Button>
                         <Button
                             type="button"
                             variant="outline"
-                            class="group h-9 gap-1.5 px-3 text-xs font-medium shadow-xs transition-all duration-200 hover:shadow-sm active:scale-[0.98]"
+                            class="group min-h-[44px] gap-1.5 px-3 text-xs font-medium shadow-xs"
                             data-tour="auto-distribute-button"
                             onclick={() => (autoDistributeOpen = true)}
                         >
@@ -730,21 +760,24 @@
                             <span>Auto-Distribute</span>
                         </Button>
                         {#if waitlistCount === 0}
-                            <ActionDropdown
-                                items={[
-                                    {
-                                        label: 'Applicant Waitlist',
-                                        href: waitlistUrl,
-                                        icon: Users,
-                                    },
-                                ]}
-                                triggerIcon={EllipsisVertical}
-                            />
+                            <Button href={waitlistUrl} variant="outline" class="min-h-[44px] gap-1.5">
+                                <Users class="size-3.5" /> Applicant Waitlist
+                            </Button>
                         {/if}
-                    {/snippet}
-                </HeaderActions>
+                    </div>
+                </ResponsiveSessionActions>
+                </div>
             {/snippet}
         </PageHeaderBar>
+
+        {#if actionError}
+            <div
+                role="alert"
+                class="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-4 py-3 text-sm"
+            >
+                {actionError}
+            </div>
+        {/if}
 
         {#if page_state === 'denied'}
             <p class="text-muted-foreground text-sm">
@@ -752,100 +785,92 @@
             </p>
         {:else}
             <div class="space-y-6" data-tour="sessions-list-container">
-                <div class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2 space-y-3">
+                <div data-tour="exam-sessions-filters" data-tour-spotlight class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2 space-y-3">
                     <div class="space-y-3 md:flex md:flex-wrap md:items-center md:gap-3 md:space-y-0">
-                    <div class="relative w-full md:flex-1 md:min-w-[280px]">
-                        <label class="text-muted-foreground mb-1 block text-xs font-medium" for="exam-search">Search</label>
-                        <div class="relative">
-                            <Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-                            <Input
-                                bind:ref={searchInput}
-                                id="exam-search"
-                                type="text"
-                                placeholder="Search session code or room..."
-                                class="h-11 min-h-[44px] w-full border border-input bg-background pl-10 pr-24 text-foreground shadow-xs dark:bg-input/30 md:h-10"
-                                bind:value={draftSearch}
-                                oninput={handleSearchInput}
-                                onfocus={handleSearchFocus}
-                                onblur={handleSearchBlur}
-                                onkeydown={handleSearchKeydown}
-                                role="combobox"
-                                aria-autocomplete="list"
-                                aria-expanded={suggestionDropdown?.isExpanded() ?? false}
-                                aria-controls={suggestionDropdown?.listboxIdentifier()}
-                                aria-activedescendant={suggestionDropdown?.activeDescendantId()}
-                                aria-describedby={searchInteractionActive &&
-                                isDraftDirty &&
-                                !pendingSearch
-                                    ? 'exam-search-guidance'
-                                    : undefined}
-                            />
-                            <div class="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-1">
+                    <div class="flex w-full basis-full items-end gap-2 md:w-auto md:basis-auto md:contents">
+                        <div class="relative min-w-0 flex-1 md:min-w-[280px]">
+                            <label class="text-muted-foreground mb-1 block text-xs font-medium" for="exam-search">Search</label>
+                            <div class="relative">
+                                <Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                                <Input
+                                    bind:ref={searchInput}
+                                    id="exam-search"
+                                    type="search"
+                                    placeholder="Search session code or room..."
+                                    class="h-11 min-h-[44px] w-full border border-input bg-background pl-10 pr-10 text-foreground shadow-xs dark:bg-input/30 md:h-10"
+                                    bind:value={draftSearch}
+                                    oninput={handleSearchInput}
+                                    onfocus={handleSearchFocus}
+                                    onblur={handleSearchBlur}
+                                    onkeydown={handleSearchKeydown}
+                                    role="combobox"
+                                    aria-autocomplete="list"
+                                    aria-expanded={suggestionDropdown?.isExpanded() ?? false}
+                                    aria-controls={suggestionDropdown?.listboxIdentifier()}
+                                    aria-activedescendant={suggestionDropdown?.activeDescendantId()}
+                                    aria-describedby={searchInteractionActive &&
+                                    isDraftDirty &&
+                                    !pendingSearch
+                                        ? 'exam-search-guidance'
+                                        : undefined}
+                                />
                                 {#if showClearSearch}
-                                    <button type="button" class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:outline-none" aria-label="Clear search" onclick={clearSearch}>
+                                    <button type="button" class="absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:outline-none" aria-label="Clear search" onclick={clearSearch}>
                                         <X class="size-4" />
                                     </button>
                                 {/if}
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    class="h-8 px-2.5 text-xs font-semibold"
-                                    onclick={() => commitSearch(draftSearch, 'search')}
-                                    title="Search"
-                                    aria-label="Search"
-                                >
-                                    Search
-                                </Button>
+                                <SearchSuggestionDropdown
+                                    bind:this={suggestionDropdown}
+                                    search={draftSearch}
+                                    academicCycleId={Number(suggestionCycleId || 0)}
+                                    status={filterStatus}
+                                    domainContext="scheduling"
+                                    contextKey={schedulingContext}
+                                    onactivate={handleSuggestionActivation}
+                                    oninteractionchange={handleSearchInteractionChange}
+                                    class="exam-session-suggestions"
+                                    inputRef={searchInput}
+                                />
                             </div>
-                            <SearchSuggestionDropdown
-                                bind:this={suggestionDropdown}
-                                search={draftSearch}
-                                academicCycleId={Number(suggestionCycleId || 0)}
-                                status={filterStatus}
-                                domainContext="scheduling"
-                                contextKey={schedulingContext}
-                                onactivate={handleSuggestionActivation}
-                                oninteractionchange={handleSearchInteractionChange}
-                                class="exam-session-suggestions"
-                                inputRef={searchInput}
-                            />
+                            {#if requestMessage}<p class="text-destructive mt-1 text-xs" role="alert">{requestMessage}</p>{/if}
+                            {#if pendingSearch}
+                                <p class="text-muted-foreground mt-1 text-xs" role="status" aria-live="polite">
+                                    {pendingSearch.source === 'filters'
+                                        ? 'Updating the session list'
+                                        : pendingSearch.search
+                                          ? `Applying search “${pendingSearch.search}”`
+                                          : 'Removing the applied search'}
+                                    ; current results remain based on {committedSearch
+                                        ? `“${committedSearch}”`
+                                        : 'the current filters without a search'} until
+                                    the request succeeds.
+                                </p>
+                            {:else if isDraftDirty}
+                                <p id="exam-search-guidance" class="text-muted-foreground mt-1 text-xs">
+                                    Press Enter to filter. The current list still reflects {committedSearch
+                                        ? `“${committedSearch}”`
+                                        : 'the applied filters without a search'}.
+                                </p>
+                            {:else if committedSearch}
+                                <p class="text-muted-foreground mt-1 text-xs" role="status">
+                                    Showing sessions filtered by “{committedSearch}”.
+                                </p>
+                            {/if}
                         </div>
-                        {#if requestMessage}<p class="text-destructive mt-1 text-xs" role="alert">{requestMessage}</p>{/if}
-                        {#if pendingSearch}
-                            <p class="text-muted-foreground mt-1 text-xs" role="status" aria-live="polite">
-                                {pendingSearch.source === 'filters'
-                                    ? 'Updating the session list'
-                                    : pendingSearch.search
-                                      ? `Applying search “${pendingSearch.search}”`
-                                      : 'Removing the applied search'}
-                                ; current results remain based on {committedSearch
-                                    ? `“${committedSearch}”`
-                                    : 'the current filters without a search'} until
-                                the request succeeds.
-                            </p>
-                        {:else if isDraftDirty}
-                            <p id="exam-search-guidance" class="text-muted-foreground mt-1 text-xs">
-                                Press Enter to filter. The current list still reflects {committedSearch
-                                    ? `“${committedSearch}”`
-                                    : 'the applied filters without a search'}.
-                            </p>
-                        {:else if committedSearch}
-                            <p class="text-muted-foreground mt-1 text-xs" role="status">
-                                Showing sessions filtered by “{committedSearch}”.
-                            </p>
-                        {/if}
-                    </div>
-                    <div class="flex items-center justify-between gap-2 md:hidden">
-                        <button
-                            type="button"
-                            class="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-input bg-background px-3 text-sm font-semibold text-foreground shadow-xs dark:bg-input/30"
-                            aria-expanded={mobileFiltersOpen}
-                            aria-controls="exam-mobile-filters"
-                            onclick={() => (mobileFiltersOpen = !mobileFiltersOpen)}
-                        >
-                            <span class="min-w-0 flex-1 truncate text-left">Filters ({activeCount})</span>
-                            <ChevronDown class="ml-1.5 size-4 shrink-0 transition-transform {mobileFiltersOpen ? 'rotate-180' : ''}" />
-                        </button>
+                        <div class="shrink-0 md:hidden">
+                            <button
+                                type="button"
+                                class="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-input bg-background px-2.5 py-2 text-sm font-semibold text-foreground shadow-xs hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-input/30"
+                                aria-expanded={mobileFiltersOpen}
+                                aria-controls="exam-mobile-filters"
+                                aria-label={activeCount > 0 ? `Filters (${activeCount} active)` : 'Filters'}
+                                onclick={() => (mobileFiltersOpen = !mobileFiltersOpen)}
+                            >
+                                <Filter class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                                <span class="inline-flex items-center justify-center rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums {activeCount > 0 ? 'bg-primary/15 text-primary' : 'text-muted-foreground'}">{activeCount}</span>
+                                <ChevronDown class="size-3.5 shrink-0 text-muted-foreground transition-transform {mobileFiltersOpen ? 'rotate-180' : ''}" aria-hidden="true" />
+                            </button>
+                        </div>
                     </div>
                     <div
                         id="exam-mobile-filters"
@@ -903,12 +928,146 @@
                 </div>
 
                 {#if visibleSessions.length > 0}
-                    <SwitchableListView bind:viewMode overflow="auto">
-                        {#snippet table()}
+                    <div class="space-y-4" data-tour="exam-sessions-list" data-tour-spotlight>
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground font-medium">
+                                <label class="inline-flex cursor-pointer items-center gap-2 text-foreground">
+                                    <Checkbox
+                                        checked={isAllVisibleSelected}
+                                        indeterminate={isSomeVisibleSelected}
+                                        onCheckedChange={toggleAllVisible}
+                                        aria-label="Select all visible sessions"
+                                    />
+                                    <span>Select all visible ({visibleSessions.length})</span>
+                                </label>
+                                <span aria-hidden="true">·</span>
+                                <span>Showing <span class="font-semibold text-foreground">{visibleSessions.length}</span> sessions</span>
+                                {#if selectedSessionIds.length === 0}
+                                    <span class="hidden sm:inline text-muted-foreground/80">· Select sessions for Bulk Open Reservation or Bulk Publish</span>
+                                {/if}
+                            </div>
+                            <div class="ml-auto">
+                                <ExamSessionViewToggle
+                                    value={viewMode}
+                                    options={[
+                                        { value: 'calendar', label: 'Calendar' },
+                                        { value: 'table', label: 'Table' },
+                                        { value: 'cards', label: 'Cards' },
+                                    ]}
+                                    onchange={(m) => (viewMode = m)}
+                                />
+                            </div>
+                        </div>
+
+                        {#if selectedSessionIds.length > 0}
+                            <div data-tour="exam-sessions-bulk" data-tour-spotlight>
+                                <BulkActionBar
+                                    count={selectedSessionIds.length}
+                                    onClear={() => (selectedSessionIds = [])}
+                                >
+                                    {#snippet actions()}
+                                        <Button
+                                            size="sm"
+                                            onclick={() =>
+                                                submitBulkAction('/exams/sessions/bulk-publish', {
+                                                    session_ids: selectedSessionIds,
+                                                })}>Bulk Publish</Button
+                                        >
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            onclick={() =>
+                                                submitBulkAction('/exams/sessions/bulk-booking-mode', {
+                                                    session_ids: selectedSessionIds,
+                                                    booking_mode: 'open_for_reservation',
+                                                })}>Bulk Open Reservation</Button
+                                        >
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            onclick={() =>
+                                                submitBulkAction('/exams/sessions/bulk-booking-mode', {
+                                                    session_ids: selectedSessionIds,
+                                                    booking_mode: 'staff_only',
+                                                })}>Bulk Staff Only</Button
+                                        >
+                                        <Button
+                                            size="sm"
+                                            variant="destructive"
+                                            onclick={() => (cancelDialogOpen = true)}>Bulk Cancel</Button
+                                        >
+                                        <PrintDocumentsSlot
+                                            slotKey="exam_session_show"
+                                            sessionIds={selectedSessionIds}
+                                            sessionKind="exam"
+                                            label={`Print Rosters (${selectedSessionIds.length})`}
+                                            buttonVariant="outline"
+                                            buttonSize="sm"
+                                        />
+                                    {/snippet}
+                                </BulkActionBar>
+                            </div>
+                        {/if}
+
+                        {#snippet sessionActionSnippet(session)}
+                            <EntityRowActions
+                                primaryAction={{
+                                    label: 'Show Roster',
+                                    href: `/exams/sessions/${session.id}`,
+                                    icon: Eye,
+                                    variant: 'outline',
+                                }}
+                                overflowItems={[
+                                    session.status === 'draft' ? {
+                                        label: 'Edit Session',
+                                        href: `/exams/sessions/${session.id}/edit`,
+                                        icon: Pencil,
+                                    } : null,
+                                    session.status === 'draft' && session.booking_mode === 'open_for_reservation' ? {
+                                        label: 'Close Reservation (Staff Only)',
+                                        onclick: () => closeSessionReservation(session),
+                                    } : null,
+                                    session.status === 'draft' && session.booking_mode !== 'open_for_reservation' ? {
+                                        label: 'Open Reservation',
+                                        onclick: () => openSessionReservation(session),
+                                    } : null,
+                                    isDraftSession(session) ? {
+                                        label: session.auto_assign_enabled
+                                            ? 'Disable Auto-Assign'
+                                            : 'Enable Auto-Assign',
+                                        onclick: () => toggleAutoAssign(session),
+                                        icon: Sparkles,
+                                    } : null,
+                                ]}
+                                dense={true}
+                            />
+                        {/snippet}
+
+                        {#if viewMode === 'calendar'}
+                            <ExamSessionCalendar
+                                sessions={visibleSessions}
+                                bind:selectedDate={selectedCalendarDate}
+                                selectable={true}
+                                {selectedSessionIds}
+                                onToggleSession={(s) => toggleSession(s.id)}
+                                actionSnippet={sessionActionSnippet}
+                            />
+                        {:else if viewMode === 'table'}
+                            <div class="w-full min-w-0 overflow-x-scroll overscroll-x-contain">
+                                {@render table()}
+                            </div>
+                        {:else}
+                            <div class="min-w-0">
+                                {@render cards()}
+                            </div>
+                        {/if}
+                    </div>
+
+                    {#snippet table()}
                         <Table.Root class="w-full min-w-[780px] text-sm">
                             <Table.Header class="bg-muted/40 border-b border-border">
                                 <Table.Row class="border-b border-border/40 hover:bg-muted/30 transition-colors">
-                                    <Table.Head class="w-10 px-3 py-2.5 text-center"><Checkbox aria-label="Select all visible sessions" checked={isAllVisibleSelected} indeterminate={isSomeVisibleSelected} onCheckedChange={toggleAllVisible} /></Table.Head>
+                                    <Table.Head class="w-10 px-3 py-2.5 text-center"><Checkbox aria-label="Select all visible table rows" checked={isAllVisibleSelected} indeterminate={isSomeVisibleSelected} onCheckedChange={toggleAllVisible} /></Table.Head>
                                     <SortableTableHead label="Session Code" ariaLabel="Sort by session code" direction={columnSortDirection('code')} onclick={() => sortColumn('code')} />
                                     <SortableTableHead label="Date &amp; Time" ariaLabel="Sort by date and time" direction={columnSortDirection('date')} onclick={() => sortColumn('date')} />
                                     <SortableTableHead label="Room" ariaLabel="Sort by room" direction={columnSortDirection('room')} onclick={() => sortColumn('room')} />
@@ -1043,29 +1202,32 @@
                                             </div>
                                         </Table.Cell>
                                         <Table.Cell class="px-3 py-3 text-left whitespace-nowrap">
-                                            {#if session.booking_mode === 'open_for_reservation'}
-                                                <Badge
-                                                    variant="outline"
-                                                    class="text-primary border-primary/30 font-sans text-[10px]"
-                                                >
-                                                    Open for reservation
-                                                </Badge>
-                                            {:else if isDraftStaffOnly(session) && session.auto_assign_enabled}
-                                                <Badge
-                                                    variant="outline"
-                                                    class="gap-1.5 border-emerald-500/30 bg-emerald-500/10 font-sans text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
-                                                >
-                                                    <span class="size-1.5 rounded-full bg-emerald-500"></span>
-                                                    Auto-Assign: ON
-                                                </Badge>
-                                            {:else}
-                                                <Badge
-                                                    variant="outline"
-                                                    class="border-border/60 text-muted-foreground font-sans text-[10px]"
-                                                >
-                                                    Staff only
-                                                </Badge>
-                                            {/if}
+                                            <div class="flex flex-wrap items-center gap-1">
+                                                {#if session.booking_mode === 'open_for_reservation'}
+                                                    <Badge
+                                                        variant="outline"
+                                                        class="text-primary border-primary/30 font-sans text-[10px]"
+                                                    >
+                                                        Open for reservation
+                                                    </Badge>
+                                                {:else if !(isDraftSession(session) && session.auto_assign_enabled)}
+                                                    <Badge
+                                                        variant="outline"
+                                                        class="border-border/60 text-muted-foreground font-sans text-[10px]"
+                                                    >
+                                                        Staff only
+                                                    </Badge>
+                                                {/if}
+                                                {#if isDraftSession(session) && session.auto_assign_enabled}
+                                                    <Badge
+                                                        variant="outline"
+                                                        class="gap-1.5 border-emerald-500/30 bg-emerald-500/10 font-sans text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                                                    >
+                                                        <span class="size-1.5 rounded-full bg-emerald-500"></span>
+                                                        Auto-Assign: ON
+                                                    </Badge>
+                                                {/if}
+                                            </div>
                                         </Table.Cell>
                                         <Table.Cell class="px-3 py-3 text-left whitespace-nowrap">
                                             <Badge
@@ -1104,7 +1266,7 @@
                                                         label: 'Open Reservation',
                                                         onclick: () => openSessionReservation(session),
                                                     } : null,
-                                                    isDraftStaffOnly(session) ? {
+                                                    isDraftSession(session) ? {
                                                         label: session.auto_assign_enabled
                                                             ? 'Disable Auto-Assign'
                                                             : 'Enable Auto-Assign',
@@ -1122,17 +1284,6 @@
                     {/snippet}
 
                     {#snippet cards()}
-                            <div class="mb-3 flex items-center gap-2">
-                                <Checkbox
-                                    checked={isAllVisibleSelected}
-                                    indeterminate={isSomeVisibleSelected}
-                                    onCheckedChange={toggleAllVisible}
-                                    aria-label="Select all visible sessions"
-                                />
-                                <span class="text-muted-foreground text-sm"
-                                    >Select all visible sessions</span
-                                >
-                            </div>
                             <ul
                                 class="grid grid-cols-1 gap-5 text-xs md:grid-cols-2 xl:grid-cols-3"
                                 role="list"
@@ -1179,20 +1330,21 @@
                                                     >
                                                         Open for reservation
                                                     </Badge>
-                                                {:else if isDraftStaffOnly(session) && session.auto_assign_enabled}
+                                                {:else if !(isDraftSession(session) && session.auto_assign_enabled)}
+                                                    <Badge
+                                                        variant="outline"
+                                                        class="border-border/60 text-muted-foreground font-sans text-[10px]"
+                                                    >
+                                                        Staff only
+                                                    </Badge>
+                                                {/if}
+                                                {#if isDraftSession(session) && session.auto_assign_enabled}
                                                     <Badge
                                                         variant="outline"
                                                         class="gap-1.5 border-emerald-500/30 bg-emerald-500/10 font-sans text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
                                                     >
                                                         <span class="size-1.5 rounded-full bg-emerald-500"></span>
                                                         Auto-Assign: ON
-                                                    </Badge>
-                                                {:else}
-                                                    <Badge
-                                                        variant="outline"
-                                                        class="border-border/60 text-muted-foreground font-sans text-[10px]"
-                                                    >
-                                                        Staff only
                                                     </Badge>
                                                 {/if}
                                             </div>
@@ -1311,7 +1463,7 @@
                                                             label: 'Open Reservation',
                                                             onclick: () => openSessionReservation(session),
                                                         } : null,
-                                                        isDraftStaffOnly(session) ? {
+                                                        isDraftSession(session) ? {
                                                             label: session.auto_assign_enabled
                                                                 ? 'Disable Auto-Assign'
                                                                 : 'Enable Auto-Assign',
@@ -1326,7 +1478,6 @@
                                 {/each}
                             </ul>
                     {/snippet}
-                    </SwitchableListView>
                 {:else if hasNarrowingFilters}
                     <div
                         class="border-border bg-card space-y-2 rounded-xl border p-8 text-center"
@@ -1382,45 +1533,6 @@
                     </div>
                 {/if}
             </div>
-    {/if}
-    {#if selectedSessionIds.length > 0}
-        <BulkActionBar
-        count={selectedSessionIds.length}
-        onClear={() => (selectedSessionIds = [])}
-    >
-        {#snippet actions()}
-            <Button
-                size="sm"
-                onclick={() =>
-                    submitBulkAction('/exams/sessions/bulk-publish', {
-                        session_ids: selectedSessionIds,
-                    })}>Bulk Publish</Button
-            >
-            <Button
-                size="sm"
-                variant="outline"
-                onclick={() =>
-                    submitBulkAction('/exams/sessions/bulk-booking-mode', {
-                        session_ids: selectedSessionIds,
-                        booking_mode: 'open_for_reservation',
-                    })}>Open Reservation</Button
-            >
-            <Button
-                size="sm"
-                variant="outline"
-                onclick={() =>
-                    submitBulkAction('/exams/sessions/bulk-booking-mode', {
-                        session_ids: selectedSessionIds,
-                        booking_mode: 'staff_only',
-                    })}>Staff Only</Button
-            >
-            <Button
-                size="sm"
-                variant="destructive"
-                onclick={() => (cancelDialogOpen = true)}>Bulk Cancel</Button
-            >
-        {/snippet}
-    </BulkActionBar>
     {/if}
     {#if cancelDialogOpen}
         <div

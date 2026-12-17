@@ -4,10 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEXIAM - TAM Evaluation Responses &amp; Analytics</title>
-  <link rel="icon" type="image/png" href="{{ asset('assets/branding/nexiam/nexiam-xiam-icon-512.png') }}" />
-  <link rel="apple-touch-icon" href="{{ asset('assets/branding/nexiam/nexiam-xiam-icon-512.png') }}" />
-  <link rel="shortcut icon" href="{{ asset('assets/branding/nexiam/nexiam-logo-only.png') }}" />
-  <meta name="theme-color" content="#1e3a8a" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -385,14 +381,10 @@
         <div class="stat-label">Total Submissions</div>
         <div class="stat-value">{{ $summary['total_responses'] }} <span style="font-size:1rem; font-weight:500; color:var(--text-muted);">/ {{ $summary['target_sample'] }}</span></div>
         <div class="stat-subtext">
-          <span>Target Sample (Slovin $n={{ $summary['target_sample'] }}$, $N={{ $summary['population_total'] ?? 890 }}$): <strong>{{ $summary['progress_percent'] }}%</strong></span>
+          <span>Target Sample (Slovin $n=255$): <strong>{{ $summary['progress_percent'] }}%</strong></span>
         </div>
         <div class="progress-bar-wrap">
           <div class="progress-bar-fill" style="width: {{ $summary['progress_percent'] }}%;"></div>
-        </div>
-        <div style="margin-top: 8px; font-size: 0.76rem; color: var(--text-muted); display: flex; justify-content: space-between;">
-          <span>Surcharge Target: <strong>{{ $summary['surcharge_target'] ?? 290 }}+</strong> ({{ $summary['surcharge_progress_percent'] ?? 0 }}%)</span>
-          <span style="color: #059669; font-weight: 600;">Oversampling Active</span>
         </div>
       </div>
 

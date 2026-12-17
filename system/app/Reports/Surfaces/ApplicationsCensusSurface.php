@@ -112,7 +112,7 @@ final class ApplicationsCensusSurface implements DocumentSurfaceInterface
     {
         return [
             ['key' => 'row_no', 'label' => '#'],
-            ['key' => 'reference_code', 'label' => 'Reference'],
+            ['key' => 'reference_code', 'label' => 'Application No.'],
             ['key' => 'applicant_name', 'label' => 'Applicant Name'],
             ['key' => 'sex', 'label' => 'Sex'],
             ['key' => 'strand', 'label' => 'Strand'],

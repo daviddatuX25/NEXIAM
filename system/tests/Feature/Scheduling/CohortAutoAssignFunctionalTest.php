@@ -5,6 +5,7 @@ use App\Assessment\Actions\RecordScores;
 use App\Authorization\CapabilityCatalog;
 use App\Examination\Actions\AssignApplicantToExamSession;
 use App\Examination\Actions\CreateDirectAssessmentCohort;
+use App\Examination\Actions\ReserveExamSlot;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\ApplicantIdentity;
 use App\Models\Assessment\GradingSession;
@@ -501,7 +502,7 @@ test('authorized guidance counselor can toggle auto-assign on exam and consultat
     expect($consSession->auto_assign_enabled)->toBeFalse()
         ->and($consSession->version)->toBe(3);
 
-    // 4. Non-draft or non-staff_only exam session cannot be toggled
+    // 4. Non-draft exam session cannot be toggled, while open-for-reservation draft sessions CAN
     $publishedExam = ExamSession::factory()
         ->for($this->cycle, 'academicCycle')
         ->for($this->room)
@@ -524,7 +525,7 @@ test('authorized guidance counselor can toggle auto-assign on exam and consultat
         ->for($this->cycle, 'academicCycle')
         ->for($this->room)
         ->create([
-            'code' => 'EX-OPEN-NO-TOGGLE',
+            'code' => 'EX-OPEN-CAN-TOGGLE',
             'status' => ExamSession::STATUS_DRAFT,
             'booking_mode' => ExamSession::BOOKING_OPEN_FOR_RESERVATION,
             'auto_assign_enabled' => false,
@@ -534,9 +535,27 @@ test('authorized guidance counselor can toggle auto-assign on exam and consultat
         ->from('/exams/sessions')
         ->patch(route('exams.sessions.toggle-auto-assign', $openExam))
         ->assertRedirect('/exams/sessions')
-        ->assertSessionHasErrors(['auto_assign']);
+        ->assertSessionHas('status', 'Auto-assign updated.');
 
-    expect($openExam->fresh()->auto_assign_enabled)->toBeFalse();
+    expect($openExam->fresh()->auto_assign_enabled)->toBeTrue();
+
+    $openCons = ConsultationSession::factory()
+        ->for($this->cycle, 'academicCycle')
+        ->for($this->room)
+        ->create([
+            'code' => 'CS-OPEN-CAN-TOGGLE',
+            'status' => ConsultationSession::STATUS_DRAFT,
+            'booking_mode' => ConsultationSession::BOOKING_OPEN_FOR_RESERVATION,
+            'auto_assign_enabled' => false,
+        ]);
+
+    actingAsStaffUser($this, $this->guidanceUser)
+        ->from('/consultation/sessions')
+        ->patch(route('consultation.sessions.toggle-auto-assign', $openCons))
+        ->assertRedirect('/consultation/sessions')
+        ->assertSessionHas('status', 'Auto-assign updated.');
+
+    expect($openCons->fresh()->auto_assign_enabled)->toBeTrue();
 
     // 5. Non-draft consultation session cannot be toggled
     $completedCons = ConsultationSession::factory()
@@ -776,4 +795,37 @@ test('bulk acceptance in AcceptAdmissionAttempts triggers continuous auto-assign
 
     $session->refresh();
     expect($session->version)->toBeGreaterThan(1);
+});
+
+test('open-for-reservation session with auto-assign enabled supports both continuous auto-assign and applicant self-reservation safely', function (): void {
+    $session = ExamSession::factory()
+        ->for($this->cycle, 'academicCycle')
+        ->for($this->room)
+        ->create([
+            'code' => 'EX-HYBRID-OPEN-AUTO',
+            'status' => ExamSession::STATUS_DRAFT,
+            'booking_mode' => ExamSession::BOOKING_OPEN_FOR_RESERVATION,
+            'auto_assign_enabled' => true,
+            'version' => 1,
+        ]);
+
+    $autoCandidate = createFunctionalCandidate($this->cycle, 'APP-HYBRID-AUTO');
+    $selfReserveCandidate = createFunctionalCandidate($this->cycle, 'APP-HYBRID-SELF');
+
+    $autoResult = app(AutoAssignEligibleAttempt::class)->handle(
+        AssignmentInvariant::DOMAIN_EXAM,
+        $autoCandidate,
+        $this->guidanceUser,
+    );
+
+    expect($autoResult['assigned'])->toBeTrue()
+        ->and($autoResult['session']?->id)->toBe($session->id)
+        ->and($autoResult['assignment']?->origin)->toBe(ExamAssignment::ORIGIN_CONTINUOUS);
+
+    $reserveAction = app(ReserveExamSlot::class);
+    $selfAssignment = $reserveAction->handle($session->fresh(), $selfReserveCandidate, $this->guidanceUser);
+
+    expect((int) $selfAssignment->exam_session_id)->toBe($session->id)
+        ->and($selfAssignment->origin)->toBe(ExamAssignment::ORIGIN_RESERVATION)
+        ->and(ExamAssignment::query()->active()->where('exam_session_id', $session->id)->count())->toBe(2);
 });

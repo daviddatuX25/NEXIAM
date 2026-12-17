@@ -32,6 +32,11 @@ abstract class TestCase extends BaseTestCase
         }
 
         $this->app = $this->createApplication();
+        $connection = $this->app['db']->connection();
+        $database = (string) $connection->getDatabaseName();
+        if ($connection->getDriverName() === 'pgsql' && ($database === 'nexiam' || str_starts_with($database, 'nexiam_public_'))) {
+            throw new \RuntimeException('Refusing test setup against a protected shared or public PostgreSQL database: '.$database);
+        }
     }
 
     protected function setUp(): void
@@ -131,8 +136,11 @@ abstract class TestCase extends BaseTestCase
         putenv('DB_URL');
         putenv('DB_HOST');
         putenv('INERTIA_DEVTOOLS_ENABLED=false');
+        putenv('CACHE_STORE=array');
         putenv('QUEUE_CONNECTION=sync');
         putenv('MAIL_MAILER=log');
+        putenv('DOCUMENT_STORAGE_ENABLED=false');
+        putenv('DOCUMENT_STORAGE_SYNTHETIC_DEVELOPMENT_ENABLED=false');
 
         $_ENV['APP_ENV'] = 'testing';
         $_ENV['DB_CONNECTION'] = 'sqlite';
@@ -140,8 +148,11 @@ abstract class TestCase extends BaseTestCase
         $_ENV['DB_URL'] = '';
         $_ENV['DB_HOST'] = '';
         $_ENV['INERTIA_DEVTOOLS_ENABLED'] = 'false';
+        $_ENV['CACHE_STORE'] = 'array';
         $_ENV['QUEUE_CONNECTION'] = 'sync';
         $_ENV['MAIL_MAILER'] = 'log';
+        $_ENV['DOCUMENT_STORAGE_ENABLED'] = 'false';
+        $_ENV['DOCUMENT_STORAGE_SYNTHETIC_DEVELOPMENT_ENABLED'] = 'false';
 
         $_SERVER['APP_ENV'] = 'testing';
         $_SERVER['DB_CONNECTION'] = 'sqlite';
@@ -149,8 +160,11 @@ abstract class TestCase extends BaseTestCase
         $_SERVER['DB_URL'] = '';
         $_SERVER['DB_HOST'] = '';
         $_SERVER['INERTIA_DEVTOOLS_ENABLED'] = 'false';
+        $_SERVER['CACHE_STORE'] = 'array';
         $_SERVER['QUEUE_CONNECTION'] = 'sync';
         $_SERVER['MAIL_MAILER'] = 'log';
+        $_SERVER['DOCUMENT_STORAGE_ENABLED'] = 'false';
+        $_SERVER['DOCUMENT_STORAGE_SYNTHETIC_DEVELOPMENT_ENABLED'] = 'false';
 
         // artisan test may already have created an immutable Env repository
         // from Compose's pgsql process environment; rebuild it for the test app.

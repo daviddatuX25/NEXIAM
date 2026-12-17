@@ -1,9 +1,12 @@
 <?php
 
+use App\Admission\Actions\ClaimApplicantOfficeInquiry;
 use App\Admission\Actions\CreateApplicantOfficeInquiry;
 use App\Admission\Actions\MarkApplicantOfficeInquiryRead;
+use App\Admission\Actions\ReleaseApplicantOfficeInquiry;
 use App\Admission\Actions\ResolveApplicantOfficeInquiry;
 use App\Admission\Actions\SendApplicantOfficeInquiryMessage;
+use App\Admission\Queries\ApplicantOfficeInquiryHandlingQuery;
 use App\Admission\Queries\ApplicantOfficeInquiryQuery;
 use App\Admission\Support\ApplicantOfficeInquiryAccess;
 use App\Authorization\CapabilityCatalog;
@@ -18,6 +21,7 @@ use App\Models\Auth\StaffAuthenticationState;
 use App\Models\Foundation\AuditEvent;
 use App\Models\Foundation\Operation;
 use App\Models\Foundation\ProgramQuota;
+use App\Models\StaffProfile;
 use App\Models\User;
 use App\Notifications\NotificationDelivery;
 use Database\Seeders\ApplicantOfficeInquiryDemoSeeder;
@@ -41,6 +45,23 @@ function officeInquiryFixture(): array
         'guidance' => User::query()->where('email', ApplicantOfficeInquiryDemoSeeder::GUIDANCE_EMAIL)->firstOrFail(),
         'attempt' => AdmissionAttempt::query()->where('reference_code', ApplicantOfficeInquiryDemoSeeder::REFERENCE_CODE)->firstOrFail(),
     ];
+}
+
+function officeInquiryCreateAdditionalRegistrar(AdmissionAttempt $attempt): User
+{
+    $registrar = User::factory()->create();
+    $registrar->givePermissionTo(CapabilityCatalog::OFFICE_INQUIRY_HANDLE);
+
+    StaffProfile::query()->create([
+        'user_id' => $registrar->getKey(),
+        'institution_id' => $attempt->institution_id,
+        'office' => ApplicantOfficeInquiry::OFFICE_REGISTRAR,
+        'program_codes' => [],
+        'active_cycle_code' => $attempt->academicCycle->code,
+        'status' => StaffProfile::STATUS_ACTIVE,
+    ]);
+
+    return $registrar;
 }
 
 test('applicant inquiry index preserves Inertia transport, safe unavailability, opaque ownership denial, and navigation without Xiam', function (): void {
@@ -199,7 +220,248 @@ test('ordinary office inquiry commands replay exactly, observe reads monotonical
     expect($query->snapshot($applicant, $inquiryId)['thread']['can_send'])->toBeFalse();
 });
 
-test('foreign office, other applicant, changed cycle, revoked markers and production cannot access or mutate inquiries', function (): void {
+test('same-office handlers claim and release responsibility with fenced replay and inactive-handler recovery', function (): void {
+    ['applicant' => $applicant, 'registrar' => $registrar, 'guidance' => $guidance, 'attempt' => $attempt] = officeInquiryFixture();
+    $created = CreateApplicantOfficeInquiry::handle($applicant, 'registrar', 'Handler assignment', 'Synthetic question', (string) Str::uuid());
+    $inquiryId = (int) $created['inquiry_id'];
+    $handling = app(ApplicantOfficeInquiryHandlingQuery::class);
+    $initial = $handling->forInquiry($registrar, $inquiryId);
+
+    expect($initial['handler_id'])->toBeNull()
+        ->and($initial['handler_version'])->toBe('0')
+        ->and($initial['can_claim'])->toBeTrue()
+        ->and($initial['can_release'])->toBeFalse();
+    expect(fn () => ClaimApplicantOfficeInquiry::handle($applicant, $inquiryId, null, '0', (string) Str::uuid()))
+        ->toThrow(RuntimeException::class, 'office_inquiry_not_found');
+    expect(fn () => ReleaseApplicantOfficeInquiry::handle($applicant, $inquiryId, null, '0', (string) Str::uuid()))
+        ->toThrow(RuntimeException::class, 'office_inquiry_not_found');
+
+    $claimKey = (string) Str::uuid();
+    $claimed = ClaimApplicantOfficeInquiry::handle($registrar, $inquiryId, null, $initial['handler_version'], $claimKey);
+    expect($claimed['handler_user_id'])->toBe((string) $registrar->getKey())
+        ->and($claimed['handler_version'])->toBe('1')
+        ->and($claimed['reclaimed'])->toBeFalse()
+        ->and($claimed['replayed'])->toBeFalse();
+
+    $claimReplay = ClaimApplicantOfficeInquiry::handle($registrar, $inquiryId, null, $initial['handler_version'], $claimKey);
+    expect($claimReplay['receipt_id'])->toBe($claimed['receipt_id'])
+        ->and($claimReplay['handler_version'])->toBe('1')
+        ->and($claimReplay['replayed'])->toBeTrue();
+    expect(fn () => ClaimApplicantOfficeInquiry::handle($registrar, $inquiryId, (string) $registrar->getKey(), '1', $claimKey))
+        ->toThrow(RuntimeException::class, 'office_inquiry_conflict');
+
+    $secondRegistrar = officeInquiryCreateAdditionalRegistrar($attempt);
+    $secondState = $handling->forInquiry($secondRegistrar, $inquiryId);
+    expect($secondState['handler']['name'])->toBe($registrar->name)
+        ->and($secondState['handler_active'])->toBeTrue()
+        ->and($secondState['can_claim'])->toBeFalse();
+    expect(fn () => ClaimApplicantOfficeInquiry::handle(
+        $secondRegistrar,
+        $inquiryId,
+        (string) $registrar->getKey(),
+        $secondState['handler_version'],
+        (string) Str::uuid(),
+    ))->toThrow(RuntimeException::class, 'office_inquiry_conflict');
+    expect(fn () => ClaimApplicantOfficeInquiry::handle(
+        $secondRegistrar,
+        $inquiryId,
+        null,
+        $initial['handler_version'],
+        (string) Str::uuid(),
+    ))->toThrow(RuntimeException::class, 'office_inquiry_conflict');
+    SendApplicantOfficeInquiryMessage::handle(
+        $secondRegistrar,
+        $inquiryId,
+        'Authorized colleague reply while responsibility is claimed',
+        (string) Str::uuid(),
+    );
+    expect(fn () => ReleaseApplicantOfficeInquiry::handle(
+        $secondRegistrar,
+        $inquiryId,
+        (string) $registrar->getKey(),
+        $claimed['handler_version'],
+        (string) Str::uuid(),
+    ))->toThrow(RuntimeException::class, 'office_inquiry_conflict');
+
+    $releaseKey = (string) Str::uuid();
+    $released = ReleaseApplicantOfficeInquiry::handle(
+        $registrar,
+        $inquiryId,
+        (string) $registrar->getKey(),
+        $claimed['handler_version'],
+        $releaseKey,
+    );
+    $releaseReplay = ReleaseApplicantOfficeInquiry::handle(
+        $registrar,
+        $inquiryId,
+        (string) $registrar->getKey(),
+        $claimed['handler_version'],
+        $releaseKey,
+    );
+    expect($released['handler_user_id'])->toBeNull()
+        ->and($released['handler_version'])->toBe('2')
+        ->and($releaseReplay['receipt_id'])->toBe($released['receipt_id'])
+        ->and($releaseReplay['replayed'])->toBeTrue();
+
+    $reclaimed = ClaimApplicantOfficeInquiry::handle($secondRegistrar, $inquiryId, null, '2', (string) Str::uuid());
+    expect($reclaimed['handler_user_id'])->toBe((string) $secondRegistrar->getKey())
+        ->and($reclaimed['handler_version'])->toBe('3')
+        ->and($reclaimed['reclaimed'])->toBeFalse();
+
+    $secondRegistrar->staffProfile()->update([
+        'status' => StaffProfile::STATUS_INACTIVE,
+        'deactivated_at' => now(),
+    ]);
+    $recoverable = $handling->forInquiry($registrar, $inquiryId);
+    expect($recoverable['handler_id'])->toBe((string) $secondRegistrar->getKey())
+        ->and($recoverable['handler']['name'])->toBeNull()
+        ->and($recoverable['handler_active'])->toBeFalse()
+        ->and($recoverable['handler_recoverable'])->toBeTrue()
+        ->and($recoverable['can_claim'])->toBeTrue();
+
+    $recovered = ClaimApplicantOfficeInquiry::handle(
+        $registrar,
+        $inquiryId,
+        (string) $secondRegistrar->getKey(),
+        $recoverable['handler_version'],
+        (string) Str::uuid(),
+    );
+    expect($recovered['handler_user_id'])->toBe((string) $registrar->getKey())
+        ->and($recovered['handler_version'])->toBe('4')
+        ->and($recovered['reclaimed'])->toBeTrue();
+    expect(fn () => $handling->forInquiry($guidance, $inquiryId))
+        ->toThrow(RuntimeException::class, 'office_inquiry_not_found');
+
+    $inquiry = ApplicantOfficeInquiry::query()->findOrFail($inquiryId);
+    expect($inquiry->office)->toBe(ApplicantOfficeInquiry::OFFICE_REGISTRAR)
+        ->and($inquiry->status)->toBe(ApplicantOfficeInquiry::STATUS_OPEN)
+        ->and(AuditEvent::query()->whereIn('event_type', [
+            'admission.office_inquiry.handler_claimed',
+            'admission.office_inquiry.handler_released',
+            'admission.office_inquiry.handler_reclaimed',
+        ])->count())->toBe(4);
+});
+
+test('closed applicant inquiry follow-up is linked, payload-bound, and leaves the original closed transcript unchanged', function (): void {
+    ['applicant' => $applicant, 'registrar' => $registrar] = officeInquiryFixture();
+    $originalCreated = CreateApplicantOfficeInquiry::handle(
+        $applicant,
+        'registrar',
+        'Original question',
+        'Original applicant message',
+        (string) Str::uuid(),
+    );
+    $originalId = (int) $originalCreated['inquiry_id'];
+    ResolveApplicantOfficeInquiry::handle($registrar, $originalId, (string) Str::uuid());
+
+    $original = ApplicantOfficeInquiry::query()->with('messages')->findOrFail($originalId);
+    $closedBy = (string) $original->closed_by_user_id;
+    $closedAt = $original->closed_at?->toISOString();
+    $updatedAt = $original->updated_at?->toISOString();
+    $originalMessageIds = $original->messages->modelKeys();
+    $originalBodies = $original->messages->pluck('body')->all();
+
+    $followupKey = (string) Str::uuid();
+    $followup = CreateApplicantOfficeInquiry::handle(
+        $applicant,
+        'registrar',
+        'Follow-up question',
+        'New applicant message',
+        $followupKey,
+        $originalId,
+    );
+    $replay = CreateApplicantOfficeInquiry::handle(
+        $applicant,
+        'registrar',
+        'Follow-up question',
+        'New applicant message',
+        $followupKey,
+        $originalId,
+    );
+    expect($followup['predecessor_inquiry_id'])->toBe((string) $originalId)
+        ->and($replay['inquiry_id'])->toBe($followup['inquiry_id'])
+        ->and($replay['predecessor_inquiry_id'])->toBe((string) $originalId)
+        ->and($replay['receipt_id'])->toBe($followup['receipt_id'])
+        ->and($replay['replayed'])->toBeTrue();
+
+    $followupInquiry = ApplicantOfficeInquiry::query()->with('messages')->findOrFail((int) $followup['inquiry_id']);
+    expect($followupInquiry->predecessor_inquiry_id)->toBe($originalId)
+        ->and($followupInquiry->created_by_user_id)->toBe($applicant->getKey())
+        ->and($followupInquiry->institution_id)->toBe($original->institution_id)
+        ->and($followupInquiry->academic_cycle_id)->toBe($original->academic_cycle_id)
+        ->and($followupInquiry->applicant_identity_id)->toBe($original->applicant_identity_id)
+        ->and($followupInquiry->office)->toBe($original->office)
+        ->and($followupInquiry->messages)->toHaveCount(1)
+        ->and($followupInquiry->messages->first()->sender_user_id)->toBe($applicant->getKey())
+        ->and($followupInquiry->messages->first()->sender_role)->toBe(ApplicantOfficeInquiryMessage::ROLE_APPLICANT)
+        ->and(ApplicantOfficeInquiry::query()->where('predecessor_inquiry_id', $originalId)->count())->toBe(1);
+
+    expect(fn () => CreateApplicantOfficeInquiry::handle(
+        $applicant,
+        'registrar',
+        'Changed follow-up question',
+        'New applicant message',
+        $followupKey,
+        $originalId,
+    ))->toThrow(RuntimeException::class, 'office_inquiry_conflict');
+
+    $otherClosed = CreateApplicantOfficeInquiry::handle(
+        $applicant,
+        'registrar',
+        'Other closed question',
+        'Other original message',
+        (string) Str::uuid(),
+    );
+    ResolveApplicantOfficeInquiry::handle($registrar, (int) $otherClosed['inquiry_id'], (string) Str::uuid());
+    expect(fn () => CreateApplicantOfficeInquiry::handle(
+        $applicant,
+        'registrar',
+        'Follow-up question',
+        'New applicant message',
+        $followupKey,
+        (int) $otherClosed['inquiry_id'],
+    ))->toThrow(RuntimeException::class, 'office_inquiry_conflict');
+
+    $openPredecessor = CreateApplicantOfficeInquiry::handle(
+        $applicant,
+        'registrar',
+        'Still-open question',
+        'Still-open message',
+        (string) Str::uuid(),
+    );
+    $inquiryCount = ApplicantOfficeInquiry::query()->count();
+    expect(fn () => CreateApplicantOfficeInquiry::handle(
+        $applicant,
+        'registrar',
+        'Follow-up to open inquiry',
+        'Must not be created',
+        (string) Str::uuid(),
+        (int) $openPredecessor['inquiry_id'],
+    ))->toThrow(RuntimeException::class, 'office_inquiry_conflict');
+    expect(fn () => CreateApplicantOfficeInquiry::handle(
+        $applicant,
+        'guidance',
+        'Wrong-office follow-up',
+        'Must not be created',
+        (string) Str::uuid(),
+        $originalId,
+    ))->toThrow(RuntimeException::class, 'office_inquiry_not_found');
+    expect(ApplicantOfficeInquiry::query()->count())->toBe($inquiryCount);
+
+    expect(fn () => ClaimApplicantOfficeInquiry::handle($registrar, $originalId, null, '0', (string) Str::uuid()))
+        ->toThrow(RuntimeException::class, 'office_inquiry_closed');
+
+    $original->refresh();
+    expect($original->status)->toBe(ApplicantOfficeInquiry::STATUS_CLOSED)
+        ->and((string) $original->closed_by_user_id)->toBe($closedBy)
+        ->and($original->closed_at?->toISOString())->toBe($closedAt)
+        ->and($original->updated_at?->toISOString())->toBe($updatedAt)
+        ->and($original->messages()->pluck('id')->all())->toBe($originalMessageIds)
+        ->and($original->messages()->pluck('body')->all())->toBe($originalBodies)
+        ->and(app(ApplicantOfficeInquiryQuery::class)->snapshot($applicant, $originalId)['thread']['can_send'])->toBeFalse();
+});
+
+test('foreign office, other applicant, changed cycle, and revoked markers cannot access or mutate inquiries while real inquiries work in production', function (): void {
     ['applicant' => $applicant, 'registrar' => $registrar, 'guidance' => $guidance, 'attempt' => $attempt] = officeInquiryFixture();
     $key = (string) Str::uuid();
     $created = CreateApplicantOfficeInquiry::handle($applicant, 'registrar', 'Scope boundary', 'Synthetic own-office message', $key);
@@ -249,14 +511,20 @@ test('foreign office, other applicant, changed cycle, revoked markers and produc
     $environment = app()->environment();
     try {
         app()->instance('env', 'production');
-        expect(fn () => $query->options($guidance))->toThrow(RuntimeException::class, 'office_inquiry_not_found');
-        expect(fn () => CreateApplicantOfficeInquiry::handle($other, 'guidance', 'Denied production', 'Synthetic only', (string) Str::uuid()))
-            ->toThrow(RuntimeException::class, 'office_inquiry_not_found');
         expect(fn () => (new ApplicantOfficeInquiryDemoSeeder)->run())->toThrow(RuntimeException::class, 'Office inquiry demo requires local/testing console execution.');
     } finally {
         app()->instance('env', $environment);
     }
     expect([ApplicantOfficeInquiry::count(), ApplicantOfficeInquiryMessage::count(), Operation::count(), NotificationDelivery::count()])->toBe($counts);
+
+    try {
+        app()->instance('env', 'production');
+        expect($query->options($other)['destinations'])->toHaveCount(2);
+        $prodCreated = CreateApplicantOfficeInquiry::handle($other, 'guidance', 'Allowed production inquiry', 'Real applicant inquiry in production', (string) Str::uuid());
+        expect($prodCreated['inquiry_id'])->not->toBeEmpty();
+    } finally {
+        app()->instance('env', $environment);
+    }
 });
 
 test('synthetic demo reruns preserve workflow and credentials while message storage, receipts, audit and notices minimize personal data', function (): void {
@@ -277,8 +545,13 @@ test('synthetic demo reruns preserve workflow and credentials while message stor
     }
     $deliveries = NotificationDelivery::query()->where('event_type', 'admission.office_inquiry_message.v1')
         ->where('payload->inquiry_id', $created['inquiry_id'])->get();
-    expect($deliveries)->toHaveCount(5)
-        ->and($deliveries->pluck('recipient_type')->all())->toContain(User::class, ApplicantIdentity::class);
+    $expectedStaff = app(ApplicantOfficeInquiryAccess::class)->officeStaffFor($attempt, 'registrar')
+        ->pluck('id')->map(static fn ($id): string => (string) $id)->sort()->values()->all();
+    $notifiedStaff = $deliveries->where('recipient_type', User::class)->pluck('recipient_id')
+        ->unique()->map(static fn ($id): string => (string) $id)->sort()->values()->all();
+    expect($notifiedStaff)->toBe($expectedStaff)
+        ->and($deliveries->where('recipient_type', ApplicantIdentity::class)->pluck('recipient_id')->unique()
+            ->map(static fn ($id): string => (string) $id)->values()->all())->toBe([(string) $attempt->applicant_identity_id]);
     $safeSurfaces = json_encode([
         $ledger->pluck('payload')->all(), $created, $reply, $deliveries->pluck('payload')->all(),
         AuditEvent::query()->where('event_type', 'like', '%office_inquiry%')->pluck('payload')->all(),
@@ -444,7 +717,7 @@ test('standard guidance and registrar roles receive office inquiries, messaging 
             ->where('payload->inquiry_id', (string) $createdByOffice[$office]['inquiry_id'])
             ->firstOrFail();
         $this->actingAs($staff)
-            ->get(route('staff.inquiries.index', ['group' => 'offices']))
+            ->get(route('communications.messages.index', ['group' => 'offices']))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Admission/Inquiries/Index')
@@ -464,7 +737,7 @@ test('standard guidance and registrar roles receive office inquiries, messaging 
                 'X-Inertia-Partial-Component' => 'Admission/Inquiries/Index',
                 'X-Requested-With' => 'XMLHttpRequest',
             ])
-            ->get(route('staff.inquiries.index', ['group' => 'offices']))
+            ->get(route('communications.messages.index', ['group' => 'offices']))
             ->assertOk()
             ->assertHeader('X-Inertia', 'true');
 

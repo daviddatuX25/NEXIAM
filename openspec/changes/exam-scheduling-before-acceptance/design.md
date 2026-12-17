@@ -1,0 +1,38 @@
+## Context & Authority
+
+- **Baseline:** `private-integration-worktree` (commit `17804432337c209cc9119fd72ea01ff5fbc5f43d` plus pre-existing uncommitted baseline changes preserved intact).
+- **Superseded Rules Scope:** Only the acceptance-before-exam-scheduling / sitting predicates when an attempt's recorded `ApplicationWindow` has `exam_scheduling_requires_acceptance = false` (or when an attempt holds an existing pre-reversal active exam sitting explicitly authorized under that opt-in policy).
+- **Retained Rules:** `STATUS_ACCEPTED` remains strictly required for Registrar acceptance (`accepted_at`), Consultation scheduling/sessions/CMI/decisions, Release Scheduling/Day/Results, Enrollment Clearance, and accepted-qualifier institutional reports.
+
+## Architecture Decisions
+
+### 1. Storage & GF-21 Setup Concurrency (`application_windows` & `exam_assignments`)
+- `2026_11_18_000001_add_exam_scheduling_policy_to_application_windows_table.php` adds `exam_scheduling_requires_acceptance` (`boolean`, default `true`) and `version` (`unsignedInteger`, default `1`) to `application_windows`.
+- `2026_11_18_000002_add_opt_in_authorization_to_exam_assignments_table.php` adds `authorized_without_acceptance` (`boolean`, default `false`) and nullable `authorized_window_id` referencing `application_windows` (`nullOnDelete` on PostgreSQL, indexed column on SQLite to preserve existing trigger contracts).
+- `AdmissionAttempt::requiresAcceptanceForExamScheduling()`: resolves `applicationWindow` only when `application_window_id !== null` AND `$window->academic_cycle_id === $attempt->academic_cycle_id`. Missing or mismatched windows fail closed (`true`).
+- Setup endpoints (`AcademicCycleController::updateCycle` -> `UpdateAcademicCycle`, `ApplicationWindowController::storeWindow` -> `StoreApplicationWindow`, plus `UpdateApplicationWindow`):
+  - Protected by `CapabilityAuthorizer` via `RequireCycleSetup` (`setup.institution.manage` OR `setup.cycles.manage`) scoped to `Institution::current()`.
+  - Execute inside `AssignmentPlanningMutex::run(DOMAIN_EXAM, $cycleId, ...)` and `DB::transaction`, locking `AcademicCycle` before `ApplicationWindow` (eliminating lock inversion with `SubmitAdmissionAttempt`).
+  - Whenever `exam_scheduling_requires_acceptance` is updated on an existing window, **require exact `window_id` and exact `expected_window_version` / `expected_version`** matching the locked row, incrementing `version` and auditing `setup.window_exam_scheduling_policy_updated`.
+
+### 2. Exact-Booking Opt-In Binding, Global DAG Lock Order & Authoritative Policy Reversal
+- On `AdmissionAttempt`:
+  - `isExamEligible(): bool` — `status === STATUS_ACCEPTED` OR (`status === STATUS_PENDING` && `!requiresAcceptanceForExamScheduling()`). Used strictly by ALL **new**, **replacement**, **walk-in**, **reassignment**, and **direct-assessment** paths: `ReserveExamSlot`, `ChangeApplicantExamSlot`, `AutoAssignEligibleAttempt`, `CommitCohortDistribution`, `BulkAssignApplicantsToExamSession`, `AssignApplicantToExamSession`, `ReassignApplicantExamSession`, `AccommodateApplicantExamSession`, `CreateDirectAssessmentCohort`, `DirectAssessmentController`, `MonitoringRosterQuery`, `ExamMonitoringAttendanceController::walkInCheck`, `AssignmentInvariant::validateManualExamAssignment`, `CandidatePoolQuery`, `ExamSessionDetailQuery`, `SchedulingWaitlistQuery`, `SessionSearchSuggestionQuery`, `ExamSlotsListHandler`, `ExamSessionAssignHandler`.
+  - `canContinueExistingExamSitting(?ExamAssignment $assignment = null): bool` — `isExamEligible()` OR (`status === STATUS_PENDING` AND exact active assignment has `authorized_without_acceptance === true` AND `authorized_window_id === $attempt->application_window_id` AND same `academic_cycle_id`). An accepted applicant who booked normally (`authorized_without_acceptance = false`) and is later moved back to `pending` via `ReconsiderAdmissionAttempt` when the gate is ON immediately loses permit, check-in, and scoring continuation. Continuing a pre-reversal opted-in sitting never authorizes replacement sessions (`AccommodateApplicantExamSession`, `ChangeApplicantExamSlot`, `ReassignApplicantExamSession`) or new direct-assessment cohorts (`CreateDirectAssessmentCohort`).
+- **Global Lock Ordering & Mutual Exclusion:**
+  - All scheduling mutations and Setup policy changes share `AssignmentPlanningMutex::run(DOMAIN_EXAM, $cycleId, ...)` (`pg_advisory_xact_lock` on PostgreSQL) and acquire database row locks strictly in DAG order: `AcademicCycle -> ApplicationWindow -> ExamSession -> AdmissionAttempt -> ExamAssignment`.
+  - Every `ExamAssignment` creation/reactivation populates `...ExamAssignment::optInAuthorizationAttributes($attempt)` from the locked attempt under `ApplicationWindow` lock.
+
+### 3. Atomic Dismissal & Attendance/Submission Write Boundaries
+- `DismissAdmissionAttempt` executes inside `AssignmentPlanningMutex::run(DOMAIN_EXAM, ...)` + `DB::transaction`, locking `ExamSession` rows before `AdmissionAttempt`, updating `STATUS_DISMISSED`, calling `ReconcileTerminalAttemptExamAssignments::reconcileLocked(...)` inside the SAME transaction (cancelling future pre-conduct `draft`/`published` reservations without attendance/submission, closing seat allocations, bumping session versions, auditing `exam.terminal_assignment_reconciled`), and emitting a single `admission.dismissed.v1` notice carrying `cancelled_exam_assignments_count`. Any cleanup failure aborts the entire dismissal transaction cleanly.
+- `RecordExamAttendance`, `SessionQrCheckinAction`, `SyncOfflineAttendance`, `RecordExamSubmission`, and `RecordExamSubmissionBulk` acquire ordered locks (`ApplicationWindow -> ExamSession -> ExamAssignment -> AdmissionAttempt`) and enforce `$attempt->canContinueExistingExamSitting($assignment)` at the write boundary.
+
+### 4. Cut B Durable Auto-Assign Outbox & Unpublished Schedule Withholding
+- Inside `SubmitAdmissionAttempt`'s database transaction, when a `STATUS_PENDING` attempt commits for an opted-in window (`!requiresAcceptanceForExamScheduling()`), a durable `App\Models\Foundation\Operation` outbox row (`type = scheduling.exam.post_submission_auto_assign`, `idempotency_key = exam.post_submit_auto_assign:{attemptId}`, `status = pending`) is persisted atomically with the application (and checked on document-receipt replay).
+- After commit, `SubmitAdmissionAttempt` dispatches `App\Scheduling\Jobs\AutoAssignSubmittedAttemptJob` (`ShouldQueue`, `ShouldBeUnique`, `$tries = 3`, `$backoff = [5, 30, 60]`), catching enqueue failures without rolling back submission and releasing any stranded `UniqueLock` on enqueue error.
+- `App\Scheduling\Actions\RecoverPendingPostSubmitAutoAssigns` (invoked by `exams:recover-post-submit-auto-assign`, scheduled every minute in `routes/console.php`) recovers stranded `pending`/`failed`/stale-`processing` outbox rows (releasing any stale `UniqueLock`) and relies on `Operation::STATUS_SUCCEEDED` + `AssignmentPlanningMutex` + partial unique index so retries/replays never create duplicate seats.
+- `ApplicantScheduleController::show` and `Schedule.svelte` withhold tentative draft session `date`, `start_time`, `end_date`, `end_time`, `scheduled_at`, `scheduled_end_at`, `effective_end_at`, `room_id`, `room_code`, `room`, and `venue` (`null`) whenever `!$published`, showing `"Your exam seat is reserved in a draft session. Date, time, and room details will appear here once Guidance publishes the official exam schedule."` until publication.
+
+### 5. Cut C — Condensed Form 1a/1b Print Guidance
+- `MyApplication.svelte`: concise single sentence before schedule publication.
+- `Schedule.svelte`: concise single sentence when current published schedule and eligible permit policy apply.

@@ -5,7 +5,7 @@
 <script>
     import { Link } from '@inertiajs/svelte';
     import { onMount, tick } from 'svelte';
-    import { AlertTriangle } from 'lucide-svelte';
+    import { ChevronRight } from 'lucide-svelte';
 
     let { alerts = [] } = $props();
     let rail = $state(null);
@@ -16,13 +16,13 @@
     let pointerHeld = $state(false);
     let pageVisible = $state(true);
     let reducedMotion = $state(false);
-    let overflowing = $state(false);
+    let trailerRepeats = $state(1);
     let cycleWidth = 0;
     let frame = 0;
     let lastTime = 0;
     let position = 0;
     let measureVersion = 0;
-    const items = $derived(alerts.slice(0, 3));
+    const items = $derived(alerts.slice(0, 6));
     const stopped = $derived(
         userPaused ||
             hovered ||
@@ -30,7 +30,7 @@
             pointerHeld ||
             !pageVisible ||
             reducedMotion ||
-            !overflowing,
+            items.length === 0,
     );
 
     function cancelFrame() {
@@ -48,7 +48,7 @@
         if (stopped || !rail || !cycleWidth) return;
         const elapsed = lastTime ? Math.min(time - lastTime, 100) : 0;
         lastTime = time;
-        position = (position + elapsed * 0.02) % cycleWidth;
+        position = (position + elapsed * 0.025) % cycleWidth;
         rail.scrollLeft = position;
         schedule();
     }
@@ -61,9 +61,13 @@
             ) || 0;
         const width = originalGroup.getBoundingClientRect().width;
         cycleWidth = width + gap;
-        overflowing = width > rail.clientWidth + 1;
-        position = overflowing ? rail.scrollLeft % cycleWidth : 0;
-        if (!overflowing) rail.scrollLeft = 0;
+        if (cycleWidth > 1 && rail.clientWidth > 0) {
+            const needed = Math.max(1, Math.ceil(rail.clientWidth / cycleWidth) + 1);
+            if (needed !== trailerRepeats) {
+                trailerRepeats = needed;
+            }
+        }
+        position = cycleWidth > 0 ? rail.scrollLeft % cycleWidth : 0;
         if (stopped) cancelFrame();
         else schedule();
     }
@@ -160,12 +164,12 @@
 </script>
 
 {#if items.length > 0}
-    <div class="border-b border-[#5e0c0e] bg-[#7B1113] text-white shadow-xs">
+    <div class="border-border/60 bg-muted/45 text-foreground border-b">
         <div
-            class="mx-auto flex min-h-[44px] max-w-7xl px-3 sm:px-6 lg:px-8"
+            class="mx-auto flex min-h-9 max-w-7xl items-center px-4 sm:px-6 lg:px-8"
             role="region"
-            aria-label="Public announcements"
-            title="Hold or press Escape to pause moving titles."
+            aria-label="Public notices"
+            title="Hover or press Escape to pause moving notices."
             onmouseenter={() => (hovered = true)}
             onmouseleave={() => { hovered = false; pointerHeld = false; }}
             onfocusin={() => (focused = true)}
@@ -181,15 +185,14 @@
             }}
         >
             <span class="sr-only">
-                Moving announcement titles stop when hovered or focused. Press
-                Escape or press and hold here to stop them for this visit.
-                Scroll horizontally or use the links to browse titles.
+                Moving notice titles stop when hovered or focused. Press Escape or
+                press and hold here to stop them for this visit.
             </span>
             <div
                 bind:this={rail}
-                class="focus-visible:ring-white min-w-0 flex-1 overflow-x-hidden scrollbar-none sm:overflow-x-auto sm:scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] focus-visible:ring-2 focus-visible:outline-none"
+                class="ticker-rail-mask scrollbar-none min-w-0 flex-1 overflow-x-hidden focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none sm:overflow-x-auto"
                 role="region"
-                aria-label="Announcement titles; scroll horizontally to browse"
+                aria-label="Official notice titles"
                 tabindex="0"
                 onscroll={() => {
                     if (stopped && rail && cycleWidth)
@@ -204,27 +207,28 @@
                         {#each items as alert (alert.id)}
                             <Link
                                 href={alert.href}
-                                class="text-white/95 hover:text-white focus-visible:ring-white inline-flex min-h-[44px] shrink-0 items-center gap-3 py-1 pr-6 text-sm focus-visible:ring-2 focus-visible:outline-none sm:pr-8"
+                                class="group inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-2 py-1 pr-10 text-xs transition-colors focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2 sm:pr-14"
                             >
                                 {@render NoticeContent(alert)}
                             </Link>
                         {/each}
                     </div>
-                    {#if overflowing}
+                    {#each Array.from({ length: trailerRepeats }, (_, copyIndex) => copyIndex) as copyIndex (copyIndex)}
                         <div
                             class="flex shrink-0 items-center"
                             aria-hidden="true"
-                            inert
                         >
-                            {#each items as alert (alert.id)}
-                                <span
-                                    class="inline-flex min-h-[44px] shrink-0 items-center gap-3 py-1 pr-6 text-sm sm:pr-8"
+                            {#each items as alert (`trailer-${copyIndex}-${alert.id}`)}
+                                <Link
+                                    href={alert.href}
+                                    tabindex={-1}
+                                    class="group inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-2 py-1 pr-10 text-xs transition-colors sm:pr-14"
                                 >
                                     {@render NoticeContent(alert)}
-                                </span>
+                                </Link>
                             {/each}
                         </div>
-                    {/if}
+                    {/each}
                 </div>
             </div>
         </div>
@@ -232,16 +236,44 @@
 {/if}
 
 {#snippet NoticeContent(alert)}
-    <div class="inline-flex items-center gap-2 text-xs">
-        {#if alert.priority === 'urgent'}
-            <span class="inline-flex items-center gap-1 font-bold text-amber-300 text-xs shrink-0">
-                <AlertTriangle class="size-3.5 text-amber-300 shrink-0" aria-hidden="true" />
-                <span class="uppercase tracking-wider text-[11px]">Urgent</span>
-            </span>
-        {/if}
-        <span class="font-medium text-white tracking-tight max-w-[380px] truncate sm:max-w-none hover:underline underline-offset-2">
-            {alert.title}
+    <span
+        class={`size-1.5 shrink-0 rounded-full ${
+            alert.priority === 'urgent'
+                ? 'bg-amber-500'
+                : alert.is_featured
+                  ? 'bg-primary'
+                  : 'bg-muted-foreground/60'
+        }`}
+        aria-hidden="true"
+    ></span>
+    {#if alert.priority === 'urgent'}
+        <span class="font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300">
+            Urgent:
         </span>
-        <span class="text-white/40 pl-3 shrink-0 select-none" aria-hidden="true">✦</span>
-    </div>
+    {/if}
+    <span class="text-foreground group-hover:text-primary max-w-xs truncate font-medium underline-offset-4 transition-colors group-hover:underline sm:max-w-none">
+        {alert.title}
+    </span>
+    {#if alert.source_tag}
+        <span class="text-muted-foreground shrink-0">
+            — {alert.source_tag}
+        </span>
+    {/if}
+    <ChevronRight
+        class="text-muted-foreground/70 group-hover:text-primary size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+        aria-hidden="true"
+    />
+    <span class="text-border pl-4 select-none shrink-0" aria-hidden="true">•</span>
 {/snippet}
+
+<style>
+    .ticker-rail-mask {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+        mask-image: linear-gradient(to right, transparent, black 12px, black calc(100% - 12px), transparent);
+    }
+
+    .ticker-rail-mask::-webkit-scrollbar {
+        display: none;
+    }
+</style>

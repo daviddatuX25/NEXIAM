@@ -69,6 +69,13 @@ final class ComponentRendererRegistry
                             }
                         }
                     }
+                    if ($type === 'metadata_grid' && is_array($props['items'] ?? null)) {
+                        foreach ($props['items'] as $item) {
+                            if (is_array($item) && is_string($item['binding'] ?? null) && $item['binding'] !== '') {
+                                $implicit[] = $item['binding'];
+                            }
+                        }
+                    }
                     if ($type === 'data_table') {
                         $repeatKey = (string) ($props['repeat_key'] ?? 'repeat_key');
                         $columns = array_values(array_filter(
@@ -143,7 +150,7 @@ final class ComponentRendererRegistry
 
         return match ($type) {
             'header' => '<section class="result-sheet-header" style="'.$style.'"><h1 style="'.self::partStyle($props, 'title', 'margin:0;').'">'.$text((string) ($props['title'] ?? '{{institution_name}}')).'</h1><p style="'.self::partStyle($props, 'subtitle', 'margin:1.5mm 0 0;').'">'.$text((string) ($props['subtitle'] ?? '{{institution_exam_name}}')).'</p></section>',
-            'identity' => '<section class="result-sheet-identity" style="'.$style.'"><table style="width:100%;border-collapse:collapse;"><tbody><tr><td style="'.$cell.'">Applicant No.</td><td style="'.$cell.'">'.$text('{{applicant_reference}}').'</td><td style="'.$cell.'">Name</td><td style="'.$cell.'">'.$text('{{family_name}}, {{first_name}} {{middle_name}} {{suffix}}').'</td></tr><tr><td style="'.$cell.'">Sex / GWA</td><td style="'.$cell.'">'.$text('{{sex}}').' / '.$text('{{gwa}}').'</td><td style="'.$cell.'">Course / Strand</td><td style="'.$cell.'">'.$text('{{course_applied_code}}').' / '.$text('{{strand}}').'</td></tr></tbody></table></section>',
+            'identity' => '<section class="result-sheet-identity" style="'.$style.'"><table style="width:100%;border-collapse:collapse;"><tbody><tr><td style="'.$cell.'">Application No.</td><td style="'.$cell.'">'.$text('{{applicant_reference}}').'</td><td style="'.$cell.'">Name</td><td style="'.$cell.'">'.$text('{{family_name}}, {{first_name}} {{middle_name}} {{suffix}}').'</td></tr><tr><td style="'.$cell.'">Sex / GWA</td><td style="'.$cell.'">'.$text('{{sex}}').' / '.$text('{{gwa}}').'</td><td style="'.$cell.'">Course / Strand</td><td style="'.$cell.'">'.$text('{{course_applied_code}}').' / '.$text('{{strand}}').'</td></tr></tbody></table></section>',
             'exam_details' => '<p class="result-sheet-exam-details" style="'.$style.'">Date of Examination: '.$text('{{exam_date}}').' ('.$text('{{exam_time}}').') · Room: '.$text('{{room_name}}').' · Course: '.$text('{{course_applied_code}}').'</p>',
             'field' => '<div class="result-sheet-field" style="'.$style.'"><strong style="'.self::partStyle($props, 'label').'">'.$text((string) ($props['label'] ?? 'Field')).':</strong> <span style="'.self::partStyle($props, 'value').'">'.$text((string) (($props['binding'] ?? '') !== '' ? '{{'.$props['binding'].'}}' : '')).'</span></div>',
             'score_table' => '<section class="result-sheet-score-table" style="'.$style.'"><h2 style="'.self::partStyle($props, 'title', 'margin:0 0 2mm;').'">'.$text((string) ($props['title'] ?? 'Record of Scores')).'</h2><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="'.$cell.'text-align:left;">Aptitude Factor</th><th style="'.$cell.'text-align:left;">{{score_table_raw_heading}}</th><th style="'.$cell.'text-align:left;">{{score_table_final_heading}}</th></tr></thead><tbody class="scores-rows-placeholder"></tbody></table></section>',
@@ -153,7 +160,7 @@ final class ComponentRendererRegistry
             'note' => '<p class="result-sheet-note" style="'.$style.'font-style:italic;">'.$text((string) ($props['text'] ?? '')).'</p>',
             'footer' => '<p class="result-sheet-footer" style="'.$style.'">'.$text((string) ($props['text'] ?? '')).'</p>',
             'text', 'paragraph' => '<p class="result-sheet-text" style="'.$style.'">'.$text((string) ($props['text'] ?? '')).'</p>',
-            'metadata_grid' => '<div class="result-sheet-metadata-grid" style="'.$style.'">'.$text((string) ($props['text'] ?? '')).'</div>',
+            'metadata_grid' => self::metadataGrid($style, $props),
             'summary_metrics' => self::kpiGrid($style, $props),
             'image' => self::image($style, $props),
             'dynamic_image' => self::dynamicImage($style, $props),
@@ -212,6 +219,35 @@ final class ComponentRendererRegistry
     }
 
     /** @param array<string, mixed> $props */
+    private static function metadataGrid(string $style, array $props): string
+    {
+        $text = static fn (string $value): string => e($value);
+        $items = is_array($props['items'] ?? null) ? $props['items'] : [];
+        if (! array_key_exists('items', $props) || ! is_array($props['items'])) {
+            return '<div class="result-sheet-metadata-grid" style="'.$style.'">'.$text((string) ($props['text'] ?? '')).'</div>';
+        }
+
+        $cellStyle = 'border:1px solid '.e((string) ($props['appearance']['border_color'] ?? '#cbd5e1')).';padding:1.5mm;';
+        $rows = '';
+        foreach ($items as $item) {
+            if (is_string($item)) {
+                $label = $item;
+                $value = '';
+            } elseif (is_array($item)) {
+                $label = (string) ($item['label'] ?? $item['title'] ?? 'Field');
+                $binding = $item['binding'] ?? null;
+                $value = is_string($binding) && $binding !== ''
+                    ? '{{'.$binding.'}}'
+                    : (string) ($item['value'] ?? '—');
+            } else {
+                continue;
+            }
+            $rows .= '<tr><th style="'.$cellStyle.'text-align:left;">'.$text($label).'</th><td style="'.$cellStyle.'">'.$text($value).'</td></tr>';
+        }
+
+        return '<table class="result-sheet-metadata-grid" style="'.$style.'width:100%;border-collapse:collapse;"><tbody>'.$rows.'</tbody></table>';
+    }
+
     private static function kpiGrid(string $style, array $props): string
     {
         $metrics = is_array($props['metrics'] ?? null)

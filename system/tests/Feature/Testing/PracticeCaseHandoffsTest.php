@@ -166,8 +166,8 @@ test('manual scoring and ordinary OMR have separate current grants and exact ros
     $fixture['guidance']->givePermissionTo(CapabilityCatalog::GUIDANCE_SCORING_OMR);
     $exam['grading']->update(['status' => GradingSession::STATUS_FINALIZED]);
     $finalized = caseHandoffRows($fixture);
-    expect($finalized['omr']['url'])->toBe(route('scoring.sessions.omr', [
-        'examSession' => $exam['grading']->exam_session_id, 'practice_set' => $fixture['set']->id,
+    expect($finalized['omr']['url'])->toBe(route('grading.sessions.omr', [
+        'gradingSession' => $exam['grading']->id, 'practice_set' => $fixture['set']->id,
     ], false))->and($finalized['grading']['reason'])->toContain('finalized');
     $exam['assignment']->attendanceRecord->update(['outcome' => ExamAttendanceRecord::OUTCOME_ABSENT]);
     $absent = caseHandoffRows($fixture);

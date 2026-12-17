@@ -28,7 +28,10 @@ final class PublicFaqQuery
             ->when($category !== null && $category !== '' && $category !== 'all', fn (Builder $query) => $query->where('category', $category))
             ->when($office !== null && $office !== '', fn (Builder $query) => $query->where('owning_office', $office))
             ->with(['versions' => static function ($query): void {
-                $query->orderByDesc('version')->with(['policyDependencies.policy', 'policyDependencies.revision']);
+                $query->where('status', KnowledgeSourceVersion::STATUS_ACTIVE)
+                    ->orderByDesc('version')
+                    ->with(['policyDependencies.policy', 'policyDependencies.revision'])
+                    ->limit(1);
             }])
             ->get();
 

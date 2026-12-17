@@ -35,35 +35,36 @@ return [
 
     'hero' => [
         'eyebrow' => 'Ilocos Sur Polytechnic State College · Tagudin Campus',
-        'title' => 'Find your next beginning.',
-        'lede' => 'Explore programs at ISPSC Tagudin, meet the people who can help you choose, and take the next step when you are ready.',
+        'title' => 'Build your craft together.',
+        'lede' => 'Rooted in a 110-year legacy of public service, ISPSC Tagudin brings students together across 13 undergraduate programs—from teacher education and IT to business and arts.',
+        'badge_text' => 'Woven Legacy · Onwards UIP',
         'image' => [
-            'src' => 'https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?auto=format&fit=crop&w=2200&q=85',
-            'alt' => 'A quiet library aisle with tall shelves and warm overhead light',
-            'source' => 'simulated stock photography',
+            'src' => '/assets/branding/ispsc/homepage/hero-woven-legacy.jpg',
+            'alt' => 'ISPSC students in aprons, masks, and gloves preparing fresh vegetables side by side during the 110th Founding Anniversary campus activity',
+            'source' => 'ISPSC Tagudin Campus',
         ],
     ],
 
     'stories' => [
         [
-            'eyebrow' => 'The campus feeling',
-            'title' => 'Small moments become a wider horizon.',
-            'body' => 'A first conversation after class. A new idea tested with friends. A mentor who sees what you could become. Those small moments are where a campus starts to feel like yours.',
+            'eyebrow' => 'Panaglukat iti Eskwela',
+            'title' => 'Opening the year in one pledge.',
+            'body' => 'Every academic year begins together on the Tagudin grounds. Across Teacher Education, Business, Arts and Sciences, and IT, students stand side by side—grounded in integrity, excellence, and service before classes start.',
             'image' => [
-                'src' => 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1600&q=82',
-                'alt' => 'Students collaborating together around a table',
-                'source' => 'simulated stock photography',
+                'src' => '/assets/branding/ispsc/homepage/story-panaglukat-oath.jpg',
+                'alt' => 'ISPSC Tagudin students in white uniforms raising their right hands together during the outdoor Panaglukat iti Eskwela opening oath',
+                'source' => 'ISPSC Tagudin Campus',
             ],
             'align' => 'right',
         ],
         [
-            'eyebrow' => 'Learning in motion',
-            'title' => 'Learning looks different when you can try it.',
-            'body' => 'In classrooms and shared spaces, questions become practice. Programs, people, and place should feel connected from the first visit.',
+            'eyebrow' => 'Culture & community',
+            'title' => 'Heritage carried onto the stage.',
+            'body' => 'Campus life at Tagudin honors Ilocano roots alongside modern study. Through cultural performances, student assemblies, and shared traditions, every semester stays connected to the community it serves.',
             'image' => [
-                'src' => 'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&w=1600&q=82',
-                'alt' => 'A group of students smiling together outdoors',
-                'source' => 'simulated stock photography',
+                'src' => '/assets/branding/ispsc/homepage/story-panaglukat-dance.jpg',
+                'alt' => 'Five ISPSC Tagudin students in crimson attire performing a synchronized cultural dance on stage at Panaglukat iti Eskwela 2026',
+                'source' => 'ISPSC Tagudin Campus',
             ],
             'align' => 'left',
         ],

@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 use App\Ai\Knowledge\Actions\ApproveKnowledgeSourceVersion;
 use App\Ai\Knowledge\Actions\CreateKnowledgeDraft;
+use App\Ai\Knowledge\Actions\CreateKnowledgeSuccessorFaqDraft;
+use App\Ai\Knowledge\Actions\PublishKnowledgeSourceVersion;
 use App\Ai\Knowledge\Actions\SignKnowledgeSourceConsensus;
 use App\Ai\Knowledge\Actions\StartKnowledgeExtraction;
 use App\Ai\Knowledge\PublicationDigest;
+use App\Models\Ai\KnowledgeSource;
 use App\Models\Ai\KnowledgeSourceConsensusSignature;
 use App\Models\Ai\KnowledgeSourceVersion;
 use App\Models\User;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -107,7 +112,7 @@ test('participating Admin office head can sign a version and the signature binds
         ->and($signature->office)->toBe('admin')
         ->and($signature->signer_id)->toBe($actors['admin']->id)
         ->and($signature->knowledge_source_version_id)->toBe($version->id)
-        ->and($signature->signed_digest)->toBe(app(PublicationDigest::class)->forVersion($version));
+        ->and($signature->signed_digest)->toBe(app(PublicationDigest::class)->forVersion($version->fresh()));
 });
 
 test('a version creator cannot sign their own consensus version', function (): void {
@@ -137,7 +142,7 @@ test('a content edit makes a previous consensus signature stale for the publicat
         $version,
         ['admin', 'registrar'],
     );
-    $digestAtSigning = $digest->forVersion($version);
+    $digestAtSigning = $digest->forVersion($version->refresh());
 
     $editedBody = 'The policy content has changed since the consensus signature was recorded.';
     $version->forceFill([
@@ -149,4 +154,77 @@ test('a content edit makes a previous consensus signature stale for the publicat
     expect($signature->fresh()->signed_digest)->toBe($digestAtSigning)
         ->and($editedDigest)->not->toBe($digestAtSigning)
         ->and($signature->fresh()->signed_digest)->not->toBe($editedDigest);
+});
+
+test('FAQ successor retains joint participants as unsigned requirements and blocks single-office publication', function (): void {
+    $actors = knowledgeConsensusActors();
+    $sourceVersion = app(CreateKnowledgeDraft::class)->handle($actors['clerk'], [
+        'source_class' => KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ,
+        'audience' => KnowledgeSource::AUDIENCE_STAFF_AND_APPLICANT_INQUIRY,
+        'title' => 'Joint FAQ predecessor',
+        'question' => 'Where can applicants submit records?',
+        'answer' => 'Applicants can submit records to the Registrar during posted hours.',
+        'category' => KnowledgeSource::CATEGORY_ADMISSIONS,
+    ]);
+    $sourceVersion = markKnowledgeConsensusDraftReadyForReview($sourceVersion);
+    $sign = app(SignKnowledgeSourceConsensus::class);
+    $sign->handle($actors['admin'], $sourceVersion->source, $sourceVersion, ['admin', 'registrar']);
+    $sign->handle($actors['registrar'], $sourceVersion->source, $sourceVersion, ['registrar', 'admin']);
+
+    $successor = app(CreateKnowledgeSuccessorFaqDraft::class)->handle($actors['clerk'], $sourceVersion->source, [
+        'expected_version_id' => $sourceVersion->id,
+        'question' => 'How should applicants submit records?',
+        'answer' => 'Applicants should submit records to the Registrar during posted office hours.',
+    ]);
+
+    expect($successor->consensus_required_offices)->toBe(['admin', 'registrar'])
+        ->and($successor->consensusSignatures()->count())->toBe(0);
+
+    $successor->forceFill([
+        'status' => KnowledgeSourceVersion::STATUS_APPROVED,
+        'approved_by' => (string) $actors['registrar']->id,
+        'publication_digest' => app(PublicationDigest::class)->forVersion($successor),
+    ])->save();
+
+    expect(fn () => app(PublishKnowledgeSourceVersion::class)->handle(
+        $actors['registrar'],
+        $successor->source,
+        $successor,
+    ))->toThrow(RuntimeException::class, 'consensus_signatures_required');
+});
+
+test('legacy partial joint signatures complete without changing their existing digest', function (): void {
+    $actors = knowledgeConsensusActors();
+    $version = app(CreateKnowledgeDraft::class)->handle($actors['clerk'], [
+        'source_class' => KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ,
+        'audience' => KnowledgeSource::AUDIENCE_STAFF_AND_APPLICANT_INQUIRY,
+        'title' => 'Legacy pending joint FAQ',
+        'question' => 'Where should applicants deliver school documents?',
+        'answer' => 'Deliver school documents to the Registrar during posted office hours.',
+        'category' => KnowledgeSource::CATEGORY_ADMISSIONS,
+    ]);
+    $version = markKnowledgeConsensusDraftReadyForReview($version);
+    $oldDigest = app(PublicationDigest::class)->forVersion($version);
+    $original = KnowledgeSourceConsensusSignature::query()->create([
+        'id' => (string) Str::uuid(),
+        'knowledge_source_version_id' => $version->id,
+        'office' => 'admin',
+        'signer_id' => (string) $actors['admin']->id,
+        'signed_digest' => $oldDigest,
+        'reviewed_version' => $version->version,
+        'signed_at' => now(),
+    ]);
+    expect(fn () => app(CreateKnowledgeSuccessorFaqDraft::class)->handle($actors['clerk'], $version->source, [
+        'expected_version_id' => $version->id,
+        'question' => 'How should school documents be delivered?',
+        'answer' => 'Deliver school documents to the Registrar during its posted office hours.',
+    ]))->toThrow(ValidationException::class)
+        ->and($version->source->versions()->count())->toBe(1);
+    app(SignKnowledgeSourceConsensus::class)->handle(
+        $actors['registrar'], $version->source, $version, ['admin', 'registrar'],
+    );
+    expect($version->fresh()->consensus_required_offices)->toBeNull()
+        ->and($original->fresh()->signed_digest)->toBe($oldDigest)
+        ->and($version->consensusSignatures()->pluck('signed_digest')->unique()->all())->toBe([$oldDigest])
+        ->and($version->consensusSignatures()->count())->toBe(2);
 });

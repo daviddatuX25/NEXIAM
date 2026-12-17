@@ -9,6 +9,7 @@ use App\Assessment\Omr\OmrDetectedItem;
 use App\Assessment\Omr\OmrInvalidDetectionOutput;
 use App\Assessment\Omr\OmrRegistrationMode;
 use App\Assessment\Omr\Review\VerificationOmrReviewContextResolver;
+use App\Assessment\Omr\Review\OmrItemReviewReasonCatalog;
 use App\Assessment\Support\KitCompositionContext;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
@@ -238,7 +239,7 @@ final class OmrEvidenceQuery
             'batch.templateVersion',
             'batch.bookletVersion.questions.aptitudeArea',
             'batch.bookletVersion.questions.templateQuestion.options',
-            'pages',
+            'pages.currentProcessingRun',
         ]);
         $session = $sheet->batch?->gradingSession;
         if ($session === null) {
@@ -266,8 +267,21 @@ final class OmrEvidenceQuery
                 $rows,
             ))),
         );
+        $reviewable = in_array($sheet->status, [
+            OmrCaptureSheet::STATUS_NEEDS_REVIEW,
+            OmrCaptureSheet::STATUS_REVIEWED,
+        ], true);
+        $parentVersion = (int) ($sheet->lock_version ?? 0);
         $rows = array_map(
-            fn (array $row): array => $this->withReview($row, $reviewMap[(string) $row['_item_key']] ?? null, false),
+            function (array $row) use ($reviewMap, $reviewable, $parentVersion, $blind): array {
+                $row = $this->withReview($row, $reviewMap[(string) $row['_item_key']] ?? null, false);
+                $row['reviewable'] = $reviewable
+                    && ($row['group_type'] ?? null) === OmrTemplateVerificationItemEvidence::GROUP_APTITUDE_AREA;
+                $row['parent_version'] = $parentVersion;
+                $row['blind_review'] = $blind;
+
+                return $row;
+            },
             $rows,
         );
 
@@ -322,6 +336,12 @@ final class OmrEvidenceQuery
             evidenceHash: $evidenceHash,
             attemptNo: 0,
             sheetMap: $this->gradingSheetMap($sheet, $session, $selectedPage, $this->sheetMap($rows, $selectedPage)),
+            reviewable: $reviewable,
+            parentVersion: $parentVersion,
+            reviewReasons: $reviewable ? OmrItemReviewReasonCatalog::all() : [],
+            recommendedReviewReason: OmrItemReviewReasonCatalog::RECOMMENDED,
+            reviewNoteMax: 2000,
+            includeReviewMetadata: true,
         );
     }
 
@@ -571,7 +591,10 @@ final class OmrEvidenceQuery
             pageCount: $pageCount,
             reviewable: (bool) $reviewEligibility['reviewable'],
             parentVersion: (int) ($capture->lock_version ?? 0),
-            reviewReasons: $reviewEligibility['reasons'],
+            reviewReasons: $reviewEligibility['reviewable']
+                ? OmrItemReviewReasonCatalog::all()
+                : $reviewEligibility['reasons'],
+            recommendedReviewReason: OmrItemReviewReasonCatalog::RECOMMENDED,
             reviewNoteMax: 2000,
             includeReviewMetadata: true,
             evidenceVersion: (string) ($capture->evidence_version ?: 'v1'),
@@ -1218,8 +1241,10 @@ final class OmrEvidenceQuery
             $issues[] = 'review_unresolved';
         }
         $row['review'] = $review;
+        $row['recommended_review_reason'] = is_string($review['reason_code'] ?? null) && $review['reason_code'] !== ''
+            ? $review['reason_code']
+            : OmrItemReviewReasonCatalog::RECOMMENDED;
         $row['effective'] = $effective;
-        $row['issues'] = array_values(array_unique(array_filter($issues, static fn (mixed $issue): bool => is_string($issue) && $issue !== '')));
         $row['provenance']['review'] = [
             'source' => 'omr_item_review_revisions',
             'revision' => $review['revision'] ?? null,
@@ -1309,15 +1334,17 @@ final class OmrEvidenceQuery
         };
     }
 
-    /** @return array{items:array<string,array<string,mixed>>,manifest_hash:string|null,status:string} */
+    /** @return array{items:array<string,array<string,mixed>>,manifest_hash:string|null,mapping_hash:string|null,status:string} */
     private function gradingGeometry(OmrCaptureSheet $sheet): array
     {
         $template = $sheet->batch?->templateVersion;
         $booklet = $sheet->batch?->bookletVersion;
         $manifestHash = $this->hashOrNull($template?->review_manifest_hash)
             ?? $this->hashOrNull($template?->native_bundle_hash);
+        $authoring = is_array($template?->authoring_manifest) ? $template->authoring_manifest : [];
+        $mappingHash = $this->hashOrNull($authoring['geometry_identity'] ?? $authoring['mapping_hash'] ?? null);
         if ($template === null || $booklet === null) {
-            return ['items' => [], 'manifest_hash' => $manifestHash, 'status' => 'unavailable'];
+            return ['items' => [], 'manifest_hash' => $manifestHash, 'mapping_hash' => $mappingHash, 'status' => 'unavailable'];
         }
 
         try {
@@ -1371,7 +1398,7 @@ final class OmrEvidenceQuery
 
             $projected = $this->geometryQuery->itemsFor($template, $booklet, $set, $kitContext);
         } catch (Throwable) {
-            return ['items' => [], 'manifest_hash' => $manifestHash, 'status' => 'stale'];
+            return ['items' => [], 'manifest_hash' => $manifestHash, 'mapping_hash' => $mappingHash, 'status' => 'stale'];
         }
         $items = [];
         foreach ($projected as $geometry) {
@@ -1388,6 +1415,7 @@ final class OmrEvidenceQuery
         return [
             'items' => $items,
             'manifest_hash' => $manifestHash,
+            'mapping_hash' => $mappingHash,
             'status' => $items === [] || $manifestHash === null ? 'unavailable' : 'available',
         ];
     }
@@ -1431,7 +1459,20 @@ final class OmrEvidenceQuery
             : ($projectedGeometry !== null && isset($projectedGeometry['correct_option_code'])
                 ? $this->scalarString($projectedGeometry['correct_option_code'])
                 : $this->scalarString($proposalItem['correct_option_code'] ?? null));
-        $geometryProjection = $this->gradingItemGeometry($sheet, $session, $projectedGeometry, $geometry, $pageNo);
+        $registeredGeometry = is_array($proposalItem['registered_geometry'] ?? null)
+            ? $proposalItem['registered_geometry']
+            : null;
+        $geometryProjection = $this->gradingItemGeometry($sheet, $session, $projectedGeometry, $geometry, $pageNo, $registeredGeometry);
+        $inferredGeometry = (bool) ($geometryProjection['geometry']['registration']['geometry_review_required'] ?? false)
+            || count(array_filter(
+                $geometryProjection['geometry']['options'] ?? [],
+                static fn (array $option): bool => ($option['geometry_provenance']['status'] ?? null) === 'inferred',
+            )) > 0;
+        if ($inferredGeometry) {
+            $machine['state'] = 'unreadable';
+            $machine['selected_option'] = null;
+            $machine['issue_codes'][] = 'registered_geometry_inferred_review_required';
+        }
         $issues = array_values(array_unique([
             ...$machine['issue_codes'],
             ...$geometryProjection['issues'],
@@ -1446,6 +1487,9 @@ final class OmrEvidenceQuery
             'area_position' => $areaKey !== null ? $areaPositions[$areaPositionKey] : null,
             'question_no' => $questionNo,
             'page_no' => $pageNo,
+            'crop_status' => $geometryProjection['geometry']['crop_status'],
+            'crop_provenance' => $geometryProjection['geometry']['crop_provenance'],
+            'crop_source' => $geometryProjection['geometry']['crop_source'],
             'machine' => $machine,
             'expected' => ['option' => $expected],
             'review' => null,
@@ -1496,70 +1540,120 @@ final class OmrEvidenceQuery
         ?array $projectedGeometry,
         array $geometry,
         int $pageNo,
+        ?array $registeredGeometry,
     ): array {
-        $itemRect = $projectedGeometry === null
-            ? null
-            : $this->normalizedRegion($projectedGeometry['region'] ?? null);
-        $options = $projectedGeometry === null
+        $aligned = $this->gradingPageAsset($session, $sheet, $pageNo);
+        $page = $sheet->relationLoaded('pages') ? $sheet->pages->firstWhere('page_no', $pageNo) : null;
+        $rawOptions = is_array($registeredGeometry['options'] ?? null) ? $registeredGeometry['options'] : [];
+        $options = $this->geometryOptions($rawOptions);
+        $expectedOptions = $projectedGeometry === null
             ? []
             : $this->geometryOptions($projectedGeometry['options'] ?? []);
-        $aligned = $this->gradingPageAsset($session, $sheet, $pageNo);
-        $issues = [];
-        if ($projectedGeometry === null) {
-            $issues[] = 'geometry_projection_unavailable';
+        $optionCodesMatch = count($options) > 0
+            && count($options) === count($expectedOptions)
+            && array_column($options, 'code') === array_column($expectedOptions, 'code');
+        foreach ($options as $index => $option) {
+            $provenance = $rawOptions[$index]['geometry_provenance'] ?? null;
+            $status = is_array($provenance) ? ($provenance['status'] ?? null) : null;
+            if (! in_array($status, ['matched', 'inferred'], true)) {
+                $optionCodesMatch = false;
+                break;
+            }
+            $options[$index]['geometry_provenance'] = [
+                'status' => $status,
+                'uncertainty_px' => is_numeric($provenance['uncertainty_px'] ?? null)
+                    ? (float) $provenance['uncertainty_px']
+                    : null,
+            ];
         }
-        if ($itemRect === null) {
-            $issues[] = 'missing_item_geometry';
-        }
-        if ($options === []) {
-            $issues[] = 'missing_option_geometry';
-        }
-        if (($geometry['manifest_hash'] ?? null) === null) {
-            $issues[] = 'missing_geometry_hash';
-        }
-        if ($aligned === null) {
-            $issues[] = 'missing_aligned_asset';
-        } elseif (($aligned['width'] ?? null) === null || ($aligned['height'] ?? null) === null) {
-            $issues[] = 'missing_asset_dimensions';
-        } elseif (($aligned['sha256'] ?? null) === null) {
-            $issues[] = 'missing_asset_hash';
-        }
-        if (($geometry['status'] ?? null) === 'stale') {
-            $issues[] = 'geometry_stale';
-        }
-        $status = ($geometry['status'] ?? null) === 'stale' ? 'stale' : ($issues === [] && ($geometry['status'] ?? null) === 'available' ? 'available' : 'unavailable');
-        $source = $aligned === null ? null : [
+        $attemptId = is_numeric($registeredGeometry['attempt_id'] ?? null)
+            ? (int) $registeredGeometry['attempt_id']
+            : null;
+        $pageAsset = is_array($registeredGeometry['page_asset'] ?? null) ? $registeredGeometry['page_asset'] : [];
+        $alignedHash = $this->hashOrNull($aligned['sha256'] ?? null);
+        $mapHash = $this->hashOrNull($geometry['mapping_hash'] ?? null);
+        $proofAvailable = $registeredGeometry !== null
+            && $registeredGeometry['frame'] === 'aligned'
+            && ($registeredGeometry['geometry_source'] ?? null) === 'detector_registered_items'
+            && ($registeredGeometry['page_no'] ?? null) === $pageNo
+            && $attemptId !== null
+            && is_numeric($page?->current_processing_run_id)
+            && (int) $page->current_processing_run_id === $attemptId
+            && $page?->currentProcessingRun !== null
+            && $this->hashOrNull($page->currentProcessingRun->input_hash) !== null
+            && hash_equals(
+                (string) $page->currentProcessingRun->input_hash,
+                (string) ($registeredGeometry['source_image_hash'] ?? ''),
+            )
+            && $this->hashOrNull($registeredGeometry['source_image_hash'] ?? null) !== null
+            && $alignedHash !== null
+            && hash_equals($alignedHash, (string) ($registeredGeometry['aligned_image_hash'] ?? ''))
+            && hash_equals($alignedHash, (string) ($pageAsset['sha256'] ?? ''))
+            && $mapHash !== null
+            && hash_equals($mapHash, (string) ($registeredGeometry['map_hash'] ?? ''))
+            && is_numeric($pageAsset['width'] ?? null)
+            && (int) $pageAsset['width'] === (int) ($aligned['width'] ?? 0)
+            && is_numeric($pageAsset['height'] ?? null)
+            && (int) $pageAsset['height'] === (int) ($aligned['height'] ?? 0)
+            && $optionCodesMatch;
+        $itemRect = $proofAvailable
+            ? $this->unionRegions(array_column($options, 'region'))
+            : null;
+        $status = $proofAvailable ? 'available' : 'unavailable';
+        $source = $proofAvailable ? [
             'kind' => 'aligned_page',
             'type' => 'aligned_page',
             'source_rect' => $itemRect,
             'rect' => $itemRect,
             'aligned_rect' => $itemRect,
+            'valid' => true,
             'transform' => null,
-        ];
+        ] : null;
+        $provenance = $proofAvailable ? [
+            'attempt_id' => $attemptId,
+            'capture_id' => (int) $sheet->getKey(),
+            'source_image_hash' => $registeredGeometry['source_image_hash'],
+            'aligned_image_hash' => $alignedHash,
+            'map_hash' => $mapHash,
+            'page_no' => $pageNo,
+            'frame' => 'aligned',
+            'geometry_source' => 'detector_registered_items',
+            'page_asset' => [
+                'sha256' => $alignedHash,
+                'width' => (int) $aligned['width'],
+                'height' => (int) $aligned['height'],
+            ],
+        ] : null;
+        $issues = $proofAvailable ? [] : ['registered_geometry_provenance_unavailable'];
 
         return [
             'geometry' => [
                 'item_rect' => $itemRect,
                 'crop_rect' => $itemRect,
-                'options' => $options,
+                'options' => $proofAvailable ? $options : [],
                 'aligned_asset' => $aligned,
                 'crop_asset' => null,
                 'crop_source' => $source,
-                'geometry_manifest_hash' => $geometry['manifest_hash'] ?? null,
+                'crop_status' => $status,
+                'crop_provenance' => $provenance,
+                'registration' => $registeredGeometry['registration'] ?? null,
+                'geometry_manifest_hash' => $mapHash,
                 'evidence_version' => 'scanner-'.(int) ($sheet->version ?? 0),
                 'page_no' => $pageNo,
             ],
-            'issues' => array_values(array_unique($issues)),
+            'issues' => $issues,
             'provenance' => [
                 'asset' => $aligned,
                 'page_asset' => $aligned,
                 'crop_source' => $source,
-                'geometry_manifest_hash' => $geometry['manifest_hash'] ?? null,
+                'crop_status' => $status,
+                'crop_provenance' => $provenance,
+                'geometry_manifest_hash' => $mapHash,
                 'evidence_version' => 'scanner-'.(int) ($sheet->version ?? 0),
                 'page_no' => $pageNo,
                 'geometry' => [
-                    'source' => 'pinned_native_manifest',
-                    'manifest_hash' => $geometry['manifest_hash'] ?? null,
+                    'source' => $proofAvailable ? 'detector_registered_items' : 'unavailable',
+                    'manifest_hash' => $mapHash,
                     'status' => $status,
                 ],
                 'assets' => [

@@ -385,18 +385,12 @@ describe('ResultSheetStudio Interaction & Marquee Contract', () => {
 
     // Defect 1: Regression test for keyboard layer/nudge paths committing full document
     it('nudge and layer shortcuts commit valid document structure without erasing page or other components', async () => {
-        let lastEmitted: {
-            page?: { paper_size: string };
-            components?: Array<{ x: number }>;
-        } | null = null;
+        let lastEmitted: typeof sampleDocument = sampleDocument;
         const { container } = render(ResultSheetStudio, {
             builderDocument: sampleDocument,
             builderCatalog: mockCatalog,
-            onChange: (doc: unknown) => {
-                lastEmitted = doc as {
-                    page?: { paper_size: string };
-                    components?: Array<{ x: number }>;
-                };
+            onChange: (doc: typeof sampleDocument) => {
+                lastEmitted = doc;
             },
         });
 
@@ -754,9 +748,8 @@ describe('ResultSheetStudio Interaction & Marquee Contract', () => {
 
     it('updates component position when a drag is within snap tolerance', async () => {
         type EmittedDocument = {
-            components?: Array<{ id: string; x: number; y: number }>;
+            components: Array<{ id: string; x: number; y: number; w: number; h: number }>;
         };
-        let lastEmitted: EmittedDocument | null = null;
         const snapDocument = {
             ...sampleDocument,
             components: [
@@ -770,11 +763,12 @@ describe('ResultSheetStudio Interaction & Marquee Contract', () => {
                 },
             ],
         };
+        let lastEmitted: EmittedDocument = { components: snapDocument.components };
         const { container } = render(ResultSheetStudio, {
             builderDocument: snapDocument,
             builderCatalog: mockCatalog,
-            onChange: (doc: unknown) => {
-                lastEmitted = doc as EmittedDocument;
+            onChange: (doc: EmittedDocument) => {
+                lastEmitted = doc;
             },
         });
 
@@ -822,7 +816,9 @@ describe('ResultSheetStudio Interaction & Marquee Contract', () => {
         });
     });
     it('resizes selected component via Alt+Arrow keyboard shortcut', async () => {
-        let latestDoc: { components: Array<{ id: string; w: number; h: number }> } | null = null;
+        let latestDoc: { components: Array<{ id: string; w: number; h: number }> } = {
+            components: [{ id: 'comp-1', w: 100, h: 20 }],
+        };
         const { container } = render(ResultSheetStudio, {
             props: {
                 builderDocument: {
@@ -833,8 +829,8 @@ describe('ResultSheetStudio Interaction & Marquee Contract', () => {
                     ],
                 },
                 builderCatalog: { text: { label: 'Text' } },
-                onChange: (doc: unknown) => {
-                    latestDoc = doc as { components: Array<{ id: string; w: number; h: number }> };
+                onChange: (doc: { components: Array<{ id: string; w: number; h: number }> }) => {
+                    latestDoc = doc;
                 },
             },
         });

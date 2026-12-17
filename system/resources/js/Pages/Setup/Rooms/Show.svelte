@@ -3,10 +3,11 @@
     import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
     import { Badge } from '@/Components/ui/badge';
     import { Button } from '@/Components/ui/button';
+    import * as DropdownMenu from '@/Components/ui/dropdown-menu';
     import { Link, router } from '@inertiajs/svelte';
-    import { DoorClosed, Grid3X3, MapPin, Pencil, Plus, Save } from 'lucide-svelte';
+    import { DoorClosed, EllipsisVertical, Grid3X3, MapPin, Pencil, Plus, Power, Save } from 'lucide-svelte';
 
-    let { room, enable_seating_arrangements = false, can_manage_seating_arrangements = false, space_kinds = [] } = $props();
+    let { room, enable_seating_arrangements = false, can_manage_seating_arrangements = false, can_toggle_room_status = false, space_kinds = [] } = $props();
     let defaultId = $state(
         String(
             room.default_seating_arrangement?.id ??
@@ -87,27 +88,50 @@
 <svelte:head><title>{room.name} · Venue Preview · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/Rooms/Show">
+        {#snippet roomTitle()}
+            <h1 class="min-w-0 break-words text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl" data-tour="setup-room-detail-heading" data-tour-spotlight>{room.name}</h1>
+        {/snippet}
         <PageHeaderBar
-            title={room.name}
-            description={`${spaceKindLabel(room.space_kind)} · Room ${room.code} · Capacity: ${room.capacity} attendees`}
+            tourKey="page:Setup/Rooms/Show"
+            title={roomTitle}
+            description={`${spaceKindLabel(room.space_kind)} · Capacity: ${room.capacity} attendees`}
         >
             {#snippet actions()}
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-2" data-tour="setup-room-actions" data-tour-spotlight>
                     <Link href={`/setup/rooms/${room.id}/edit`}>
-                        <Button class="min-h-11 gap-2 font-semibold">
+                        <Button class="min-h-[44px] gap-2 font-semibold">
                             <Pencil class="h-4 w-4" />Edit room
                         </Button>
                     </Link>
-                    <Button variant="outline" class="min-h-11" onclick={toggleRoom}>
-                        {room.is_active ? 'Deactivate' : 'Activate'}
-                    </Button>
-                    {#if enable_seating_arrangements && can_manage_seating_arrangements}
-                        <Link href="/setup/seating-arrangements/create">
-                            <Button variant="outline" class="min-h-11 gap-2">
-                                <Plus class="h-4 w-4" />Create arrangement
-                            </Button>
-                        </Link>
+                    {#if can_toggle_room_status || (enable_seating_arrangements && can_manage_seating_arrangements)}
+                        <DropdownMenu.Root>
+                            <DropdownMenu.Trigger>
+                                {#snippet child({ props })}
+                                    <Button {...props} type="button" variant="outline" size="icon" class="min-h-[44px] min-w-[44px] shrink-0" aria-label="Room actions">
+                                        <EllipsisVertical class="size-4" aria-hidden="true" />
+                                    </Button>
+                                {/snippet}
+                            </DropdownMenu.Trigger>
+                                <DropdownMenu.Content align="end" sideOffset={6} collisionPadding={8} class="w-56">
+                                    {#if can_toggle_room_status}
+                                        <DropdownMenu.Item onSelect={toggleRoom} class="min-h-[44px] cursor-pointer gap-2.5 px-3 text-sm">
+                                            <Power class="size-4 text-muted-foreground" aria-hidden="true" />
+                                            <span>{room.is_active ? 'Deactivate' : 'Activate'}</span>
+                                        </DropdownMenu.Item>
+                                    {/if}
+                                    {#if enable_seating_arrangements && can_manage_seating_arrangements}
+                                        <DropdownMenu.Item class="min-h-[44px] p-0 text-sm">
+                                            {#snippet child({ props })}
+                                                <Link {...props} href="/setup/seating-arrangements/create" class="flex min-h-[44px] w-full items-center gap-2.5 px-3">
+                                                    <Plus class="size-4 text-muted-foreground" aria-hidden="true" />
+                                                    <span>Create arrangement</span>
+                                                </Link>
+                                            {/snippet}
+                                        </DropdownMenu.Item>
+                                    {/if}
+                                </DropdownMenu.Content>
+                        </DropdownMenu.Root>
                     {/if}
                 </div>
             {/snippet}
@@ -118,6 +142,8 @@
                 <section
                     class="border-border bg-card space-y-4 rounded-xl border p-5 sm:p-6 shadow-xs"
                     aria-labelledby="venue-specs-title"
+                    data-tour="setup-room-details-card"
+                    data-tour-spotlight
                 >
                     <div class="flex items-center justify-between border-b border-border pb-3">
                         <div>

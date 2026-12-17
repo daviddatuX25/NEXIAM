@@ -14,6 +14,8 @@ class ApplicationWindow extends Model
         'opens_at',
         'closes_at',
         'status',
+        'exam_scheduling_requires_acceptance',
+        'version',
     ];
 
     /**
@@ -24,7 +26,14 @@ class ApplicationWindow extends Model
         return [
             'opens_at' => 'datetime',
             'closes_at' => 'datetime',
+            'exam_scheduling_requires_acceptance' => 'boolean',
+            'version' => 'integer',
         ];
+    }
+
+    public function requiresAcceptanceForExamScheduling(): bool
+    {
+        return $this->exam_scheduling_requires_acceptance ?? true;
     }
 
     /**

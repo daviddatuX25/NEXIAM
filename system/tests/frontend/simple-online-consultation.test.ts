@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mockRouterPost = vi.fn();
-const mockRouterOn = vi.fn(() => () => {});
+const mockRouterOn = vi.fn((_event: string, _callback: (...args: unknown[]) => void) => () => {});
 const mockPage = { props: { flash: {}, errors: {} }, url: '/consultation/applicants/attempt-1' };
 
 vi.mock('@inertiajs/svelte', async (importOriginal) => {
@@ -15,7 +15,7 @@ vi.mock('@inertiajs/svelte', async (importOriginal) => {
         usePage: () => mockPage,
         router: {
             ...actualRouter,
-            on: (...args: unknown[]) => mockRouterOn(...args),
+            on: (event: string, callback: (...args: unknown[]) => void) => mockRouterOn(event, callback),
             post: (...args: unknown[]) => mockRouterPost(...args),
         },
     };
@@ -48,23 +48,11 @@ function renderGuidanceSupport(
             readiness: { grading_finalized: false, result_ready: resultReady },
             preferences: ['BSN'],
             program_pool: { default: 'BSN' },
-            analysis: { status: 'evaluated' },
             models: [{
                 slot: 'tabfm_pairwise',
                 status: 'evaluated',
-                evaluated: true,
                 source_version: 'v7',
-                inference_backend: 'tabpfn_pytorch',
-                fallback_reason: null,
-                engine_version: '9.1.0',
-                modality_coverage: {
-                    inference_provenance: {
-                        package: 'tabpfn',
-                        package_version: '9.1.0',
-                        checkpoint_identity: 'Prior-Labs/tabpfn_3/tabpfn-v3-classifier-v3_20260417_binary.ckpt',
-                        checkpoint_sha256: '1f9949fd52e20b6ed8ece20b3b37242d2abbbf337d14b461a4244f9318031a88',
-                    },
-                },
+                inference_backend: 'in_process_heuristics',
                 recommendations: [{
                     rank: 1,
                     program_code: 'BSIT',
@@ -162,7 +150,7 @@ describe('Online consultation applicant detail action', () => {
         expect(view.queryByRole('button', { name: /Start online/ })).toBeNull();
     });
 
-    it('keeps normal consultation available and shows only a beta note when media is unverified', () => {
+    it('keeps the human decision form available when online consultation media is unavailable', () => {
         const view = render(ApplicantAdmissionSupport, {
             page_state: 'ready',
             role: 'guidance',
@@ -177,42 +165,66 @@ describe('Online consultation applicant detail action', () => {
             },
         });
         expect(view.queryByRole('button', { name: /Start online/ })).toBeNull();
-        expect((view.getAllByRole('button', { name: /Record Decision/i })[0] as HTMLButtonElement).disabled).toBe(false);
+        expect((view.getAllByRole('button', { name: /Record Decision/ })[0] as HTMLButtonElement).disabled).toBe(false);
     });
 
-    it('initializes the ordinary decision form before selecting a recommended program', async () => {
+    it('keeps the ordinary decision form and manual program pool available when TabFM heuristics are not valid neural advice', async () => {
         const view = renderGuidanceSupport();
 
-        await fireEvent.click(view.getAllByRole('button', { name: /Record Decision/i })[0]);
-        expect(view.getByText('Record Advising Decision')).toBeTruthy();
-        const notes = view.getByRole('textbox', { name: /notes.*findings/i });
-        await fireEvent.input(notes, { target: { value: 'Earlier draft note' } });
+        await fireEvent.click(view.getByRole('button', { name: /Record Decision/ }));
+        expect(view.getByRole('heading', { name: 'Record Advising Decision' })).toBeTruthy();
+        const programSelect = view.getByLabelText('Primary recommended program') as HTMLSelectElement;
+        expect(Array.from(programSelect.options).map((option) => option.value)).toEqual(['', 'BSN', 'BSIT']);
+        await fireEvent.change(programSelect, { target: { value: 'BSIT' } });
+        const notes = view.getByLabelText('Guidance Notes & Findings');
+        await fireEvent.input(notes, { target: { value: 'Human counseling context' } });
+
+        expect(programSelect.value).toBe('BSIT');
+        expect((notes as HTMLTextAreaElement).value).toBe('Human counseling context');
         await fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
-
         await fireEvent.click(view.getByRole('tab', { name: /Recommendations & Analysis/ }));
-        await fireEvent.click(view.getByRole('button', { name: /Add BSIT to the advised pool/ }));
-
-        expect((view.getByRole('textbox', { name: /notes.*findings/i }) as HTMLTextAreaElement).value).toBe('');
-    });
-
-    it('does not open the decision form for a recommendation outside the active program list', async () => {
-        const view = renderGuidanceSupport([{ code: 'BSN', name: 'Bachelor of Science in Nursing' }]);
-
-        await fireEvent.click(view.getByRole('tab', { name: /Recommendations & Analysis/ }));
-        await fireEvent.click(view.getByRole('button', { name: /Add BSIT to the advised pool/ }));
-
-        expect(view.queryByText('Record Advising Decision')).toBeNull();
-    });
-
-    it('does not expose the advised-pool action before Guidance consultation is ready', async () => {
-        const view = renderGuidanceSupport(undefined, false);
-
-        await fireEvent.click(view.getByRole('tab', { name: /Recommendations & Analysis/ }));
-
         expect(view.queryByRole('button', { name: /Add BSIT to the advised pool/ })).toBeNull();
     });
 
-    it('renders the saved mode and optional F2F exception control', () => {
+    it('rejects heuristic TabFM advice from the human pool while retaining current manual program choices', async () => {
+        const view = renderGuidanceSupport([{ code: 'BSN', name: 'Bachelor of Science in Nursing' }]);
+
+        await fireEvent.click(view.getByRole('tab', { name: /Recommendations & Analysis/ }));
+        expect(view.queryByRole('button', { name: /Add BSIT to the advised pool/ })).toBeNull();
+        await fireEvent.click(view.getByRole('button', { name: /Record Decision/ }));
+
+        const programSelect = view.getByLabelText('Primary recommended program') as HTMLSelectElement;
+        expect(Array.from(programSelect.options).map((option) => option.value)).toEqual(['', 'BSN']);
+        expect(view.queryByRole('heading', { name: 'Record Advising Decision' })).toBeTruthy();
+    });
+
+    it('does not expose decision actions before Guidance consultation is ready', async () => {
+        const view = renderGuidanceSupport(undefined, false);
+        await fireEvent.click(view.getByRole('tab', { name: /Recommendations & Analysis/ }));
+
+        expect(view.queryByRole('button', { name: /Add BSIT to the advised pool/ })).toBeNull();
+        expect((view.getAllByRole('button', { name: /Record Decision/ })[0] as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('renders the saved F2F mode and optional online exception control when policy settings are enabled', () => {
+        const view = render(ConsultationPolicy, {
+            academic_cycles: [{ id: 1, label: '2026–2027', is_active: true }],
+            selected_cycle_id: 1,
+            online_consultation_enabled: true,
+            policy: {
+                normal_method: 'f2f',
+                allow_online_exceptions: true,
+                version: 3,
+                media_ready: true,
+                media_unavailable_reason: null,
+            },
+        });
+
+        expect((view.getByRole('radio', { name: /Face-to-face/ }) as HTMLInputElement).checked).toBe(true);
+        expect((view.getByRole('checkbox', { name: /Allow online exceptions/ }) as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('keeps consultation policy controls hidden while online consultation is deployment-disabled', () => {
         const view = render(ConsultationPolicy, {
             academic_cycles: [{ id: 1, label: '2026–2027', is_active: true }],
             selected_cycle_id: 1,
@@ -225,8 +237,9 @@ describe('Online consultation applicant detail action', () => {
             },
         });
 
-        expect((view.getByRole('radio', { name: /Face-to-face/ }) as HTMLInputElement).checked).toBe(true);
-        expect((view.getByRole('checkbox', { name: /Allow online exceptions/ }) as HTMLInputElement).checked).toBe(true);
+        expect(view.getByText('Online consultation is disabled.')).toBeTruthy();
+        expect(view.queryByRole('radio', { name: /Face-to-face/ })).toBeNull();
+        expect(view.queryByRole('checkbox', { name: /Allow online exceptions/ })).toBeNull();
     });
     it('uses Release Day breadcrumbs when advising from a session roster', () => {
         mockPage.url = '/consultation/applicants/attempt-1?session_id=41';

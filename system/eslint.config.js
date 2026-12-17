@@ -5,6 +5,7 @@ import prettier from 'eslint-config-prettier';
 import { plugin as shadcn } from '@shadcn/lint';
 import svelteParser from 'svelte-eslint-parser';
 import tsParser from '@typescript-eslint/parser';
+import tseslint from 'typescript-eslint';
 
 export default [
     {
@@ -12,7 +13,21 @@ export default [
     },
     js.configs.recommended,
     {
-        files: ['resources/**/*.{js,ts}', 'tests/**/*.{js,ts}'],
+        files: ['**/*.ts'],
+        languageOptions: {
+            globals: globals.browser,
+            parser: tsParser,
+            parserOptions: { parser: tsParser },
+        },
+        plugins: { '@typescript-eslint': tseslint.plugin },
+        rules: {
+            'no-undef': 'off',
+            'no-unused-vars': 'off',
+            '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+        },
+    },
+    {
+        files: ['resources/**/*.js', 'tests/**/*.js'],
         languageOptions: { globals: globals.browser },
         rules: { 'no-unused-vars': 'error' },
     },

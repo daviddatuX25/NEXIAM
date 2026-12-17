@@ -3,6 +3,7 @@
 namespace App\AdmissionEngine\Actions;
 
 use App\Admission\Support\CommandIdempotency;
+use App\AdmissionEngine\Exceptions\BenchmarkDraftConflict;
 use App\AdmissionEngine\Support\BenchmarkInputSchema;
 use App\AdmissionEngine\Support\BenchmarkRangeAuthoring;
 use App\AdmissionEngine\Support\KnownHistoricalBenchmarkRecovery;
@@ -58,6 +59,9 @@ final readonly class SaveProgramBenchmarkDraft
                 ],
             );
             $draft = AdmissionBenchmarkDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
+            if (($draft->draft_protocol ?? 'legacy') !== 'legacy') {
+                throw new RuntimeException('This benchmark draft uses a different version protocol; use its owning draft action.');
+            }
             if ($draft->base_benchmark_set_id === null && $draft->feature_schema_json === null) {
                 $draft->update([
                     'feature_schema_json' => BenchmarkInputSchema::canonicalFeatureDefinitions(),
@@ -105,27 +109,46 @@ final readonly class SaveProgramBenchmarkDraft
                 ? $base !== null && $this->recovery->isKnownHistoricalSet($base)
                     && hash_equals((string) $recovery->source_snapshot_sha256, $this->recovery->digest($this->recovery->sourceSnapshot($base)))
                 : ($base === null
-                    ? $currentBase === null
+                    ? $baseSetId === null
                     : hash_equals((string) $base->schema_sha256, $base->computedSchemaDigest())
                         && hash_equals((string) $base->content_sha256, $base->computedContentDigest()));
+            if (! $baseMatches) {
+                throw new BenchmarkDraftConflict(
+                    'source_integrity_failure',
+                    'The saved benchmark source failed its integrity check; ordinary rebase is unavailable.',
+                );
+            }
             $expectedSchemaDigest = $draft->feature_schema_json === null
-                ? (string) ($currentBase?->schema_sha256 ?? hash('sha256', '[]'))
+                ? (string) ($base?->schema_sha256 ?? hash('sha256', '[]'))
                 : BenchmarkInputSchema::digest($schema);
-            if ((int) $draft->base_benchmark_set_id !== (int) $currentBaseSetId
-                || ! hash_equals((string) $draft->feature_schema_digest, $expectedSchemaDigest)
-                || ! $baseMatches) {
-                throw new RuntimeException('Published benchmark base or feature schema changed; rebase the draft before saving.');
+            if (! hash_equals((string) $draft->feature_schema_digest, $expectedSchemaDigest)) {
+                throw new BenchmarkDraftConflict(
+                    'feature_schema_changed',
+                    'The saved benchmark draft schema changed; review the schema before editing.',
+                );
             }
 
             $payload = ['content' => $normalized, 'expected_version' => $expectedVersion, 'reason' => $reason, 'base_set_id' => $baseSetId, 'schema_digest' => $schemaDigest];
             $operation = $this->idempotency->claim($actor, 'benchmark.draft.save', (string) $draft->id, $payload, $idempotencyKey);
             $priorRevisionId = $operation->payload['revision_id'] ?? null;
             if ($priorRevisionId !== null) {
-                return AdmissionBenchmarkRevision::query()->whereKey($priorRevisionId)->firstOrFail();
+                return AdmissionBenchmarkRevision::query()
+                    ->where('draft_id', $draft->id)
+                    ->whereKey($priorRevisionId)
+                    ->firstOrFail();
+            }
+            if ((int) $draft->base_benchmark_set_id !== (int) $currentBaseSetId) {
+                throw new BenchmarkDraftConflict(
+                    'published_base_changed',
+                    'A newer published benchmark set is in use. Review and rebase the saved draft before saving.',
+                );
             }
 
             if ((int) $draft->current_version !== $expectedVersion) {
-                throw new RuntimeException('Benchmark draft version conflict.');
+                throw new BenchmarkDraftConflict(
+                    'draft_version_changed',
+                    'Benchmark draft version conflict: a newer revision was saved; review that version before continuing.',
+                );
             }
             $previous = $draft->currentRevision();
             BenchmarkRangeAuthoring::assertPreparationBeforeState($normalized, $previous?->content);

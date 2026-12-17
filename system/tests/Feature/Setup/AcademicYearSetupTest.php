@@ -48,7 +48,10 @@ test('create academic year is a separate page like legacy', function (): void {
     expect($cycle)->not->toBeNull()
         ->and($cycle->is_active)->toBeFalse()
         ->and($cycle->staffLabel())->toBe('2026-2027 2nd Semester')
-        ->and($cycle->primaryWindow())->not->toBeNull();
+        ->and($cycle->primaryWindow())->not->toBeNull()
+        ->and($cycle->admission_notification_policy['applicant_status_email_enabled'] ?? null)->toBeFalse()
+        ->and($cycle->exam_notification_policy['publication_email_enabled'] ?? null)->toBeTrue()
+        ->and($cycle->exam_notification_policy['reminder_email_enabled'] ?? null)->toBeFalse();
 });
 
 test('edit and activate academic year follow legacy list actions', function (): void {

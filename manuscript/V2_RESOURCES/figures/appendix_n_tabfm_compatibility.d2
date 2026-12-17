@@ -1,0 +1,28 @@
+direction: down
+vars: {
+  d2-config: {
+    theme-id: 0
+    pad: 24
+    sketch: false
+  }
+}
+
+profile: "APPLICANT COGNITIVE PROFILE\n(6 ICAT Subtest Stanines + SHS GWA)"
+benchmarks: "DEGREE PROGRAM BENCHMARKS\n(Approved College Cutoff Exemplars)"
+
+adapter: {
+  label: "TabFM In-Context Foundation Adapter\n• Pre-trained Bayesian transformer\n• Evaluates profile against exemplars\n• Zero weight modification / training"
+  shape: rectangle
+}
+
+visualization: {
+  label: "ADVISORY COUNSELING VISUALIZATION\n• Course Match Index (0–100%)\n• 6-Axis Aptitude Driver Radar\n• Graceful degradation on hold/error"
+  shape: rectangle
+}
+
+counselor: "HUMAN GUIDANCE COUNSELOR DISCRETION\n(Sole Decision & Referral Authority)"
+
+profile -> adapter
+benchmarks -> adapter
+adapter -> visualization
+visualization -> counselor

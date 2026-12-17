@@ -3,8 +3,14 @@
 use App\Assessment\Omr\Canonical\CanonicalOmrFixture;
 use App\Authorization\CapabilityCatalog;
 use App\Models\Assessment\OmrAnswerSheetTemplate;
+use App\Models\Assessment\OmrCaptureBatch;
+use App\Models\Assessment\OmrCaptureSheet;
+use App\Models\Assessment\OmrTemplateAsset;
 use App\Models\Assessment\OmrTemplateAuthoringDraft;
+use App\Models\Assessment\OmrTemplateVerificationRun;
+use App\Models\Assessment\ScoreRecord;
 use App\Models\Examination\ExamSession;
+use App\Models\Foundation\Institution;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\OmrDiagnosticDemoSeeder;
@@ -19,27 +25,52 @@ beforeEach(function (): void {
     Storage::fake('sensitive');
 });
 
-it('keeps normal and test foundation seeds limited to the approved canonical lineage', function (bool $testSeeders): void {
-    $seeder = new DatabaseSeeder;
-    $seeder->run($testSeeders ? DatabaseSeeder::testSeeders() : null);
+it('keeps the isolated test foundation on the approved canonical fixture without private seed sources', function (): void {
+    config([
+        'seed.icat_answer_sheet.archive_path' => storage_path('missing-private-icat-test-source.zip'),
+        'seed.icat_answer_sheet.ledger_path' => storage_path('missing-private-icat-test-ledger.json'),
+    ]);
+    (new DatabaseSeeder)->run(DatabaseSeeder::testSeeders());
 
     expect(OmrTemplateAuthoringDraft::query()->pluck('code')->all())->toBe([
         CanonicalOmrFixture::STABLE_CODE,
     ])->and(OmrAnswerSheetTemplate::query()->where('code', 'like', 'SYN-%')->exists())->toBeFalse()
         ->and(ExamSession::query()->where('code', 'EX-OMR-CANONICAL')->exists())->toBeFalse();
-})->with([
-    'test foundation seeders' => true,
-    'normal foundation seeders' => false,
-]);
+});
 
-it('creates synthetic OMR profile and scanner fixtures only when explicitly requested', function (): void {
+it('does not manufacture advanced scanner consumers when either required institutional policy is disabled', function (bool $seatingEnabled, bool $multiSetEnabled): void {
     (new DatabaseSeeder)->run(DatabaseSeeder::testSeeders());
+    $institution = Institution::current();
+    expect($institution->usesSeatingArrangements())->toBeFalse()
+        ->and($institution->usesMultiSetBooklets())->toBeFalse();
+    $institution->update([
+        'enable_seating_arrangements' => $seatingEnabled,
+        'enable_multi_set_booklets' => $multiSetEnabled,
+    ]);
+    $drafts = OmrTemplateAuthoringDraft::query()->orderBy('id')->get()->map->getRawOriginal()->all();
+    $assets = OmrTemplateAsset::query()->orderBy('id')->get()->map->getRawOriginal()->all();
+    $runs = OmrTemplateVerificationRun::query()->orderBy('id')->get()->map->getRawOriginal()->all();
+    $files = Storage::disk('local')->allFiles();
+
     (new OmrDiagnosticDemoSeeder)->run();
 
-    expect(OmrTemplateAuthoringDraft::query()->where('code', 'CANONICAL-PRESET')->exists())->toBeTrue()
-        ->and(OmrAnswerSheetTemplate::query()->where('code', 'SYN-OMR-PROFILE-150')->exists())->toBeTrue()
-        ->and(ExamSession::query()->where('code', 'EX-OMR-CANONICAL')->exists())->toBeTrue();
-});
+    expect(OmrTemplateAuthoringDraft::query()->orderBy('id')->get()->map->getRawOriginal()->all())->toBe($drafts)
+        ->and(OmrTemplateAsset::query()->orderBy('id')->get()->map->getRawOriginal()->all())->toBe($assets)
+        ->and(OmrTemplateVerificationRun::query()->orderBy('id')->get()->map->getRawOriginal()->all())->toBe($runs)
+        ->and(Storage::disk('local')->allFiles())->toBe($files)
+        ->and(OmrTemplateAuthoringDraft::query()->where('code', 'CANONICAL-PRESET')->exists())->toBeFalse()
+        ->and(OmrAnswerSheetTemplate::query()->where('code', 'SYN-OMR-PROFILE-150')->exists())->toBeFalse()
+        ->and(ExamSession::query()->where('code', 'EX-OMR-CANONICAL')->exists())->toBeFalse()
+        ->and(OmrCaptureBatch::query()->count())->toBe(0)
+        ->and(OmrCaptureSheet::query()->count())->toBe(0)
+        ->and(ScoreRecord::query()->count())->toBe(0)
+        ->and($institution->fresh()->usesSeatingArrangements())->toBe($seatingEnabled)
+        ->and($institution->fresh()->usesMultiSetBooklets())->toBe($multiSetEnabled);
+})->with([
+    'normal policy' => [false, false],
+    'seating only' => [true, false],
+    'alternate sets only' => [false, true],
+]);
 
 it('does not mutate an existing approved canonical draft on reseed', function (): void {
     $seeder = new DatabaseSeeder;

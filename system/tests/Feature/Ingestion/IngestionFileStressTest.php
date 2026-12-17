@@ -159,11 +159,10 @@ test('stages realistic CSV dialects without corrupting quoted or aliased values'
 test('inspects and stages modern and legacy Excel workbooks with selectable sheets', function (string $extension, string $mime): void {
     $env = stressImportEnvironment();
     $kitVersion = createTestActiveKitVersionFor($this, $env['actor'], $env['institution'], $env['cycle'], 'STRESS-WORKBOOK');
-    $headers = ['first_name', 'last_name', 'birthdate', 'sex', 'course_preference_1', 'contact_email', 'strand', 'last_school_enrolled', 'RAW_A'];
     $path = stressWorkbook($extension, [
         'Instructions' => [['Read me']],
-        'Morning' => [$headers, ['Maria', 'Santos', '2005-01-02', 'female', 'BSCS', 'maria@example.test', 'STEM', 'North High', 2]],
-        'Afternoon' => [$headers, ['Juan', 'Cruz', '2004-03-04', 'male', 'BSCS', 'juan@example.test', 'ABM', 'South High', 1]],
+        'Morning' => [$headers, ['Maria', 'Santos', '2005-01-02', 'female', 'BSCS', 'maria@example.test', 'STEM', 'North High', 45]],
+        'Afternoon' => [$headers, ['Juan', 'Cruz', '2004-03-04', 'male', 'BSCS', 'juan@example.test', 'ABM', 'South High', 40]],
     ]);
 
     $batch = app(StageImportBatch::class)->handle(
@@ -191,14 +190,14 @@ test('classifies mixed invalid rows and preserves valid siblings during staging'
     $env = stressImportEnvironment();
     $kitVersion = createTestActiveKitVersionFor($this, $env['actor'], $env['institution'], $env['cycle'], 'STRESS-MIXED');
     $csv = implode("\n", [
-        'first_name,last_name,birthdate,sex,course,applicant_number,email,strand,school,RAW_A',
-        'Valid,Student,2005-01-01,female,BSCS,REF-1,valid@example.test,STEM,North High,2',
-        ',Missing,2005-01-01,male,BSCS,REF-2,missing@example.test,STEM,North High,1',
-        'Bad,Date,not-a-date,female,BSCS,REF-3,date@example.test,STEM,North High,1',
-        'Bad,Email,2005-01-01,male,BSCS,REF-4,not-an-email,STEM,North High,1',
+        'first_name,last_name,birthdate,sex,course,applicant_number,email,strand,school,math',
+        'Valid,Student,2005-01-01,female,BSCS,REF-1,valid@example.test,STEM,North High,50',
+        ',Missing,2005-01-01,male,BSCS,REF-2,missing@example.test,STEM,North High,40',
+        'Bad,Date,not-a-date,female,BSCS,REF-3,date@example.test,STEM,North High,40',
+        'Bad,Email,2005-01-01,male,BSCS,REF-4,not-an-email,STEM,North High,40',
         'Bad,Score,2005-01-01,female,BSCS,REF-5,score@example.test,STEM,North High,abc',
-        'Too,High,2005-01-01,male,BSCS,REF-6,high@example.test,STEM,North High,3',
-        'Duplicate,Reference,2005-01-01,female,BSCS,REF-1,duplicate@example.test,STEM,North High,1',
+        'Too,High,2005-01-01,male,BSCS,REF-6,high@example.test,STEM,North High,51',
+        'Duplicate,Reference,2005-01-01,female,BSCS,REF-1,duplicate@example.test,STEM,North High,40',
     ]);
     $path = stressTemporaryFile('csv', $csv);
 
@@ -219,8 +218,8 @@ test('classifies mixed invalid rows and preserves valid siblings during staging'
             'Missing required field: first_name',
             'Invalid date of birth format: not-a-date',
             'Invalid email address format: not-an-email',
-            'Score for RAW_A must be numeric',
-            'Score for RAW_A exceeds the selected Setup maximum 2.000000',
+            'Score for MATH must be numeric (got "abc")',
+            'Score for MATH out of valid range (0-50): 51',
             'Duplicate applicant reference in batch: REF-1',
         );
 
@@ -243,11 +242,11 @@ test('scores-only staging rejects rows without a reference or recognized numeric
         'version' => 1,
     ]);
     $path = stressTemporaryFile('csv', implode("\n", [
-        'applicant_number,RAW_A',
-        ',2',
+        'applicant_number,math',
+        ',40',
         'REF-2,',
         'REF-3,forty',
-        'REF-4,2',
+        'REF-4,45',
     ]));
 
     $batch = app(StageImportBatch::class)->handle(
@@ -266,7 +265,7 @@ test('scores-only staging rejects rows without a reference or recognized numeric
         ->toContain(
             'Missing required field: applicant_number',
             'At least one recognized aptitude score is required',
-            'Score for RAW_A must be numeric',
+            'Score for MATH must be numeric (got "forty")',
         );
 
     unlink($path);
@@ -486,7 +485,7 @@ test('evaluates calculated formulas and native Excel numeric dates during stagin
     $sheet->setCellValue('F1', 'Email');
     $sheet->setCellValue('G1', 'Strand');
     $sheet->setCellValue('H1', 'School');
-    $sheet->setCellValue('I1', 'RAW_A');
+    $sheet->setCellValue('I1', 'Math');
 
     // Row 2: calculated formulas and date serial
     $sheet->setCellValue('A2', '=UPPER("Maria")');
@@ -498,7 +497,7 @@ test('evaluates calculated formulas and native Excel numeric dates during stagin
     $sheet->setCellValue('F2', 'maria@example.test');
     $sheet->setCellValue('G2', 'STEM');
     $sheet->setCellValue('H2', 'North High');
-    $sheet->setCellValue('I2', '=1+1'); // 2
+    $sheet->setCellValue('I2', '=20+25'); // 45
 
     $path = tempnam(sys_get_temp_dir(), 'formula_test_').'.xlsx';
     $writer = new Xlsx($workbook);
@@ -521,7 +520,7 @@ test('evaluates calculated formulas and native Excel numeric dates during stagin
     $payload = $batch->rows->sole()->normalized_payload;
     expect($payload['first_name'])->toBe('MARIA')
         ->and($payload['birthdate'])->toBe('2005-04-12')
-        ->and($payload['raw_a'])->toBe('2');
+        ->and($payload['MATH'])->toBe('45');
 
     unlink($path);
 });
@@ -712,13 +711,13 @@ test('score-only upload stages reviewable rows before score records are written'
     unlink($scoresPath);
 });
 
-test('stages exact kit raw metric values and enforces the profile maximum', function (): void {
+test('stages real cognitive aptitude area aliases (numerical, general_ability, verbal_aptitude) and enforces per-area max_items', function (): void {
     $env = stressImportEnvironment();
     $kitVersion = createTestActiveKitVersionFor($this, $env['actor'], $env['institution'], $env['cycle'], 'STRESS-ALIASES');
     $csv = implode("\n", [
-        'first_name,last_name,birthdate,sex,course,contact_email,strand,school,RAW_A',
-        'Valid,Cognitive,2005-01-01,female,BSCS,valid@example.test,STEM,North High,2',
-        'Exceeded,Cognitive,2005-01-01,male,BSCS,exceeded@example.test,STEM,North High,3',
+        'first_name,last_name,birthdate,sex,course,contact_email,strand,school,verbal_aptitude,numerical,general_ability',
+        'Valid,Cognitive,2005-01-01,female,BSCS,valid@example.test,STEM,North High,95,88,24',
+        'Exceeded,Cognitive,2005-01-01,male,BSCS,exceeded@example.test,STEM,North High,95,88,26',
     ]);
     $path = stressTemporaryFile('csv', $csv);
 
@@ -737,7 +736,7 @@ test('stages exact kit raw metric values and enforces the profile maximum', func
 
     $failingRow = $batch->rows->last();
     expect($failingRow->status)->toBe(ImportBatchRow::STATUS_INVALID)
-        ->and($failingRow->errors)->toContain('Score for RAW_A exceeds the selected Setup maximum 2.000000');
+        ->and($failingRow->errors)->toContain('Score for LOGIC out of valid range (0-25): 26');
 
     unlink($path);
 });

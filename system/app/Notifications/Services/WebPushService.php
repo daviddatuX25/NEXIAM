@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace App\Notifications\Services;
 
 use App\Models\Notifications\PushSubscription;
-use Illuminate\Support\Facades\Http;
+use App\Notifications\Support\WebPushDestinationPolicy;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 final class WebPushService
 {
+    public function __construct(
+        private readonly WebPushDestinationPolicy $destinationPolicy,
+        private readonly WebPushTransport $transport,
+    ) {}
+
     private const ASN1_HEADER = '3059301306072a8648ce3d020106082a8648ce3d030107034200';
 
     /**
@@ -31,64 +36,78 @@ final class WebPushService
             throw new RuntimeException('Failed to get EC key details.');
         }
 
-        $pubRaw = chr(4).str_pad($details['ec']['x'], 32, "\0", STR_PAD_LEFT).str_pad($details['ec']['y'], 32, "\0", STR_PAD_LEFT);
+        $pubRaw = self::formatP256PublicPoint($details['ec']['x'], $details['ec']['y']);
         openssl_pkey_export($res, $privatePem);
 
         return [
             'public_key' => self::base64UrlEncode($pubRaw),
-            'private_key' => self::base64UrlEncode(str_pad($details['ec']['d'], 32, "\0", STR_PAD_LEFT)),
+            'private_key' => self::base64UrlEncode(self::padP256Component($details['ec']['d'])),
             'private_pem' => $privatePem,
         ];
     }
 
-
     public function vapidPublicKey(): string
     {
+        [$publicKey] = $this->configuredVapidKeyPair();
+
+        return $publicKey;
+    }
+
+    /**
+     * Ensure the configured VAPID signing key is a matching P-256 key pair.
+     *
+     * @return array{0: string, 1: \OpenSSLAsymmetricKey}
+     */
+    private function configuredVapidKeyPair(): array
+    {
         $publicKey = config('services.webpush.vapid_public_key');
-        if (! is_string($publicKey) || trim($publicKey) === '') {
-            throw new RuntimeException('vapid_configuration_unavailable');
-        }
-
-        $rawPublicKey = self::base64UrlDecode(trim($publicKey));
-        if (strlen($rawPublicKey) !== 65 || ord($rawPublicKey[0]) !== 4) {
-            throw new RuntimeException('vapid_configuration_invalid');
-        }
-
-        $publicPem = "-----BEGIN PUBLIC KEY-----\n".chunk_split(base64_encode(hex2bin(self::ASN1_HEADER).$rawPublicKey), 64, "\n")."-----END PUBLIC KEY-----\n";
-        $publicHandle = openssl_pkey_get_public($publicPem);
-        $publicDetails = $publicHandle === false ? false : openssl_pkey_get_details($publicHandle);
-        if (! is_array($publicDetails)
-            || ($publicDetails['type'] ?? null) !== OPENSSL_KEYTYPE_EC
-            || ($publicDetails['ec']['curve_name'] ?? null) !== 'prime256v1'
-            || self::base64UrlEncode(chr(4).str_pad($publicDetails['ec']['x'], 32, "\0", STR_PAD_LEFT).str_pad($publicDetails['ec']['y'], 32, "\0", STR_PAD_LEFT)) !== trim($publicKey)) {
-            throw new RuntimeException('vapid_configuration_invalid');
-        }
-
         $privatePem = config('services.webpush.vapid_private_pem');
+
+        if (! is_string($publicKey) || trim($publicKey) === '') {
+            throw new RuntimeException('Web push signing is unavailable.');
+        }
+
+        $publicKey = trim($publicKey);
+        $publicRaw = self::base64UrlDecode($publicKey);
+        if (strlen($publicRaw) !== 65 || ord($publicRaw[0]) !== 4) {
+            throw new RuntimeException('Web push signing is unavailable.');
+        }
+
         if (! is_string($privatePem) || trim($privatePem) === '') {
-            $privateKey = config('services.webpush.vapid_private_key');
-            if (! is_string($privateKey) || trim($privateKey) === '') {
-                throw new RuntimeException('vapid_configuration_unavailable');
+            $rawPrivateKey = config('services.webpush.vapid_private_key');
+            $rawD = is_string($rawPrivateKey) ? self::base64UrlDecode($rawPrivateKey) : '';
+            if (strlen($rawD) !== 32) {
+                throw new RuntimeException('Web push signing is unavailable.');
             }
-
-            $rawPrivateKey = self::base64UrlDecode(trim($privateKey));
-            if (strlen($rawPrivateKey) !== 32) {
-                throw new RuntimeException('vapid_configuration_invalid');
-            }
-
-            $privatePem = self::rawPrivateDToPem($rawPrivateKey);
+            $privatePem = self::rawPrivateDToPem($rawD, $publicRaw);
         }
 
-        $privateHandle = openssl_pkey_get_private($privatePem);
-        $privateDetails = $privateHandle === false ? false : openssl_pkey_get_details($privateHandle);
-        if (! is_array($privateDetails)
-            || ($privateDetails['type'] ?? null) !== OPENSSL_KEYTYPE_EC
-            || ($privateDetails['ec']['curve_name'] ?? null) !== 'prime256v1'
-            || self::base64UrlEncode(chr(4).str_pad($privateDetails['ec']['x'], 32, "\0", STR_PAD_LEFT).str_pad($privateDetails['ec']['y'], 32, "\0", STR_PAD_LEFT)) !== trim($publicKey)) {
-            throw new RuntimeException('vapid_configuration_invalid');
+        $privateKey = openssl_pkey_get_private($privatePem);
+        if ($privateKey === false) {
+            throw new RuntimeException('Web push signing is unavailable.');
         }
 
-        return trim($publicKey);
+        $details = openssl_pkey_get_details($privateKey);
+        if ($details === false
+            || ($details['type'] ?? null) !== OPENSSL_KEYTYPE_EC
+            || ($details['ec']['curve_name'] ?? null) !== 'prime256v1'
+            || ! isset($details['ec']['x'], $details['ec']['y'])
+            || ! hash_equals($publicRaw, "\x04".self::padP256Component($details['ec']['x']).self::padP256Component($details['ec']['y']))) {
+            throw new RuntimeException('Web push signing is unavailable.');
+        }
+
+        $publicDer = hex2bin(self::ASN1_HEADER).$publicRaw;
+        $publicPem = "-----BEGIN PUBLIC KEY-----\n".chunk_split(base64_encode($publicDer), 64, "\n")."-----END PUBLIC KEY-----\n";
+        $configuredPublicKey = openssl_pkey_get_public($publicPem);
+        $proofSignature = '';
+        $proofMessage = 'NEXIAM Web Push VAPID key-pair validation';
+        if ($configuredPublicKey === false
+            || ! openssl_sign($proofMessage, $proofSignature, $privateKey, OPENSSL_ALGO_SHA256)
+            || openssl_verify($proofMessage, $proofSignature, $configuredPublicKey, OPENSSL_ALGO_SHA256) !== 1) {
+            throw new RuntimeException('Web push signing is unavailable.');
+        }
+
+        return [$publicKey, $privateKey];
     }
 
     /**
@@ -112,7 +131,7 @@ final class WebPushService
             throw new RuntimeException('Failed to generate ephemeral EC key.');
         }
         $senderDetails = openssl_pkey_get_details($senderKey);
-        $senderPubRaw = chr(4).str_pad($senderDetails['ec']['x'], 32, "\0", STR_PAD_LEFT).str_pad($senderDetails['ec']['y'], 32, "\0", STR_PAD_LEFT);
+        $senderPubRaw = self::formatP256PublicPoint($senderDetails['ec']['x'], $senderDetails['ec']['y']);
 
         // 2. Wrap receiver raw public key in DER/PEM to derive shared secret via ECDH
         $receiverDer = hex2bin(self::ASN1_HEADER).$receiverPubRaw;
@@ -131,9 +150,9 @@ final class WebPushService
         $salt = random_bytes(16);
         $keyInfo = "WebPush: info\0".$receiverPubRaw.$senderPubRaw;
         $prkAuth = hash_hkdf('sha256', $sharedSecret, 32, $keyInfo, $receiverAuth);
-        $prk = hash_hkdf('sha256', $prkAuth, 32, 'Content-Encoding: aes128gcm\0', $salt);
+        $prk = hash_hkdf('sha256', $prkAuth, 32, "Content-Encoding: aes128gcm\0", $salt);
         $cek = substr($prk, 0, 16);
-        $nonce = hash_hkdf('sha256', $prkAuth, 12, 'Content-Encoding: nonce\0', $salt);
+        $nonce = hash_hkdf('sha256', $prkAuth, 12, "Content-Encoding: nonce\0", $salt);
 
         // 4. AES-128-GCM encryption with 0x02 record delimiter
         $padded = $plaintext."\x02";
@@ -155,7 +174,7 @@ final class WebPushService
      */
     public function createVapidToken(string $audience): string
     {
-        $publicKey = $this->vapidPublicKey();
+        [, $privateKey] = $this->configuredVapidKeyPair();
         $subject = (string) (config('services.webpush.vapid_subject') ?? 'mailto:admin@nexiam.edu.ph');
         $header = self::base64UrlEncode((string) json_encode(['typ' => 'JWT', 'alg' => 'ES256'], JSON_THROW_ON_ERROR));
         $claims = self::base64UrlEncode((string) json_encode([
@@ -164,24 +183,18 @@ final class WebPushService
             'sub' => $subject,
         ], JSON_THROW_ON_ERROR));
 
-        $privatePem = config('services.webpush.vapid_private_pem');
-        if (! is_string($privatePem) || trim($privatePem) === '') {
-            $rawPrivateKey = self::base64UrlDecode((string) config('services.webpush.vapid_private_key', ''));
-            $privatePem = self::rawPrivateDToPem($rawPrivateKey);
-        }
-
-        $privateHandle = openssl_pkey_get_private($privatePem);
-        if ($privateHandle === false) {
-            throw new RuntimeException('vapid_configuration_invalid');
-        }
-
         $dataToSign = $header.'.'.$claims;
         $signatureDer = '';
-        if (! openssl_sign($dataToSign, $signatureDer, $privateHandle, OPENSSL_ALGO_SHA256)) {
-            throw new RuntimeException('vapid_configuration_invalid');
+        if (! openssl_sign($dataToSign, $signatureDer, $privateKey, OPENSSL_ALGO_SHA256)) {
+            throw new RuntimeException('Web push signing is unavailable.');
         }
 
-        return $dataToSign.'.'.self::base64UrlEncode(self::derToP1363($signatureDer));
+        $signatureP1363 = self::derToP1363($signatureDer);
+        if (strlen($signatureP1363) !== 64) {
+            throw new RuntimeException('Web push signing is unavailable.');
+        }
+
+        return $dataToSign.'.'.self::base64UrlEncode($signatureP1363);
     }
 
     /**
@@ -193,41 +206,45 @@ final class WebPushService
     public function send(PushSubscription $subscription, array $payload): array
     {
         $endpoint = $subscription->endpoint;
-        $parsed = parse_url($endpoint);
-        $origin = ($parsed['scheme'] ?? 'https').'://'.($parsed['host'] ?? 'localhost');
-
-        $jsonPayload = (string) json_encode($payload, JSON_THROW_ON_ERROR);
+        try {
+            $destination = $this->destinationPolicy->resolve($endpoint);
+        } catch (RuntimeException) {
+            return ['status' => 0, 'success' => false, 'reason' => 'destination_unavailable'];
+        }
+        $origin = 'https://'.$destination['host'];
 
         try {
+            $jsonPayload = (string) json_encode($payload, JSON_THROW_ON_ERROR);
             $encryptedBody = $this->encryptPayload($jsonPayload, $subscription->p256dh, $subscription->auth_token);
-        } catch (\Throwable $e) {
-            Log::error('Web push encryption failed', ['exception' => $e->getMessage()]);
+        } catch (\Throwable) {
+            Log::error('Web push encryption failed');
 
-            return ['status' => 0, 'success' => false, 'reason' => 'encryption_failed: '.$e->getMessage()];
+            return ['status' => 0, 'success' => false, 'reason' => 'encryption_failed'];
         }
 
         try {
             $vapidToken = $this->createVapidToken($origin);
             $vapidKey = $this->vapidPublicKey();
-        } catch (RuntimeException $exception) {
-            return ['status' => 0, 'success' => false, 'reason' => $exception->getMessage()];
+        } catch (RuntimeException) {
+            return ['status' => 0, 'success' => false, 'reason' => 'vapid_unavailable'];
         }
 
         try {
-            $response = Http::withBody($encryptedBody, 'application/octet-stream')
-                ->withHeaders([
+            $status = $this->transport->post(
+                $endpoint,
+                $destination['host'],
+                $destination['address'],
+                $encryptedBody,
+                [
+                    'Content-Type' => 'application/octet-stream',
                     'Content-Encoding' => 'aes128gcm',
                     'TTL' => '86400',
                     'Urgency' => 'normal',
                     'Authorization' => "vapid t={$vapidToken}, k={$vapidKey}",
-                ])
-                ->timeout(10)
-                ->post($endpoint);
-
-            $status = $response->status();
+                ],
+            );
 
             if ($status === 404 || $status === 410) {
-                // Subscription has expired or been unsubscribed on device
                 $subscription->revoke();
 
                 return ['status' => $status, 'success' => false, 'reason' => 'endpoint_deactivated'];
@@ -237,10 +254,8 @@ final class WebPushService
                 'status' => $status,
                 'success' => $status >= 200 && $status < 300,
             ];
-        } catch (\Throwable $e) {
-            Log::warning('Web push network delivery failed', ['endpoint' => $endpoint, 'error' => $e->getMessage()]);
-
-            return ['status' => 0, 'success' => false, 'reason' => 'network_failed: '.$e->getMessage()];
+        } catch (\Throwable) {
+            return ['status' => 0, 'success' => false, 'reason' => 'network_failed'];
         }
     }
 
@@ -272,10 +287,25 @@ final class WebPushService
         return str_pad(ltrim($r, "\0"), 32, "\0", STR_PAD_LEFT).str_pad(ltrim($s, "\0"), 32, "\0", STR_PAD_LEFT);
     }
 
-    private static function rawPrivateDToPem(string $rawD): string
+    private static function padP256Component(string $component): string
     {
-        // SEC1 with curve parameters only: OpenSSL derives the public point from the private scalar.
-        $der = hex2bin('30310201010420').$rawD.hex2bin('a00a06082a8648ce3d030107');
+        if ($component === '' || strlen($component) > 32) {
+            throw new RuntimeException('Invalid P-256 key component.');
+        }
+
+        return str_pad($component, 32, "\0", STR_PAD_LEFT);
+    }
+
+    private static function formatP256PublicPoint(string $x, string $y): string
+    {
+        return "\x04".self::padP256Component($x).self::padP256Component($y);
+    }
+
+    private static function rawPrivateDToPem(string $rawD, string $rawPub): string
+    {
+        // Construct PKCS#8 EC Private Key in DER
+        // OID 1.2.840.10045.3.1.7 (prime256v1)
+        $der = hex2bin('30770201010420').$rawD.hex2bin('a00a06082a8648ce3d030107a144034200').$rawPub;
 
         return "-----BEGIN EC PRIVATE KEY-----\n".chunk_split(base64_encode($der), 64, "\n")."-----END EC PRIVATE KEY-----\n";
     }

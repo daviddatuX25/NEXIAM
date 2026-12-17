@@ -1,0 +1,413 @@
+{
+  "domain": "admissions",
+  "prefix": "ADM",
+  "title": "Public admissions, registrar review, and applicant portal",
+  "routes": [
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "/",
+      "name": "home",
+      "action": "Closure",
+      "middleware": [
+        "web"
+      ],
+      "path": "routes/web.php:115",
+      "route_id": "R0001",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "admissions",
+      "name": "admissions.index",
+      "action": "App\\Http\\Controllers\\Admission\\AdmissionReviewController@index",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.applications.view"
+      ],
+      "path": null,
+      "route_id": "R0005",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "admissions/bulk-accept",
+      "name": "admissions.bulk-accept",
+      "action": "App\\Http\\Controllers\\Admission\\AdmissionReviewController@bulkAccept",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.applications.accept"
+      ],
+      "path": null,
+      "route_id": "R0006",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "admissions/bulk-request-correction",
+      "name": "admissions.bulk-request-correction",
+      "action": "App\\Http\\Controllers\\Admission\\AdmissionReviewController@bulkRequestCorrection",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.applications.correct"
+      ],
+      "path": null,
+      "route_id": "R0008",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "admissions/{attempt}",
+      "name": "admissions.show",
+      "action": "App\\Http\\Controllers\\Admission\\AdmissionReviewController@show",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.applications.view"
+      ],
+      "path": null,
+      "route_id": "R0009",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "admissions/{attempt}/accept",
+      "name": "admissions.accept",
+      "action": "App\\Http\\Controllers\\Admission\\AdmissionActionController@accept",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.applications.accept"
+      ],
+      "path": null,
+      "route_id": "R0010",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "admissions/{attempt}/archive",
+      "name": "admissions.archive",
+      "action": "App\\Http\\Controllers\\Admission\\AdmissionActionController@archive",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.applications.dismiss"
+      ],
+      "path": null,
+      "route_id": "R0011",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "admissions/{attempt}/authorize-amendment",
+      "name": "admissions.authorize-amendment",
+      "action": "App\\Http\\Controllers\\Admission\\AdmissionActionController@authorizeAmendment",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.applications.accept"
+      ],
+      "path": null,
+      "route_id": "R0012",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "admissions/{attempt}/correct",
+      "name": "admissions.correct",
+      "action": "App\\Http\\Controllers\\Admission\\AdmissionActionController@correct",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.applications.correct"
+      ],
+      "path": null,
+      "route_id": "R0013",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "admissions/{attempt}/dismiss",
+      "name": "admissions.dismiss",
+      "action": "App\\Http\\Controllers\\Admission\\AdmissionActionController@dismiss",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.applications.dismiss"
+      ],
+      "path": null,
+      "route_id": "R0014",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "admissions/{attempt}/reconsider",
+      "name": "admissions.reconsider",
+      "action": "App\\Http\\Controllers\\Admission\\AdmissionActionController@reconsider",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.applications.accept"
+      ],
+      "path": null,
+      "route_id": "R0015",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "admissions/{attempt}/reissue-access-key",
+      "name": "admissions.reissue-access-key",
+      "action": "App\\Http\\Controllers\\Admission\\AdmissionActionController@reissueAccessKey",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.applications.correct"
+      ],
+      "path": null,
+      "route_id": "R0016",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "admissions/{attempt}/reopen",
+      "name": "admissions.reopen",
+      "action": "App\\Http\\Controllers\\Admission\\AdmissionActionController@reopen",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.applications.accept"
+      ],
+      "path": null,
+      "route_id": "R0017",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "admissions/{attempt}/request-correction",
+      "name": "admissions.request-correction",
+      "action": "App\\Http\\Controllers\\Admission\\AdmissionActionController@requestCorrection",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:registrar.applications.correct"
+      ],
+      "path": null,
+      "route_id": "R0018",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "applicant/admission-support",
+      "name": "applicant.admission-support",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantQrController@admissionSupport",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:record.thread.participate"
+      ],
+      "path": null,
+      "route_id": "R0019",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "applicant/applications/{attempt}",
+      "name": "applicant.application",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantPortalController@applicationShow",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0020",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "applicant/applications/{attempt}/correct",
+      "name": "applicant.correction",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantPortalController@correctionForm",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0021",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "applicant/applications/{attempt}/correct",
+      "name": "applicant.correction.store",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantPortalController@resubmitCorrection",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0022",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "applicant/login",
+      "name": "applicant.login",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantPortalController@loginForm",
+      "middleware": [
+        "web",
+        "guest"
+      ],
+      "path": null,
+      "route_id": "R0025",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "applicant/login",
+      "name": "applicant.login.store",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantPortalController@login",
+      "middleware": [
+        "web",
+        "guest",
+        "throttle:5,1"
+      ],
+      "path": null,
+      "route_id": "R0026",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "applicant/portal",
+      "name": "applicant.portal",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantPortalController@dashboard",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0027",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "applicant/qr",
+      "name": "applicant.qr",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantQrController@show",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:applicant.program.select"
+      ],
+      "path": null,
+      "route_id": "R0033",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "applicant/setup",
+      "name": "applicant.setup",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantPortalController@setupForm",
+      "middleware": [
+        "web",
+        "guest"
+      ],
+      "path": null,
+      "route_id": "R0036",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "apply",
+      "name": "apply.form",
+      "action": "App\\Http\\Controllers\\Admission\\ApplicantApplyController@applyForm",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0037",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "apply",
+      "name": "apply.submit",
+      "action": "App\\Http\\Controllers\\Admission\\ApplicantApplyController@submit",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0038",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "apply/confirmation",
+      "name": "apply.confirmation",
+      "action": "App\\Http\\Controllers\\Admission\\ApplicantApplyController@confirmation",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0039",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "staff/scan",
+      "name": "staff.scan",
+      "action": "App\\Http\\Controllers\\Staff\\ApplicantQrController@scan",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:applicant.qr.resolve"
+      ],
+      "path": null,
+      "route_id": "R0511",
+      "audit_domain": "admissions"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/scan/resolve",
+      "name": "staff.scan.resolve",
+      "action": "App\\Http\\Controllers\\Staff\\ApplicantQrController@resolve",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:applicant.qr.resolve"
+      ],
+      "path": null,
+      "route_id": "R0512",
+      "audit_domain": "admissions"
+    }
+  ]
+}

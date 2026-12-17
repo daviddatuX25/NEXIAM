@@ -118,13 +118,15 @@
 <svelte:head><title>Question Booklets · Exam Materials</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/BookletsIndex" data-walkthrough-dirty={setPolicySaving || discardDialogOpen || archiveDialogOpen ? 'true' : 'false'}>
         <PageHeaderBar
             title="Question Booklets"
             description="Manage exam question booklets, subject sections, and verified answer keys."
+            tourKey="page:Setup/BookletsIndex"
+            context={{ page: 'index', can_view_question_content, enable_multi_set_booklets, kit_context }}
         >
             {#snippet actions()}
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2" data-tour="setup-booklets-index-actions" data-tour-spotlight>
                     {#if kit_context?.back_url}
                         <Button
                             variant="outline"
@@ -150,7 +152,7 @@
                 Not selected for {kit_context.code}.
             </p>
         {/if}
-        <section class="craft-card-depth flex flex-col gap-4 rounded-xl border border-border/70 p-4 sm:flex-row sm:items-start sm:justify-between">
+        <section class="craft-card-depth flex flex-col gap-4 rounded-xl border border-border/70 p-4 sm:flex-row sm:items-start sm:justify-between" data-tour="setup-booklets-index-policy" data-tour-spotlight>
             <div class="min-w-0 space-y-1">
                 <div class="flex flex-wrap items-center gap-2">
                     <h2 class="text-sm font-semibold">Alternate Booklet Sets</h2>
@@ -185,6 +187,8 @@
 
         {#if booklets.length === 0}
             <section
+                data-tour="setup-booklets-index-catalog"
+                data-tour-spotlight
                 class="border-border bg-card rounded-xl border border-dashed px-6 py-14 text-center"
             >
                 <div
@@ -203,7 +207,7 @@
             </section>
         {:else}
             <!-- Official Booklets section -->
-            <section class="space-y-3">
+            <section class="space-y-3" data-tour="setup-booklets-index-catalog" data-tour-spotlight>
                 <div class="flex items-center justify-between">
                     <h2
                         class="text-muted-foreground flex items-center gap-2 text-xs font-bold tracking-wider uppercase"

@@ -239,6 +239,7 @@ final class SessionSearchSuggestionQuery
         return $query;
     }
 
+
     /**
      * @param  list<string>  $tokens
      * @return list<SessionSearchSuggestion>
@@ -422,7 +423,7 @@ final class SessionSearchSuggestionQuery
             },
         ]);
 
-        $attempts = $query->with('identity')->limit(9)->get();
+        $attempts = $query->with(['identity', 'applicationWindow'])->limit(9)->get();
         $items = [];
 
         foreach ($attempts as $attempt) {
@@ -436,10 +437,12 @@ final class SessionSearchSuggestionQuery
                 $matchedFields[] = 'name';
             }
 
-            if ($attempt->status === AdmissionAttempt::STATUS_ACCEPTED) {
+            if ($attempt->isExamEligible()) {
                 $kind = 'waitlist_applicant';
                 $pipelineState = 'waitlist_ready';
-                $badgeLabel = 'Waitlist · Ready';
+                $badgeLabel = $attempt->status === AdmissionAttempt::STATUS_ACCEPTED
+                    ? 'Waitlist · Ready'
+                    : 'Waitlist · Ready (Pending Review)';
                 $badgeTone = 'emerald';
                 $readinessBucket = 'ready';
                 $destinationUrl = route('exams.sessions.waitlist', [

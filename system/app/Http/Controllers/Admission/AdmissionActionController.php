@@ -3,12 +3,12 @@
 namespace App\Http\Controllers\Admission;
 
 use App\Admission\Actions\AcceptAdmissionAttempt;
+use App\Admission\Actions\BulkVerifyAdmissionAttemptDocuments;
+use App\Admission\Actions\EnsureAttemptRequirementChecklist;
 use App\Admission\Actions\ArchiveAdmissionAttempt;
 use App\Admission\Actions\AuthorizeAcceptedAdmissionAmendment;
-use App\Admission\Actions\BulkVerifyAdmissionAttemptDocuments;
 use App\Admission\Actions\CorrectAdmissionAttempt;
 use App\Admission\Actions\DismissAdmissionAttempt;
-use App\Admission\Actions\EnsureAttemptRequirementChecklist;
 use App\Admission\Actions\ReconsiderAdmissionAttempt;
 use App\Admission\Actions\ReissueApplicantAccessKey;
 use App\Admission\Actions\ReopenAdmissionAttempt;

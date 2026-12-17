@@ -1,0 +1,28 @@
+# Reuse the existing pinned CPU dependencies, not its classifier or checkpoint.
+ARG TABPFN_DEPENDENCY_IMAGE=nexiam-system-tabfm-inference:latest
+FROM ${TABPFN_DEPENDENCY_IMAGE}
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    HOME=/tmp/nexiam-tabfm-regression \
+    XDG_CACHE_HOME=/tmp/nexiam-tabfm-regression/.cache \
+    XDG_CONFIG_HOME=/tmp/nexiam-tabfm-regression/.config \
+    SKB_DATA_DIRECTORY=/tmp/nexiam-tabfm-regression/skrub_data \
+    MPLCONFIGDIR=/tmp/nexiam-tabfm-regression/.config/matplotlib \
+    TABPFN_MODEL_CACHE_DIR=/tmp/nexiam-tabfm-regression/.cache/tabpfn \
+    TRANSFORMERS_OFFLINE=1 \
+    HF_HUB_OFFLINE=1 \
+    TABPFN_DISABLE_TELEMETRY=1 \
+    TABPFN_REGRESSION_EXECUTION_ENABLED=false \
+    TABPFN_REGRESSION_HOST=0.0.0.0 \
+    TABPFN_REGRESSION_PORT=8102
+
+WORKDIR /app
+RUN python -c 'import sys; from importlib.metadata import version; expected = {"tabpfn": "9.1.0", "torch": "2.8.0+cpu"}; actual = {key: version(key) for key in expected}; sys.exit(0 if actual == expected else "Pinned CPU inference dependencies are required")'
+COPY --chown=10002:10002 regression_worker.py ./
+# Remove classifier-only launch/proof paths from this new image, not its source/base image.
+RUN rm -f /app/worker.py /app/prove_checkpoint.py /app/synthetic_model_probe.json
+USER 10002:10002
+EXPOSE 8102
+HEALTHCHECK NONE
+CMD ["python", "regression_worker.py"]

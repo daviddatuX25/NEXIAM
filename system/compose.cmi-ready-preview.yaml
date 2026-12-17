@@ -1,0 +1,110 @@
+name: nexiam-cmi-ready-preview
+
+x-preview-environment: &preview_environment
+  APP_ENV: local
+  APP_DEBUG: 'false'
+  APP_URL: ${NEXIAM_PREVIEW_URL:-http://127.0.0.1:18884}
+  DB_CONNECTION: pgsql
+  DB_HOST: postgres
+  DB_PORT: '5432'
+  DB_USERNAME: nexiam_handoff
+  DB_DATABASE: nexiam_cmi_handoff_test_ready_20261113
+  DB_URL: ''
+  MAIL_MAILER: array
+  SESSION_DRIVER: file
+  ADMISSION_ENGINE_SUCCESSOR_AUTHORING_ENABLED: 'true'
+  ADMISSION_ENGINE_PROFILE_GENERATION_ENABLED: 'true'
+  ADMISSION_ENGINE_CMI_ENABLED: 'true'
+  CMI_PREPARATION_ENABLED: 'true'
+  CMI_PREPARATION_CONSUMERS: '1'
+  CMI_PREPARATION_WORKER_TIMEOUT_SECONDS: '240'
+  CMI_PREPARATION_PROVIDER_TIMEOUT_SECONDS: '120'
+  CMI_PREPARATION_COMMAND_DEADLINE_SECONDS: '180'
+  QUEUE_CONNECTION: database
+  QUEUE_AFTER_COMMIT: 'true'
+  TABPFN_REGRESSION_EXECUTION_ENABLED: 'false'
+  XIAM_ENABLED: 'false'
+  OMR_WORKER_ENABLED: 'false'
+  HOME: /tmp
+  TMPDIR: /tmp
+
+x-preview-security: &preview_security
+  user: '33:33'
+  read_only: true
+  cap_drop: ['ALL']
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /tmp:size=256m,mode=1777
+    - /var/www/html/bootstrap/cache:size=32m,mode=1777
+
+services:
+  app:
+    <<: *preview_security
+    image: ${NEXIAM_PREVIEW_IMAGE:?Set the reviewed private candidate image}
+    env_file:
+      - ${NEXIAM_PRIVATE_APP_ENV:?Set the protected synthetic app environment file}
+    environment: *preview_environment
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'php', '-r', '$$r=@file_get_contents("http://127.0.0.1:8000/up"); exit($$r===false?1:0);']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    volumes:
+      - preview_storage:/var/www/html/storage
+    networks:
+      - private_handoff
+
+  queue:
+    <<: *preview_security
+    profiles: ['worker']
+    image: ${NEXIAM_PREVIEW_IMAGE:?Set the reviewed private candidate image}
+    env_file:
+      - ${NEXIAM_PRIVATE_APP_ENV:?Set the protected synthetic app environment file}
+    environment: *preview_environment
+    command: ['php', 'artisan', 'queue:work', 'database', '--sleep=1', '--tries=1', '--timeout=120']
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD-SHELL', "pgrep -f '[q]ueue:work database' >/dev/null"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    stop_grace_period: 120s
+    volumes:
+      - preview_storage:/var/www/html/storage
+    networks:
+      - private_handoff
+
+  cmi-preparation-worker:
+    <<: *preview_security
+    profiles: ['worker']
+    image: ${NEXIAM_PREVIEW_IMAGE:?Set the reviewed private candidate image}
+    env_file:
+      - ${NEXIAM_PRIVATE_APP_ENV:?Set the protected synthetic app environment file}
+    environment:
+      <<: *preview_environment
+      QUEUE_CONNECTION: cmi-preparation
+    command: ['php', 'artisan', 'queue:work', 'cmi-preparation', '--sleep=1', '--tries=1', '--timeout=240']
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD-SHELL', "pgrep -f '[q]ueue:work cmi-preparation' >/dev/null"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    stop_grace_period: 270s
+    volumes:
+      - preview_storage:/var/www/html/storage
+    networks:
+      - private_handoff
+
+networks:
+  private_handoff:
+    external: true
+    name: nexiam-cmi-handoff-private-20261111_private
+
+volumes:
+  preview_storage:
+    external: true
+    name: nexiam_cmi_ready_preview_storage_20261113

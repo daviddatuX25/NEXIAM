@@ -36,6 +36,11 @@ final class SyncApplicantIdentity
             'identity_sex' => 'sex',
             'identity_email' => 'email',
             'identity_phone' => 'phone',
+            'lrn' => 'lrn',
+            'place_of_birth' => 'place_of_birth',
+            'citizenship' => 'citizenship',
+            'religion' => 'religion',
+            'campus_preference_2' => 'campus_preference_2',
         ];
 
         if ($allowBirthdate) {
@@ -52,6 +57,10 @@ final class SyncApplicantIdentity
 
             $rawValue = $changes[$input];
             $value = is_string($rawValue) ? trim($rawValue) : $rawValue;
+            if (in_array($column, ['lrn', 'place_of_birth', 'citizenship', 'religion', 'campus_preference_2'], true)
+                && (string) ($attempt->{$column} ?? '') === (string) ($value ?? '')) {
+                continue;
+            }
 
             if (in_array($column, $requiredColumns, true) && ($value === null || $value === '')) {
                 continue;
@@ -213,6 +222,12 @@ final class SyncApplicantIdentity
             'sex',
             'email',
             'phone',
+            'lrn',
+            'place_of_birth',
+            'citizenship',
+            'religion',
+            'campus_preference_1',
+            'campus_preference_2',
             'normalized_key',
         ]);
 

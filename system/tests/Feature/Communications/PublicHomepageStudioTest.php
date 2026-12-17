@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Communications\PublicHomepageMedia;
 use App\Models\Communications\PublicHomepageSection;
 use App\Models\Communications\PublicHomepageStory;
 use App\Models\Foundation\Institution;
@@ -174,4 +175,80 @@ test('staging image rejects invalid and unauthorized uploads', function (): void
     $this->actingAs($clerk)->postJson('/communications/homepage/images', [
         'image' => $imageFile,
     ])->assertForbidden();
+});
+
+test('public homepage seeder upgrades stock placeholders and legacy stock titles with uploaded media while preserving custom copy', function (): void {
+    seedE2Foundation();
+
+    $institution = Institution::query()->where('code', 'SYN-INST-001')->firstOrFail();
+    $admin = User::query()->where('email', 'admin.lead@nexiam.test')->firstOrFail();
+
+    $uploadedMedia = PublicHomepageMedia::query()->create([
+        'institution_id' => $institution->id,
+        'storage_disk' => 'local',
+        'storage_path' => 'homepage/custom-story.jpg',
+        'sha256' => str_repeat('a', 64),
+        'mime_type' => 'image/jpeg',
+        'byte_size' => 1024,
+        'width' => 1200,
+        'height' => 960,
+        'status' => 'ready',
+        'created_by' => $admin->id,
+    ]);
+
+    $legacyHero = PublicHomepageSection::query()
+        ->where('institution_id', $institution->id)
+        ->where('key', 'hero')
+        ->firstOrFail();
+    $legacyHero->update([
+        'eyebrow' => 'Legacy',
+        'title' => 'Find your next beginning.',
+        'body' => 'Old stock lede',
+        'badge_text' => null,
+        'seed_image_src' => 'https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?auto=format&fit=crop&w=2200&q=85',
+        'image_source' => 'simulated stock photography',
+        'updated_by' => null,
+    ]);
+
+    $uploadedLegacyStory = PublicHomepageStory::query()
+        ->where('institution_id', $institution->id)
+        ->where('seed_key', 'campus-story-1')
+        ->firstOrFail();
+    $uploadedLegacyStory->update([
+        'eyebrow' => 'Legacy eyebrow',
+        'title' => 'Small moments become a wider horizon.',
+        'body' => 'Legacy stock body',
+        'image_id' => $uploadedMedia->id,
+        'seed_image_src' => 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1600&q=82',
+        'image_source' => null,
+        'updated_by' => $admin->id,
+    ]);
+
+    $editedStory = PublicHomepageStory::query()
+        ->where('institution_id', $institution->id)
+        ->where('seed_key', 'campus-story-2')
+        ->firstOrFail();
+    $editedStory->update([
+        'eyebrow' => 'Custom',
+        'title' => 'Custom admin story',
+        'body' => 'Hand-authored campus story.',
+        'seed_image_src' => 'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&w=1600&q=82',
+        'image_source' => 'simulated stock photography',
+        'updated_by' => $admin->id,
+    ]);
+
+    app(PublicHomepageSeeder::class)->run();
+
+    $legacyHero->refresh();
+    $uploadedLegacyStory->refresh();
+    $editedStory->refresh();
+
+    expect($legacyHero->seed_image_src)->toBe('/assets/branding/ispsc/homepage/hero-woven-legacy.jpg')
+        ->and($legacyHero->title)->toBe('Build your craft together.')
+        ->and($legacyHero->badge_text)->toBe('Woven Legacy · Onwards UIP')
+        ->and($legacyHero->image_source)->toBe('ISPSC Tagudin Campus')
+        ->and($uploadedLegacyStory->image_id)->toBe($uploadedMedia->id)
+        ->and($uploadedLegacyStory->title)->toBe('Opening the year in one pledge.')
+        ->and($uploadedLegacyStory->image_source)->toBe('ISPSC Tagudin Campus')
+        ->and($editedStory->title)->toBe('Custom admin story');
 });

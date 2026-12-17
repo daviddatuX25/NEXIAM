@@ -1,0 +1,11 @@
+direction: down
+style.font-size: 20
+examinee: {label: "EXAMINEE\nPresent digital pass at testing venue"; shape: rectangle}
+admin: {label: "TEST ADMINISTRATOR\nVerify identity + room against session roster"; shape: rectangle}
+platform: {label: "NEXIAM PLATFORM\nReturn examinee seat + verification status"; shape: rectangle}
+attendance: {label: "TEST ADMINISTRATOR\nToggle attendance: Present / Absent"; shape: rectangle}
+record: {label: "NEXIAM PLATFORM\nRecord status in exam_attendance_records"; shape: rectangle}
+complete: {label: "EXAMINEE\nComplete paper ICAT; submit answer sheet"; shape: rectangle}
+collect: {label: "TEST ADMINISTRATOR\nCollect answer sheets"; shape: rectangle}
+close: {label: "NEXIAM PLATFORM\nClose session; freeze attendance roster"; shape: rectangle}
+examinee -> admin -> platform -> attendance -> record -> complete -> collect -> close

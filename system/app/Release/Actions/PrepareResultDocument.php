@@ -2,11 +2,11 @@
 
 namespace App\Release\Actions;
 
-use App\AdmissionEngine\Jobs\PrecomputeApplicantCmiJob;
 use App\Assessment\Actions\FreezeAssessmentResultSet;
 use App\Assessment\Support\IndividualScoringReadiness;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Admission\AdmissionAttempt;
+use App\AdmissionEngine\Jobs\PrecomputeApplicantCmiJob;
 use App\Models\Assessment\GradingSession;
 use App\Models\Examination\AssessmentAdministration;
 use App\Models\Examination\ExamAssignment;

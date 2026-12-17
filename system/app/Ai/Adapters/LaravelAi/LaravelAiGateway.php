@@ -300,7 +300,7 @@ final class LaravelAiGateway implements AiGateway
 
             $ownSummary = "Status: {$attemptStatus}";
             if ($ref !== '') {
-                $ownSummary .= ', Reference: '.$ref;
+                $ownSummary .= ', Application Number: '.$ref;
             }
             if ($schedule !== '') {
                 $ownSummary .= ', Schedule: '.$schedule;

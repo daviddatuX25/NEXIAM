@@ -14,6 +14,9 @@
     semester: String(cycle.semester ?? '1'),
     application_start_date: cycle.application_start_date ?? '',
     application_end_date: cycle.application_end_date ?? '',
+    exam_scheduling_requires_acceptance: cycle.exam_scheduling_requires_acceptance ?? true,
+    window_id: cycle.window_id ?? null,
+    expected_window_version: cycle.window_version ?? 1,
   });
 
   function submit(e) {
@@ -31,15 +34,25 @@
 <svelte:head><title>Edit Academic Year · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-6 p-4 sm:p-6">
+  <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/Cycles/Edit">
     <PageHeaderBar
-      title="Edit Academic Year"
-      description="Update the school year, semester, and application window dates."
-    />
+      tourKey="page:Setup/Cycles/Edit"
+      context={{
+        dirty: form.isDirty,
+        allowSchedulingBeforeAcceptance: !form.exam_scheduling_requires_acceptance,
+      }}
+    >
+      {#snippet title()}
+        <h1 class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">Edit Academic Year</h1>
+      {/snippet}
+      {#snippet description()}
+        Update the school year, semester, and application window dates.
+      {/snippet}
+    </PageHeaderBar>
 
-    <form onsubmit={submit} class="space-y-6">
+    <form onsubmit={submit} data-walkthrough-dirty={form.isDirty || form.processing ? 'true' : 'false'} class="space-y-6">
       <div class="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(18rem,0.8fr)] max-w-6xl items-start">
-        <div class="space-y-4 rounded-xl border border-border bg-card p-6 shadow-xs">
+        <div data-tour="setup-cycle-form-fields" data-tour-spotlight class="space-y-4 rounded-xl border border-border bg-card p-6 shadow-xs">
       <div class="space-y-1.5">
         <Label for="school_year">Academic year</Label>
         <Input
@@ -94,6 +107,39 @@
         />
       </div>
 
+      <div data-tour="setup-cycle-scheduling-policy" data-tour-spotlight class="space-y-2 rounded-lg border border-border/70 bg-muted/20 p-4">
+        <div class="flex items-start gap-3">
+          <input
+            id="allow-scheduling-before-acceptance"
+            type="checkbox"
+            class="mt-1 size-4 rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            checked={!form.exam_scheduling_requires_acceptance}
+            onchange={(e) => {
+              form.exam_scheduling_requires_acceptance = !e.currentTarget.checked;
+            }}
+          />
+          <div class="min-w-0 space-y-1">
+            <div class="flex items-center gap-1.5">
+              <Label for="allow-scheduling-before-acceptance" class="cursor-pointer">
+                Allow exam scheduling before Registrar acceptance
+              </Label>
+              <InfoPopover
+                title="Intake exam scheduling policy"
+                content="Default is off (acceptance required). When enabled for this intake window, submitted pending applicants may schedule or be auto-assigned and sit published exams while Registrar review continues."
+              />
+            </div>
+            <p class="text-xs leading-relaxed text-muted-foreground">
+              Document verification, Consultation, CMI, and Clearance remain separate from exam scheduling. Turning this back off blocks new pending bookings while preserving existing reservations.
+            </p>
+          </div>
+        </div>
+        {#if form.errors.exam_scheduling_requires_acceptance}
+          <p class="text-sm text-destructive" role="alert">
+            {form.errors.exam_scheduling_requires_acceptance}
+          </p>
+        {/if}
+      </div>
+
           <div class="flex gap-2 pt-2">
             <Button type="submit" class="min-h-10" disabled={form.processing}>
               {form.processing ? 'Saving...' : 'Save'}
@@ -117,7 +163,7 @@
             </div>
           {/if}
 
-          <div class="rounded-xl border border-border bg-card p-6 shadow-xs space-y-4">
+          <div data-tour="setup-cycle-lifecycle-card" data-tour-spotlight class="rounded-xl border border-border bg-card p-6 shadow-xs space-y-4">
             <div class="space-y-1 border-b border-border pb-3">
               <h2 class="text-sm font-semibold text-foreground">Email &amp; Notifications</h2>
               <p class="text-xs text-muted-foreground">System delivery channels, office notice policies, and recent dispatch activity.</p>

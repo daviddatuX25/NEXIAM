@@ -12,7 +12,6 @@ use App\Models\Assessment\TestInstrumentMetric;
 use App\Models\Assessment\TestInstrumentMetricInput;
 use App\Models\Assessment\TestInstrumentSubtest;
 use App\Models\Assessment\TestInstrumentVersion;
-use App\Models\Foundation\AptitudeArea;
 use App\Models\Foundation\Institution;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -213,7 +212,7 @@ class TestInstrumentDemoSeeder extends Seeder
                     'lock_version' => 1,
                 ]);
 
-                $areas = AptitudeArea::query()
+                $areas = \App\Models\Foundation\AptitudeArea::query()
                     ->whereIn('code', ['VERBAL', 'QUANT', 'SPATIAL', 'MEMORY', 'LOGIC', 'LANGUAGE'])
                     ->get()
                     ->keyBy('code');

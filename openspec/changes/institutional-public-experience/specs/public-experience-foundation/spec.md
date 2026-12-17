@@ -14,6 +14,13 @@ The public root route MUST receive a stable server-authored projection containin
 - **THEN** `activeSeason` is null or an equivalent explicit closed state
 - **AND** the public page does not claim that admissions are open
 
+#### Scenario: Active cycle alone is not an open-admissions claim
+- **GIVEN** an active academic cycle
+- **WHEN** the public home projection assembles an admissions notice
+- **THEN** it reuses the existing `/apply` intake eligibility for the current institution, cycle dates, published window, and effective window timestamps
+- **AND** it projects an academic-year label and explicit availability without formatting a staff semester/date-range badge
+- **AND** unavailable intake cannot produce an open-admissions claim
+
 ### Requirement: Replaceable simulated content
 
 Simulated copy and stock media MUST be declared in a replaceable configuration/content source with source metadata. The public components MUST consume the projection shape rather than hard-code institutional facts in markup.

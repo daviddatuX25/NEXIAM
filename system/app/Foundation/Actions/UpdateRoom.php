@@ -26,14 +26,18 @@ final class UpdateRoom
     {
         return DB::transaction(function () use ($room, $attributes, $actor): Room {
             $lockedRoom = Room::query()->lockForUpdate()->findOrFail($room->id);
-            if ($actor instanceof User && $actor->staffProfile()->exists() && ! (
-                app(CapabilityAuthorizer::class)->decideFresh($actor, CapabilityCatalog::SETUP_ROOMS_MANAGE, [
-                    'institution_id' => (int) $lockedRoom->institution_id,
-                ])->allowed || app(CapabilityAuthorizer::class)->decideFresh($actor, CapabilityCatalog::SETUP_INSTITUTION_MANAGE, [
-                    'institution_id' => (int) $lockedRoom->institution_id,
-                ])->allowed
-            )) {
-                throw new AuthorizationException;
+            $canManageRooms = true;
+            if ($actor instanceof User && $actor->staffProfile()->exists()) {
+                $authorizer = app(CapabilityAuthorizer::class);
+                $scope = ['institution_id' => (int) $lockedRoom->institution_id];
+                $canManageRooms = $authorizer->decideFresh($actor, CapabilityCatalog::SETUP_ROOMS_MANAGE, $scope)->allowed
+                    || $authorizer->decideFresh($actor, CapabilityCatalog::SETUP_INSTITUTION_MANAGE, $scope)->allowed;
+                $canEditRooms = $canManageRooms
+                    || $authorizer->decideFresh($actor, CapabilityCatalog::SETUP_ROOMS_EDIT, $scope)->allowed;
+
+                if (! $canEditRooms) {
+                    throw new AuthorizationException;
+                }
             }
 
             $defaultArrangement = $lockedRoom->defaultSeatingArrangement()
@@ -53,6 +57,9 @@ final class UpdateRoom
             }
 
             $targetActive = isset($attributes['is_active']) ? (bool) $attributes['is_active'] : (bool) $lockedRoom->is_active;
+            if (! $canManageRooms && $targetActive !== (bool) $lockedRoom->is_active) {
+                throw new AuthorizationException;
+            }
             $willDeactivate = ! $targetActive;
             $willChangeToNonRoom = ! $isRoomTarget && ($lockedRoom->space_kind === null || $lockedRoom->space_kind->allowsSeatingArrangement());
 

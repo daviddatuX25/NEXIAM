@@ -28,6 +28,14 @@
 
   let projectionError = $state(null);
   let isRefreshing = $state(false);
+  const notificationsGuideContext = $derived({
+    isApplicant: Boolean(isApplicant),
+    unavailable: notifications === null,
+    totalCount: items.length,
+    unreadCount: Number(unreadCount ?? 0),
+    isQueueActive: Boolean(isQueueActive),
+    hasProjectionError: Boolean(projectionError),
+  });
 
   function reloadNotifications() {
     if (isRefreshing) return;
@@ -111,11 +119,23 @@
 
 <svelte:head><title>Notifications</title></svelte:head>
 
+{#snippet notificationsTitle()}
+  <h1 class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl" data-tour="notifications-heading" data-tour-spotlight>
+    Notifications
+  </h1>
+{/snippet}
+
 {#if isApplicant}
 <ApplicantLayout title="Notifications">
-  <div class="min-w-0 space-y-6 p-4 sm:p-6">
-    <PageHeaderBar title="Notifications" description="Updates about your application, exam schedule, and results.">
+  <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Notifications/Index">
+    <PageHeaderBar
+      title={notificationsTitle}
+      description="Updates about your application, exam schedule, and results."
+      tourKey="page:Notifications/Index"
+      context={notificationsGuideContext}
+    >
       {#snippet actions()}
+        <div class="flex flex-wrap items-center gap-2" data-tour="notifications-toolbar-actions" data-tour-spotlight>
         <Button variant="outline" class="min-h-10 gap-2" onclick={reloadNotifications} disabled={isRefreshing}>
           <RotateCw class="size-4 {isRefreshing ? 'animate-spin' : ''}" />
           Refresh
@@ -126,6 +146,7 @@
             Mark all read
           </Button>
         {/if}
+        </div>
       {/snippet}
     </PageHeaderBar>
 
@@ -139,6 +160,8 @@
     {#if isQueueActive}
       <div
         role="status"
+        data-tour="notifications-queue-banner"
+        data-tour-spotlight
         class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-xs text-muted-foreground"
       >
         <div class="flex items-center gap-2">
@@ -151,6 +174,7 @@
       </div>
     {/if}
 
+    <div data-tour="notifications-inbox-list" data-tour-spotlight>
     {#if notifications === null}
       <div role="status" class="flex flex-col items-center gap-3 rounded-xl border border-border bg-card px-6 py-14 text-center">
         <Inbox class="size-10 text-muted-foreground/50" />
@@ -210,13 +234,20 @@
         {/each}
       </ul>
     {/if}
+    </div>
   </div>
 </ApplicantLayout>
 {:else}
 <StaffLayout breadcrumbs={[{ label: 'Notifications' }]}>
-  <div class="min-w-0 space-y-6 p-4 sm:p-6">
-    <PageHeaderBar title="Notifications" description="Updates about exam operations and your assigned duties.">
+  <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Notifications/Index">
+    <PageHeaderBar
+      title={notificationsTitle}
+      description="Updates about exam operations and your assigned duties."
+      tourKey="page:Notifications/Index"
+      context={notificationsGuideContext}
+    >
       {#snippet actions()}
+        <div class="flex flex-wrap items-center gap-2" data-tour="notifications-toolbar-actions" data-tour-spotlight>
         <Button variant="outline" class="min-h-10 gap-2" onclick={reloadNotifications} disabled={isRefreshing}>
           <RotateCw class="size-4 {isRefreshing ? 'animate-spin' : ''}" />
           Refresh
@@ -227,6 +258,7 @@
             Mark all read
           </Button>
         {/if}
+        </div>
       {/snippet}
     </PageHeaderBar>
 
@@ -240,6 +272,8 @@
     {#if isQueueActive}
       <div
         role="status"
+        data-tour="notifications-queue-banner"
+        data-tour-spotlight
         class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-xs text-muted-foreground"
       >
         <div class="flex items-center gap-2">
@@ -252,6 +286,7 @@
       </div>
     {/if}
 
+    <div data-tour="notifications-inbox-list" data-tour-spotlight>
     {#if notifications === null}
       <div role="status" class="flex flex-col items-center gap-3 rounded-xl border border-border bg-card px-6 py-14 text-center">
         <Inbox class="size-10 text-muted-foreground/50" />
@@ -317,6 +352,7 @@
         {/each}
       </ul>
     {/if}
+    </div>
   </div>
 </StaffLayout>
 {/if}

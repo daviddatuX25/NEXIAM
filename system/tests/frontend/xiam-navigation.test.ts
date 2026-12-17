@@ -7,7 +7,7 @@ import manifest from '../../public/assets/xiam/emotions/v2/manifest.json';
 
 import { setPage } from '../../node_modules/@inertiajs/svelte/dist/page.svelte.js';
 function visit(url: string, props: Record<string, unknown>) {
-    setPage({ component: 'Fixture', url, props, version: null, clearHistory: false, encryptHistory: false, rememberedState: {}, flash: {} });
+    setPage({ component: 'Fixture', url, props: { ...props, errors: {} }, version: null, clearHistory: false, encryptHistory: false, rememberedState: {}, flash: {}, rescuedProps: [] });
 }
 const fetchSnapshot = vi.hoisted(() => vi.fn());
 vi.mock('../../resources/js/lib/xiam-transport', () => ({ fetchXiamSnapshot: fetchSnapshot, xiamCsrfHeaders: () => ({}), cancelXiamProposal: vi.fn(), clearXiamConversation: vi.fn(), confirmXiamProposal: vi.fn(), startXiamSkill: vi.fn(), streamXiamConversation: vi.fn(), submitXiamTurn: vi.fn() }));

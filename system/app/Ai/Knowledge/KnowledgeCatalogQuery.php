@@ -17,7 +17,7 @@ final class KnowledgeCatalogQuery
      * @param  array{search?: string|null, status?: string|null}  $filters
      * @return array{sources: list<array<string, mixed>>, page_state: string}
      */
-    public function handle(User $actor, array $filters = []): array
+    public function handle(User $actor, array $filters = [], ?string $sourceClass = null): array
     {
         if (! $this->access->canViewCatalog($actor)) {
             return ['sources' => [], 'page_state' => 'empty'];
@@ -31,10 +31,11 @@ final class KnowledgeCatalogQuery
             ->where('institution_id', $scope->institutionId)
             ->whereNotNull('owning_office')
             ->whereIn('owning_office', KnowledgeSourceAccess::OFFICES)
-            ->whereIn('source_class', [
+            ->when($sourceClass !== null, fn ($query) => $query->where('source_class', $sourceClass))
+            ->when($sourceClass === null, fn ($query) => $query->whereIn('source_class', [
                 KnowledgeSource::SOURCE_CLASS_POLICY,
                 KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ,
-            ])
+            ]))
             ->where(function ($query): void {
                 $query->where(function ($query): void {
                     $query->where('audience', KnowledgeSource::AUDIENCE_STAFF_ONLY)
@@ -107,6 +108,7 @@ final class KnowledgeCatalogQuery
                         'updated_at' => optional($latest->updated_at)?->toIso8601String(),
                         'published_at' => optional($latest->published_at)?->toIso8601String(),
                     ],
+                    'can_edit' => $this->access->canManageSource($actor, $source),
                 ];
             })
             ->filter()

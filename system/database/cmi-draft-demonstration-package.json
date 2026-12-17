@@ -1,0 +1,276 @@
+{
+  "package": "nexiam-cmi-editable-draft-demonstration",
+  "version": 1,
+  "status": "draft_not_academically_validated",
+  "not_a_model_input_schema": true,
+  "catalog_authority": "App\\Foundation\\Support\\TagudinUndergraduateCatalog::programs",
+  "offering_source": "https://ispsc.edu.ph/academics",
+  "program_evidence": [
+    {
+      "program_code": "BSEd",
+      "evidence_kind": "source_backed_curriculum_context_not_alignment_rating",
+      "scope": "teacher",
+      "review_status": "unreviewed",
+      "evidence_row_markdown": "| **BSEd** | Tagudin page lists BSEd and five majors, without a standalone unqualified-major curriculum statement. CMO 75 (2017), Art. IV §§6.1–6.2 provides the broad teacher-education / BSEd outcome frame: subject matter, pedagogy for diverse learners, curriculum/instructional-resource development, assessment, ICT, professional/ethical practice and continuing development. This supports a secondary-teacher education identity, not a particular subject specialization. | Verified records could include exact SHS courses/electives, official subject names, curriculum vintage, completion and course learning outcomes; for previous college, source institution and exact course/subject plus official syllabus/outcomes. A reviewer may consider documented teacher-education foundations (learning, pedagogy, curriculum, assessment, field study) only where the source records substantiate them. | **BSEd alone does not identify a major.** Do not silently treat this code as English, Math, or any one of Tagudin's five listed majors. Local curriculum edition, actual course inventory, student completion, and any correspondence to an applicant's former college course are unknown. Generic teacher-education resemblance is not transfer credit or fit. |"
+    },
+    {
+      "program_code": "BSEd-Eng",
+      "evidence_kind": "source_backed_curriculum_context_not_alignment_rating",
+      "scope": "teacher",
+      "review_status": "unreviewed",
+      "evidence_row_markdown": "| **BSEd-Eng** | Tagudin page lists English as a BSEd major. CMO 75 (2017), Art. IV §6.3 (BSEd program-specific outcomes; English specialization) identifies language/literature knowledge and use of English to teach in multilingual contexts, communication, language/literature pedagogy, materials/technology, research and reflective practice. CHED's sample curriculum/course list in that CMO identifies linguistics/English structure, language acquisition, multilingual policy, language and literature teaching/assessment, materials development, Philippine and world/Afro-Asian/English-American literature, technical writing, journalism, research and technology. These are **CHED standard/sample areas**, not verified Tagudin course completions. | If documented, exact English/language/literature course titles, course outcomes/syllabi, reading/writing/speaking/language-teaching work, multilingual/language-acquisition content, teaching methods and practicum/field-study records are sensible topics for a qualified reviewer to compare to the target's official curriculum outcomes. Retain source institution, exact course identity, dates/vintage, completion and originating curriculum as separate evidence. | No local Tagudin detailed curriculum was accessible; no course equivalence, proficiency, learning gain, credit or target relationship is established from code/name or from the separate local BA English Language offering. Prior SHS English/core/elective participation needs an actual learner record and curriculum vintage; neither major nor level follows from strand/cluster label. |"
+    },
+    {
+      "program_code": "BSEd-Math",
+      "evidence_kind": "source_backed_curriculum_context_not_alignment_rating",
+      "scope": "teacher",
+      "review_status": "unreviewed",
+      "evidence_row_markdown": "| **BSEd-Math** | Tagudin page lists Mathematics as a BSEd major. CMO 75 (2017), Art. IV §6.3 (Mathematics specialization outcomes) describes mathematical concepts/procedures, connections, problem solving/problem posing, mathematics-specific pedagogical content knowledge, suitable assessment and teaching methods/technology. Its sample major curriculum includes algebra, trigonometry, geometry, logic/set theory, statistics/probability, calculus, number theory, linear/abstract algebra, investment mathematics, modeling/problem solving, assessment, research and technology. These are standards/sample areas, not proof of Tagudin's current sequence. | If documented, exact completed mathematics subjects and syllabus/outcome evidence (including the level and content of algebra, geometry, statistics/probability, calculus, proofs/modeling or methods courses), plus teaching/assessment/field-study evidence, could support a human comparison to official target outcomes. For SHS, exact course/elective and actual completion are more informative than STEM or other pathway label alone. | Do not infer course coverage or mathematical attainment from STEM, the BSEd-Math name, or a similar-sounding previous-college program. No local curriculum/version or earned credits were verified. Separate ISPSC BS Mathematics is a distinct offered identity, not a substitute identity or proof of curricular overlap. No numeric fit or predicted success follows. |"
+    },
+    {
+      "program_code": "BEEd",
+      "evidence_kind": "source_backed_curriculum_context_not_alignment_rating",
+      "scope": "teacher",
+      "review_status": "unreviewed",
+      "evidence_row_markdown": "| **BEEd** | Tagudin page lists Bachelor of Elementary Education. CMO 74 (2017), Art. IV §6 (including §6.3 BEEd outcomes) specifies understanding diverse elementary learners; comprehensive pedagogical content knowledge across learning areas; assessment/evaluation; communication, higher-order thinking and educational tools/technology; model-teacher attributes and professional development. CHED's sample curriculum covers teaching English, Filipino, Mathematics, Science, Social Studies, mother tongue, Music/Arts/PE/Health and EPP, plus educational technology/research. These are CHED program/sample areas, not confirmed local courses. | A reviewer could inspect only evidenced prior subjects/outcomes: child/learner development, elementary content and methods by named learning area, multilingual/mother-tongue literacy, assessment, inclusive practice, field study/practice teaching. Preserve which area, level, course/source and curriculum version the evidence actually supports rather than collapsing everything into “education.” | No local course matrix or applicant education record is verified. Similarity between a prior subject and an elementary learning area does not establish equivalence, course credit, or comprehensive PCK. SHS subject/cluster/strand does not by itself document elementary pedagogy. |"
+    },
+    {
+      "program_code": "BPEd",
+      "evidence_kind": "source_backed_curriculum_context_not_alignment_rating",
+      "scope": "teacher",
+      "review_status": "unreviewed",
+      "evidence_row_markdown": "| **BPEd** | Tagudin page lists Bachelor of Physical Education. CMO 80 (2017), Art. IV §6 (program outcomes) includes disciplinary knowledge, movement competency/proficiency, fitness/wellness, teaching/coaching, management and research; movement outcomes concern skillful performance in varied settings and adaptation to activity settings. CMO 80's sample curriculum includes physical education teaching, movement activities/sports, fitness/health, anatomy/physiology/exercise-related study, coaching/officiating, research and field/practicum areas. These are CHED standard/sample areas, not verified Tagudin course completions. | If a reviewer elects to review prior education, exact completed course/outcome evidence could include PE pedagogy, movement/sport content, fitness/health theory, anatomy/exercise-related study, coaching/officiating and practicum. The purpose would be a transparent human consideration of education evidence only; separately document any requirement and decision owner. | BPEd's physical/health-oriented standards **are not new CMI inputs**, not an aptitude measure, and do not establish applicant fitness, medical status, athletic skill, or equivalence to any aptitude construct. Catalog prose mentions a fitness assessment and medical clearance, but that prose is not authority/evidence for this package. No such requirement belongs in an academic-overlap or predicted-fit interpretation unless separately established by the authorized source/owner. No local curriculum details accessible. |"
+    },
+    {
+      "program_code": "BSBA",
+      "evidence_kind": "source_backed_curriculum_context_not_alignment_rating",
+      "scope": "business_arts",
+      "review_status": "unreviewed",
+      "evidence_row_markdown": "| **BSBA** | CHED's BSBA PSG establishes core competencies in **CMO 17 s. 2017, Article IV §6**. ISPSC's linked Financial Management plan names financial accounting/analysis, financial management, taxation, business law, management, international trade, research, investment/portfolio, feasibility study, risk and practicum; local p. 1 outcomes include ethics, decision-making, business research/solutions and technology-responsive ideas. ([CHED PSG](https://legacy.ched.gov.ph/wp-content/uploads/2017/10/CMO-17-s-2017.pdf); [ISPSC plan](https://drive.google.com/file/d/1CA0h358Gty4gvQJsZ1EPTl1plj7syjLv/view?usp=sharing), pp. 1–4.) | CMO is national floor; this Financial Management major/course list is the local plan, not the national template. The local PDF's generic compliance footer (“CMO #39 s.2021, CMO #20 s.2013, CHEDRO1 Order #107”) does not establish those as the BSBA PSG. |"
+    },
+    {
+      "program_code": "BSEntrep",
+      "evidence_kind": "source_backed_curriculum_context_not_alignment_rating",
+      "scope": "business_arts",
+      "review_status": "unreviewed",
+      "evidence_row_markdown": "| **BSEntrep** | The applicable national standard is **CMO 18 s. 2017, Article IV §6**, which specifies entrepreneurship competencies; its Article V provides curriculum provisions. ([CHED PSG](https://legacy.ched.gov.ph/wp-content/uploads/2017/10/CMO-18-s-2017.pdf).) ISPSC lists BSEntrep at Tagudin on the Academics page. Its linked [local curriculum](https://drive.google.com/file/d/1-78-1e2cIHKRvOWUMEronAM8mzWEuBqa/view?usp=sharing), pp. 1–4, is internally inconsistent: the outcome heading calls the program “BSBA,” and the course sequence repeats BSBA/Financial Management material (including fisheries/Family Business items). | CHED PSG is national minimum, not proof of local implementation. **Local BSEntrep curriculum/outcomes remain unverified; do not infer a local profile or relationships from this corrupted/inconsistent linked plan.** |"
+    },
+    {
+      "program_code": "BPA",
+      "evidence_kind": "source_backed_curriculum_context_not_alignment_rating",
+      "scope": "business_arts",
+      "review_status": "unreviewed",
+      "evidence_row_markdown": "| **BPA** | **CMO 6 s. 2010, Article IV §6** gives BPA program competencies concerning governance/public service and public administration. ([CHED order](https://legacy.ched.gov.ph/wp-content/uploads/2017/10/CMO-No.06-s2010.pdf).) ISPSC p. 1 states good governance, public-service ethics/accountability, public interest, management and research/decision-making; plan includes Philippine administrative thought, governance/development, local/regional governance, public personnel/fiscal administration, PA research methods, public-sector ICT and project management (pp. 1–4). ([ISPSC BPA curriculum](https://drive.google.com/file/d/173h05Zdo3AFBXEH7T3G0LXiKNvIsFMoU/view?usp=sharing).) | National outcomes and ISPSC's particular sequence are separate. Local topics may prompt human review only; they do not establish equivalence or eligibility. |"
+    },
+    {
+      "program_code": "BSIT",
+      "evidence_kind": "source_backed_curriculum_context_not_alignment_rating",
+      "scope": "business_arts",
+      "review_status": "unreviewed",
+      "evidence_row_markdown": "| **BSIT** | The computing PSG is **CMO 25 s. 2015**, with BSIT-specific outcome/curriculum provisions. ([CHED order](https://legacy.ched.gov.ph/wp-content/uploads/2017/10/CMO-no.-25-s.-2015.pdf).) ISPSC's Tagudin plan describes selecting, developing, applying, integrating and managing computing technologies for organizational needs; listed areas include programming/data structures, networks, databases, systems integration, security, testing, quantitative methods, HCI, research, capstone and practicum (pp. 1–9). ([ISPSC BSIT curriculum](https://drive.google.com/file/d/1K8YDi3KZ6kpk8oSVqnMM9T-_qHW1UiH6/view?usp=sharing).) | CMO 25 is national standard; local course sequence/tracks and stated outcomes are ISPSC evidence. **CMO 13 s. 2021** concerns revised Associate in Computer Technology requirements, not a substitute BSIT PSG ([official CMO 13](https://legacy.ched.gov.ph/wp-content/uploads/CMO-No.-13-S.-2021.pdf)). |"
+    },
+    {
+      "program_code": "BSMath",
+      "evidence_kind": "source_backed_curriculum_context_not_alignment_rating",
+      "scope": "business_arts",
+      "review_status": "unreviewed",
+      "evidence_row_markdown": "| **BSMath** | **CMO 48 s. 2017, Article IV §6** is the BS Mathematics/Applied Mathematics PSG. ([CHED order](https://legacy.ched.gov.ph/wp-content/uploads/2017/10/CMO-48-s-2017.pdf).) ISPSC p. 1 states critical/analytical and quantitative aims; local courses include calculus, abstract/linear algebra, probability/statistics, differential equations, discrete mathematics, mathematical modeling, operations research, programming and thesis/special problem (pp. 1–4). ([ISPSC BSMath curriculum](https://drive.google.com/file/d/1EzC-ugduHl1TtOhLPAt5kGLvQSoX0jlr/view?usp=sharing).) | CHED outcomes are national minima; ISPSC's particular pure/applied mathematics balance is local. |"
+    },
+    {
+      "program_code": "BA-EL",
+      "evidence_kind": "source_backed_curriculum_context_not_alignment_rating",
+      "scope": "business_arts",
+      "review_status": "unreviewed",
+      "evidence_row_markdown": "| **BA-EL** | **CMO 24 s. 2017, Article IV §6** is the PSG for BA English Language / BA English Language Studies. ([CHED order](https://legacy.ched.gov.ph/wp-content/uploads/2017/10/CMO-24-s-2017.pdf).) ISPSC p. 1 outcomes concern English system, fluent/accurate/creative communication, language learning, professional writing, foreign-language skills and English-language research. Local courses include phonology/morphology, syntax, pragmatics, semantics, discourse, stylistics, language/society/culture, computer-mediated communication, translation, language research and thesis (pp. 1–4). ([ISPSC BA-EL curriculum](https://drive.google.com/file/d/17ZzIvMlrdNMVIzDcRh2ECQg5rQznq7mQ/view?usp=sharing).) | CHED provides national minimum English-language outcomes; the specific local course mix (including Iloco-related translation) belongs to ISPSC. |"
+    },
+    {
+      "program_code": "BA-Psych",
+      "evidence_kind": "source_backed_curriculum_context_not_alignment_rating",
+      "scope": "business_arts",
+      "review_status": "unreviewed",
+      "evidence_row_markdown": "| **BA-Psych** | **CMO 34 s. 2017, Article IV §6** sets outcomes for undergraduate psychology; the program specification distinguishes AB Psychology. ([CHED order](https://legacy.ched.gov.ph/wp-content/uploads/2017/10/CMO-34-s-2017.pdf).) ISPSC p. 1 describes behavioral-science/research/Filipino-psychology preparation; courses include psychological statistics, cognitive/developmental/physiological/personality/social/abnormal/industrial psychology, assessment, field methods, research and practicum (pp. 1–4). ([ISPSC BA Psychology curriculum](https://drive.google.com/file/d/1qmvha3GbHRbLF849W2SHIObkbC94G-4W/view?usp=sharing).) | CHED outcomes are national minima; named subjects are the local plan. Do not generalize this BA plan to all psychology degrees or professional licensure. |"
+    },
+    {
+      "program_code": "BASS",
+      "evidence_kind": "source_backed_curriculum_context_not_alignment_rating",
+      "scope": "business_arts",
+      "review_status": "unreviewed",
+      "evidence_row_markdown": "| **BASS** | ISPSC's official offering is Bachelor of Arts in Social Science at Tagudin. The local p. 1 document states broad critical-thinking, judgment, communication, social-development and community aims; its plan includes sociology/anthropology, social statistics, cultural anthropology, social change/conflict, qualitative social research, community immersion, rural sociology/anthropology and sociology/anthropology of education/economy (pp. 1–4). ([ISPSC local curriculum](https://drive.google.com/file/d/1CSY2tm8nBZWLq9Kl0ZkuETf7MbJ2qSoY/view?usp=sharing).) | **Local identity and this local curriculum only.** No specific national CHED PSG for this named BASS program was identified. Do not invent a generic national BASS standard or borrow Psychology, Political Science, Communication or another program's PSG. |"
+    }
+  ],
+  "evidence_limits": {
+    "teacher_local_plans": "Linked local documents were not fully extractable; national outcome/sample-curriculum summaries are not proof of local implemented sequences.",
+    "bsentrep": "The linked local plan is internally inconsistent; local curriculum and relationship judgments remain unknown.",
+    "bass": "No specific national PSG for this named local BASS degree was identified; do not borrow another program PSG.",
+    "bsba": "The inspected local Financial Management plan does not establish all BSBA major curricula.",
+    "bpa": "The official offering page uses Bachelor of Science in Public Administration while the existing catalog uses Bachelor in Public Administration; retain current identity and do not merge/rename by text.",
+    "all": "Course/outcome topics do not prove individual attainment, equivalence, transfer credit, fit category or predictive validity."
+  },
+  "editable_unreviewed_proposal_contract": {
+    "status": "unreviewed",
+    "implementation": "App\\AdmissionEngine\\Support\\UnreviewedCmiDefaults::forProgram",
+    "program_codes": ["BSEd", "BSEd-Eng", "BSEd-Math", "BEEd", "BPEd", "BSBA", "BSEntrep", "BPA", "BSIT", "BSMath", "BA-EL", "BA-Psych", "BASS"],
+    "categories": {
+      "not": "Low alignment",
+      "less": "Moderate alignment",
+      "good": "Strong alignment",
+      "highly": "Very strong alignment"
+    },
+    "numeric_ranges": {
+      "gwa": "Existing normalized 50..100 range.",
+      "aptitude_metrics": "Existing normalized 0..100 values in each source metric's exact unit; no cross-instrument conversion.",
+      "thresholds_and_weights": "Per-program starting choices are editable authoring judgments. Curricular sources support which topics may be considered, not any numeric cutoff, weight, psychometric norm, validated fit, eligibility rule, or admission decision. Per-program numeric-choice assumptions are returned by UnreviewedCmiDefaults and explain curricular proxy rationale without claiming empirical support.",
+      "cutoff_boundary": "Ranges are lower-inclusive and upper-exclusive; 100 is inclusive in the highest band. Adjacent upper/lower endpoints are retained for the existing generator; a value exactly on a cutoff belongs to the band starting at that value.",
+      "generation_weights": "Eight nonnegative proportions totaling 1.0: GWA, six distinct aptitude metrics, and education_fit."
+    },
+    "education_relationships": {
+      "source_namespaces": ["application-suggestions.json#shs", "application-suggestions.json#programs"],
+      "identity_rule": "Preserve exact source_namespace/source_key identities from the source-qualified suggestion catalogs; offered-program codes and same-name source records are not interchangeable.",
+      "applicant_rule": "Proposals do not assert any named applicant completed a subject, earned a transfer credit, or is equivalent to another identity.",
+      "unknowns": "ALS, unknown/unlisted identities, course completion, curriculum-vintage equivalence, and unsupported relationships remain unknown; no inferred penalty."
+    },
+    "synthetic_generation": {
+      "rule_identity": "synthetic-quarter-v1",
+      "separate_from_curriculum_rationale": true,
+      "bounded_shape": "Existing 12 coordinated starting profiles plus three for each explicitly selected mixed pattern; no Cartesian expansion.",
+      "target_definition": "synthetic-quarter-target-v1",
+      "target_is_not_probability": true
+    },
+    "assumptions": [
+      "Cited CHED standards/sample curricula and local documents do not prove current local implementation or individual subject completion.",
+      "Categorical labels, numeric cutoffs, and weights are proposals pending academic review and are freely editable before any ordinary versioned Save.",
+      "Proposed education relationships are source-qualified reviewable context only; they do not alter identity, admission eligibility, or applicant records."
+    ]
+  },
+  "review_prompts": [
+    {
+      "programs": [
+        "BSIT",
+        "BA-EL"
+      ],
+      "status": "unreviewed_hypothesis_no_rating",
+      "rationale": "Compare documented communication/research and human-facing-technology topics against distinct computing versus English-system/language outcomes. No automatic Low/Moderate rating or previous-course identity follows.",
+      "source_refs": [
+        "https://drive.google.com/file/d/1K8YDi3KZ6kpk8oSVqnMM9T-_qHW1UiH6/view?usp=sharing",
+        "https://drive.google.com/file/d/17ZzIvMlrdNMVIzDcRh2ECQg5rQznq7mQ/view?usp=sharing"
+      ]
+    },
+    {
+      "programs": [
+        "BSBA",
+        "BPA"
+      ],
+      "status": "unreviewed_hypothesis_no_rating",
+      "rationale": "Examine exact management/research/public-finance outcomes in their distinct business and public-service contexts; broad shared topics are not course equivalence."
+    },
+    {
+      "programs": [
+        "BA-Psych",
+        "BASS"
+      ],
+      "status": "unreviewed_hypothesis_no_rating",
+      "rationale": "Examine evidenced social/behavioral research and statistics outcomes without inferring degree equivalence or a relationship rating."
+    }
+  ],
+  "education_policy": {
+    "reference_binding": "Explicit source-qualified education-catalog selection only; offered-course IDs/codes are not prior-college identities.",
+    "legacy_shs": "Preserve recorded legacy strands separately.",
+    "strengthened_shs": "Academic/TechPro tracks and elective clusters are distinct; clusters are not strands and do not establish completed subject content.",
+    "als": "Separate pathway; no invented equivalent, zero or automatic penalty.",
+    "other_unknown": "Preserve applicant actual text and unknown/not-listed state; never infer identity or rating from names.",
+    "source": "https://www.deped.gov.ph/wp-content/uploads/SSHS-Key-Features.pdf"
+  },
+  "editable_software_examples": {
+    "evidence_kind": "labeled_synthetic_test_values_not_researched_academic_defaults",
+    "entrypoint": "Database\\Seeders\\GovCmiSoftwareDemoSeeder",
+    "content_factory": "GovCmiSoftwareFixturePreparer::baselineContent/generatedContent",
+    "generator": "synthetic-quarter-v1",
+    "authoring_version": "successor-json-v5",
+    "existing_offered_courses": 13,
+    "coordinated_starting_rows_per_course": 12,
+    "extra_rows_per_explicit_mixed_pattern": 3,
+    "target_definition": "synthetic-quarter-target-v1",
+    "target_scale": "0..1 toy continuous target; not success/admission probability",
+    "mapping": "finite in-range mean multiplied once by100; otherwise unavailable without clipping",
+    "starting_numeric_values": "The existing founder-approved software fixture uses synthetic equal-width 0..100 bands and equal toy weights. These are not supplied by curriculum research and must not be labeled official.",
+    "editing": "Existing Definitions / Weights / Profiles / History, explicit proposal selection, one course Save; original generation provenance retained.",
+    "private_editor_route": "/setup/decision-support?program_id={resolved_existing_program_id}&cycle_id={owned_cycle_id}&tool=benchmarks",
+    "seed_safety": {
+      "default_seed": false,
+      "public_seeder_driver": "sqlite_only",
+      "target": "Exact existing opted-in /tmp/nexiam-governance-cmi-*.sqlite under console local/testing",
+      "new_target_prerequisites": [
+        "Verify exclusive new owned file and zero tables before additive migrations.",
+        "Initialize existing GOV/staff/department/intake-policy prerequisites only on that explicit isolated target.",
+        "Enable separate authoring/generation/synthetic-CMI flags and exact target opt-ins."
+      ],
+      "rerun": "Exact own replay only; edited/foreign roots or receipts refuse without repair.",
+      "forbidden": [
+        "shared reset/reseed",
+        "benchmark publication/activation",
+        "staff credential or grant overwrite",
+        "model execution without rights",
+        "manuscript modification"
+      ]
+    }
+  },
+  "license": {
+    "model": "Prior-Labs/tabpfn_3/tabpfn-v3-regressor-v3_default.ckpt",
+    "sha256": "311ce18d97e9533d8585eaadafe040fbdd8070533209ed8696641dadc97a7301",
+    "bytes": 233289807,
+    "checkpoint_included": false,
+    "model_executed": false,
+    "license": "TABPFN-3 License v1.0, revised March24 2026",
+    "source": "https://huggingface.co/Prior-Labs/tabpfn_3/raw/24a16a89d245878b846555110985634aa2e656d7/LICENSE",
+    "conditions": {
+      "eligible_party": "Preamble requires a professional-purpose individual/entity and authority to bind an entity; actual licensee/acceptance is not established by a staged download.",
+      "offline_research": "Section1(c)/2(a) permits qualifying non-commercial internal benchmarking/research subject to all license terms; not an end-user or production-use grant.",
+      "hosted_demo": "Section3(d) requires a separate commercial license for hosted/managed/API/SaaS use whether paid or free; section1(c) excludes direct/indirect end-user interaction from the non-commercial definition.",
+      "outputs": "Section2(d) separately requires a commercial license for production/business-process/client-deliverable/revenue output use."
+    },
+    "required_action": {
+      "granting_party": "Prior Labs GmbH",
+      "contact": "sales@priorlabs.ai",
+      "responsible_party": "Project owner must identify the actual legal licensee and authorized signatory; not infer institutional authority from a developer account.",
+      "document": "Obtain a separate license or written permission covering the exact checkpoint/hash, named licensee, hosted/free pre-production staff demo and intended output use before execution.",
+      "current_execution_permission": "not_established; inference remains disabled"
+    }
+  },
+  "sources": [
+    "https://ispsc.edu.ph/campuses/tagudin-campus",
+    "https://drive.google.com/file/d/1E0gI6ao4ZjNZ3ExRKVMsWjxUDPfJS07c/view?usp=sharing",
+    "https://drive.google.com/file/d/1zPj_-E53mVCTBhWZQBGK2EwAFfB291TH/view?usp=sharing",
+    "https://drive.google.com/file/d/1W9uYylaIYxT8-DuRvosoYu6iNFmp28oL/view?usp=sharing",
+    "https://legacy.ched.gov.ph/2017-ched-memorandum-orders/",
+    "https://legacy.ched.gov.ph/wp-content/uploads/2017/11/CMO-No.-75-s.-2017.pdf",
+    "https://legacy.ched.gov.ph/wp-content/uploads/2017/11/CMO-No.-74-s.-2017.pdf",
+    "https://legacy.ched.gov.ph/wp-content/uploads/2017/11/CMO-No.-80-s.-2017.pdf",
+    "https://www.deped.gov.ph/wp-content/uploads/SSHS-Key-Features.pdf",
+    "https://www.deped.gov.ph/wp-content/uploads/DM_s2025_048r.pdf",
+    "https://legacy.ched.gov.ph/2017-ched-memorandum-orders/.",
+    "https://www.deped.gov.ph/wp-content/uploads/SSHS-Key-Features.pdf.",
+    "https://www.deped.gov.ph/wp-content/uploads/DM_s2025_048r.pdf.",
+    "https://ispsc.edu.ph/academics",
+    "https://legacy.ched.gov.ph/wp-content/uploads/2017/10/CMO-17-s-2017.pdf",
+    "https://drive.google.com/file/d/1CA0h358Gty4gvQJsZ1EPTl1plj7syjLv/view?usp=sharing",
+    "https://legacy.ched.gov.ph/wp-content/uploads/2017/10/CMO-18-s-2017.pdf",
+    "https://drive.google.com/file/d/1-78-1e2cIHKRvOWUMEronAM8mzWEuBqa/view?usp=sharing",
+    "https://legacy.ched.gov.ph/wp-content/uploads/2017/10/CMO-No.06-s2010.pdf",
+    "https://drive.google.com/file/d/173h05Zdo3AFBXEH7T3G0LXiKNvIsFMoU/view?usp=sharing",
+    "https://legacy.ched.gov.ph/wp-content/uploads/2017/10/CMO-no.-25-s.-2015.pdf",
+    "https://drive.google.com/file/d/1K8YDi3KZ6kpk8oSVqnMM9T-_qHW1UiH6/view?usp=sharing",
+    "https://legacy.ched.gov.ph/wp-content/uploads/CMO-No.-13-S.-2021.pdf",
+    "https://legacy.ched.gov.ph/wp-content/uploads/2017/10/CMO-48-s-2017.pdf",
+    "https://drive.google.com/file/d/1EzC-ugduHl1TtOhLPAt5kGLvQSoX0jlr/view?usp=sharing",
+    "https://legacy.ched.gov.ph/wp-content/uploads/2017/10/CMO-24-s-2017.pdf",
+    "https://drive.google.com/file/d/17ZzIvMlrdNMVIzDcRh2ECQg5rQznq7mQ/view?usp=sharing",
+    "https://legacy.ched.gov.ph/wp-content/uploads/2017/10/CMO-34-s-2017.pdf",
+    "https://drive.google.com/file/d/1qmvha3GbHRbLF849W2SHIObkbC94G-4W/view?usp=sharing",
+    "https://drive.google.com/file/d/1CSY2tm8nBZWLq9Kl0ZkuETf7MbJ2qSoY/view?usp=sharing"
+  ],
+  "source_access_notes": {
+    "teacher_primary_pdfs": "Official CHED order index/PSG source text was accessible only in part; exact full local teacher curricula/sequence were not verified. Do not upgrade indexed national outcome/sample-area summaries to local implementation or individual completion.",
+    "business_arts_local_plans": "Linked local plan summaries were read as reported in the cited evidence map; dates/current delivery and curriculum equivalence remain unverified.",
+    "inventory": "The source inventory lists research references, not a claim that every linked document was fully extractable or independently validated."
+  }
+}

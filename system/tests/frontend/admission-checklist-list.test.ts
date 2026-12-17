@@ -59,7 +59,7 @@ describe('admission checklist list table', () => {
         expect(headers).toHaveLength(7);
         expect(headers.map((header) => header.textContent?.trim())).toEqual([
             '',
-            'NOA / Reference',
+            'Application No.',
             'Applicant',
             'Program',
             'Status',

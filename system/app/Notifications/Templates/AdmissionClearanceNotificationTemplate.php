@@ -123,7 +123,7 @@ final class AdmissionClearanceNotificationTemplate
             'channels' => ['in_app', 'mail'],
             'tokens' => [
                 ['token' => '{{applicant_name}}', 'label' => 'Applicant Name', 'sample' => 'Maria Santos'],
-                ['token' => '{{application_no}}', 'label' => 'Application Reference Code', 'sample' => 'AY26-00812'],
+                ['token' => '{{application_no}}', 'label' => 'Application Number', 'sample' => 'AY26-00812'],
                 ['token' => '{{preferred_program}}', 'label' => 'Cleared Program', 'sample' => 'BS Computer Science'],
                 ['token' => '{{institution_name}}', 'label' => 'Institution Name', 'sample' => 'Central State University'],
                 ['token' => '{{portal_url}}', 'label' => 'Portal URL', 'sample' => 'http://localhost:18000/applicant/login'],

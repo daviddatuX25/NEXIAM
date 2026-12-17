@@ -13,6 +13,7 @@ use App\Models\Examination\ExamAssignmentSeatAllocation;
 use App\Models\Examination\ExamAttendanceRecord;
 use App\Models\Examination\ExamSession;
 use App\Models\Examination\ExamSessionSeat;
+use App\Models\Foundation\ApplicationWindow;
 use App\Models\User;
 use App\Notifications\NotificationDelivery;
 use App\Notifications\NotificationIntent;
@@ -60,6 +61,12 @@ class AccommodateApplicantExamSession
                 return DB::transaction(function () use ($targetSession, $attempt, $actor, $reasonCategory, $reasonNotes, &$created): ExamAssignment {
                     $targetSession->loadMissing('academicCycle', 'room');
                     $sessionInstitutionId = (int) ($targetSession->academicCycle?->institution_id ?? $targetSession->room?->institution_id);
+                    $lockedWindows = ApplicationWindow::query()
+                        ->where('academic_cycle_id', (int) $targetSession->academic_cycle_id)
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get()
+                        ->keyBy('id');
                     $targetSession = ExamSession::query()
                         ->forWorkspace()
                         ->whereHas('academicCycle', fn ($query) => $query->where('institution_id', $sessionInstitutionId))
@@ -68,6 +75,9 @@ class AccommodateApplicantExamSession
                     $attempt = AdmissionAttempt::query()
                         ->lockForUpdate()
                         ->findOrFail($attempt->id);
+                    if ($attempt->application_window_id !== null && $lockedWindows->has($attempt->application_window_id)) {
+                        $attempt->setRelation('applicationWindow', $lockedWindows->get($attempt->application_window_id));
+                    }
                     $targetSession->loadMissing('academicCycle', 'room', 'currentLogisticsPlan', 'currentMaterialSnapshot');
 
                     if (! $attempt->isExamEligible()
@@ -203,6 +213,7 @@ class AccommodateApplicantExamSession
                         'exam_session_id' => $targetSession->id,
                         'admission_attempt_id' => $attempt->id,
                         'status' => ExamAssignment::STATUS_ASSIGNED,
+                        ...ExamAssignment::optInAuthorizationAttributes($attempt),
                         'source' => ExamAssignment::SOURCE_STAFF_ASSIGNED,
                         'origin' => ExamAssignment::ORIGIN_MANUAL,
                     ]);

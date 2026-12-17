@@ -31,6 +31,16 @@ final class ApplicantOfficeInquiryQuery
         private readonly RecordAuditEvent $audit,
     ) {}
 
+    /** @return Builder<ApplicantOfficeInquiry> */
+    public function staffInboxScope(User $actor): Builder
+    {
+        $actor = $this->access->actor($actor);
+        [$query, , $staffMode] = $this->scopeFor($actor);
+        abort_unless($staffMode, 404);
+
+        return $query;
+    }
+
     /** @return array{destinations: list<array{code: string, label: string}>, synthetic_only: true} */
     public function options(User $actor): array
     {
@@ -39,12 +49,10 @@ final class ApplicantOfficeInquiryQuery
             $attempt = $this->access->applicantAttempt($actor);
             AdmissionAttempt::query()->whereKey($attempt->id)->lockForUpdate()->first(['id']);
             $attempt = $this->access->applicantAttempt($actor);
-            $destinations = [];
-            foreach (['registrar', 'guidance'] as $office) {
-                if ($this->access->officeStaffFor($attempt, $office)->isNotEmpty()) {
-                    $destinations[] = ['code' => $office, 'label' => $this->officeLabel($office)];
-                }
-            }
+            $cycle = AcademicCycle::query()->find($attempt->academic_cycle_id);
+            $destinations = $cycle === null
+                ? []
+                : $this->access->destinationsFor($cycle, $attempt);
             $this->audit->handle('office_inquiry.options_viewed', [
                 'attempt_id' => $attempt->id,
                 'actor_id' => $actor->id,
@@ -253,6 +261,8 @@ final class ApplicantOfficeInquiryQuery
                     'is_pre_application' => $inquiry->isPreApplication(),
                     ...($staffApplicant === null ? [] : ['applicant' => $staffApplicant]),
                 ],
+                'handling' => $staffApplicant === null ? null : app(ApplicantOfficeInquiryHandlingQuery::class)->forInquiry($actor, $inquiryId),
+                'predecessor_inquiry_id' => $inquiry->predecessor_inquiry_id === null ? null : (string) $inquiry->predecessor_inquiry_id,
                 'messages' => $messages->map(fn (ApplicantOfficeInquiryMessage $message): array => $this->projectMessage($actor, $message))->all(),
                 'page' => [
                     'oldest_sequence' => $oldest,

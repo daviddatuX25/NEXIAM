@@ -47,6 +47,8 @@
   import NotificationBell from '@/Components/kit/NotificationBell.svelte';
   import NavBadge from '@/Components/kit/NavBadge.svelte';
   import PreferencesMenu from '@/Components/kit/PreferencesMenu.svelte';
+  import MobilePwaInstallSuggestion from '@/Components/kit/MobilePwaInstallSuggestion.svelte';
+  import { createPwaInstallScope } from '@/lib/pwa-installation.svelte';
   import AvatarBadge from '@/Components/kit/AvatarBadge.svelte';
   import ApplicantScanModal from '@/Components/kit/ApplicantScanModal.svelte';
   import IdleTimeoutGuard from '@/Components/kit/IdleTimeoutGuard.svelte';
@@ -62,6 +64,16 @@
   const user = $derived(page.props.auth?.user);
   const canResolveApplicant = $derived((user?.capabilities ?? []).includes('applicant.qr.resolve'));
   const institution = $derived(page.props.institution);
+  const pwaInstallScope = $derived(createPwaInstallScope(
+    user?.id ?? null,
+    institution?.id ?? null,
+    page.props.practice_workspace?.id
+      ?? user?.scope?.department_id
+      ?? user?.scope?.program_id
+      ?? user?.office
+      ?? 'staff',
+    'staff',
+  ));
   let logoLoadError = $state(false);
   const navBadges = $derived(page.props.navigation_badges?.items ?? {});
   const officeTitle = $derived.by(() => {
@@ -234,9 +246,7 @@
 </svelte:head>
 
 <div class="h-dvh w-full max-w-[100vw] flex overflow-hidden relative" onclick={handleNavClick}>
-  <!-- AMBIENT RADIAL MESH GLOW (Exact match to UI Lab) -->
-  <div class="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(circle_at_82%_15%,oklch(0.82_0.12_145_/_0.05),transparent_35%),radial-gradient(circle_at_12%_85%,oklch(0.9_0.08_85_/_0.06),transparent_35%)] dark:bg-[radial-gradient(circle_at_82%_15%,oklch(0.38_0.1_145_/_0.18),transparent_35%),radial-gradient(circle_at_12%_85%,oklch(0.35_0.07_85_/_0.15),transparent_35%)]"></div>
-  <InstitutionalBackdrop fixed={true} opacity="opacity-[0.11] sm:opacity-[0.14] dark:opacity-[0.22]" />
+  <InstitutionalBackdrop fixed={true} />
   {#if sidebarOpen}
   <button
     type="button"
@@ -248,7 +258,7 @@
 
   <!-- Sidebar -->
   <aside
-    class="fixed inset-y-0 left-0 z-50 w-56 flex-shrink-0 glass-panel border-r flex flex-col transform transition-transform duration-200 ease-in-out -translate-x-full md:translate-x-0 {sidebarOpen ? 'translate-x-0' : ''} print:hidden"
+    class="fixed inset-y-0 left-0 z-50 w-56 flex-shrink-0 bg-card-solid border-r border-border flex flex-col transform transition-transform duration-200 ease-in-out -translate-x-full md:translate-x-0 {sidebarOpen ? 'translate-x-0' : ''} print:hidden"
   >
     <div class="flex flex-col h-full overflow-hidden">
       <div class="h-14 flex items-center px-4 border-b border-border/50 shrink-0">
@@ -386,10 +396,14 @@
       </div>
       <div class="mt-2 pt-2 border-t border-border/40 flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground/80">
         <span>powered by</span>
-        <span class="inline-flex items-center gap-1 font-bold text-foreground/80">
+        <a
+          href="/nexiam"
+          class="inline-flex items-center gap-1 font-bold text-foreground/80 hover:text-primary hover:underline underline-offset-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+          title="About NEXIAM — Capstone Research & Team"
+        >
           <NexiamLogo variant="mark" size="xs" class="size-3 inline-block" />
           NEXIAM
-        </span>
+        </a>
       </div>
     </div>
   </aside>
@@ -492,6 +506,7 @@
 
     <!-- Main content -->
     <main class="flex-1 min-h-0 min-w-0 overflow-x-hidden overflow-y-auto p-4 lg:p-8 scroll-smooth relative z-10" id="main-content">
+      <MobilePwaInstallSuggestion scope={pwaInstallScope} />
       <div class="min-w-0 w-full max-w-full">
         {@render children?.()}
       </div>

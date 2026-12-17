@@ -10,7 +10,10 @@ export type CaseConversationSnapshot = {
     thread: {
         id: string;
         subject: string;
-        thread_type: 'internal_ph_guidance' | 'applicant_support' | 'applicant_office_inquiry';
+        thread_type:
+            | 'internal_ph_guidance'
+            | 'applicant_support'
+            | 'applicant_office_inquiry';
         program_code: string;
         status: 'open' | 'read_only' | 'closed';
         can_read: boolean;
@@ -28,6 +31,25 @@ export type CaseConversationSnapshot = {
     unread_count: number;
     observation_token: string;
     as_of: string;
+    handling?: OfficeInquiryHandling | null;
+};
+
+export type OfficeInquiryHandling = {
+    inquiry_id: string;
+    status: string;
+    predecessor_inquiry_id: string | null;
+    handler_id: string | null;
+    handler_version: string;
+    handler_active: boolean;
+    handler_recoverable: boolean;
+    handler: {
+        id: string;
+        name: string | null;
+        claimed_at: string | null;
+    } | null;
+    last_released_at: string | null;
+    can_claim: boolean;
+    can_release: boolean;
 };
 export function caseConversationDraftKey(
     principalContext: string | number | null | undefined,

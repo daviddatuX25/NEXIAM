@@ -7,6 +7,7 @@ use App\Ai\Evaluation\XiamEvalObserver;
 use App\Ai\Gateway\AssistantToolDefinition;
 use App\Ai\Gateway\AssistantToolGateway;
 use App\Ai\Grants\TaskGrantService;
+use App\Ai\Http\XiamSessionCollection;
 use App\Ai\Orchestration\RunEventAppender;
 use App\Ai\Orchestration\RunEvidenceCollection;
 use App\Ai\Orchestration\XiamRunBudgetExceeded;
@@ -287,6 +288,26 @@ final class AssistantToolBridge implements Tool
                     $this->definition->id(),
                     $safeData,
                 );
+
+                if ($this->definition->id() === 'exams.sessions.list@1' && is_array($safeData)) {
+                    $collection = app(XiamSessionCollection::class)->fromToolResult(
+                        $this->actor,
+                        $this->context,
+                        $input,
+                        $safeData,
+                        'session-list:'.$this->context->correlationId.':'.($budgetStep?->id ?? bin2hex(random_bytes(8))),
+                    );
+                    $run = XiamRun::query()->find($this->context->correlationId);
+                    if ($collection !== null && $run !== null) {
+                        app(RunEventAppender::class)->append($run, 'assistant.collection', [
+                            'collection' => $collection,
+                            'context_epoch' => $this->context->contextEpoch,
+                            'grant_id' => $this->context->grantId,
+                            'mode' => $this->context->mode,
+                        ]);
+                    }
+                }
+
             }
 
             return $serialized;

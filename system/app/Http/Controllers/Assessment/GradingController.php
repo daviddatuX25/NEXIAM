@@ -9,7 +9,6 @@ use App\Assessment\Actions\Omr\CaptureGenericOmrImage;
 use App\Assessment\Actions\Omr\ConfirmOmrCaptureBatch;
 use App\Assessment\Actions\Omr\CreateOmrCaptureBatch;
 use App\Assessment\Actions\Omr\PreflightOmrCapture;
-use App\Assessment\Actions\Omr\RefreshOmrPendingResolution;
 use App\Assessment\Actions\Omr\RejectOmrCaptureBatch;
 use App\Assessment\Actions\Omr\ReplaceOmrSheetPage;
 use App\Assessment\Actions\Omr\ResolveOmrApplicantException;
@@ -21,11 +20,8 @@ use App\Assessment\Actions\Omr\RetryOmrCaptureSheet;
 use App\Assessment\Actions\Omr\ReviewOmrCaptureSheet;
 use App\Assessment\Actions\Omr\UploadOmrCaptureSheet;
 use App\Assessment\Actions\OpenGradingSession;
+use App\Assessment\Actions\ReinstateGradingAttendance;
 use App\Assessment\Omr\OmrCaptureThumbnailService;
-use App\Assessment\Omr\OmrPendingCaptureAccess;
-use App\Assessment\Omr\OmrRecoveryCatalog;
-use App\Assessment\Omr\OmrScannerContextOutcome;
-use App\Assessment\Omr\OmrScannerSessionResolver;
 use App\Assessment\Omr\Operational\ProductionOmrAuthorityAdapter;
 use App\Assessment\Omr\Queries\OmrEvidenceCache;
 use App\Assessment\Omr\Queries\OmrEvidencePage;
@@ -42,7 +38,6 @@ use App\Authorization\CapabilityCatalog;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Assessment\AdoptOmrPendingCaptureRequest;
 use App\Http\Requests\Assessment\AuthorizeOmrPaperReproductionRequest;
-use App\Http\Requests\Assessment\DiscoverOmrSessionRequest;
 use App\Http\Requests\Assessment\FinalizeGradingSessionRequest;
 use App\Http\Requests\Assessment\OpenGradingSessionRequest;
 use App\Http\Requests\Assessment\PreflightOmrCaptureRequest;
@@ -51,12 +46,12 @@ use App\Http\Requests\Assessment\ResolveOmrApplicantExceptionRequest;
 use App\Http\Requests\Assessment\ResolveOmrDuplicateDispositionRequest;
 use App\Http\Requests\Assessment\ResolveOmrPendingApplicantRequest;
 use App\Http\Requests\Assessment\ResolveOmrPendingDisplayCodeRequest;
+use App\Http\Requests\Assessment\ReinstateGradingAttendanceRequest;
 use App\Http\Requests\Assessment\ResolveOmrSheetIssueRequest;
 use App\Http\Requests\Assessment\RetryOmrPendingCaptureRequest;
 use App\Http\Requests\Assessment\ReviewOmrSheetRequest;
 use App\Http\Requests\Assessment\SelectOmrPendingSessionRequest;
 use App\Http\Requests\Assessment\StoreOmrBatchRequest;
-use App\Http\Requests\Assessment\StoreOmrScannerCaptureRequest;
 use App\Http\Requests\Assessment\StoreOmrSheetRequest;
 use App\Models\Assessment\AssessmentConversionRevision;
 use App\Models\Assessment\AssessmentNormPackageVersion;
@@ -276,6 +271,21 @@ class GradingController extends Controller
             ->with(['attendanceRecord', 'submissionRecord', 'admissionAttempt.identity'])
             ->get();
         $eligible = GradingRoster::filterEligible($assignments);
+        $absentees = ExamAssignment::query()
+            ->where('exam_session_id', $gradingSession->exam_session_id)
+            ->whereHas('attendanceRecord', fn ($q) => $q->where('outcome', ExamAttendanceRecord::OUTCOME_ABSENT))
+            ->with(['attendanceRecord', 'admissionAttempt.identity'])
+            ->get()
+            ->map(fn (ExamAssignment $a) => [
+                'assignment_id' => $a->id,
+                'attempt_id' => $a->admission_attempt_id,
+                'reference_code' => $a->admissionAttempt?->reference_code ?? '—',
+                'name' => $a->admissionAttempt?->identity?->fullName() ?? '—',
+                'status' => 'absent',
+                'recorded_at' => $a->attendanceRecord?->recorded_at?->toIso8601String(),
+            ])
+            ->values()
+            ->all();
         $eligibleAttemptIds = $eligible->pluck('admission_attempt_id');
         $administrations = AssessmentAdministration::query()
             ->whereIn('exam_assignment_id', $eligible->pluck('id'))
@@ -482,6 +492,7 @@ class GradingController extends Controller
                 'finalize_url' => route('scoring.sessions.finalize', ['examSession' => $examSession->id]),
             ],
             'applicants' => $filteredApplicants,
+            'absentees' => $absentees,
             'focus_attempt_id' => $validated['focus_attempt_id'] ?? null,
             'roster_stats' => $stats,
             'progress_stats' => $progressStats,
@@ -506,105 +517,6 @@ class GradingController extends Controller
                 'test_kits' => '/setup/exam-materials/test-kits',
             ] : null,
         ]);
-    }
-
-    public function omrScanner(
-        DiscoverOmrSessionRequest $request,
-        OmrScannerSessionResolver $resolver,
-        OmrRecoveryCatalog $recoveryCatalog,
-        OmrPendingCaptureAccess $pendingAccess,
-        RefreshOmrPendingResolution $refreshPendingResolution,
-    ): Response|RedirectResponse {
-        $applicantNumber = $request->validated('applicant_number');
-        $pendingId = $request->integer('pending_capture');
-        $pending = $pendingId > 0
-            ? OmrPendingCapture::query()
-                ->with(['gradingSession.examSession.room'])
-                ->findOrFail($pendingId)
-            : null;
-
-        if ($pending !== null) {
-            $pendingAccess->assertPending($request->user(), $pending);
-        }
-
-        if ($pending?->status === OmrPendingCapture::STATUS_ADOPTED && $pending->adopted_sheet_id !== null) {
-            $sheet = $pending->adoptedSheet()->with('batch')->first();
-            if ($sheet?->batch !== null) {
-                return redirect()->route('scoring.sessions.omr', [
-                    'examSession' => $sheet->batch->gradingSession->exam_session_id,
-                    'omr_sheet' => $sheet->id,
-                ]);
-            }
-        }
-        if ($pending !== null) {
-            $pending = $refreshPendingResolution->handle($pending, $request->user());
-        }
-
-        $context = $pending === null && is_string($applicantNumber) && $applicantNumber !== ''
-            ? $resolver->discover($applicantNumber, $request->user())
-            : null;
-
-        if ($pending === null
-            && $context?->outcome === OmrScannerContextOutcome::AutoResolved
-            && $context->gradingSession !== null) {
-            return redirect()
-                ->route('scoring.sessions.omr', ['examSession' => $context->gradingSession->exam_session_id])
-                ->with('status', 'Session resolved from the Applicant Number. Continue scanning without selecting it again.');
-        }
-
-        $recoveryCode = $pending !== null
-            ? $this->pendingRecoveryCode($pending)
-            : $context?->resolutionCode;
-        $recovery = $recoveryCode === null
-            ? null
-            : $recoveryCatalog->for($recoveryCode);
-
-        if ($pending !== null && $recovery !== null) {
-            $recovery['technical_detail'] = [
-                'analysis_code' => $pending->analysis_code,
-                'pending_capture_id' => $pending->id,
-            ];
-            $recovery['destination_url'] = $this->pendingRecoveryDestination($pending, $recovery);
-        }
-
-        $pendingResolution = $pending !== null && is_array($pending->resolution_json)
-            ? $pending->resolution_json
-            : [];
-        $pendingCandidates = is_array($pendingResolution['candidates'] ?? null)
-            ? $pendingResolution['candidates']
-            : [];
-
-        return Inertia::render('Assessment/Omr/Scanner', [
-            'applicant_number' => $pending?->detected_applicant_number ?? $applicantNumber,
-            'outcome' => $pending?->status === OmrPendingCapture::STATUS_READY
-                ? OmrScannerContextOutcome::AutoResolved->value
-                : ($pending !== null ? OmrScannerContextOutcome::SelectionRequired->value : $context?->outcome->value),
-            'candidates' => $pending !== null ? $pendingCandidates : ($context?->candidates ?? []),
-            'recovery' => $recovery,
-            'pending_capture' => $pending === null ? null : $this->pendingCapturePayload($pending),
-            'capture_url' => route('scoring.omr.scanner.capture'),
-        ]);
-    }
-
-    public function storeOmrScannerCapture(
-        StoreOmrScannerCaptureRequest $request,
-        CaptureGenericOmrImage $action,
-    ): RedirectResponse {
-        try {
-            $pending = $action->handle(
-                $request->user(),
-                (string) $request->file('image')->get(),
-                (string) $request->file('image')->getMimeType(),
-                (string) $request->string('client_capture_id'),
-                (string) $request->string('idempotency_key'),
-            );
-        } catch (RuntimeException $exception) {
-            return back()->withErrors(['scanner' => $exception->getMessage()]);
-        }
-
-        return redirect()
-            ->route('scoring.omr.scanner', ['pending_capture' => $pending->id])
-            ->with('status', 'Capture preserved. Resolving the sheet identity and session.');
     }
 
     public function retryOmrScannerCapture(
@@ -653,11 +565,6 @@ class GradingController extends Controller
     ): RedirectResponse {
         try {
             $gradingSessionId = $request->integer('grading_session_id');
-            if ($gradingSessionId === 0 && $request->filled('exam_session_id')) {
-                $examSession = ExamSession::query()->find($request->integer('exam_session_id'));
-                $gradingSessionId = (int) ($examSession?->gradingSession?->id ?? 0);
-            }
-
             $action->selectSession(
                 $pending,
                 $request->user(),
@@ -715,74 +622,6 @@ class GradingController extends Controller
         ])->with('status', 'Capture adopted into the session workbench. Review it before confirming the batch.');
     }
 
-    private function pendingRecoveryCode(OmrPendingCapture $pending): ?string
-    {
-        if ($pending->status === OmrPendingCapture::STATUS_READY || $pending->status === OmrPendingCapture::STATUS_ADOPTED) {
-            return null;
-        }
-        $resolution = is_array($pending->resolution_json) ? $pending->resolution_json : [];
-
-        return is_string($resolution['resolution_code'] ?? null)
-            ? $resolution['resolution_code']
-            : ($pending->analysis_code ?? 'applicant_unresolved');
-    }
-
-    /** @return array<string, mixed> */
-    private function pendingCapturePayload(OmrPendingCapture $pending): array
-    {
-        $resolution = is_array($pending->resolution_json) ? $pending->resolution_json : [];
-        $candidates = is_array($resolution['candidates'] ?? null) ? $resolution['candidates'] : [];
-        $recoveryCode = $this->pendingRecoveryCode($pending);
-        $session = $pending->gradingSession;
-
-        return [
-            'id' => (int) $pending->id,
-            'status' => $pending->status,
-            'version' => (int) $pending->version,
-            'page_no' => (int) $pending->page_no,
-            'qr_state' => $pending->qr_state,
-            'analysis_code' => $pending->analysis_code,
-            'analysis_detail' => $pending->analysis_detail,
-            'detected_applicant_number' => $pending->detected_applicant_number,
-            'detected_applicant_confidence' => $pending->detected_applicant_confidence,
-            'resolution_code' => $recoveryCode,
-            'candidates' => $candidates,
-            'session' => $session === null ? null : [
-                'id' => (int) $session->id,
-                'exam_code' => (string) ($session->examSession?->code ?? '—'),
-                'room_name' => (string) ($session->examSession?->room?->name ?? '—'),
-            ],
-            'actions' => [
-                'retry' => route('scoring.omr.scanner.capture.retry', $pending),
-                'resolve_applicant' => route('scoring.omr.scanner.capture.resolve-applicant', $pending),
-                'select_session' => route('scoring.omr.scanner.capture.select-session', $pending),
-                'resolve_display_code' => route('scoring.omr.scanner.capture.resolve-display-code', $pending),
-                'adopt' => route('scoring.omr.scanner.capture.adopt', $pending),
-            ],
-        ];
-    }
-
-    /** @param array<string, mixed> $recovery */
-    private function pendingRecoveryDestination(OmrPendingCapture $pending, array $recovery): ?string
-    {
-        if ($recovery['primary_action'] !== 'open_monitoring') {
-            return null;
-        }
-        $candidates = is_array($pending->resolution_json['candidates'] ?? null)
-            ? $pending->resolution_json['candidates']
-            : [];
-        $candidate = $candidates[0] ?? null;
-        $monitoring = is_array($candidate) && is_string($candidate['monitoring_url'] ?? null)
-            ? $candidate['monitoring_url']
-            : null;
-        if ($monitoring === null) {
-            return null;
-        }
-        $returnTo = '/scoring/omr?pending_capture='.(int) $pending->id;
-        $separator = str_contains($monitoring, '?') ? '&' : '?';
-
-        return $monitoring.$separator.'return_to='.rawurlencode($returnTo);
-    }
 
     public function omr(
         Request $request,
@@ -1378,6 +1217,39 @@ class GradingController extends Controller
         }
 
         return back()->with('status', sprintf('Scan #%d page %d replaced.', $capture->id, $page));
+    }
+    public function reinstateAttendance(
+        ReinstateGradingAttendanceRequest $request,
+        ExamSession $examSession,
+        ExamAssignment $assignment,
+        ReinstateGradingAttendance $action,
+        CapabilityAuthorizer $authorizer,
+    ): RedirectResponse {
+        $actor = $request->user();
+        $examSession = ExamSession::query()
+            ->forWorkspace()
+            ->with('academicCycle')
+            ->findOrFail($examSession->id);
+        $institutionId = (int) ($actor->actorScope()->institutionId ?? 0);
+
+        abort_unless($authorizer->allows($actor, CapabilityCatalog::GUIDANCE_SCORING_MANUAL, [
+            'institution_id' => (int) $examSession->academicCycle?->institution_id,
+            'office' => 'guidance',
+        ]), 403);
+        abort_unless((int) $examSession->academicCycle?->institution_id === $institutionId, 404);
+
+        try {
+            $action->handle(
+                $examSession,
+                $assignment,
+                $actor,
+                $request->string('reason')->toString(),
+            );
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['attendance' => $exception->getMessage()]);
+        }
+
+        return back()->with('status', 'Examinee attendance reinstated to Present.');
     }
 
     public function finalize(

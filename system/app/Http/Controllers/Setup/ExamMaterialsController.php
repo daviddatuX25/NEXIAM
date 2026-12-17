@@ -14,8 +14,6 @@ use App\Assessment\Actions\Omr\SaveBookletSetKeys;
 use App\Assessment\Actions\Omr\SetBookletSetsMode;
 use App\Assessment\Omr\BookletAuthorization;
 use App\Assessment\Omr\Queries\ExamMaterialsQuery;
-use App\Assessment\Support\KitCompositionContext;
-use App\Assessment\Support\TestKitMockSession;
 use App\Assessment\Support\TestKitNavigationContext;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
@@ -28,8 +26,8 @@ use App\Http\Requests\Setup\SaveBookletSetKeysRequest;
 use App\Http\Requests\Setup\SetBookletSetsModeRequest;
 use App\Http\Requests\Setup\StoreBookletRequest;
 use App\Http\Requests\Setup\UpdateBookletSetAvailabilityRequest;
-use App\Models\Assessment\OmrDiagnosticRun;
 use App\Models\Assessment\OmrQuestionBookletVersion;
+use App\Models\Assessment\TestKitAcceptancePlanRecord;
 use App\Models\Assessment\TestKitVersion;
 use App\Models\Foundation\Institution;
 use App\Setup\Actions\UpdateInstitutionExamFeaturePolicy;
@@ -95,8 +93,8 @@ final class ExamMaterialsController extends Controller
                 ],
             ), 404);
 
-            $composition = app(KitCompositionContext::class)->resolveVersion($kitVersion);
-            $mockSession = app(TestKitMockSession::class);
+            $composition = app(\App\Assessment\Support\KitCompositionContext::class)->resolveVersion($kitVersion);
+            $mockSession = app(\App\Assessment\Support\TestKitMockSession::class);
             $mockGuide = null;
             $mockGuideBlocker = null;
             try {
@@ -114,11 +112,11 @@ final class ExamMaterialsController extends Controller
             } catch (\InvalidArgumentException|RuntimeException $exception) {
                 $mockGuideBlocker = $exception->getMessage();
             }
-            $resumableRun = OmrDiagnosticRun::query()
+            $resumableRun = \App\Models\Assessment\OmrDiagnosticRun::query()
                 ->where('test_kit_version_id', (int) $kitVersion->getKey())
                 ->where('created_by_user_id', (int) $request->user()->getAuthIdentifier())
                 ->where('diagnostic_purpose', 'mock_rehearsal')
-                ->whereNotIn('status', OmrDiagnosticRun::TERMINAL_STATUSES)
+                ->whereNotIn('status', \App\Models\Assessment\OmrDiagnosticRun::TERMINAL_STATUSES)
                 ->latest('id')
                 ->first();
 

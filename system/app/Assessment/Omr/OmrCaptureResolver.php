@@ -18,8 +18,8 @@ use App\Models\Assessment\OmrPendingCapturePageAnalysis;
 use App\Models\Assessment\OmrPendingCapturePageEvidence;
 use App\Models\Assessment\OmrPendingCaptureSet;
 use App\Models\Assessment\OmrProcessingRun;
-use App\Models\Assessment\OmrQrDisabledIssuance;
 use App\Models\Assessment\OmrQrDisabledPageClaim;
+use App\Models\Assessment\OmrQrDisabledIssuance;
 use App\Models\Assessment\OmrSupplierStockAllocation;
 use App\Models\Assessment\OmrSupplierStockAllocationUse;
 use App\Models\Assessment\OmrSupplierStockLot;
@@ -830,6 +830,7 @@ final class OmrCaptureResolver
         return [$session->gradingSession, $session];
     }
 
+
     /**
      * A production redo changes the active scan, not the immutable QR-disabled
      * stock claim or the pending evidence that established the examinee.
@@ -919,7 +920,6 @@ final class OmrCaptureResolver
             $current = $source;
         }
     }
-
     /** @return Builder<ExamAssignment> */
     private function eligibleAssignments(ExamSession $session, ?string $applicantNumber): Builder
     {

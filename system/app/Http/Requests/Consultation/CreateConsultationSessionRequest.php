@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Consultation;
 
+use App\Consultation\Support\ConsultationScheduleTime;
 use App\Models\Consultation\ConsultationSession;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -11,6 +12,15 @@ class CreateConsultationSessionRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $scheduledAt = $this->input('scheduled_at');
+
+        if (is_string($scheduledAt)) {
+            $this->merge(['scheduled_at' => ConsultationScheduleTime::toStoredInstant($scheduledAt)]);
+        }
     }
 
     /**

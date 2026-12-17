@@ -4,6 +4,22 @@ const sessionPath = '/scoring/sessions/4/omr';
 type WorkbenchProjection = Record<string, unknown> & {
     context: Record<string, unknown>;
 };
+type PendingPage = {
+    page_no: number;
+    active: boolean;
+    capture_count: number;
+    detected_applicant_number: string | null;
+};
+type PendingCapture = {
+    id: string;
+    revision: number;
+    status: 'pending' | 'captured' | 'ready';
+    page_count: number;
+    active_page_no: number;
+    pairing_code: string | null;
+    adopted_sheet_id: number | null;
+    pages: PendingPage[];
+};
 const workbenchPath = `${sessionPath}/batches/1/workbench`;
 const image = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -58,7 +74,7 @@ test('printed QR-disabled page progression and pairing recovery render at deskto
             },
         });
     });
-    let pending: Record<string, unknown> | null = null;
+    let pending: PendingCapture | null = null;
     const uploadedPages: number[] = [];
 
     // Browser-only contract fixture: the real nested HTTP authority is exercised in Pest.

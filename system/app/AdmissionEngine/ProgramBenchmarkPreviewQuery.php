@@ -145,6 +145,9 @@ final class ProgramBenchmarkPreviewQuery
             ->where('program_id', $program->id)
             ->where('academic_cycle_id', $cycle->id)
             ->firstOrFail();
+        if (($draft->draft_protocol ?? 'legacy') !== 'legacy') {
+            throw new InvalidArgumentException('Incomplete successor drafts are not available for preview.');
+        }
         $revision = $revisionId === null
             ? $draft->currentRevision()
             : $draft->revisions()->whereKey($revisionId)->first();

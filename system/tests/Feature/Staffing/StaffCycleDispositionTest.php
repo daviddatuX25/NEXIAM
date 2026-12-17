@@ -16,6 +16,7 @@ use App\Staffing\Actions\DisableStaffMfa;
 use App\Staffing\Actions\RevokeStaffRole;
 use App\Staffing\Actions\SyncStaffRoles;
 use App\Staffing\Actions\TransitionStaffCycleDisposition;
+use App\Staffing\Data\StaffIdentityData;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -28,7 +29,7 @@ function createUsableHrForCycleDispositionTest(User $actor, string $email): User
     $institutionId = (int) $actor->staffProfile->institution_id;
     $target = app(CreateStaffAccount::class)->handle(
         $actor,
-        'Second Usable HR Administrator',
+        new StaffIdentityData('Second', 'Usable', 'HR Administrator', null, null),
         $email,
         ['hr_administrator'],
         'admin',

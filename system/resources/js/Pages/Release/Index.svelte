@@ -12,7 +12,7 @@
   import * as Card from '@/Components/ui/card';
   import * as Table from '@/Components/ui/table';
   import { Link, router } from '@inertiajs/svelte';
-  import { Printer, FileText, ArrowRight, Search, X, ArrowUp, ArrowDown, ArrowUpDown, ChevronDown } from 'lucide-svelte';
+  import { Printer, FileText, ArrowRight, Search, X, ArrowUp, ArrowDown, ArrowUpDown, ChevronDown, Filter } from 'lucide-svelte';
   let {
     page_state = 'ready',
     sessions = [],
@@ -156,7 +156,7 @@
 <svelte:head><title>Printing of Results · NEXIAM</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-6 p-4 sm:p-6">
+  <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="release-batch-releasing">
     <PageHeaderBar
       title="Printing of Results"
       description="Batch-print official rating sheets and manage physical print receipts by examination session."
@@ -185,7 +185,7 @@
 
     {#if page_state === 'ready'}
       <!-- Active Template Status Card -->
-      <Card.Root class="border-border/70 bg-card" data-tour="release-active-template">
+      <Card.Root class="border-border/70 bg-card" data-tour="release-active-template" data-tour-spotlight>
         <Card.Content class="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div class="flex items-start gap-3">
             <div class="rounded-lg bg-primary/10 p-2.5 text-primary">
@@ -222,8 +222,8 @@
       </Card.Root>
 
       <!-- FilterToolbar and Batch Printing Sessions -->
-      <div class="space-y-4" data-tour="release-batch-sessions">
-        <div class="flex items-center justify-between">
+      <div class="space-y-4">
+        <div class="flex items-center justify-between" data-tour="release-batch-sessions" data-tour-spotlight>
           <div>
             <h2 class="text-base font-semibold text-foreground">Examination Sessions — Printing Studio</h2>
             <p class="text-xs text-muted-foreground">
@@ -279,84 +279,85 @@
             {/if}
           </div>
         {/snippet}
-        <div class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2 space-y-3">
-          <div class="relative w-full">
-            <label for="release-search" class="sr-only">Search sessions, rooms, or examinees</label>
-            <div class="relative flex items-center">
-              <Search class="pointer-events-none absolute left-3.5 size-4 text-muted-foreground" aria-hidden="true" />
-              <Input
-                id="release-search"
-                type="search"
-                bind:value={filterSearch}
-                placeholder="Search session code, room, examinee, NOA…"
-                class="h-11 min-h-[44px] w-full rounded-xl border border-input bg-background pl-10 pr-24 text-foreground shadow-xs dark:bg-input/30"
-                onfocus={() => (searchSuggestionsOpen = true)}
-                oninput={() => (searchSuggestionsOpen = true)}
-                onkeydown={(event) => {
-                  if (event.key === 'Enter') handleSearchSubmit();
-                  if (event.key === 'Escape') searchSuggestionsOpen = false;
-                }}
-                role="combobox"
-                aria-autocomplete="list"
-                aria-expanded={searchSuggestionsOpen}
-                aria-controls="release-search-suggestions"
-              />
-              <div class="absolute right-2 flex items-center gap-1">
+        <div class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2 space-y-3" data-tour="release-filter-toolbar" data-tour-spotlight>
+          <div class="flex w-full basis-full items-end gap-2 md:w-auto md:basis-auto md:contents">
+            <div class="relative min-w-0 flex-1">
+              <label for="release-search" class="sr-only">Search sessions, rooms, or examinees</label>
+              <div class="relative flex items-center">
+                <Search class="pointer-events-none absolute left-3.5 size-4 text-muted-foreground" aria-hidden="true" />
+                <Input
+                  id="release-search"
+                  type="search"
+                  bind:value={filterSearch}
+                  placeholder="Search session code, room, examinee, or application number…"
+                  class="h-11 min-h-[44px] w-full rounded-xl border border-input bg-background pl-10 pr-10 text-foreground shadow-xs dark:bg-input/30"
+                  onfocus={() => (searchSuggestionsOpen = true)}
+                  oninput={() => (searchSuggestionsOpen = true)}
+                  onkeydown={(event) => {
+                    if (event.key === 'Enter') handleSearchSubmit();
+                    if (event.key === 'Escape') searchSuggestionsOpen = false;
+                  }}
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={searchSuggestionsOpen}
+                  aria-controls="release-search-suggestions"
+                />
                 {#if filterSearch}
-                  <Button type="button" variant="ghost" size="icon" class="size-9 min-h-[44px] min-w-[44px]" onclick={handleSearchClear} aria-label="Clear search">
+                  <Button type="button" variant="ghost" size="icon" class="absolute right-1.5 size-9 min-h-[44px] min-w-[44px]" onclick={handleSearchClear} aria-label="Clear search">
                     <X class="size-4" />
                   </Button>
                 {/if}
-                <Button type="button" size="sm" class="min-h-[44px] px-3" onclick={handleSearchSubmit}>Search</Button>
               </div>
-            </div>
-            {#if searchSuggestionsOpen}
-              <div role="presentation" class="fixed inset-0 z-30" onclick={() => (searchSuggestionsOpen = false)}></div>
-              <div id="release-search-suggestions" class="absolute left-0 top-full z-50 mt-1.5 w-full max-w-2xl rounded-2xl border border-border bg-card p-4 shadow-2xl backdrop-blur-md" role="listbox" aria-label="Session search suggestions">
-                <div class="space-y-3">
-                  <div>
-                    <p class="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Quick status filters</p>
-                    <div class="flex flex-wrap gap-2">
-                      {#each [{ value: 'unprinted', label: 'Unprinted pending' }, { value: 'printed', label: 'Fully printed' }, { value: 'all', label: 'All sessions' }] as shortcut}
-                        <button type="button" class="inline-flex min-h-[44px] items-center rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-xs font-semibold hover:border-primary hover:bg-primary/10 hover:text-primary" onclick={() => {
-                          selectedStatus = shortcut.value;
-                          handleStatusChange();
-                          searchSuggestionsOpen = false;
-                        }}>{shortcut.label}</button>
-                      {/each}
+              {#if searchSuggestionsOpen}
+                <div role="presentation" class="fixed inset-0 z-30" onclick={() => (searchSuggestionsOpen = false)}></div>
+                <div id="release-search-suggestions" class="absolute left-0 top-full z-50 mt-1.5 w-full max-w-2xl rounded-2xl border border-border bg-card p-4 shadow-2xl backdrop-blur-md" role="listbox" aria-label="Session search suggestions">
+                  <div class="space-y-3">
+                    <div>
+                      <p class="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Quick status filters</p>
+                      <div class="flex flex-wrap gap-2">
+                        {#each [{ value: 'unprinted', label: 'Unprinted pending' }, { value: 'printed', label: 'Fully printed' }, { value: 'all', label: 'All sessions' }] as shortcut}
+                          <button type="button" class="inline-flex min-h-[44px] items-center rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-xs font-semibold hover:border-primary hover:bg-primary/10 hover:text-primary" onclick={() => {
+                            selectedStatus = shortcut.value;
+                            handleStatusChange();
+                            searchSuggestionsOpen = false;
+                          }}>{shortcut.label}</button>
+                        {/each}
+                      </div>
                     </div>
-                  </div>
-                  <div class="border-t border-border/50 pt-3">
-                    <p class="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Matching sessions</p>
-                    <div class="max-h-52 space-y-1 overflow-y-auto">
-                      {#each matchingSessions as session (session.exam_session_id)}
-                        <button type="button" class="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-xs transition-colors hover:bg-muted" onclick={() => {
-                          filterSearch = session.exam_code;
-                          handleSearchSubmit();
-                        }}>
-                          <span class="truncate font-mono font-semibold text-foreground">{session.exam_code}</span>
-                          <span class="shrink-0 text-muted-foreground">{session.room_name}</span>
-                        </button>
-                      {:else}
-                        <p class="px-3 py-2 text-xs text-muted-foreground">No matching sessions in this result set.</p>
-                      {/each}
+                    <div class="border-t border-border/50 pt-3">
+                      <p class="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Matching sessions</p>
+                      <div class="max-h-52 space-y-1 overflow-y-auto">
+                        {#each matchingSessions as session (session.exam_session_id)}
+                          <button type="button" class="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-xs transition-colors hover:bg-muted" onclick={() => {
+                            filterSearch = session.exam_code;
+                            handleSearchSubmit();
+                          }}>
+                            <span class="truncate font-mono font-semibold text-foreground">{session.exam_code}</span>
+                            <span class="shrink-0 text-muted-foreground">{session.room_name}</span>
+                          </button>
+                        {:else}
+                          <p class="px-3 py-2 text-xs text-muted-foreground">No matching sessions in this result set.</p>
+                        {/each}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            {/if}
-          </div>
-          <div class="flex items-center justify-between gap-2 md:hidden">
-            <Button
-              type="button"
-              variant="outline"
-              class="min-h-[44px] w-full justify-between"
-              aria-expanded={mobileFiltersOpen}
-              onclick={() => (mobileFiltersOpen = !mobileFiltersOpen)}
-            >
-              <span>Filters ({activeFilterCount})</span>
-              <ChevronDown class="size-4 shrink-0 transition-transform {mobileFiltersOpen ? 'rotate-180' : ''}" aria-hidden="true" />
-            </Button>
+              {/if}
+            </div>
+            <div class="shrink-0 md:hidden">
+              <Button
+                type="button"
+                variant="outline"
+                class="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-semibold shadow-xs hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-input/30"
+                aria-expanded={mobileFiltersOpen}
+                aria-label={activeFilterCount > 0 ? `Filters (${activeFilterCount} active)` : 'Filters'}
+                onclick={() => (mobileFiltersOpen = !mobileFiltersOpen)}
+              >
+                <Filter class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span class="inline-flex items-center justify-center rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums {activeFilterCount > 0 ? 'bg-primary/15 text-primary' : 'text-muted-foreground'}">{activeFilterCount}</span>
+                <ChevronDown class="size-3.5 shrink-0 text-muted-foreground transition-transform {mobileFiltersOpen ? 'rotate-180' : ''}" aria-hidden="true" />
+              </Button>
+            </div>
           </div>
           <div class="{mobileFiltersOpen ? 'block' : 'hidden md:block'}">
             {@render filterControls('desktop')}
@@ -366,6 +367,7 @@
           {/if}
         </div>
 
+        <div data-tour="release-sessions-list" data-tour-spotlight>
         <SwitchableListView bind:viewMode>
           {#snippet table()}
 
@@ -442,6 +444,7 @@
               <ul class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" role="list">
                 {#each sessions as session (session.exam_session_id)}
                   <OperationalCard
+                    icon={Printer}
                     id={session.exam_session_id}
                     title={session.starts_at}
                     subtitle={`${session.room_name} · Ref ${session.exam_code}`}
@@ -471,6 +474,7 @@
             {/if}
           {/snippet}
         </SwitchableListView>
+        </div>
       </div>
     {/if}
   </div>

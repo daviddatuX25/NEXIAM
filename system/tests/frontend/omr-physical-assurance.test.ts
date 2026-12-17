@@ -1157,7 +1157,8 @@ describe('OMR physical method cards', () => {
     });
     it('keeps guide completion browser-local without marking the challenge printed', async () => {
         const onOpenChange = vi.fn();
-        const onMarkPrinted = vi.fn();
+        const fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
         const { getByRole } = render(StudioShadingGuideModal, {
             open: true,
             onOpenChange,
@@ -1166,7 +1167,6 @@ describe('OMR physical method cards', () => {
                 guide: { mode: 'quick', sections: [] },
                 sheet_pages: [],
             },
-            onMarkPrinted,
         });
 
         await fireEvent.click(
@@ -1175,7 +1175,7 @@ describe('OMR physical method cards', () => {
         await fireEvent.click(
             getByRole('button', { name: /Done — return to test/ }),
         );
-        expect(onMarkPrinted).not.toHaveBeenCalled();
+        expect(fetchMock).not.toHaveBeenCalled();
         expect(onOpenChange).toHaveBeenCalledWith(false);
     });
 

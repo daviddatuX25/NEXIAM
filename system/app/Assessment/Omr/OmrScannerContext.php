@@ -7,7 +7,7 @@ use App\Models\Assessment\GradingSession;
 /**
  * Server-owned scanner routing decision.
  *
- * @param  list<array{id: int, exam_code: string, room_name: string, monitoring_url: string}>  $candidates
+ * @param  list<array{session_id: int, exam_session_id: int, exam_code: string, room_name: string, monitoring_url: string}>  $candidates
  */
 final readonly class OmrScannerContext
 {
@@ -29,7 +29,7 @@ final readonly class OmrScannerContext
     }
 
     /**
-     * @param  list<array{id: int, exam_code: string, room_name: string, monitoring_url: string}>  $candidates
+     * @param  list<array{session_id: int, exam_session_id: int, exam_code: string, room_name: string, monitoring_url: string}>  $candidates
      */
     public static function selectionRequired(array $candidates, string $resolutionCode): self
     {

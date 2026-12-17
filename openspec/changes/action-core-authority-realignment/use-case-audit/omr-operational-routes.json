@@ -1,0 +1,429 @@
+{
+  "domain": "omr",
+  "slice": "operational",
+  "routes": [
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/omr/blank-instance/manual-resolve",
+      "name": "grading.omr.blank_instance.manual_resolve",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrBlankInstanceController@manualResolve",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0128",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/omr/blank-instance/register",
+      "name": "grading.omr.blank_instance.register",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrBlankInstanceController@register",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0129",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "grading/sessions/{gradingSession}/omr/batches/{batch}/workbench",
+      "name": "grading.sessions.omr.batches.workbench",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrProductionWorkbenchController@show",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0147",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/batches/{batch}/workbench/capture",
+      "name": "grading.sessions.omr.batches.workbench.capture_start",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrProductionWorkbenchController@captureStart",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0148",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/batches/{batch}/workbench/complete",
+      "name": "grading.sessions.omr.batches.workbench.production_complete",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrProductionWorkbenchController@productionComplete",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0149",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/batches/{batch}/workbench/pending-capture",
+      "name": "grading.sessions.omr.batches.workbench.pending-capture.start",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrProductionWorkbenchController@startPendingCapture",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0150",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/batches/{batch}/workbench/pending-capture/adopt",
+      "name": "grading.sessions.omr.batches.workbench.pending-capture.adopt",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrProductionWorkbenchController@adoptPendingCapture",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0151",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/batches/{batch}/workbench/pending-capture/identity",
+      "name": "grading.sessions.omr.batches.workbench.pending-capture.identity",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrProductionWorkbenchController@confirmPendingCaptureIdentity",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0152",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/batches/{batch}/workbench/sheets/{sheet}/resolve-applicant",
+      "name": "grading.sessions.omr.batches.workbench.resolve_applicant",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrProductionWorkbenchController@resolveApplicant",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0153",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/batches/{batch}/workbench/sheets/{sheet}/resolve-duplicate",
+      "name": "grading.sessions.omr.batches.workbench.resolve_duplicate",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrProductionWorkbenchController@resolveDuplicate",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0154",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/batches/{batch}/workbench/sheets/{sheet}/retry",
+      "name": "grading.sessions.omr.batches.workbench.capture_retry",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrProductionWorkbenchController@captureRetry",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0155",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/batches/{batch}/workbench/sheets/{sheet}/review",
+      "name": "grading.sessions.omr.batches.workbench.review_save",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrProductionWorkbenchController@reviewSave",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0156",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/batches/{batch}/workbench/supplier-stock/allocate",
+      "name": "grading.sessions.omr.batches.workbench.supplier-stock.allocate",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrProductionWorkbenchController@allocateSupplierStock",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0157",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/sheets/{sheet}/items/{item}/review",
+      "name": "grading.sessions.omr.sheets.items.review",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrGradingItemReviewController@store",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0163",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/omr-test/runs",
+      "name": "setup.exam-materials.omr-test.runs.start",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrDiagnosticWorkbenchController@start",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.catalog"
+      ],
+      "path": null,
+      "route_id": "R0297",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/exam-materials/omr-test/runs/{run}",
+      "name": "setup.exam-materials.omr-test.runs.show",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrDiagnosticWorkbenchController@show",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.catalog"
+      ],
+      "path": null,
+      "route_id": "R0298",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/exam-materials/omr-test/runs/{run}/assets/{asset}",
+      "name": "setup.exam-materials.omr-test.runs.asset",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrDiagnosticWorkbenchController@asset",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.catalog"
+      ],
+      "path": null,
+      "route_id": "R0299",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/omr-test/runs/{run}/capture",
+      "name": "setup.exam-materials.omr-test.runs.capture",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrDiagnosticWorkbenchController@capture",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.catalog"
+      ],
+      "path": null,
+      "route_id": "R0300",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/omr-test/runs/{run}/captures/{capture}/retry",
+      "name": "setup.exam-materials.omr-test.runs.retry",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrDiagnosticWorkbenchController@retry",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.catalog"
+      ],
+      "path": null,
+      "route_id": "R0301",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/omr-test/runs/{run}/compare",
+      "name": "setup.exam-materials.omr-test.runs.compare",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrDiagnosticWorkbenchController@compare",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.catalog"
+      ],
+      "path": null,
+      "route_id": "R0302",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/omr-test/runs/{run}/complete",
+      "name": "setup.exam-materials.omr-test.runs.complete",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrDiagnosticWorkbenchController@complete",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.catalog"
+      ],
+      "path": null,
+      "route_id": "R0303",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/omr-test/runs/{run}/evidence/{item}/review",
+      "name": "setup.exam-materials.omr-test.runs.review",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrDiagnosticWorkbenchController@review",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.catalog"
+      ],
+      "path": null,
+      "route_id": "R0304",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/omr-test/runs/{run}/pending-capture",
+      "name": "setup.exam-materials.omr-test.runs.pending-capture.start",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrDiagnosticWorkbenchController@startPendingCapture",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.catalog",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0305",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/omr-test/runs/{run}/pending-capture/identity",
+      "name": "setup.exam-materials.omr-test.runs.pending-capture.identity",
+      "action": "App\\Http\\Controllers\\Assessment\\OmrDiagnosticWorkbenchController@confirmPendingCaptureIdentity",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.catalog",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0306",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates/{templateVersion}/blank/instances",
+      "name": "setup.omr.templates.canonical.blank.instances",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@blankInstances",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0390",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/{templateVersion}/blank/instances/{instance}/supersede",
+      "name": "setup.omr.templates.canonical.blank.instances.supersede",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@supersedeBlankInstance",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0391",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/{templateVersion}/blank/instances/{instance}/void",
+      "name": "setup.omr.templates.canonical.blank.instances.void",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@voidBlankInstance",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0392",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/{templateVersion}/blank/print",
+      "name": "setup.omr.templates.canonical.blank.print",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@printBlankInstances",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr",
+        "throttle:5,1"
+      ],
+      "path": null,
+      "route_id": "R0393",
+      "audit_domain": "omr"
+    }
+  ]
+}

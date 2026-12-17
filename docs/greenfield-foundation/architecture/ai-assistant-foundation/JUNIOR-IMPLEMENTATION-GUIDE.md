@@ -1,12 +1,14 @@
 ---
 title: Nexi AI Assistant Foundation — Junior Implementation Guide
-status: planning-ready
+status: superseded-historical
 date: 2026-08-10
 authority: ARCHITECTURE-SPINE.md
 implementation_gate: dedicated E3 OpenSpec required
 ---
 
 # Nexi AI Assistant Foundation — Junior Implementation Guide
+
+> **SUPERSEDED 2026-09-20:** Do not implement from this guide. It predates the Xiam rename, purpose-grounded retrieval, and the split between ordinary HTTP adapters and the Assistant Tool Gateway. Use [`ARCHITECTURE-SPINE.md`](ARCHITECTURE-SPINE.md) and [`ARCHITECTURE-RESET-PLAN.md`](ARCHITECTURE-RESET-PLAN.md).
 
 This is the implementation bridge between the architecture spine and future stories/OpenSpecs. It covers staff, applicant, proctor/session, knowledge-administration, and operations use cases. It does **not** authorize provider installation or production code by itself.
 

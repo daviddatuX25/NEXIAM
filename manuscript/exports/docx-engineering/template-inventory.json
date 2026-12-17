@@ -1,0 +1,5782 @@
+{
+  "source": "manuscript/exports/docx-engineering/googled_drive_nexiam_template.original.docx",
+  "sha256": "92a02b56cc66573ff77fb7f703b707f229e00a11edf801cb6169e1933b44f3bc",
+  "sections": [
+    [
+      {
+        "tag": "sectPr",
+        "attributes": {
+          "rsidR": "00E94F93",
+          "rsidRPr": "007F0FF8",
+          "rsidSect": "00314533"
+        }
+      },
+      {
+        "tag": "headerReference",
+        "attributes": {
+          "type": "default",
+          "id": "rId8"
+        }
+      },
+      {
+        "tag": "footerReference",
+        "attributes": {
+          "type": "default",
+          "id": "rId9"
+        }
+      },
+      {
+        "tag": "headerReference",
+        "attributes": {
+          "type": "first",
+          "id": "rId10"
+        }
+      },
+      {
+        "tag": "footerReference",
+        "attributes": {
+          "type": "first",
+          "id": "rId11"
+        }
+      },
+      {
+        "tag": "pgSz",
+        "attributes": {
+          "w": "11906",
+          "h": "16838",
+          "code": "9"
+        }
+      },
+      {
+        "tag": "pgMar",
+        "attributes": {
+          "top": "2160",
+          "right": "1440",
+          "bottom": "1440",
+          "left": "2160",
+          "header": "720",
+          "footer": "720",
+          "gutter": "0"
+        }
+      },
+      {
+        "tag": "pgNumType",
+        "attributes": {
+          "start": "1"
+        }
+      },
+      {
+        "tag": "cols",
+        "attributes": {
+          "space": "708"
+        }
+      },
+      {
+        "tag": "docGrid",
+        "attributes": {
+          "linePitch": "360"
+        }
+      }
+    ],
+    [
+      {
+        "tag": "sectPr",
+        "attributes": {
+          "rsidR": "00EA710F",
+          "rsidRPr": "004A45E5",
+          "rsidSect": "00314533"
+        }
+      },
+      {
+        "tag": "headerReference",
+        "attributes": {
+          "type": "default",
+          "id": "rId17"
+        }
+      },
+      {
+        "tag": "footerReference",
+        "attributes": {
+          "type": "default",
+          "id": "rId18"
+        }
+      },
+      {
+        "tag": "headerReference",
+        "attributes": {
+          "type": "first",
+          "id": "rId19"
+        }
+      },
+      {
+        "tag": "footerReference",
+        "attributes": {
+          "type": "first",
+          "id": "rId20"
+        }
+      },
+      {
+        "tag": "pgSz",
+        "attributes": {
+          "w": "11906",
+          "h": "16838",
+          "code": "9"
+        }
+      },
+      {
+        "tag": "pgMar",
+        "attributes": {
+          "top": "2160",
+          "right": "1440",
+          "bottom": "1440",
+          "left": "2160",
+          "header": "720",
+          "footer": "720",
+          "gutter": "0"
+        }
+      },
+      {
+        "tag": "pgNumType",
+        "attributes": {
+          "start": "1"
+        }
+      },
+      {
+        "tag": "cols",
+        "attributes": {
+          "space": "708"
+        }
+      },
+      {
+        "tag": "docGrid",
+        "attributes": {
+          "linePitch": "360"
+        }
+      }
+    ]
+  ],
+  "styles": {
+    "Normal": [
+      {
+        "tag": "style",
+        "attributes": {
+          "type": "paragraph",
+          "default": "1",
+          "styleId": "Normal"
+        }
+      },
+      {
+        "tag": "name",
+        "attributes": {
+          "val": "Normal"
+        }
+      },
+      {
+        "tag": "qFormat",
+        "attributes": {}
+      },
+      {
+        "tag": "rsid",
+        "attributes": {
+          "val": "00615A15"
+        }
+      },
+      {
+        "tag": "pPr",
+        "attributes": {}
+      },
+      {
+        "tag": "spacing",
+        "attributes": {
+          "line": "480",
+          "lineRule": "auto"
+        }
+      },
+      {
+        "tag": "jc",
+        "attributes": {
+          "val": "both"
+        }
+      },
+      {
+        "tag": "rPr",
+        "attributes": {}
+      },
+      {
+        "tag": "rFonts",
+        "attributes": {
+          "ascii": "Times New Roman",
+          "eastAsiaTheme": "majorEastAsia",
+          "hAnsi": "Times New Roman",
+          "cs": "Times New Roman"
+        }
+      },
+      {
+        "tag": "bCs",
+        "attributes": {}
+      },
+      {
+        "tag": "color",
+        "attributes": {
+          "val": "000000",
+          "themeColor": "text1"
+        }
+      },
+      {
+        "tag": "sz",
+        "attributes": {
+          "val": "24"
+        }
+      },
+      {
+        "tag": "szCs",
+        "attributes": {
+          "val": "24"
+        }
+      }
+    ],
+    "Heading1": [
+      {
+        "tag": "style",
+        "attributes": {
+          "type": "paragraph",
+          "styleId": "Heading1"
+        }
+      },
+      {
+        "tag": "name",
+        "attributes": {
+          "val": "heading 1"
+        }
+      },
+      {
+        "tag": "basedOn",
+        "attributes": {
+          "val": "Normal"
+        }
+      },
+      {
+        "tag": "next",
+        "attributes": {
+          "val": "Normal"
+        }
+      },
+      {
+        "tag": "link",
+        "attributes": {
+          "val": "Heading1Char"
+        }
+      },
+      {
+        "tag": "uiPriority",
+        "attributes": {
+          "val": "9"
+        }
+      },
+      {
+        "tag": "qFormat",
+        "attributes": {}
+      },
+      {
+        "tag": "rsid",
+        "attributes": {
+          "val": "006E5DE7"
+        }
+      },
+      {
+        "tag": "pPr",
+        "attributes": {}
+      },
+      {
+        "tag": "keepNext",
+        "attributes": {}
+      },
+      {
+        "tag": "keepLines",
+        "attributes": {}
+      },
+      {
+        "tag": "spacing",
+        "attributes": {
+          "before": "240",
+          "after": "0"
+        }
+      },
+      {
+        "tag": "jc",
+        "attributes": {
+          "val": "center"
+        }
+      },
+      {
+        "tag": "outlineLvl",
+        "attributes": {
+          "val": "0"
+        }
+      },
+      {
+        "tag": "rPr",
+        "attributes": {}
+      },
+      {
+        "tag": "rFonts",
+        "attributes": {
+          "cstheme": "majorBidi"
+        }
+      },
+      {
+        "tag": "b",
+        "attributes": {}
+      },
+      {
+        "tag": "szCs",
+        "attributes": {
+          "val": "32"
+        }
+      }
+    ],
+    "Heading2": [
+      {
+        "tag": "style",
+        "attributes": {
+          "type": "paragraph",
+          "styleId": "Heading2"
+        }
+      },
+      {
+        "tag": "name",
+        "attributes": {
+          "val": "heading 2"
+        }
+      },
+      {
+        "tag": "basedOn",
+        "attributes": {
+          "val": "CASPTONESUBHEADING"
+        }
+      },
+      {
+        "tag": "next",
+        "attributes": {
+          "val": "Normal"
+        }
+      },
+      {
+        "tag": "link",
+        "attributes": {
+          "val": "Heading2Char"
+        }
+      },
+      {
+        "tag": "uiPriority",
+        "attributes": {
+          "val": "9"
+        }
+      },
+      {
+        "tag": "unhideWhenUsed",
+        "attributes": {}
+      },
+      {
+        "tag": "qFormat",
+        "attributes": {}
+      },
+      {
+        "tag": "rsid",
+        "attributes": {
+          "val": "00601DD8"
+        }
+      },
+      {
+        "tag": "pPr",
+        "attributes": {}
+      },
+      {
+        "tag": "keepNext",
+        "attributes": {}
+      },
+      {
+        "tag": "keepLines",
+        "attributes": {}
+      },
+      {
+        "tag": "spacing",
+        "attributes": {
+          "before": "160",
+          "after": "80"
+        }
+      },
+      {
+        "tag": "jc",
+        "attributes": {
+          "val": "center"
+        }
+      },
+      {
+        "tag": "outlineLvl",
+        "attributes": {
+          "val": "1"
+        }
+      },
+      {
+        "tag": "rPr",
+        "attributes": {}
+      },
+      {
+        "tag": "rFonts",
+        "attributes": {
+          "eastAsia": "SimSun",
+          "cs": "SimSun"
+        }
+      },
+      {
+        "tag": "caps",
+        "attributes": {}
+      },
+      {
+        "tag": "color",
+        "attributes": {
+          "val": "auto"
+        }
+      },
+      {
+        "tag": "szCs",
+        "attributes": {
+          "val": "32"
+        }
+      },
+      {
+        "tag": "lang",
+        "attributes": {
+          "val": "en-US",
+          "eastAsia": "en-PH",
+          "bidi": "hi-IN"
+        }
+      }
+    ],
+    "Heading3": [
+      {
+        "tag": "style",
+        "attributes": {
+          "type": "paragraph",
+          "styleId": "Heading3"
+        }
+      },
+      {
+        "tag": "name",
+        "attributes": {
+          "val": "heading 3"
+        }
+      },
+      {
+        "tag": "basedOn",
+        "attributes": {
+          "val": "CASPTONESUBHEADING"
+        }
+      },
+      {
+        "tag": "next",
+        "attributes": {
+          "val": "Normal"
+        }
+      },
+      {
+        "tag": "link",
+        "attributes": {
+          "val": "Heading3Char"
+        }
+      },
+      {
+        "tag": "uiPriority",
+        "attributes": {
+          "val": "9"
+        }
+      },
+      {
+        "tag": "unhideWhenUsed",
+        "attributes": {}
+      },
+      {
+        "tag": "qFormat",
+        "attributes": {}
+      },
+      {
+        "tag": "rsid",
+        "attributes": {
+          "val": "00306E5E"
+        }
+      },
+      {
+        "tag": "pPr",
+        "attributes": {}
+      },
+      {
+        "tag": "spacing",
+        "attributes": {
+          "before": "240"
+        }
+      },
+      {
+        "tag": "outlineLvl",
+        "attributes": {
+          "val": "2"
+        }
+      }
+    ],
+    "Default": [
+      {
+        "tag": "style",
+        "attributes": {
+          "type": "paragraph",
+          "customStyle": "1",
+          "styleId": "Default"
+        }
+      },
+      {
+        "tag": "name",
+        "attributes": {
+          "val": "Default"
+        }
+      },
+      {
+        "tag": "rsid",
+        "attributes": {
+          "val": "0012305E"
+        }
+      },
+      {
+        "tag": "pPr",
+        "attributes": {}
+      },
+      {
+        "tag": "autoSpaceDE",
+        "attributes": {
+          "val": "0"
+        }
+      },
+      {
+        "tag": "autoSpaceDN",
+        "attributes": {
+          "val": "0"
+        }
+      },
+      {
+        "tag": "adjustRightInd",
+        "attributes": {
+          "val": "0"
+        }
+      },
+      {
+        "tag": "spacing",
+        "attributes": {
+          "after": "0",
+          "line": "240",
+          "lineRule": "auto"
+        }
+      },
+      {
+        "tag": "rPr",
+        "attributes": {}
+      },
+      {
+        "tag": "rFonts",
+        "attributes": {
+          "ascii": "Times New Roman",
+          "hAnsi": "Times New Roman",
+          "cs": "Times New Roman"
+        }
+      },
+      {
+        "tag": "color",
+        "attributes": {
+          "val": "000000"
+        }
+      },
+      {
+        "tag": "sz",
+        "attributes": {
+          "val": "24"
+        }
+      },
+      {
+        "tag": "szCs",
+        "attributes": {
+          "val": "24"
+        }
+      }
+    ],
+    "CAPSTONEHEADING": [
+      {
+        "tag": "style",
+        "attributes": {
+          "type": "paragraph",
+          "customStyle": "1",
+          "styleId": "CAPSTONEHEADING"
+        }
+      },
+      {
+        "tag": "name",
+        "attributes": {
+          "val": "CAPSTONE HEADING"
+        }
+      },
+      {
+        "tag": "basedOn",
+        "attributes": {
+          "val": "Heading2"
+        }
+      },
+      {
+        "tag": "link",
+        "attributes": {
+          "val": "CAPSTONEHEADINGChar"
+        }
+      },
+      {
+        "tag": "qFormat",
+        "attributes": {}
+      },
+      {
+        "tag": "rsid",
+        "attributes": {
+          "val": "00601DD8"
+        }
+      },
+      {
+        "tag": "rPr",
+        "attributes": {}
+      },
+      {
+        "tag": "rFonts",
+        "attributes": {
+          "cs": "Times New Roman"
+        }
+      },
+      {
+        "tag": "bCs",
+        "attributes": {
+          "val": "0"
+        }
+      },
+      {
+        "tag": "color",
+        "attributes": {
+          "val": "000000",
+          "themeColor": "text1"
+        }
+      },
+      {
+        "tag": "szCs",
+        "attributes": {
+          "val": "24"
+        }
+      }
+    ],
+    "CASPTONESUBHEADING": [
+      {
+        "tag": "style",
+        "attributes": {
+          "type": "paragraph",
+          "customStyle": "1",
+          "styleId": "CASPTONESUBHEADING"
+        }
+      },
+      {
+        "tag": "name",
+        "attributes": {
+          "val": "CASPTONE SUBHEADING"
+        }
+      },
+      {
+        "tag": "basedOn",
+        "attributes": {
+          "val": "Default"
+        }
+      },
+      {
+        "tag": "link",
+        "attributes": {
+          "val": "CASPTONESUBHEADINGChar"
+        }
+      },
+      {
+        "tag": "qFormat",
+        "attributes": {}
+      },
+      {
+        "tag": "rsid",
+        "attributes": {
+          "val": "00482F4A"
+        }
+      },
+      {
+        "tag": "pPr",
+        "attributes": {}
+      },
+      {
+        "tag": "spacing",
+        "attributes": {
+          "line": "480",
+          "lineRule": "auto"
+        }
+      },
+      {
+        "tag": "rPr",
+        "attributes": {}
+      },
+      {
+        "tag": "b",
+        "attributes": {}
+      },
+      {
+        "tag": "bCs",
+        "attributes": {}
+      },
+      {
+        "tag": "color",
+        "attributes": {
+          "val": "000000",
+          "themeColor": "text1"
+        }
+      }
+    ],
+    "CAPSTONENORMAL": [
+      {
+        "tag": "style",
+        "attributes": {
+          "type": "paragraph",
+          "customStyle": "1",
+          "styleId": "CAPSTONENORMAL"
+        }
+      },
+      {
+        "tag": "name",
+        "attributes": {
+          "val": "CAPSTONE NORMAL"
+        }
+      },
+      {
+        "tag": "link",
+        "attributes": {
+          "val": "CAPSTONENORMALChar"
+        }
+      },
+      {
+        "tag": "qFormat",
+        "attributes": {}
+      },
+      {
+        "tag": "rsid",
+        "attributes": {
+          "val": "00D47BE6"
+        }
+      },
+      {
+        "tag": "pPr",
+        "attributes": {}
+      },
+      {
+        "tag": "spacing",
+        "attributes": {
+          "line": "480",
+          "lineRule": "auto"
+        }
+      },
+      {
+        "tag": "jc",
+        "attributes": {
+          "val": "both"
+        }
+      },
+      {
+        "tag": "rPr",
+        "attributes": {}
+      },
+      {
+        "tag": "rFonts",
+        "attributes": {
+          "ascii": "Times New Roman",
+          "eastAsiaTheme": "majorEastAsia",
+          "hAnsi": "Times New Roman",
+          "cs": "Times New Roman"
+        }
+      },
+      {
+        "tag": "bCs",
+        "attributes": {}
+      },
+      {
+        "tag": "color",
+        "attributes": {
+          "val": "000000",
+          "themeColor": "text1"
+        }
+      },
+      {
+        "tag": "sz",
+        "attributes": {
+          "val": "24"
+        }
+      },
+      {
+        "tag": "szCs",
+        "attributes": {
+          "val": "24"
+        }
+      }
+    ],
+    "TOC1": [
+      {
+        "tag": "style",
+        "attributes": {
+          "type": "paragraph",
+          "styleId": "TOC1"
+        }
+      },
+      {
+        "tag": "name",
+        "attributes": {
+          "val": "toc 1"
+        }
+      },
+      {
+        "tag": "basedOn",
+        "attributes": {
+          "val": "CAPSTONEHEADING"
+        }
+      },
+      {
+        "tag": "next",
+        "attributes": {
+          "val": "Normal"
+        }
+      },
+      {
+        "tag": "autoRedefine",
+        "attributes": {}
+      },
+      {
+        "tag": "uiPriority",
+        "attributes": {
+          "val": "39"
+        }
+      },
+      {
+        "tag": "unhideWhenUsed",
+        "attributes": {}
+      },
+      {
+        "tag": "rsid",
+        "attributes": {
+          "val": "001E38C1"
+        }
+      },
+      {
+        "tag": "pPr",
+        "attributes": {}
+      },
+      {
+        "tag": "tabs",
+        "attributes": {}
+      },
+      {
+        "tag": "tab",
+        "attributes": {
+          "val": "right",
+          "leader": "dot",
+          "pos": "8296"
+        }
+      },
+      {
+        "tag": "spacing",
+        "attributes": {
+          "after": "100"
+        }
+      },
+      {
+        "tag": "jc",
+        "attributes": {
+          "val": "left"
+        }
+      },
+      {
+        "tag": "rPr",
+        "attributes": {}
+      },
+      {
+        "tag": "caps",
+        "attributes": {
+          "val": "0"
+        }
+      },
+      {
+        "tag": "noProof",
+        "attributes": {}
+      },
+      {
+        "tag": "color",
+        "attributes": {
+          "val": "auto"
+        }
+      }
+    ],
+    "TOC2": [
+      {
+        "tag": "style",
+        "attributes": {
+          "type": "paragraph",
+          "styleId": "TOC2"
+        }
+      },
+      {
+        "tag": "name",
+        "attributes": {
+          "val": "toc 2"
+        }
+      },
+      {
+        "tag": "basedOn",
+        "attributes": {
+          "val": "CAPSTONENORMAL"
+        }
+      },
+      {
+        "tag": "next",
+        "attributes": {
+          "val": "Normal"
+        }
+      },
+      {
+        "tag": "autoRedefine",
+        "attributes": {}
+      },
+      {
+        "tag": "uiPriority",
+        "attributes": {
+          "val": "39"
+        }
+      },
+      {
+        "tag": "unhideWhenUsed",
+        "attributes": {}
+      },
+      {
+        "tag": "rsid",
+        "attributes": {
+          "val": "001E38C1"
+        }
+      },
+      {
+        "tag": "pPr",
+        "attributes": {}
+      },
+      {
+        "tag": "tabs",
+        "attributes": {}
+      },
+      {
+        "tag": "tab",
+        "attributes": {
+          "val": "right",
+          "leader": "dot",
+          "pos": "8296"
+        }
+      },
+      {
+        "tag": "spacing",
+        "attributes": {
+          "after": "100"
+        }
+      },
+      {
+        "tag": "ind",
+        "attributes": {
+          "firstLine": "284"
+        }
+      },
+      {
+        "tag": "rPr",
+        "attributes": {}
+      },
+      {
+        "tag": "rFonts",
+        "attributes": {
+          "eastAsiaTheme": "minorEastAsia"
+        }
+      },
+      {
+        "tag": "b",
+        "attributes": {}
+      },
+      {
+        "tag": "bCs",
+        "attributes": {
+          "val": "0"
+        }
+      },
+      {
+        "tag": "noProof",
+        "attributes": {}
+      },
+      {
+        "tag": "lang",
+        "attributes": {
+          "val": "en-US",
+          "bidi": "hi-IN"
+        }
+      }
+    ],
+    "TOC3": [
+      {
+        "tag": "style",
+        "attributes": {
+          "type": "paragraph",
+          "styleId": "TOC3"
+        }
+      },
+      {
+        "tag": "name",
+        "attributes": {
+          "val": "toc 3"
+        }
+      },
+      {
+        "tag": "basedOn",
+        "attributes": {
+          "val": "Normal"
+        }
+      },
+      {
+        "tag": "next",
+        "attributes": {
+          "val": "Normal"
+        }
+      },
+      {
+        "tag": "autoRedefine",
+        "attributes": {}
+      },
+      {
+        "tag": "uiPriority",
+        "attributes": {
+          "val": "39"
+        }
+      },
+      {
+        "tag": "unhideWhenUsed",
+        "attributes": {}
+      },
+      {
+        "tag": "rsid",
+        "attributes": {
+          "val": "00944D7B"
+        }
+      },
+      {
+        "tag": "pPr",
+        "attributes": {}
+      },
+      {
+        "tag": "spacing",
+        "attributes": {
+          "after": "100"
+        }
+      },
+      {
+        "tag": "ind",
+        "attributes": {
+          "left": "440"
+        }
+      },
+      {
+        "tag": "rPr",
+        "attributes": {}
+      },
+      {
+        "tag": "rFonts",
+        "attributes": {
+          "eastAsiaTheme": "minorEastAsia"
+        }
+      },
+      {
+        "tag": "lang",
+        "attributes": {
+          "val": "en-US"
+        }
+      }
+    ],
+    "Caption": [
+      {
+        "tag": "style",
+        "attributes": {
+          "type": "paragraph",
+          "styleId": "Caption"
+        }
+      },
+      {
+        "tag": "name",
+        "attributes": {
+          "val": "caption"
+        }
+      },
+      {
+        "tag": "basedOn",
+        "attributes": {
+          "val": "Normal"
+        }
+      },
+      {
+        "tag": "next",
+        "attributes": {
+          "val": "Normal"
+        }
+      },
+      {
+        "tag": "uiPriority",
+        "attributes": {
+          "val": "35"
+        }
+      },
+      {
+        "tag": "unhideWhenUsed",
+        "attributes": {}
+      },
+      {
+        "tag": "qFormat",
+        "attributes": {}
+      },
+      {
+        "tag": "rsid",
+        "attributes": {
+          "val": "00560225"
+        }
+      },
+      {
+        "tag": "pPr",
+        "attributes": {}
+      },
+      {
+        "tag": "spacing",
+        "attributes": {
+          "after": "200",
+          "line": "240",
+          "lineRule": "auto"
+        }
+      },
+      {
+        "tag": "rPr",
+        "attributes": {}
+      },
+      {
+        "tag": "i",
+        "attributes": {}
+      },
+      {
+        "tag": "iCs",
+        "attributes": {}
+      },
+      {
+        "tag": "color",
+        "attributes": {
+          "val": "44546A",
+          "themeColor": "text2"
+        }
+      },
+      {
+        "tag": "sz",
+        "attributes": {
+          "val": "18"
+        }
+      },
+      {
+        "tag": "szCs",
+        "attributes": {
+          "val": "18"
+        }
+      }
+    ],
+    "TableofFigures": [
+      {
+        "tag": "style",
+        "attributes": {
+          "type": "paragraph",
+          "styleId": "TableofFigures"
+        }
+      },
+      {
+        "tag": "name",
+        "attributes": {
+          "val": "table of figures"
+        }
+      },
+      {
+        "tag": "basedOn",
+        "attributes": {
+          "val": "Normal"
+        }
+      },
+      {
+        "tag": "next",
+        "attributes": {
+          "val": "Normal"
+        }
+      },
+      {
+        "tag": "uiPriority",
+        "attributes": {
+          "val": "99"
+        }
+      },
+      {
+        "tag": "rsid",
+        "attributes": {
+          "val": "00B92D61"
+        }
+      },
+      {
+        "tag": "pPr",
+        "attributes": {}
+      },
+      {
+        "tag": "spacing",
+        "attributes": {
+          "after": "0",
+          "line": "276",
+          "lineRule": "auto"
+        }
+      },
+      {
+        "tag": "rPr",
+        "attributes": {}
+      },
+      {
+        "tag": "rFonts",
+        "attributes": {
+          "eastAsia": "Arial",
+          "cs": "Mangal"
+        }
+      },
+      {
+        "tag": "szCs",
+        "attributes": {
+          "val": "20"
+        }
+      },
+      {
+        "tag": "lang",
+        "attributes": {
+          "val": "en-US",
+          "eastAsia": "en-PH",
+          "bidi": "hi-IN"
+        }
+      }
+    ],
+    "Standard": [
+      {
+        "tag": "style",
+        "attributes": {
+          "type": "paragraph",
+          "customStyle": "1",
+          "styleId": "Standard"
+        }
+      },
+      {
+        "tag": "name",
+        "attributes": {
+          "val": "Standard"
+        }
+      },
+      {
+        "tag": "next",
+        "attributes": {
+          "val": "Textbody"
+        }
+      },
+      {
+        "tag": "rsid",
+        "attributes": {
+          "val": "005F5278"
+        }
+      },
+      {
+        "tag": "pPr",
+        "attributes": {}
+      },
+      {
+        "tag": "widowControl",
+        "attributes": {
+          "val": "0"
+        }
+      },
+      {
+        "tag": "suppressAutoHyphens",
+        "attributes": {}
+      },
+      {
+        "tag": "autoSpaceDN",
+        "attributes": {
+          "val": "0"
+        }
+      },
+      {
+        "tag": "spacing",
+        "attributes": {
+          "after": "0",
+          "line": "276",
+          "lineRule": "auto"
+        }
+      },
+      {
+        "tag": "textAlignment",
+        "attributes": {
+          "val": "baseline"
+        }
+      },
+      {
+        "tag": "rPr",
+        "attributes": {}
+      },
+      {
+        "tag": "rFonts",
+        "attributes": {
+          "ascii": "Arial",
+          "eastAsia": "Arial",
+          "hAnsi": "Arial",
+          "cs": "Arial"
+        }
+      },
+      {
+        "tag": "lang",
+        "attributes": {
+          "eastAsia": "zh-CN",
+          "bidi": "hi-IN"
+        }
+      }
+    ],
+    "Textbody": [
+      {
+        "tag": "style",
+        "attributes": {
+          "type": "paragraph",
+          "customStyle": "1",
+          "styleId": "Textbody"
+        }
+      },
+      {
+        "tag": "name",
+        "attributes": {
+          "val": "Text body"
+        }
+      },
+      {
+        "tag": "basedOn",
+        "attributes": {
+          "val": "Standard"
+        }
+      },
+      {
+        "tag": "rsid",
+        "attributes": {
+          "val": "005F5278"
+        }
+      },
+      {
+        "tag": "pPr",
+        "attributes": {}
+      },
+      {
+        "tag": "spacing",
+        "attributes": {
+          "after": "140",
+          "line": "480",
+          "lineRule": "auto"
+        }
+      },
+      {
+        "tag": "ind",
+        "attributes": {
+          "firstLine": "540"
+        }
+      },
+      {
+        "tag": "jc",
+        "attributes": {
+          "val": "both"
+        }
+      },
+      {
+        "tag": "rPr",
+        "attributes": {}
+      },
+      {
+        "tag": "rFonts",
+        "attributes": {
+          "ascii": "Times New Roman",
+          "eastAsia": "Times New Roman",
+          "hAnsi": "Times New Roman",
+          "cs": "Times New Roman"
+        }
+      },
+      {
+        "tag": "sz",
+        "attributes": {
+          "val": "24"
+        }
+      },
+      {
+        "tag": "szCs",
+        "attributes": {
+          "val": "24"
+        }
+      }
+    ]
+  },
+  "toc_paragraphs": [
+    {
+      "text": "TITLE PAGE",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC2"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "b",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "u",
+          "attributes": {
+            "val": "single"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH",
+            "bidi": "ar-SA"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "APPROVAL SHEET",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC2"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "b",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH",
+            "bidi": "ar-SA"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "ABSTRACT",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC2"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "b",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH",
+            "bidi": "ar-SA"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "DEDICATION",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC2"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "b",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH",
+            "bidi": "ar-SA"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "TABLE OF CONTENTS",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC2"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "b",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH",
+            "bidi": "ar-SA"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "LIST OF TABLES",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC2"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "b",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH",
+            "bidi": "ar-SA"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "LIST OF FIGURES",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC2"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "b",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH",
+            "bidi": "ar-SA"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "LIST OF PLATES",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC2"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH",
+            "bidi": "ar-SA"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "CHAPTER",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC1"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "eastAsiaTheme": "minorEastAsia",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "bidi": "ar-SA"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "1       INTRODUCTION",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC2"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH",
+            "bidi": "ar-SA"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Background of the Study1",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC3"
+          }
+        },
+        {
+          "tag": "tabs",
+          "attributes": {}
+        },
+        {
+          "tag": "tab",
+          "attributes": {
+            "val": "right",
+            "leader": "dot",
+            "pos": "8296"
+          }
+        },
+        {
+          "tag": "ind",
+          "attributes": {
+            "left": "567",
+            "firstLine": "284"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "noProof",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Conceptual Framework of the Study7",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC3"
+          }
+        },
+        {
+          "tag": "tabs",
+          "attributes": {}
+        },
+        {
+          "tag": "tab",
+          "attributes": {
+            "val": "right",
+            "leader": "dot",
+            "pos": "8296"
+          }
+        },
+        {
+          "tag": "ind",
+          "attributes": {
+            "left": "567",
+            "firstLine": "284"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "noProof",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Objectives of the Study8",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC3"
+          }
+        },
+        {
+          "tag": "tabs",
+          "attributes": {}
+        },
+        {
+          "tag": "tab",
+          "attributes": {
+            "val": "right",
+            "leader": "dot",
+            "pos": "8296"
+          }
+        },
+        {
+          "tag": "ind",
+          "attributes": {
+            "left": "567",
+            "firstLine": "284"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "noProof",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Scope and Limitation of the Study9",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC3"
+          }
+        },
+        {
+          "tag": "tabs",
+          "attributes": {}
+        },
+        {
+          "tag": "tab",
+          "attributes": {
+            "val": "right",
+            "leader": "dot",
+            "pos": "8296"
+          }
+        },
+        {
+          "tag": "ind",
+          "attributes": {
+            "left": "567",
+            "firstLine": "284"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "noProof",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Importance of the Study11",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC3"
+          }
+        },
+        {
+          "tag": "tabs",
+          "attributes": {}
+        },
+        {
+          "tag": "tab",
+          "attributes": {
+            "val": "right",
+            "leader": "dot",
+            "pos": "8296"
+          }
+        },
+        {
+          "tag": "ind",
+          "attributes": {
+            "left": "567",
+            "firstLine": "284"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "noProof",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "2       Methodology",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC2"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH",
+            "bidi": "ar-SA"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Research Design13",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC3"
+          }
+        },
+        {
+          "tag": "tabs",
+          "attributes": {}
+        },
+        {
+          "tag": "tab",
+          "attributes": {
+            "val": "right",
+            "leader": "dot",
+            "pos": "8296"
+          }
+        },
+        {
+          "tag": "ind",
+          "attributes": {
+            "left": "567",
+            "firstLine": "284"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "noProof",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Software Model14",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC3"
+          }
+        },
+        {
+          "tag": "tabs",
+          "attributes": {}
+        },
+        {
+          "tag": "tab",
+          "attributes": {
+            "val": "right",
+            "leader": "dot",
+            "pos": "8296"
+          }
+        },
+        {
+          "tag": "ind",
+          "attributes": {
+            "left": "567",
+            "firstLine": "284"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "noProof",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Project Plan16",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC3"
+          }
+        },
+        {
+          "tag": "tabs",
+          "attributes": {}
+        },
+        {
+          "tag": "tab",
+          "attributes": {
+            "val": "right",
+            "leader": "dot",
+            "pos": "8296"
+          }
+        },
+        {
+          "tag": "ind",
+          "attributes": {
+            "left": "567",
+            "firstLine": "284"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "noProof",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Project Assignments18",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC3"
+          }
+        },
+        {
+          "tag": "tabs",
+          "attributes": {}
+        },
+        {
+          "tag": "tab",
+          "attributes": {
+            "val": "right",
+            "leader": "dot",
+            "pos": "8296"
+          }
+        },
+        {
+          "tag": "ind",
+          "attributes": {
+            "left": "567",
+            "firstLine": "284"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "noProof",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Population and Locale of the Study19",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC3"
+          }
+        },
+        {
+          "tag": "tabs",
+          "attributes": {}
+        },
+        {
+          "tag": "tab",
+          "attributes": {
+            "val": "right",
+            "leader": "dot",
+            "pos": "8296"
+          }
+        },
+        {
+          "tag": "ind",
+          "attributes": {
+            "left": "567",
+            "firstLine": "284"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "noProof",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Research Instruments20",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC3"
+          }
+        },
+        {
+          "tag": "tabs",
+          "attributes": {}
+        },
+        {
+          "tag": "tab",
+          "attributes": {
+            "val": "right",
+            "leader": "dot",
+            "pos": "8296"
+          }
+        },
+        {
+          "tag": "ind",
+          "attributes": {
+            "left": "567",
+            "firstLine": "284"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "noProof",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Data Analysis21",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "TOC3"
+          }
+        },
+        {
+          "tag": "tabs",
+          "attributes": {}
+        },
+        {
+          "tag": "tab",
+          "attributes": {
+            "val": "right",
+            "leader": "dot",
+            "pos": "8296"
+          }
+        },
+        {
+          "tag": "ind",
+          "attributes": {
+            "left": "567",
+            "firstLine": "284"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "rFonts",
+          "attributes": {
+            "asciiTheme": "minorHAnsi",
+            "hAnsiTheme": "minorHAnsi",
+            "cstheme": "minorBidi"
+          }
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "noProof",
+          "attributes": {}
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "kern",
+          "attributes": {
+            "val": "2"
+          }
+        },
+        {
+          "tag": "lang",
+          "attributes": {
+            "val": "en-PH",
+            "eastAsia": "en-PH"
+          }
+        },
+        {
+          "tag": "ligatures",
+          "attributes": {
+            "val": "standardContextual"
+          }
+        }
+      ]
+    }
+  ],
+  "fields": [
+    " TOC \\o \"1-3\" \\h \\z \\u ",
+    " AUTONUM  \\* roman ",
+    " AUTONUM  \\* roman ",
+    " AUTONUM  \\* roman ",
+    " AUTONUM  \\* roman ",
+    " AUTONUM  \\* roman ",
+    " AUTONUM  \\* roman ",
+    " AUTONUM  \\* roman ",
+    " AUTONUM  \\* roman ",
+    " PAGEREF _Toc236608931 \\h ",
+    " PAGEREF _Toc236608932 \\h ",
+    " PAGEREF _Toc236608933 \\h ",
+    " PAGEREF _Toc236608934 \\h ",
+    " PAGEREF _Toc236608935 \\h ",
+    " PAGEREF _Toc236608937 \\h ",
+    " PAGEREF _Toc236608938 \\h ",
+    " PAGEREF _Toc236608939 \\h ",
+    " PAGEREF _Toc236608940 \\h ",
+    " PAGEREF _Toc236608941 \\h ",
+    " PAGEREF _Toc236608942 \\h ",
+    " PAGEREF _Toc236608943 \\h ",
+    " TOC \\h \\z \\c \"Table\" ",
+    " PAGEREF _Toc236609889 \\h ",
+    " PAGEREF _Toc236609890 \\h ",
+    " TOC \\h \\z \\c \"Figure\" ",
+    " PAGEREF _Toc236609960 \\h ",
+    " PAGEREF _Toc236609961 \\h ",
+    " PAGEREF _Toc236609962 \\h ",
+    " SEQ Figure \\* ARABIC ",
+    " SEQ Figure \\* ARABIC ",
+    " SEQ Figure \\* ARABIC ",
+    " SEQ Figure \\* ARABIC ",
+    " SEQ Figure \\* ARABIC ",
+    " SEQ Table \\* ARABIC ",
+    " SEQ Table \\* ARABIC "
+  ],
+  "captions": [
+    {
+      "text": "Figure 2. RAD Model (AI Augmented)",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "Caption"
+          }
+        },
+        {
+          "tag": "jc",
+          "attributes": {
+            "val": "center"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "b",
+          "attributes": {}
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "i",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "iCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "sz",
+          "attributes": {
+            "val": "24"
+          }
+        },
+        {
+          "tag": "szCs",
+          "attributes": {
+            "val": "24"
+          }
+        }
+      ],
+      "run_properties": [
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "noProof",
+            "attributes": {}
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "Figure 2. RAD Model (AI Augmented)",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "Caption"
+          }
+        },
+        {
+          "tag": "jc",
+          "attributes": {
+            "val": "center"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "b",
+          "attributes": {}
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "i",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "iCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "sz",
+          "attributes": {
+            "val": "24"
+          }
+        },
+        {
+          "tag": "szCs",
+          "attributes": {
+            "val": "24"
+          }
+        }
+      ],
+      "run_properties": [
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "noProof",
+            "attributes": {}
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "Figure 3. Project Gantt Chart",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "Caption"
+          }
+        },
+        {
+          "tag": "jc",
+          "attributes": {
+            "val": "center"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "b",
+          "attributes": {}
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "i",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "iCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "sz",
+          "attributes": {
+            "val": "24"
+          }
+        },
+        {
+          "tag": "szCs",
+          "attributes": {
+            "val": "24"
+          }
+        }
+      ],
+      "run_properties": [
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "noProof",
+            "attributes": {}
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "Table 1. Project Roles and Responsibilities",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "Caption"
+          }
+        },
+        {
+          "tag": "keepNext",
+          "attributes": {}
+        },
+        {
+          "tag": "jc",
+          "attributes": {
+            "val": "center"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "b",
+          "attributes": {}
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "i",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "iCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "sz",
+          "attributes": {
+            "val": "24"
+          }
+        },
+        {
+          "tag": "szCs",
+          "attributes": {
+            "val": "24"
+          }
+        }
+      ],
+      "run_properties": [
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "noProof",
+            "attributes": {}
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "Table 2. Distribution of Respondents",
+      "properties": [
+        {
+          "tag": "pPr",
+          "attributes": {}
+        },
+        {
+          "tag": "pStyle",
+          "attributes": {
+            "val": "Caption"
+          }
+        },
+        {
+          "tag": "keepNext",
+          "attributes": {}
+        },
+        {
+          "tag": "jc",
+          "attributes": {
+            "val": "center"
+          }
+        },
+        {
+          "tag": "rPr",
+          "attributes": {}
+        },
+        {
+          "tag": "b",
+          "attributes": {}
+        },
+        {
+          "tag": "bCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "i",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "iCs",
+          "attributes": {
+            "val": "0"
+          }
+        },
+        {
+          "tag": "color",
+          "attributes": {
+            "val": "auto"
+          }
+        },
+        {
+          "tag": "sz",
+          "attributes": {
+            "val": "24"
+          }
+        },
+        {
+          "tag": "szCs",
+          "attributes": {
+            "val": "24"
+          }
+        }
+      ],
+      "run_properties": [
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "noProof",
+            "attributes": {}
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "rPr",
+            "attributes": {}
+          },
+          {
+            "tag": "b",
+            "attributes": {}
+          },
+          {
+            "tag": "bCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "i",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "iCs",
+            "attributes": {
+              "val": "0"
+            }
+          },
+          {
+            "tag": "color",
+            "attributes": {
+              "val": "auto"
+            }
+          },
+          {
+            "tag": "sz",
+            "attributes": {
+              "val": "24"
+            }
+          },
+          {
+            "tag": "szCs",
+            "attributes": {
+              "val": "24"
+            }
+          }
+        ]
+      ]
+    }
+  ],
+  "tables": [
+    {
+      "index": 0,
+      "rows": 5,
+      "text": "June 2026July 2026August 2026September 2026Requirements PlanningUser DesignRapid ConstructionCutover",
+      "properties": [
+        {
+          "tag": "tblPr",
+          "attributes": {}
+        },
+        {
+          "tag": "tblW",
+          "attributes": {
+            "w": "8288",
+            "type": "dxa"
+          }
+        },
+        {
+          "tag": "tblLayout",
+          "attributes": {
+            "type": "fixed"
+          }
+        },
+        {
+          "tag": "tblCellMar",
+          "attributes": {}
+        },
+        {
+          "tag": "left",
+          "attributes": {
+            "w": "10",
+            "type": "dxa"
+          }
+        },
+        {
+          "tag": "right",
+          "attributes": {
+            "w": "10",
+            "type": "dxa"
+          }
+        },
+        {
+          "tag": "tblLook",
+          "attributes": {
+            "val": "04A0",
+            "firstRow": "1",
+            "lastRow": "0",
+            "firstColumn": "1",
+            "lastColumn": "0",
+            "noHBand": "0",
+            "noVBand": "1"
+          }
+        }
+      ],
+      "cell_borders": [
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "left",
+            "attributes": {
+              "val": "dotted",
+              "sz": "2",
+              "space": "0",
+              "color": "333333"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "left",
+            "attributes": {
+              "val": "dotted",
+              "sz": "2",
+              "space": "0",
+              "color": "333333"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "left",
+            "attributes": {
+              "val": "dotted",
+              "sz": "2",
+              "space": "0",
+              "color": "333333"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "left",
+            "attributes": {
+              "val": "dotted",
+              "sz": "2",
+              "space": "0",
+              "color": "333333"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "left",
+            "attributes": {
+              "val": "dotted",
+              "sz": "2",
+              "space": "0",
+              "color": "333333"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "left",
+            "attributes": {
+              "val": "dotted",
+              "sz": "2",
+              "space": "0",
+              "color": "333333"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "left",
+            "attributes": {
+              "val": "dotted",
+              "sz": "2",
+              "space": "0",
+              "color": "333333"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "left",
+            "attributes": {
+              "val": "dotted",
+              "sz": "2",
+              "space": "0",
+              "color": "333333"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "left",
+            "attributes": {
+              "val": "dotted",
+              "sz": "2",
+              "space": "0",
+              "color": "333333"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "left",
+            "attributes": {
+              "val": "dotted",
+              "sz": "2",
+              "space": "0",
+              "color": "333333"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "left",
+            "attributes": {
+              "val": "dotted",
+              "sz": "2",
+              "space": "0",
+              "color": "333333"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "left",
+            "attributes": {
+              "val": "dotted",
+              "sz": "2",
+              "space": "0",
+              "color": "333333"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "index": 1,
+      "rows": 6,
+      "text": "RoleNameFunctionProject ManagerDavid Datu N. SarmientoCoordinates project timelines, stakeholder communication, and overall research execution across all RAD phases.System Analyst and DesignerDavid Datu N. Sarmiento,Jaypee G. PagaduanDesigns the system architecture, database schema, RBAC security models, and converts field requirements into technical specifications.Lead Developer and ProgrammerJaypee G. PagaduanImplements backend services, frontend components, and specialized integrations (OMR, AI Features, Decision-support).Quality Assurance TesterChristine M. LopezManages the evaluation protocol, administers the TAM instrument, and tracks system defects during the Cutover testing phase.Technical Writer and DocumenterDavid Datu N. Sarmiento,Jaypee G. Pagaduan,Christine M. LopezCollaboratively drafts, edits, and finalizes the research manuscript, evaluation results, and formal system documentation.",
+      "properties": [
+        {
+          "tag": "tblPr",
+          "attributes": {}
+        },
+        {
+          "tag": "tblW",
+          "attributes": {
+            "w": "8306",
+            "type": "dxa"
+          }
+        },
+        {
+          "tag": "tblLayout",
+          "attributes": {
+            "type": "fixed"
+          }
+        },
+        {
+          "tag": "tblCellMar",
+          "attributes": {}
+        },
+        {
+          "tag": "left",
+          "attributes": {
+            "w": "10",
+            "type": "dxa"
+          }
+        },
+        {
+          "tag": "right",
+          "attributes": {
+            "w": "10",
+            "type": "dxa"
+          }
+        },
+        {
+          "tag": "tblLook",
+          "attributes": {
+            "val": "04A0",
+            "firstRow": "1",
+            "lastRow": "0",
+            "firstColumn": "1",
+            "lastColumn": "0",
+            "noHBand": "0",
+            "noVBand": "1"
+          }
+        }
+      ],
+      "cell_borders": [
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "top",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          },
+          {
+            "tag": "bottom",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "top",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          },
+          {
+            "tag": "bottom",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "top",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          },
+          {
+            "tag": "bottom",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "top",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "top",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "top",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "bottom",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "bottom",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "bottom",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "index": 2,
+      "rows": 7,
+      "text": "RespondentsnFirst Year Students30Registrar Office Personnel3Guidance Office Personnel2Program Head11IT Expert1Total47",
+      "properties": [
+        {
+          "tag": "tblPr",
+          "attributes": {}
+        },
+        {
+          "tag": "tblW",
+          "attributes": {
+            "w": "4320",
+            "type": "dxa"
+          }
+        },
+        {
+          "tag": "jc",
+          "attributes": {
+            "val": "center"
+          }
+        },
+        {
+          "tag": "tblLayout",
+          "attributes": {
+            "type": "fixed"
+          }
+        },
+        {
+          "tag": "tblCellMar",
+          "attributes": {}
+        },
+        {
+          "tag": "left",
+          "attributes": {
+            "w": "10",
+            "type": "dxa"
+          }
+        },
+        {
+          "tag": "right",
+          "attributes": {
+            "w": "10",
+            "type": "dxa"
+          }
+        },
+        {
+          "tag": "tblLook",
+          "attributes": {
+            "val": "04A0",
+            "firstRow": "1",
+            "lastRow": "0",
+            "firstColumn": "1",
+            "lastColumn": "0",
+            "noHBand": "0",
+            "noVBand": "1"
+          }
+        }
+      ],
+      "cell_borders": [
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "top",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          },
+          {
+            "tag": "bottom",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "top",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          },
+          {
+            "tag": "bottom",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "top",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "top",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "bottom",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          }
+        ],
+        [
+          {
+            "tag": "tcBorders",
+            "attributes": {}
+          },
+          {
+            "tag": "bottom",
+            "attributes": {
+              "val": "single",
+              "sz": "18",
+              "space": "0",
+              "color": "auto"
+            }
+          }
+        ]
+      ]
+    }
+  ],
+  "page_furniture": {
+    "word/header3.xml": {
+      "sha256": "44a92b38a7e6ad1526de7b5654040f3934cb4cb71172cf3fdef6a559682c64a8",
+      "fields": [
+        " PAGE   \\* MERGEFORMAT "
+      ]
+    },
+    "word/footer4.xml": {
+      "sha256": "c6f39f615397735a8005614efb1331ee1e60aa52978fa825569c43645c4a8321",
+      "fields": []
+    },
+    "word/header4.xml": {
+      "sha256": "90074dc6a802493a1d8781bc7cfb9e2b922086c38f1155f03e83afba8a551e6f",
+      "fields": [
+        " PAGE   \\* MERGEFORMAT "
+      ]
+    },
+    "word/footer3.xml": {
+      "sha256": "c20e0a550635174639037aec2442dafe87473ee45aeee1e95a0f27b69cf2f54a",
+      "fields": []
+    },
+    "word/header1.xml": {
+      "sha256": "35f447e898d8f0f2c53ee2724b7853e1d6f967085104d317b5d3f98d4b50a0fc",
+      "fields": []
+    },
+    "word/header2.xml": {
+      "sha256": "24c55aa109ba172a12e566f33037e2fe141376bdf09570d1dca8dca3121eb25b",
+      "fields": [
+        " PAGE   \\* MERGEFORMAT "
+      ]
+    },
+    "word/footer2.xml": {
+      "sha256": "4eef9a4ea296eae4791bb02d5c0389ceba8047088251e2f14b1d9ab99691e16b",
+      "fields": [
+        " PAGE   \\* MERGEFORMAT "
+      ]
+    },
+    "word/footer1.xml": {
+      "sha256": "87104f91ab73b9bfddea022bd3cd88e0de9801c6899cc069fb4259f1ed755fac",
+      "fields": [
+        " PAGE  \\* roman  \\* MERGEFORMAT "
+      ]
+    }
+  },
+  "part_hashes": {
+    "[Content_Types].xml": "b7453de37e3e6329f49298855297db9fd57e0d5725ef10dbf4bfb088590f4b75",
+    "_rels/.rels": "c30fe099dbcfed4ecc4ae544ccf82f432c8d3bb665e2a301df283738b196d803",
+    "word/document.xml": "7389d74618a81b8fb98a5bcb1fe7f15ab29449a1416aa87612de824254480ba3",
+    "word/_rels/document.xml.rels": "f420a2d64ba4435102794964894ef6d2b31dbbac421df009a315874f34b32300",
+    "word/header3.xml": "44a92b38a7e6ad1526de7b5654040f3934cb4cb71172cf3fdef6a559682c64a8",
+    "word/_rels/header2.xml.rels": "5cd85e9fe965446a65d2525415b1bd328aec47aae2d3f29a5c147c2fc3637ea0",
+    "word/_rels/header1.xml.rels": "5cd85e9fe965446a65d2525415b1bd328aec47aae2d3f29a5c147c2fc3637ea0",
+    "word/footer4.xml": "c6f39f615397735a8005614efb1331ee1e60aa52978fa825569c43645c4a8321",
+    "word/header4.xml": "90074dc6a802493a1d8781bc7cfb9e2b922086c38f1155f03e83afba8a551e6f",
+    "word/footer3.xml": "c20e0a550635174639037aec2442dafe87473ee45aeee1e95a0f27b69cf2f54a",
+    "word/footnotes.xml": "e218eb9eb179ea29e821c2a33208cc9d1ca92ee724f6c99d369529f5c12a7e9a",
+    "word/endnotes.xml": "01bd238232e5e4b3a06b64e09ff177e1795f4151761aabd7e4c0858ceefdd7d9",
+    "word/header1.xml": "35f447e898d8f0f2c53ee2724b7853e1d6f967085104d317b5d3f98d4b50a0fc",
+    "word/header2.xml": "24c55aa109ba172a12e566f33037e2fe141376bdf09570d1dca8dca3121eb25b",
+    "word/footer2.xml": "4eef9a4ea296eae4791bb02d5c0389ceba8047088251e2f14b1d9ab99691e16b",
+    "word/footer1.xml": "87104f91ab73b9bfddea022bd3cd88e0de9801c6899cc069fb4259f1ed755fac",
+    "word/_rels/header3.xml.rels": "5cd85e9fe965446a65d2525415b1bd328aec47aae2d3f29a5c147c2fc3637ea0",
+    "word/_rels/header4.xml.rels": "5cd85e9fe965446a65d2525415b1bd328aec47aae2d3f29a5c147c2fc3637ea0",
+    "word/media/image3.emf": "d4ab7853b9347fb275398ffcdf326470bbf05a4c53631797828a0017a3149f6f",
+    "word/media/image4.emf": "d4ab7853b9347fb275398ffcdf326470bbf05a4c53631797828a0017a3149f6f",
+    "word/media/image6.jpeg": "747f40898f5e27c997cc55c6ae98993787c79a122dcc77413f6b79eae5233c0c",
+    "word/theme/theme1.xml": "70a70d84494772c1855ec6c2f9a16e0fc6cc41bdb0ce3743563ed943b63e07b8",
+    "word/media/image5.png": "c9265baf8eb24a42eaa6e8bbb7c16fe0c457567b81312128833769a932ee688c",
+    "word/media/image7.png": "f1c2632c0e7a0db719b9a154df90a5425f6aea38037ddb67741afee0c1241d6f",
+    "word/media/image1.png": "8ddc6d5d57736278d89ca88ca062011337047b729467d223969f598e5290cd4d",
+    "word/media/image2.png": "8ddc6d5d57736278d89ca88ca062011337047b729467d223969f598e5290cd4d",
+    "word/settings.xml": "f0a4c398c8ee0dc8ab18099d8a62733b8ebe05a2dc33007bb90bd24f7e3e88a9",
+    "docProps/core.xml": "edf80c968662cdf5fed7a36f36cdefee7a5d01a60dff39227863690a236bdfa7",
+    "docProps/app.xml": "e5434fffe42d0242ce06a77c3a17e6f707547df18db3d473c818a3d9f62c7e09",
+    "docProps/custom.xml": "1853049279c1459147b480f30dc375fae97948c0eb8a6e3a2d8fb713ebd0c55f",
+    "word/styles.xml": "1da0c3820543e8f021abee9609071acfd291ba3bd372302932a93725e21bc57c",
+    "customXml/_rels/item1.xml.rels": "80482f86e196171d66001e0e74d1900408a3aaf2463e54005d251b5f2db9a0b0",
+    "word/numbering.xml": "f7213b12252428f48250563803387df3c317921a256cc190e2c2efd421a8583f",
+    "customXml/itemProps1.xml": "3a55a2a851b8edf6f4090d7ae463409a224d0b608c697df3132ddd054e439743",
+    "word/fontTable.xml": "7b872f918440a5376e18f612ac46f79825239acea46c3881135b1211bf1f54c9",
+    "word/webSettings.xml": "2b7a42dd17363dec56c3dd4c30b154357169e81b5759833e1baa84b4cdfa64f2",
+    "customXml/item1.xml": "6484d95a7eb59c4beac874cc1fae10b7f7f4cfb7caeb09dfc375ad3ac4ad6ba0"
+  }
+}

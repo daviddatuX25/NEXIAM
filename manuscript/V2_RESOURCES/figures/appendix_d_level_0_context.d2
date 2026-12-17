@@ -1,0 +1,23 @@
+direction: right
+applicant_in: "Applicant\nApplication data, inquiries, consent"
+registrar_in: "Registrar Office\nRequirements, clearance decisions"
+guidance_in: "Guidance Office\nRoom/session data, attendance, raw scores"
+academic_in: "Academic Heads / Deans\nInitial quota baselines"
+admin_in: "Admin Office\nCycles, venues, capability delegations"
+system: {
+  label: "Process 0.0\nNEXIAM College Admission Testing System"
+  shape: rectangle
+}
+applicant_out: "Applicant\nNOA, digital pass, Xiam replies, score reports"
+registrar_out: "Registrar Office\nIntake queues, clearances, deficiency notices"
+guidance_out: "Guidance Office\nSchedules, conversions, result sheets, CMI"
+academic_out: "Academic Heads / Deans\nQuota metrics, referral threads"
+applicant_in -> system
+registrar_in -> system
+guidance_in -> system
+academic_in -> system
+admin_in -> system
+system -> applicant_out
+system -> registrar_out
+system -> guidance_out
+system -> academic_out

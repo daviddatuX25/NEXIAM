@@ -5,7 +5,6 @@ namespace App\Http\Middleware;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
 use App\Foundation\Actions\RecordAuditEvent;
-use App\Models\User;
 use App\Staffing\Support\StaffRoleCeiling;
 use Closure;
 use Illuminate\Http\Request;
@@ -29,7 +28,7 @@ class EnsurePersonnelAccess
         $user = $request->user();
         $target = $request->route('user');
         $isSelfMfaToggle = $user !== null
-            && $target instanceof User
+            && $target instanceof \App\Models\User
             && $target->is($user)
             && $request->routeIs('staff.personnel.require-mfa', 'staff.personnel.disable-mfa')
             && app(StaffRoleCeiling::class)->isOfficeHead($user);

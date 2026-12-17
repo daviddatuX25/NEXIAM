@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Auth\Actions\EstablishStaffSessionLease;
 use App\Authorization\CapabilityCatalog;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\AdmissionAttemptDocumentVerification;
@@ -20,38 +19,18 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 function lifecycleAuthenticatedStaff(User $user): TestCase
 {
-    $state = StaffAuthenticationState::query()->firstOrCreate(
-        ['user_id' => $user->id],
-        [
-            'session_version' => 1,
-            'mfa_required' => false,
-        ]
-    );
-
-    $state->forceFill([
-        'activation_completed_at' => now(),
-        'password_set_at' => now(),
-        'must_change_password' => false,
+    $user = User::query()->with('authenticationState')->findOrFail($user->id);
+    $user->authenticationState?->forceFill([
         'mfa_required' => false,
         'two_factor_secret' => 'JBSWY3DPEHPK3PXP',
         'two_factor_confirmed_at' => now(),
-        'two_factor_generation' => (string) ($state->two_factor_generation ?: Str::uuid()),
-        'two_factor_last_accepted_step' => null,
     ])->save();
 
-    if (! session()->isStarted()) {
-        session()->start();
-    }
-    $sessionId = (string) session()->getId();
-    $lease = app(EstablishStaffSessionLease::class)->handle($user, $sessionId, now());
-
-    session()->put([
+    return test()->actingAs($user)->withSession([
         'auth.surface' => 'staff',
-        'auth.session_version' => (int) $state->session_version,
-        'auth.staff_inactivity_generation' => $lease->inactivity_generation,
+        'auth.session_version' => (int) ($user->authenticationState?->session_version ?? 1),
+        'auth.staff_inactivity_generation' => 'lifecycle-test',
     ]);
-
-    return test()->actingAs($user);
 }
 
 test('registrar can view admissions create page', function (): void {

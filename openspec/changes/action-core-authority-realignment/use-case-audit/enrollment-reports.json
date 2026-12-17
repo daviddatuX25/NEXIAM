@@ -1,0 +1,315 @@
+{
+  "domain": "enrollment-reports",
+  "prefix": "ENR",
+  "use_cases": [
+    {
+      "id": "UC-ENR-001",
+      "title": "Find applicant status and review enrollment readiness",
+      "route_ids": ["R0203", "R0204"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Registrar/EnrollmentEligibilityController.php:36-60",
+        "system/app/Consultation/Queries/EnrollmentEligibilityQuery.php:25-150",
+        "system/app/Admission/Support/AttemptProgramFacts.php:59-90"
+      ],
+      "test_evidence": ["system/tests/Feature/Registrar/EnrollmentEligibilityTest.php:112-212"],
+      "runtime_evidence": [],
+      "gaps": [
+        "Readiness facts are not SIS registration proof or physical-paper verification.",
+        "Per-attempt institution, cycle and office resource scope is not established in the inspected query.",
+        "Search is PII-bearing; privacy/scope and empty-state behavior lack authoritative contract evidence."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-ENR-002",
+      "title": "Record paper receipt and finalize NEXIAM enrollment state",
+      "route_ids": ["R0205", "R0206"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Registrar/EnrollmentStampController.php:16-53",
+        "system/app/Admission/Actions/StampAttemptEnrolling.php:16-123",
+        "system/app/Admission/Actions/StampAttemptEnrolled.php:18-121",
+        "system/app/Admission/Support/AttemptProgramFacts.php:59-90"
+      ],
+      "test_evidence": ["system/tests/Feature/Admission/AdmissionSupportWorkflowTest.php:36-114,176-489"],
+      "runtime_evidence": [],
+      "gaps": [
+        "No independently verified physical-paper authenticity, SIS write/receipt, or reconciliation evidence.",
+        "Paper hash, verifier, and reference are supplied to the Action; independent physical verification is not shown.",
+        "Quota commitment invariants require database/concurrency evidence beyond these source inspections."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-ENR-003",
+      "title": "Append a reasoned enrollment stamp reversal",
+      "route_ids": ["R0207"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Registrar/EnrollmentStampController.php:55-69",
+        "system/app/Admission/Actions/ReverseEnrollmentStamp.php:14-90"
+      ],
+      "test_evidence": ["system/tests/Feature/Admission/AdmissionSupportWorkflowTest.php:491-515"],
+      "runtime_evidence": [],
+      "gaps": [
+        "Reversal changes NEXIAM state only; no SIS or external paper-record reversal is proven.",
+        "No route-specific reversal authorization, retry, or concurrency test was located in reviewed test sources."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-ENR-004",
+      "title": "Inspect report dashboard and export report data",
+      "route_ids": ["R0217", "R0218"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Reports/ReportController.php:37-132,334-390",
+        "system/app/Reports/Queries/ReportProjection.php:15-223",
+        "system/app/Reports/Queries/PassingReportDataQuery.php:11-139",
+        "system/app/Reports/Queries/CourseQuotaQualifiersDataQuery.php:10-90"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Reports/ReportsHubTest.php:6-41",
+        "system/tests/Feature/Reports/ReportControllerExportTest.php:27-61"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Age report metrics and dashboard trends/turnaround include hard-coded values and are not validated measurements.",
+        "Index metrics and the Registrar CSV path do not visibly enforce institution-level scope; cycle IDs are not validated against actor scope.",
+        "Report cards expose types whose export implementations were not found in inspected controller branches.",
+        "No comprehensive zero-data, failed-render, filtered-export parity, or privacy-scope test evidence."
+      ],
+      "manual_disposition": "research_only"
+    },
+    {
+      "id": "UC-ENR-005",
+      "title": "List, upload, preview, and activate legacy DOCX report templates",
+      "route_ids": ["R0219", "R0220", "R0221", "R0222"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Reports/ReportController.php:134-249,376-390",
+        "system/app/DocumentTemplate/DocumentSurfaceRegistry.php"
+      ],
+      "test_evidence": ["system/tests/Feature/Reports/ReportControllerExportTest.php:63-127"],
+      "runtime_evidence": [],
+      "gaps": [
+        "Mutable template row/file is not immutable version history; no stale-version or rollback semantics established.",
+        "Legacy template API store/activation lacks visible audit calls in the inspected controller methods.",
+        "Surface capability registry internals and full protected preview scope were not reviewed."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-ENR-006",
+      "title": "Manage setup report-template lifecycle and cached drafts",
+      "route_ids": ["R0418", "R0419", "R0420", "R0421", "R0422", "R0423", "R0424", "R0425", "R0426", "R0427", "R0428", "R0429", "R0430", "R0431"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/ReportTemplateController.php:33-402,404-652,694-856",
+        "system/app/DocumentTemplate/DocumentSurfaceRegistry.php",
+        "system/app/Models/Reports/ReportTemplate.php"
+      ],
+      "test_evidence": ["system/tests/Feature/Reports/ReportControllerExportTest.php:63-127"],
+      "runtime_evidence": [],
+      "gaps": [
+        "No focused setup-template lifecycle or draft concurrency test was located in inspected test sources.",
+        "Draft lock_version increments caller value without comparing current version; stale update protection is not demonstrated.",
+        "Mutable templates do not provide immutable revision history, approval, or rollback evidence.",
+        "Concurrent activation, storage-failure cleanup, conversion failure and capability matrix require focused tests."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-ENR-007",
+      "title": "Serve or enqueue a version-fingerprinted template thumbnail",
+      "route_ids": ["R0432"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/ReportTemplateController.php:654-692",
+        "system/app/Jobs/Reports/RenderReportTemplateThumbnailJob.php:23-167",
+        "system/app/DocumentTemplate/Services/DocumentThumbnailService.php"
+      ],
+      "test_evidence": [],
+      "runtime_evidence": [],
+      "gaps": [
+        "No direct thumbnail route/job test was located in inspected tests.",
+        "Thumbnail service storage/fingerprint internals, media response policy and queue uniqueness lock were not fully reviewed.",
+        "Job logs and swallows render failures without a durable failed state or visible operator retry workflow."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-ENR-008",
+      "title": "Open capability-shaped staff dashboard",
+      "route_ids": ["R0468"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Staff/HomeController.php:25-45",
+        "system/app/Staff/Queries/StaffDashboardProjection.php:15-318"
+      ],
+      "test_evidence": [],
+      "runtime_evidence": [],
+      "gaps": [
+        "Dashboard metrics include hard-coded quota targets, trends, turnaround and follow-up counts; these are not authoritative workflow evidence.",
+        "Program Head projection falls back to BSN when scoped program list is empty; scope semantics require review.",
+        "No freshness/denominator/error-state or dashboard scope test was found in reviewed test sources."
+      ],
+      "manual_disposition": "research_only"
+    },
+    {
+      "id": "UC-ENR-009",
+      "title": "Filter audit events and export bounded CSV log",
+      "route_ids": ["R0476", "R0477"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Staff/AuditLogController.php:17-79",
+        "system/app/Staff/Queries/AuditLogProjection.php:8-81"
+      ],
+      "test_evidence": ["system/tests/Feature/Staff/AuditLogExplorerTest.php:6-48"],
+      "runtime_evidence": [],
+      "gaps": [
+        "CSV export queries up to 1000 global events and does not apply index filters; payload fields have no visible allowlist in controller.",
+        "No export filter parity, field-minimization, retention, failed-stream, or audit-chain verification evidence.",
+        "The export audit event proves attempted export, not client receipt or complete audit-chain integrity."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    }
+  ],
+  "route_coverage": [
+    {"route_id": "R0203", "use_case_ids": ["UC-ENR-001"], "classification": "source_reviewed", "reason": "Eligibility search adapter and query branches inspected; search result limited to 50 and blank query returns empty."},
+    {"route_id": "R0204", "use_case_ids": ["UC-ENR-001"], "classification": "source_reviewed", "reason": "Card adapter and complete status-fact query inspected; lookup emits an audit event."},
+    {"route_id": "R0205", "use_case_ids": ["UC-ENR-002"], "classification": "source_reviewed", "reason": "Enrolled stamp adapter and Action prerequisites, locked transaction, quota variance, append and audit branches inspected."},
+    {"route_id": "R0206", "use_case_ids": ["UC-ENR-002"], "classification": "source_reviewed", "reason": "Enrolling stamp adapter and Action prerequisites, pending-default acknowledgement, idempotency, append and audit branches inspected."},
+    {"route_id": "R0207", "use_case_ids": ["UC-ENR-003"], "classification": "source_reviewed", "reason": "Reversal adapter and Action active-stamp, append-only, selection restore and audit branches inspected."},
+    {"route_id": "R0217", "use_case_ids": ["UC-ENR-004"], "classification": "source_reviewed", "reason": "Report index authorization, cycle selection and projection invocation inspected."},
+    {"route_id": "R0218", "use_case_ids": ["UC-ENR-004"], "classification": "source_reviewed", "reason": "Export authorization, supported format/type, filtering invocation, rendering, CSV and failure paths inspected."},
+    {"route_id": "R0219", "use_case_ids": ["UC-ENR-005"], "classification": "source_reviewed", "reason": "Legacy API template listing and surface validation/authorization inspected."},
+    {"route_id": "R0220", "use_case_ids": ["UC-ENR-005"], "classification": "source_reviewed", "reason": "DOCX upload validation, storage and row creation branches inspected."},
+    {"route_id": "R0221", "use_case_ids": ["UC-ENR-005"], "classification": "source_reviewed", "reason": "Sample-context preview and DOCX/PDF conversion branches inspected."},
+    {"route_id": "R0222", "use_case_ids": ["UC-ENR-005"], "classification": "source_reviewed", "reason": "Per-surface exclusive activation transaction inspected; immutable versioning is not established."},
+    {"route_id": "R0418", "use_case_ids": ["UC-ENR-006"], "classification": "source_reviewed", "reason": "Capability-filtered setup template index and empty-surface denial inspected."},
+    {"route_id": "R0419", "use_case_ids": ["UC-ENR-006"], "classification": "source_reviewed", "reason": "Surface listing, thumbnail URLs and same-surface template projection inspected."},
+    {"route_id": "R0420", "use_case_ids": ["UC-ENR-006"], "classification": "source_reviewed", "reason": "Template creation validation, DOCX/builder branches, activation option, audit and after-commit thumbnail dispatch inspected."},
+    {"route_id": "R0421", "use_case_ids": ["UC-ENR-006"], "classification": "source_reviewed", "reason": "Create page surface data, catalogs, defaults and cached draft state inspected."},
+    {"route_id": "R0422", "use_case_ids": ["UC-ENR-006"], "classification": "source_reviewed", "reason": "User/surface draft cache persistence and expiration inspected."},
+    {"route_id": "R0423", "use_case_ids": ["UC-ENR-006"], "classification": "source_reviewed", "reason": "Draft cache update and caller-incremented lock version inspected; no stale compare found."},
+    {"route_id": "R0424", "use_case_ids": ["UC-ENR-006"], "classification": "source_reviewed", "reason": "Per-user/surface draft cache deletion inspected."},
+    {"route_id": "R0425", "use_case_ids": ["UC-ENR-006"], "classification": "source_reviewed", "reason": "HTML builder/content and DOCX sample preview, fallback and conversion branches inspected."},
+    {"route_id": "R0426", "use_case_ids": ["UC-ENR-006"], "classification": "source_reviewed", "reason": "Surface placeholder analysis for uploaded DOCX or content and checksum response inspected."},
+    {"route_id": "R0427", "use_case_ids": ["UC-ENR-006"], "classification": "source_reviewed", "reason": "Template update mode transitions, validation, storage, audit, activation, old-file cleanup and thumbnail dispatch inspected."},
+    {"route_id": "R0428", "use_case_ids": ["UC-ENR-006"], "classification": "source_reviewed", "reason": "Surface match guard, delete audit, document deletion and thumbnail purge inspected."},
+    {"route_id": "R0429", "use_case_ids": ["UC-ENR-006"], "classification": "source_reviewed", "reason": "Surface match guard, locked exclusive activation and audit inspected."},
+    {"route_id": "R0430", "use_case_ids": ["UC-ENR-006"], "classification": "source_reviewed", "reason": "Surface match guard, deactivation and audit inspected."},
+    {"route_id": "R0431", "use_case_ids": ["UC-ENR-006"], "classification": "source_reviewed", "reason": "Edit surface guard, document analysis, builder catalogs and draft state inspected."},
+    {"route_id": "R0432", "use_case_ids": ["UC-ENR-007"], "classification": "source_reviewed", "reason": "Thumbnail surface/capability/fingerprint/cache/miss-dispatch branches and complete job rendering guards inspected."},
+    {"route_id": "R0468", "use_case_ids": ["UC-ENR-008"], "classification": "source_reviewed", "reason": "Staff home adapter, applicant-only redirect, capability-shaped dashboard and all projection branches inspected."},
+    {"route_id": "R0476", "use_case_ids": ["UC-ENR-009"], "classification": "source_reviewed", "reason": "Audit log capability guard and complete event/date/search filter projection inspected."},
+    {"route_id": "R0477", "use_case_ids": ["UC-ENR-009"], "classification": "source_reviewed", "reason": "Audit export guard/event and bounded 1000-row CSV stream inspected."}
+  ],
+  "non_http_entrypoints": [
+    {
+      "id": "JOB-REPORT-TEMPLATE-THUMBNAIL",
+      "source": "system/app/Jobs/Reports/RenderReportTemplateThumbnailJob.php:23-115",
+      "use_case_ids": ["UC-ENR-006", "UC-ENR-007"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Best-effort, one-try thumbnail derivative; dispatched after template save or cache miss. Not authoritative report generation; no durable failure/retry workflow demonstrated."
+    },
+    {
+      "id": "ACTION-REGISTRAR-ENROLLMENT-STAMPS",
+      "source": "system/app/Admission/Actions/StampAttemptEnrolling.php:23-123; system/app/Admission/Actions/StampAttemptEnrolled.php:25-122; system/app/Admission/Actions/ReverseEnrollmentStamp.php:20-90",
+      "use_case_ids": ["UC-ENR-002", "UC-ENR-003"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Canonical Action implementations are exposed by the assigned HTTP adapters, application capability handlers, and synthetic seeders. The searched paths did not establish scheduled jobs or CLI domain commands; caller inventory outside these reviewed locations is not exhaustive."
+    },
+    {
+      "id": "XIAM-HANDLERS-REGISTRAR-ENROLLMENT",
+      "source": "system/app/Application/Capabilities/Handlers/Registrar/RegistrarEnrollmentStampEnrollingHandler.php:14-126; system/app/Application/Capabilities/Handlers/Registrar/RegistrarEnrollmentStampEnrolledHandler.php:13-118; system/app/Application/Capabilities/Handlers/Registrar/RegistrarEnrollmentReverseStampHandler.php:13-111",
+      "use_case_ids": ["UC-ENR-002", "UC-ENR-003"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Non-HTTP capability handlers preflight and invoke the same Actions with actor and execution identity; Xiam proposal/privacy gates are owned by the separate Xiam change and were not audited in this domain slice."
+    },
+    {
+      "id": "SEED-ENROLLMENT-STAGE",
+      "source": "system/app/Testing/Seeders/Stages/SeedEnrollmentStage.php:32-247",
+      "use_case_ids": ["UC-ENR-002"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Developer test-stage seeder uses the Actions to synthesize enrolling/enrolled states; this is fixture creation, not evidence of real paper verification or SIS state."
+    },
+    {
+      "id": "SEED-ADMISSION-SUPPORT-DEMO",
+      "source": "system/database/seeders/AdmissionSupportDemoSeeder.php:57-413",
+      "use_case_ids": ["UC-ENR-002"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Demo seeder creates illustrative enrollment stamps, including a different paper-final program; seeded rows are synthetic and not authoritative institutional evidence."
+    }
+  ],
+  "handoffs": [
+    {"from": "UC-ENR-001", "to_domain": "admissions", "condition": "Eligibility card reads accepted attempt and identity status.", "contract": "system/app/Consultation/Queries/EnrollmentEligibilityQuery.php:76-97", "gap": "Readiness does not establish physical checklist verification or per-institution resource scope."},
+    {"from": "UC-ENR-001", "to_domain": "grading", "condition": "Grading-finalized fact is found through the attempt exam assignment and session grading session.", "contract": "system/app/Consultation/Queries/EnrollmentEligibilityQuery.php:76-79", "gap": "Source linkage proves a finalized session exists, not external attestation or full applicant record completeness."},
+    {"from": "UC-ENR-001", "to_domain": "consultation", "condition": "Current result release and advised consultation are required facts.", "contract": "system/app/Consultation/Queries/EnrollmentEligibilityQuery.php:81-97", "gap": "No release artifact or physical form check is performed in the eligibility query."},
+    {"from": "UC-ENR-002", "to_domain": "consultation", "condition": "Confirmed advice is a prerequisite to starting enrolling.", "contract": "system/app/Admission/Actions/StampAttemptEnrolling.php:58-71", "gap": "No SIS completion callback or independently verified paper contents found."},
+    {"from": "UC-ENR-002", "to_domain": "admissions", "condition": "An open targeted Program Head follow-up allows enrolling but blocks enrolled finalization.", "contract": "system/app/Admission/Actions/StampAttemptEnrolled.php:64-70; docs/greenfield-foundation/06-workflows-and-state-transitions.md:309-335", "gap": "No physical or external Registrar evidence confirms terminal follow-up resolution beyond NEXIAM state."},
+    {"from": "UC-ENR-002", "to_domain": "setup", "condition": "Paper-final program can differ from provisional selection and captures quota variance without changing capacity.", "contract": "system/app/Admission/Actions/StampAttemptEnrolled.php:80-109", "gap": "No runtime/concurrency/ledger reconciliation evidence supplied."},
+    {"from": "UC-ENR-003", "to_domain": "admissions", "condition": "Enrolled reversal restores linked paper-finalized selection to active.", "contract": "system/app/Admission/Actions/ReverseEnrollmentStamp.php:49-77", "gap": "External system or paper-record reversal is not shown."},
+    {"from": "UC-ENR-004", "to_domain": "documents", "condition": "Report data is formatted into CSV/DOCX/PDF using configured active templates where available.", "contract": "system/app/Http/Controllers/Reports/ReportController.php:84-131,393-439", "gap": "Scope, protected-field authorization, immutable generated version, and client receipt are not proven."},
+    {"from": "UC-ENR-006", "to_domain": "documents", "condition": "Surface registry authorizes template authoring/view and thumbnail service owns derivative fingerprints.", "contract": "system/app/Http/Controllers/Setup/ReportTemplateController.php:35-113,654-692", "gap": "Registry and thumbnail service internals were not fully reviewed; cross-office/privacy scope remains unverified."},
+    {"from": "UC-ENR-009", "to_domain": "operations", "condition": "Audit records are queried and exported for staff oversight.", "contract": "system/app/Http/Controllers/Staff/AuditLogController.php:24-77", "gap": "Retention, payload minimization, filter parity, and cryptographic chain verification are not established here."}
+  ],
+  "inspected_files": [
+    "openspec/changes/action-core-authority-realignment/use-case-audit/AUDIT-PROTOCOL.md",
+    "openspec/changes/action-core-authority-realignment/use-case-audit/enrollment-reports-routes.json",
+    "openspec/changes/action-core-authority-realignment/ACTION-CORE-RECOVERY-PLAN.md",
+    "docs/GREENFIELD-MASTER-REFERENCE.md",
+    "docs/project-context.md",
+    "docs/legacy-reference/02-feature-replication-catalog.md",
+    "docs/legacy-reference/03-legacy-to-greenfield-crosswalk.md",
+    "docs/greenfield-foundation/04-role-capability-and-data-scope-matrix.md",
+    "docs/greenfield-foundation/06-workflows-and-state-transitions.md",
+    "system/routes/web.php",
+    "system/app/Http/Controllers/Registrar/EnrollmentEligibilityController.php",
+    "system/app/Consultation/Queries/EnrollmentEligibilityQuery.php",
+    "system/app/Admission/Support/AttemptProgramFacts.php",
+    "system/app/Http/Controllers/Registrar/EnrollmentStampController.php",
+    "system/app/Admission/Actions/StampAttemptEnrolling.php",
+    "system/app/Admission/Actions/StampAttemptEnrolled.php",
+    "system/app/Admission/Actions/ReverseEnrollmentStamp.php",
+    "system/app/Http/Controllers/Reports/ReportController.php",
+    "system/app/Reports/Queries/ReportProjection.php",
+    "system/app/Reports/Queries/PassingReportDataQuery.php",
+    "system/app/Reports/Queries/CourseQuotaQualifiersDataQuery.php",
+    "system/app/Reports/Surfaces/PassingReportSurface.php",
+    "system/app/Application/Capabilities/Handlers/Registrar/RegistrarEnrollmentStampEnrollingHandler.php",
+    "system/app/Application/Capabilities/Handlers/Registrar/RegistrarEnrollmentStampEnrolledHandler.php",
+    "system/app/Application/Capabilities/Handlers/Registrar/RegistrarEnrollmentReverseStampHandler.php",
+    "system/app/Testing/Seeders/Stages/SeedEnrollmentStage.php",
+    "system/database/seeders/AdmissionSupportDemoSeeder.php",
+    "system/app/Reports/Surfaces/CourseQuotaQualifiersSurface.php",
+    "system/app/Http/Controllers/Setup/ReportTemplateController.php",
+    "system/app/Jobs/Reports/RenderReportTemplateThumbnailJob.php",
+    "system/app/Http/Controllers/Staff/HomeController.php",
+    "system/app/Staff/Queries/StaffDashboardProjection.php",
+    "system/app/Http/Controllers/Staff/AuditLogController.php",
+    "system/app/Staff/Queries/AuditLogProjection.php",
+    "system/tests/Feature/Registrar/EnrollmentEligibilityTest.php",
+    "system/tests/Feature/Admission/AdmissionSupportWorkflowTest.php",
+    "system/tests/Feature/Reports/ReportControllerExportTest.php",
+    "system/tests/Feature/Reports/ReportsHubTest.php",
+    "system/tests/Feature/Staff/AuditLogExplorerTest.php"
+  ],
+  "uninspected_dependencies": [
+    "system/app/DocumentTemplate/DocumentSurfaceRegistry.php internals and complete capability mapping",
+    "system/app/DocumentTemplate/Services/DocumentThumbnailService.php internals, including cache keys, storage and purge implementation",
+    "system/app/Models/Reports/ReportTemplate.php complete casts, constraints and persistence semantics",
+    "system/app/Admission/Support/QuotaReservation.php complete locking and variance invariants",
+    "system/app/Authorization/CapabilityAuthorizer.php and complete GF-21 actor scope resolvers",
+    "system/app/Reports/Queries/PassingReportDataQuery.php implementation details outside reviewed top-level filter/row logic ranges",
+    "system/app/DocumentTemplate/Rendering/DocxTemplateFiller.php and LibreOfficeConverter failure/resource semantics",
+    "Frontend pages for enrollment, reports, staff home, audit explorer and report-template create/edit/surface states",
+    "Legacy enrollment eligibility, enrollment-stamp, report-template, dashboard and audit-log page/controller implementations",
+    "Database constraints and migrations for enrollment stamps, quotas, report templates, thumbnail cache and audit events",
+    "All runtime callers of enrollment/report queries and Actions beyond assigned route/controller and targeted source searches",
+    "Queue worker configuration, uniqueness-lock backend and production thumbnail operations"
+  ],
+  "limitations": [
+    "Inventory covers 29 assigned route entries and inspected source/test declarations only; it does not prove exhaustive behavior, stakeholder acceptance, production readiness, or runtime success.",
+    "No tests/build/lint/formatters were run and no runtime evidence was supplied. All runtime_evidence arrays are empty.",
+    "Report/dashboard values must not be treated as validation decisions: current source includes hard-coded metrics and incomplete source/denominator/freshness definitions.",
+    "Eligibility and enrolled status are NEXIAM workflow state, not proof of physical-paper authenticity or SIS completion/reversal.",
+    "Legacy UI layout parity was not established because the specific legacy pages/controllers were not opened during this assigned slice.",
+    "The assigned 29 route entries are not 536 use cases, an exhaustive branch/caller review, or runtime validation; the captured global route denominator includes other domains and framework/devtools routes.",
+    "Potential scope/privacy issues are recorded as unresolved evidence gaps, not runtime-confirmed exploit claims."
+  ],
+  "diagram_count": 2
+}

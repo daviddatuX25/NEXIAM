@@ -10,13 +10,14 @@ use App\Authorization\CapabilityCatalog;
 use App\Models\Assessment\OmrBlankInstance;
 use App\Models\Assessment\OmrPendingCapture;
 use App\Models\Assessment\ScoreRecord;
-use App\Models\Auth\StaffAuthenticationState;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Institution;
 use App\Models\User;
 use App\Support\SensitiveAssetStore;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use App\Assessment\Omr\OmrScannerSessionResolver;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function genericScannerPending(User $actor, array $overrides = []): OmrPendingCapture
@@ -51,46 +52,52 @@ function genericScannerPending(User $actor, array $overrides = []): OmrPendingCa
     ], $overrides));
 }
 
-test('canonical generic scanner renders with its generated capture endpoint', function (): void {
-    $fixture = buildOmrGradingFixture($this);
-    $captureUrl = route('scoring.omr.scanner.capture');
-    $this->actingAs($fixture['guidance'])
-        ->get(route('scoring.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page): Assert => $page
-            ->component('Assessment/Grading')
-            ->where('scanner_url', route('scoring.omr.scanner')));
+function genericScannerSignedVersion(App\Models\Assessment\OmrAnswerSheetTemplateVersion $source): App\Models\Assessment\OmrAnswerSheetTemplateVersion
+{
+    config([
+        'omr.qr-keyring.current' => 'generic-scope-test',
+        'omr.qr-keyring.keys' => ['generic-scope-test' => 'testing-only-signing-key'],
+    ]);
+    $signed = $source->replicate();
+    $signed->version = (int) $source->template->versions()->max('version') + 1;
+    $signed->status = App\Models\Assessment\OmrAnswerSheetTemplateVersion::STATUS_COMPILED;
+    $signed->qr_mode = App\Assessment\Omr\OmrQrMode::Signed;
+    $manifest = $source->authoring_manifest;
+    $manifest['qr_mode'] = App\Assessment\Omr\OmrQrMode::Signed->value;
+    if (is_array($manifest['artifact_set'] ?? null)) {
+        $manifest['artifact_set']['qr_mode'] = App\Assessment\Omr\OmrQrMode::Signed->value;
+    }
+    $bundle = $source->native_bundle_json;
+    $bundle['manifest']['qr_mode'] = App\Assessment\Omr\OmrQrMode::Signed->value;
+    if (is_array($bundle['manifest']['artifact_set'] ?? null)) {
+        $bundle['manifest']['artifact_set']['qr_mode'] = App\Assessment\Omr\OmrQrMode::Signed->value;
+    }
+    $signed->authoring_manifest = $manifest;
+    $signed->native_bundle_json = $bundle;
+    $signed->native_bundle_hash = hash('sha256', json_encode($bundle, JSON_THROW_ON_ERROR));
+    $signed->save();
 
+    return $signed->fresh();
+}
+
+test('generic scanner canonicalizes its intake context before rendering the shared workbench', function (): void {
+    $fixture = buildOmrGradingFixture($this);
+    $canonical = $this->actingAs($fixture['guidance'])->get(route('scoring.omr.scanner'))->assertRedirect();
+    expect($canonical->headers->get('Location'))->toContain('capture_context=');
+
+    $captureContext = (string) Str::uuid();
     $this->actingAs($fixture['guidance'])
-        ->get('/scoring/omr')
+        ->get(route('scoring.omr.scanner', ['capture_context' => $captureContext]))
         ->assertOk()
         ->assertInertia(fn (Assert $page): Assert => $page
             ->component('Assessment/Omr/Scanner')
             ->where('pending_capture', null)
-            ->where('capture_url', $captureUrl));
-
-    $this->actingAs($fixture['guidance'])
-        ->postJson($captureUrl, [])
-        ->assertStatus(422)
-        ->assertJsonValidationErrors(['image', 'client_capture_id', 'idempotency_key']);
-});
-
-test('scoring hub omits scanner affordance and scanner entry denies actors without OMR capability', function (): void {
-    $fixture = buildOmrGradingFixture($this);
-    $actor = $fixture['guidance'];
-    $actor->syncRoles([]);
-    $actor->syncPermissions([CapabilityCatalog::GUIDANCE_SCORING_MANUAL]);
-
-    $this->actingAs($actor)
-        ->get(route('scoring.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page): Assert => $page
-            ->component('Assessment/Grading')
-            ->where('scanner_url', null));
-
-    $this->actingAs($actor)
-        ->get(route('scoring.omr.scanner'))
-        ->assertForbidden();
+            ->where('workbench_projection.workbench_id', 'production-intake:'.$fixture['guidance']->id.':'.$captureContext)
+            ->where('workbench_projection.execution_kind', 'production')
+            ->where('workbench_projection.context.capture_target.client_capture_id', $captureContext)
+            ->where('workbench_projection.context.capture_target.page_no', 1)
+            ->where('workbench_projection.completion', null)
+            ->where('workbench_urls.capture', route('scoring.omr.scanner.capture')));
 });
 
 test('pending recovery commands require a version and idempotency key', function (): void {
@@ -108,6 +115,7 @@ test('pending capture owner and original scope are required for continuation', f
     $pending = genericScannerPending($fixture['guidance']);
     $other = User::factory()->create();
     $other->givePermissionTo(CapabilityCatalog::GUIDANCE_SCORING_OMR);
+    $other->assignRole('guidance_counselor');
     $other->staffProfile()->create([
         'institution_id' => $fixture['guidance']->staffProfile->institution_id,
         'office' => $fixture['guidance']->staffProfile->office,
@@ -115,12 +123,9 @@ test('pending capture owner and original scope are required for continuation', f
         'active_cycle_code' => $fixture['guidance']->staffProfile->active_cycle_code,
         'status' => 'active',
     ]);
-    StaffAuthenticationState::query()->create([
-        'user_id' => $other->id,
-        'activation_completed_at' => now(),
-        'password_set_at' => now(),
-        'must_change_password' => false,
-        'session_version' => 1,
+    $other->authenticationState()->create([
+        'activation_completed_at' => now(), 'password_set_at' => now(),
+        'must_change_password' => false, 'session_version' => 1,
         'two_factor_generation' => (string) Str::uuid(),
     ]);
 
@@ -217,6 +222,7 @@ test('blank-instance adoption rejects institution and cycle scope mismatches', f
         ->with('templateVersion')
         ->firstOrFail()
         ->templateVersion;
+    $version = genericScannerSignedVersion($version);
     $profile = $actor->staffProfile;
     $institutionId = (int) $profile->institution_id;
     $otherCycle = AcademicCycle::query()->create([
@@ -335,6 +341,7 @@ test('blank display-code scope remains immutable after issuer profile changes', 
         ->with('templateVersion')
         ->firstOrFail()
         ->templateVersion;
+    $version = genericScannerSignedVersion($version);
     $instance = app(OmrBlankInstanceService::class)->createPrintedSet(
         $version,
         $actor,
@@ -380,4 +387,99 @@ test('blank display-code scope remains immutable after issuer profile changes', 
     expect($instance->institution_id)->toBe($originalInstitutionId)
         ->and($instance->academic_cycle_id)->toBe($originalCycleId)
         ->and($resolved['instance']->id)->toBe($instance->id);
+});
+
+test('legacy ambiguous session choice is revalidated using the actual persisted grading session identity', function (): void {
+    $fixture = buildOmrGradingFixture($this);
+    $actor = $fixture['guidance'];
+    app(CreateOmrCaptureBatch::class)->handle($fixture['grading'], $actor, 'choice-first-'.Str::uuid());
+    $firstSession = $fixture['session']->fresh(['currentMaterialSnapshot.sets']);
+    $secondSession = $firstSession->replicate();
+    $secondSession->code = 'EX-LEGACY-'.Str::uuid();
+    $secondSession->save();
+    $secondGrading = App\Models\Assessment\GradingSession::query()->create([
+        'exam_session_id' => $secondSession->id,
+        'status' => App\Models\Assessment\GradingSession::STATUS_OPEN,
+        'opened_at' => now(),
+    ]);
+    $snapshot = $firstSession->currentMaterialSnapshot->replicate();
+    $snapshot->exam_session_id = $secondSession->id;
+    $snapshot->save();
+    foreach ($firstSession->currentMaterialSnapshot->sets as $set) {
+        $copy = $set->replicate();
+        $copy->snapshot_id = $snapshot->id;
+        $copy->save();
+    }
+    app(CreateOmrCaptureBatch::class)->handle($secondGrading, $actor, 'choice-second-'.Str::uuid());
+    $attempt = $fixture['attempts'][0];
+    $firstAssignment = $attempt->examAssignments()->firstOrFail();
+    $seat = $firstAssignment->submissionRecord->seatAllocation->sessionSeat->replicate();
+    $seat->material_snapshot_id = $snapshot->id;
+    $seat->save();
+    $secondAssignment = null;
+    DB::statement('DROP INDEX IF EXISTS exam_assignments_one_active_per_attempt');
+    try {
+        $secondAssignment = App\Models\Examination\ExamAssignment::query()->create([
+            'exam_session_id' => $secondSession->id, 'admission_attempt_id' => $attempt->id,
+            'status' => App\Models\Examination\ExamAssignment::STATUS_ASSIGNED,
+            'source' => App\Models\Examination\ExamAssignment::SOURCE_STAFF_ASSIGNED, 'version' => 1,
+        ]);
+        App\Models\Examination\ExamAttendanceRecord::query()->create([
+            'exam_assignment_id' => $secondAssignment->id,
+            'outcome' => App\Models\Examination\ExamAttendanceRecord::OUTCOME_PRESENT,
+            'recorded_by_user_id' => $actor->id, 'recorded_at' => now(),
+            'idempotency_key' => 'choice-attendance-'.$secondAssignment->id,
+        ]);
+        $allocation = App\Models\Examination\ExamAssignmentSeatAllocation::query()->create([
+            'exam_assignment_id' => $secondAssignment->id, 'exam_session_seat_id' => $seat->id,
+            'effective_from' => now(), 'reason' => 'historical_test_fixture',
+        ]);
+        App\Models\Examination\ExamSubmissionRecord::query()->create([
+            'exam_assignment_id' => $secondAssignment->id, 'seat_allocation_id' => $allocation->id,
+            'submitted_at' => now(), 'recorded_by_user_id' => $actor->id,
+            'idempotency_key' => 'choice-submission-'.$secondAssignment->id,
+        ]);
+        $context = app(OmrScannerSessionResolver::class)->discover($attempt->reference_code, $actor);
+        expect(collect($context->candidates)->pluck('session_id')->all())->toEqualCanonicalizing([
+            (int) $fixture['grading']->id, (int) $secondGrading->id,
+        ]);
+        $pending = genericScannerPending($actor, [
+            'detected_applicant_number' => $attempt->reference_code,
+            'resolution_json' => ['resolution_code' => 'session_ambiguous', 'candidates' => $context->candidates],
+        ]);
+        $beforeScores = ScoreRecord::query()->count();
+        $this->actingAs($actor)->post(route('scoring.omr.scanner.capture.select-session', $pending), [
+            'grading_session_id' => $secondGrading->id, 'expected_version' => 0,
+            'idempotency_key' => (string) Str::uuid(),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        expect((int) $pending->fresh()->grading_session_id)->toBe((int) $secondGrading->id)
+            ->and($pending->fresh()->status)->toBe(OmrPendingCapture::STATUS_READY)
+            ->and(ScoreRecord::query()->count())->toBe($beforeScores);
+    } finally {
+        $secondAssignment?->update(['status' => 'completed']);
+        DB::statement("CREATE UNIQUE INDEX exam_assignments_one_active_per_attempt ON exam_assignments (admission_attempt_id) WHERE status = 'assigned'");
+    }
+});
+
+test('a displayed session choice accepts only the same currently eligible grading session after ambiguity clears', function (): void {
+    $fixture = buildOmrGradingFixture($this);
+    $actor = $fixture['guidance'];
+    app(CreateOmrCaptureBatch::class)->handle($fixture['grading'], $actor, 'choice-recheck-'.Str::uuid());
+    $pending = genericScannerPending($actor, [
+        'detected_applicant_number' => $fixture['attempts'][0]->reference_code,
+        'resolution_json' => ['resolution_code' => 'session_ambiguous', 'candidates' => []],
+    ]);
+    $url = route('scoring.omr.scanner.capture.select-session', $pending);
+    $this->actingAs($actor)->post($url, [
+        'grading_session_id' => (int) $fixture['grading']->id + 1000,
+        'expected_version' => 0, 'idempotency_key' => (string) Str::uuid(),
+    ])->assertRedirect()->assertSessionHasErrors('scanner');
+    expect($pending->fresh()->grading_session_id)->toBeNull()
+        ->and($pending->fresh()->version)->toBe(0);
+    $this->post($url, [
+        'grading_session_id' => $fixture['grading']->id,
+        'expected_version' => 0, 'idempotency_key' => (string) Str::uuid(),
+    ])->assertRedirect()->assertSessionHasNoErrors();
+    expect((int) $pending->fresh()->grading_session_id)->toBe((int) $fixture['grading']->id)
+        ->and($pending->fresh()->status)->toBe(OmrPendingCapture::STATUS_READY);
 });

@@ -1,6 +1,7 @@
 <?php
 
 use App\DocumentTemplate\Services\DocumentThumbnailService;
+use App\Jobs\ResultSheet\RenderResultSheetThumbnailJob;
 use App\Models\Foundation\AuditEvent;
 use App\Models\ResultSheet\ResultSheetTemplate;
 use App\Models\User;
@@ -8,6 +9,8 @@ use App\Printing\PrintRenderer;
 use App\ResultSheet\Actions\ActivateResultSheetTemplate;
 use App\ResultSheet\Builder\ResultSheetBuilderSchema;
 use App\ResultSheet\Rendering\DocxToPdfConverter;
+use App\ResultSheet\Support\ResultSheetTemplateAnalyzer;
+use Database\Seeders\ResultSheetTemplateSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -41,11 +44,58 @@ test('official ICAT Word template is the active seeded default', function (): vo
 
     $active = ResultSheetTemplate::query()->where('is_active', true)->firstOrFail();
     $asset = database_path('seed-assets/result-sheets/template_main_icat_test1.docx');
+    $analysis = app(ResultSheetTemplateAnalyzer::class)->analyze(['document_path' => $asset]);
 
     expect($active->name)->toBe('ICAT Results (Word)')
         ->and($active->mode)->toBe(ResultSheetTemplate::MODE_DOCX)
+        ->and($active->document_path)->toBe('result-sheet-templates/'.hash_file('sha256', $asset).'.docx')
         ->and($active->document_checksum)->toBe(hash_file('sha256', $asset))
+        ->and($analysis['found'])->toContain('full_name_and_credentials')
+        ->and($analysis['extra'])->toBe([])
+        ->and($analysis['unresolved'])->toBe([])
         ->and(ResultSheetTemplate::query()->where('name', 'ICAT Results (HTML)')->value('is_active'))->toBeFalse();
+});
+
+test('re-seeding preserves an operator-selected custom active result template', function (): void {
+    seedE2Foundation();
+    Storage::fake('local');
+
+    ResultSheetTemplate::query()->update(['is_active' => false]);
+    $content = '<p>Registrar-approved custom result</p>';
+    $custom = ResultSheetTemplate::query()->create(resultTemplatePayload([
+        'name' => 'Registrar approved custom result',
+        'content' => $content,
+        'is_active' => true,
+    ]));
+
+    app(ResultSheetTemplateSeeder::class)->run();
+
+    expect($custom->fresh()->is_active)->toBeTrue()
+        ->and($custom->fresh()->content)->toBe($content)
+        ->and(ResultSheetTemplate::query()->where('is_active', true)->count())->toBe(1);
+});
+
+test('production seeding activates the Word default without adding the local HTML comparison', function (): void {
+    seedE2Foundation();
+    Storage::fake('local');
+    ResultSheetTemplate::query()->delete();
+
+    $originalEnvironment = app()->environment();
+    app()->detectEnvironment(static fn (): string => 'production');
+
+    try {
+        app(ResultSheetTemplateSeeder::class)->run();
+    } finally {
+        app()->detectEnvironment(static fn (): string => $originalEnvironment);
+    }
+
+    $active = ResultSheetTemplate::query()->where('is_active', true)->firstOrFail();
+    $asset = database_path('seed-assets/result-sheets/template_main_icat_test1.docx');
+
+    expect($active->name)->toBe('ICAT Results (Word)')
+        ->and($active->document_checksum)->toBe(hash_file('sha256', $asset))
+        ->and($active->document_path)->toBe('result-sheet-templates/'.hash_file('sha256', $asset).'.docx')
+        ->and(ResultSheetTemplate::query()->where('name', 'ICAT Results (HTML)')->doesntExist())->toBeTrue();
 });
 
 test('creating an active HTML template makes it the single active template', function (): void {
@@ -636,21 +686,35 @@ test('activating a docx template when PDF conversion fails is refused and preser
         ->and(AuditEvent::query()->where('event_type', 'result_template.activated')->count())->toBe($auditBefore);
 });
 
-test('authorized result template thumbnail delivers cached PNG and purges on deletion', function (): void {
+test('authorized result template thumbnail delivers only the current renderer PNG and purges on deletion', function (): void {
     seedE2Foundation();
     $guidance = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
     $template = ResultSheetTemplate::query()->firstOrFail();
     $thumbnailService = app(DocumentThumbnailService::class);
-    $fingerprint = $thumbnailService->fingerprint($template->printChecksum());
-
-    $url = route('setup.result-templates.thumbnail', $template);
-    actingAsAdmissionSupportStaff($this, $guidance)->get($url.'?v='.$fingerprint)->assertNotFound();
+    $checksum = $template->printChecksum();
+    $legacyFingerprint = $thumbnailService->fingerprint($checksum);
+    $fingerprint = $thumbnailService->fingerprint($checksum, RenderResultSheetThumbnailJob::THUMBNAIL_RENDER_VERSION);
 
     $pdfFixture = new FPDF;
     $pdfFixture->AddPage();
     $pdfFixture->SetFont('Helvetica', '', 12);
     $pdfFixture->Text(20, 20, 'Result Sheet Page');
-    $thumbnailService->store('result_sheet', $template->id, $template->printChecksum(), (string) $pdfFixture->Output('S'));
+    $pdfBytes = (string) $pdfFixture->Output('S');
+    $thumbnailService->store('result_sheet', $template->id, $checksum, $pdfBytes);
+
+    $url = route('setup.result-templates.thumbnail', $template);
+    expect($fingerprint)->not->toBe($legacyFingerprint);
+
+    actingAsAdmissionSupportStaff($this, $guidance)->get($url.'?v='.$legacyFingerprint)->assertNotFound();
+    actingAsAdmissionSupportStaff($this, $guidance)->get($url.'?v='.$fingerprint)->assertNotFound();
+
+    $thumbnailService->store(
+        'result_sheet',
+        $template->id,
+        $checksum,
+        $pdfBytes,
+        RenderResultSheetThumbnailJob::THUMBNAIL_RENDER_VERSION,
+    );
 
     $response = actingAsAdmissionSupportStaff($this, $guidance)->get($url.'?v='.$fingerprint);
     $response->assertOk()
@@ -672,7 +736,7 @@ test('result template index exposes thumbnail URLs with version fingerprint', fu
     $guidance = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
     $template = ResultSheetTemplate::query()->orderByDesc('is_active')->orderBy('name')->firstOrFail();
     $thumbnailService = app(DocumentThumbnailService::class);
-    $fingerprint = $thumbnailService->fingerprint($template->printChecksum());
+    $fingerprint = $thumbnailService->fingerprint($template->printChecksum(), RenderResultSheetThumbnailJob::THUMBNAIL_RENDER_VERSION);
 
     actingAsAdmissionSupportStaff($this, $guidance)->get(route('setup.result-templates.index'))
         ->assertOk()

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import type { ComponentProps } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/Pages/Applicant/ApplicantLayout.svelte', () => ({
@@ -12,7 +13,11 @@ function linkPath(name: string): string {
   return new URL(screen.getByRole('link', { name }).getAttribute('href')!, window.location.origin).pathname;
 }
 
-const baseProjection = {
+type ReleaseDayProjection = NonNullable<
+  ComponentProps<typeof ReleaseDay>['release_day']
+>;
+
+const baseProjection: ReleaseDayProjection = {
   appointment: null,
   completion: { completed: false, completed_at: null },
   decision: { state: 'unrecorded', recorded_at: null },

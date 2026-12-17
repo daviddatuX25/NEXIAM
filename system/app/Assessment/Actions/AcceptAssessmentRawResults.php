@@ -9,7 +9,6 @@ use App\Assessment\Support\TestKitEligibility;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
 use App\Foundation\Actions\RecordAuditEvent;
-use App\Models\Admission\AdmissionAttempt;
 use App\Models\Assessment\AssessmentRawResultRevision;
 use App\Models\Assessment\AssessmentScoringRun;
 use App\Models\Assessment\TestInstrumentMetric;
@@ -120,7 +119,7 @@ class AcceptAssessmentRawResults
                 if ($lockedAdmin->superseded_at !== null
                     || (int) $lockedAdmin->exam_assignment_id !== (int) $lockedAssignment->id
                     || (int) $lockedAdmin->admission_attempt_id !== (int) $lockedAdmin->admissionAttempt?->id
-                    || $lockedAdmin->admissionAttempt?->status !== AdmissionAttempt::STATUS_ACCEPTED
+                    || ! ($lockedAdmin->admissionAttempt?->canContinueExistingExamSitting($lockedAssignment) ?? false)
                     || ! $lockedAssignment->isActive()
                     || ! $lockedAdmin->examAssignment?->isActive()
                     || (int) $lockedAssignment->admission_attempt_id !== (int) $lockedAdmin->admission_attempt_id

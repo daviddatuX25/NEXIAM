@@ -121,6 +121,15 @@ final readonly class RecoverHistoricalProgramBenchmarkDraft
                     throw new RuntimeException('Historical recovery snapshot digest does not match the current source.');
                 }
             }
+            $draft = AdmissionBenchmarkDraft::query()
+                ->where('institution_id', $lockedProgram->institution_id)
+                ->where('program_id', $lockedProgram->id)
+                ->where('academic_cycle_id', $lockedCycle->id)
+                ->lockForUpdate()
+                ->first();
+            if ($draft !== null && ($draft->draft_protocol ?? 'legacy') !== 'legacy') {
+                throw new RuntimeException('Historical recovery cannot replace a draft using a different version protocol.');
+            }
 
             $payload = [
                 'program_id' => $lockedProgram->id,
@@ -135,12 +144,6 @@ final readonly class RecoverHistoricalProgramBenchmarkDraft
                 return AdmissionBenchmarkRevision::query()->whereKey($operation->payload['revision_id'])->firstOrFail();
             }
 
-            $draft = AdmissionBenchmarkDraft::query()
-                ->where('institution_id', $lockedProgram->institution_id)
-                ->where('program_id', $lockedProgram->id)
-                ->where('academic_cycle_id', $lockedCycle->id)
-                ->lockForUpdate()
-                ->first();
             if ($draft !== null && ((int) $draft->current_version !== 0 || $draft->recovery_id !== null)) {
                 throw new RuntimeException('This program already has a benchmark draft; recovery cannot overwrite it.');
             }

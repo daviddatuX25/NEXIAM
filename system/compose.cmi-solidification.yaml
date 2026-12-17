@@ -1,0 +1,102 @@
+name: nexiam-cmi-solidification-20261106
+
+services:
+    solidification-postgres:
+        image: postgres:16-alpine
+        environment:
+            POSTGRES_DB: nexiam_unified_demo_cmi_solidification_20261106
+            POSTGRES_USER: nexiam_cmi_solidification
+            POSTGRES_PASSWORD: synthetic-isolation-only
+        tmpfs:
+            - /var/lib/postgresql/data:rw,nosuid,size=768m
+        networks: [solidification]
+        mem_limit: 1g
+        cpus: 1.0
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U nexiam_cmi_solidification -d nexiam_unified_demo_cmi_solidification_20261106']
+            interval: 2s
+            timeout: 3s
+            retries: 30
+
+    app:
+        image: nexiam-system-app:latest
+        working_dir: /var/www/html
+        command: ['sh', '-c', 'mkdir -p storage/app/public storage/app/private storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs && exec php artisan serve --host=0.0.0.0 --port=8000 --no-reload']
+        environment:
+            APP_ENV: local
+            APP_DEBUG: 'true'
+            APP_KEY: ${CMI_SOLIDIFICATION_APP_KEY:?Provide an isolated application key}
+            APP_URL: http://127.0.0.1:18627
+            ASSET_URL: http://127.0.0.1:18627
+            APP_CONFIG_CACHE: /tmp/cmi-solidification-config.php
+            APP_ROUTES_CACHE: /tmp/cmi-solidification-routes.php
+            VITE_HOT_FILE: /tmp/cmi-solidification-no-hot
+            DB_CONNECTION: pgsql
+            DB_HOST: solidification-postgres
+            DB_PORT: '5432'
+            DB_DATABASE: nexiam_unified_demo_cmi_solidification_20261106
+            DB_USERNAME: nexiam_cmi_solidification
+            DB_PASSWORD: synthetic-isolation-only
+            DB_URL: ''
+            DB_TAM_DATABASE: /tmp/cmi-solidification-tam.sqlite
+            SESSION_DRIVER: database
+            SESSION_COOKIE: nexiam_cmi_solidification
+            SESSION_DOMAIN: ''
+            SESSION_SECURE_COOKIE: 'false'
+            CACHE_STORE: database
+            QUEUE_CONNECTION: sync
+            MAIL_MAILER: log
+            CIAM_MFA_ENABLED: 'false'
+            XIAM_ENABLED: 'false'
+            INERTIA_DEVTOOLS_ENABLED: 'false'
+            DOCUMENT_STORAGE_ENABLED: 'false'
+            EDUCATION_CATALOG_INTAKE_ENABLED: 'true'
+            EDUCATION_CATALOG_MANAGEMENT_ENABLED: 'true'
+            ADMISSION_ENGINE_SUCCESSOR_AUTHORING_ENABLED: 'true'
+            ADMISSION_ENGINE_PROFILE_GENERATION_ENABLED: 'true'
+            ADMISSION_ENGINE_CMI_ENABLED: 'true'
+            TABPFN_REGRESSION_EXECUTION_ENABLED: 'true'
+            TABPFN_REGRESSION_ENDPOINT: http://nexiam-cmi-regression-worker-1:8102
+            TABPFN_REGRESSION_SIGNING_SECRET: ${CMI_SOLIDIFICATION_REGRESSION_SECRET:-}
+            TABPFN_REGRESSION_INPUT_CONTRACT_IDENTITY: cmi-course-education-onehot-v1
+            TABPFN_REGRESSION_TARGET_DEFINITION_IDENTITY: unreviewed-authored-alignment-v1
+            TABPFN_REGRESSION_PROCESSING_PURPOSE: cmi_advisory_v1
+            TABPFN_REGRESSION_MAX_CONTEXT_ROWS: '256'
+            TABPFN_REGRESSION_MAX_FEATURES: '24'
+            TABPFN_REGRESSION_MAX_QUERIES: '1'
+            TABPFN_REGRESSION_CONNECT_TIMEOUT: '2'
+            TABPFN_REGRESSION_TIMEOUT: '120'
+            CMI_COMMAND_DEADLINE_SECONDS: '180'
+            OMR_PROVIDER: fake
+            OMR_ALLOW_FAKE_PROVIDER: 'true'
+        depends_on:
+            solidification-postgres: {condition: service_healthy}
+        ports: ['127.0.0.1:18626:8000']
+        volumes:
+            - .:/var/www/html
+            - /home/user/Projects/NEXIAM/system/vendor:/var/www/html/vendor:ro
+            - /tmp/nexiam-cmi-solidification-build-qualified-20261106:/var/www/html/public/build:ro
+        tmpfs:
+            - /var/www/html/storage:rw,nosuid,size=512m
+        networks:
+            solidification: {ipv4_address: 10.253.248.3}
+            cmi-runtime: {}
+        mem_limit: 1536m
+        cpus: 1.5
+        healthcheck:
+            test: ['CMD-SHELL', 'curl -fsS http://127.0.0.1:8000/up']
+            interval: 3s
+            timeout: 3s
+            retries: 30
+        logging:
+            driver: json-file
+            options: {max-size: '5m', max-file: '1'}
+
+networks:
+    solidification:
+        internal: true
+        ipam:
+            config: [{subnet: 10.253.248.0/24}]
+    cmi-runtime:
+        external: true
+        name: nexiam-document-demo_document_demo_private

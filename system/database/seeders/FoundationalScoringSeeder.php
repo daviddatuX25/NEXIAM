@@ -2,19 +2,20 @@
 
 namespace Database\Seeders;
 
-use App\AdmissionEngine\Actions\ActivateAdmissionBenchmarkSet;
-use App\AdmissionEngine\Actions\BenchmarkExecutionContext;
-use App\AdmissionEngine\Actions\PublishProgramBenchmarkSet;
-use App\AdmissionEngine\Actions\SaveProgramBenchmarkDraft;
 use App\Assessment\Actions\ApproveAssessmentNormVersion;
 use App\Assessment\Actions\ApproveTestInstrumentVersion;
 use App\Assessment\Actions\SaveAssessmentNormDraft;
 use App\Assessment\Actions\SaveTestKitPreparation;
 use App\Assessment\Actions\StartTestKitPreparation;
 use App\Models\Admission\AdmissionAttempt;
+use App\Models\Admission\ApplicantIdentity;
+use App\AdmissionEngine\Actions\ActivateAdmissionBenchmarkSet;
+use App\AdmissionEngine\Actions\BenchmarkExecutionContext;
+use App\AdmissionEngine\Actions\PublishProgramBenchmarkSet;
+use App\AdmissionEngine\Actions\SaveProgramBenchmarkDraft;
 use App\Models\Admission\AdmissionBenchmarkActivation;
 use App\Models\Admission\AdmissionBenchmarkDraft;
-use App\Models\Admission\ApplicantIdentity;
+use App\Models\Foundation\Program;
 use App\Models\Assessment\AssessmentNormPackage;
 use App\Models\Assessment\AssessmentNormPackageVersion;
 use App\Models\Assessment\AssessmentNormTable;
@@ -30,7 +31,6 @@ use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\ApplicationWindow;
 use App\Models\Foundation\AptitudeArea;
 use App\Models\Foundation\Institution;
-use App\Models\Foundation\Program;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;

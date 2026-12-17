@@ -1,0 +1,87 @@
+# DFD Level 0 — Context Diagram for NEXIAM (Optimized Structure)
+direction: down
+
+classes: {
+  entity: {
+    shape: rectangle
+    width: 260
+    height: 85
+    style: {
+      fill: "#f8fafc"
+      stroke: "#1e293b"
+      stroke-width: 3
+      border-radius: 6
+      bold: true
+      font-size: 16
+    }
+  }
+}
+
+# 1. Top Row: Administrative Authorities
+reg_box: "" {
+  style.stroke-width: 0
+  style.fill: "transparent"
+  registrar: "Registrar Office\n(Admin & Staff)" { class: entity }
+}
+
+# 2. Middle Row: Left Applicant, Center System, Right Guidance
+applicant: "Applicant\n(Candidate)" { class: entity }
+
+system: "0.0 NEXIAM SYSTEM\nRole-Based College Admission\nTesting System" {
+  shape: circle
+  width: 340
+  height: 340
+  style: {
+    fill: "#e0f2fe"
+    stroke: "#0284c7"
+    stroke-width: 4
+    bold: true
+    font-size: 18
+  }
+}
+
+guidance: "Guidance Office\n(Counselor & Test Admin)" { class: entity }
+
+# 3. Bottom Row: Proctor and Program Head
+proctor: "Proctor\n(Session Duty Overlay)" { class: entity }
+program_head: "Program Head\n(Academic Department)" { class: entity }
+
+# Flows: Applicant <-> System (Left to Center)
+applicant -> system: "Application Profile, Grades\n& Program Preferences" {
+  style: { stroke: "#0284c7"; stroke-width: 2; font-size: 13; bold: true }
+}
+system -> applicant: "Access Key Receipt &\nOfficial Result Slip" {
+  style: { stroke: "#0284c7"; stroke-width: 2; font-size: 13; bold: true }
+}
+
+# Flows: Registrar <-> System (Top to Center)
+registrar -> system: "Intake Acceptance Decisions\n& Cycle Settings" {
+  style: { stroke: "#334155"; stroke-width: 2; font-size: 13; bold: true }
+}
+system -> registrar: "Applicant Verification Queue\n& 4-Point Enrollment Clearance" {
+  style: { stroke: "#16a34a"; stroke-width: 3; font-size: 13; bold: true }
+}
+
+# Flows: Guidance <-> System (Right to Center)
+guidance -> system: "Exam Schedules, Answer Keys\n& Consultation Advisement" {
+  style: { stroke: "#475569"; stroke-width: 2; font-size: 13; bold: true }
+}
+system -> guidance: "Session Rosters, Converted Scores\n& Live Quota Availability" {
+  style: { stroke: "#475569"; stroke-width: 2; font-size: 13; bold: true }
+}
+
+# Flows: Proctor <-> System (Bottom Left to Center)
+proctor -> system: "Attendance Logs &\nSheet Submission Counts" {
+  style: { stroke: "#64748b"; stroke-width: 2; font-size: 13; bold: true }
+}
+system -> proctor: "Assigned Room Session Roster" {
+  style: { stroke: "#64748b"; stroke-width: 2; font-size: 13; bold: true }
+}
+
+# Flows: Program Head <-> System (Bottom Right to Center)
+program_head -> system: "Department Course Quotas\n& Referral Follow-up Remarks" {
+  style: { stroke: "#0284c7"; stroke-width: 3; font-size: 13; bold: true }
+}
+system -> program_head: "Pre-Enrollment Candidate Rosters\n& Targeted Consultation Referrals" {
+  style: { stroke: "#0284c7"; stroke-width: 3; font-size: 13; bold: true }
+}

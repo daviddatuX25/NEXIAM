@@ -1,0 +1,74 @@
+{
+  "metadata": {
+    "schemaVersion": 1,
+    "reviewedAt": "2026-11-06",
+    "scope": "Exact crosswalk for the 14 existing Apply SHS choices only. No bachelor program catalogue is bundled because authoritative nationwide degree-level evidence has not been established.",
+    "sourceNamespace": "application-suggestions.json#shs",
+    "nationalBachelorPackage": "ched-bachelor-programs.json",
+    "nationalBachelorPackageStatus": "observed_reference_not_nationally_complete",
+    "previousCourses": {
+      "sourcePackage": "ched-bachelor-programs.json",
+      "selectionNamespace": "HEIDA region-specific exact source_namespace + source_key; no title-based identity merges",
+      "recordCount": 550,
+      "scopeStatus": "observed_reference_not_nationally_complete"
+    }
+  },
+  "shs": [
+    {
+      "intakeValue": "STEM",
+      "sourceKey": "legacy-strand-stem"
+    },
+    {
+      "intakeValue": "ABM",
+      "sourceKey": "legacy-strand-abm"
+    },
+    {
+      "intakeValue": "HUMSS",
+      "sourceKey": "legacy-strand-humss"
+    },
+    {
+      "intakeValue": "GAS",
+      "sourceKey": "legacy-strand-gas"
+    },
+    {
+      "intakeValue": "TVL-ICT",
+      "sourceKey": "legacy-tvl-sector-ict"
+    },
+    {
+      "intakeValue": "TVL-HE",
+      "sourceKey": "legacy-tvl-sector-he"
+    },
+    {
+      "intakeValue": "TVL-IA",
+      "sourceKey": "legacy-tvl-sector-ia"
+    },
+    {
+      "intakeValue": "TVL-AFA",
+      "sourceKey": "legacy-tvl-sector-afa"
+    },
+    {
+      "intakeValue": "SPORTS",
+      "sourceKey": "legacy-track-sports"
+    },
+    {
+      "intakeValue": "ARTS",
+      "sourceKey": "legacy-track-arts-design"
+    },
+    {
+      "intakeValue": "ACADEMIC",
+      "sourceKey": "current-sshs-academic"
+    },
+    {
+      "intakeValue": "TECHPRO",
+      "sourceKey": "current-sshs-techpro"
+    },
+    {
+      "intakeValue": "TVL",
+      "sourceKey": "legacy-track-tvl"
+    },
+    {
+      "intakeValue": "MARITIME",
+      "sourceKey": "legacy-pathway-maritime"
+    }
+  ]
+}

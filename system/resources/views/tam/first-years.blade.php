@@ -2604,33 +2604,38 @@
           <div class="profile-grid">
             <div class="profile-field">
               <label for="eval_date">Evaluation Date:</label>
-              <input type="date" id="eval_date" name="evaluation_date" value="{{ $defaultDate ?? date('Y-m-d') }}" required />
+              <input type="date" id="eval_date" name="evaluation_date" value="{{ old('evaluation_date', $defaultDate ?? date('Y-m-d')) }}" required />
             </div>
 
             <div class="profile-field">
-              <label for="eval_name">Evaluator Name (Optional):</label>
-              <input type="text" id="eval_name" name="evaluator_name" placeholder="Full name (Leave blank for anonymity)" />
+              <label for="eval_name">Evaluator Name (Required):</label>
+              <input type="text" id="eval_name" name="evaluator_name" value="{{ old('evaluator_name') }}" placeholder="Enter your full name" autocomplete="name" maxlength="255" pattern=".*\S.*" required @error('evaluator_name') aria-invalid="true" aria-describedby="eval_name_error" @enderror />
+              @error('evaluator_name')
+                <p id="eval_name_error" role="alert">{{ $message }}</p>
+              @enderror
+              <p class="profile-field-hint">Your name is required for this evaluation. Responses are confidential, not anonymous; names will not be included in aggregate research reports.</p>
+
             </div>
 
             <div class="profile-field" style="grid-column: 1 / -1;">
               <label>Academic Program / Department Affiliation (For Students / Faculty) &bull; Please select your College Department:</label>
               <div class="dept-options">
                 <label class="dept-pill">
-                  <input type="radio" name="department" value="CAS" required />
+                  <input type="radio" name="department" value="CAS" required @checked(old('department') === 'CAS') />
                   <div class="dept-content">
                     <strong>CAS</strong>
                     <span>College of Arts and Sciences</span>
                   </div>
                 </label>
                 <label class="dept-pill">
-                  <input type="radio" name="department" value="CBME" required />
+                  <input type="radio" name="department" value="CBME" required @checked(old('department') === 'CBME') />
                   <div class="dept-content">
                     <strong>CBME</strong>
                     <span>College of Business Management &amp; Entrepreneurship</span>
                   </div>
                 </label>
                 <label class="dept-pill">
-                  <input type="radio" name="department" value="CTE" required />
+                  <input type="radio" name="department" value="CTE" required @checked(old('department') === 'CTE') />
                   <div class="dept-content">
                     <strong>CTE</strong>
                     <span>College of Teacher Education</span>
@@ -2641,7 +2646,7 @@
 
             <div class="profile-field" style="grid-column: 1 / -1;">
               <label for="acad_prog">Specific Degree Program / Course (Optional):</label>
-              <input type="text" id="acad_prog" name="academic_program" placeholder="e.g., BS Information Technology (BSIT), BS Hospitality Management (BSHM), BEEd, BSEd, etc." />
+              <input type="text" id="acad_prog" name="academic_program" value="{{ old('academic_program') }}" placeholder="e.g., BS Information Technology (BSIT), BS Hospitality Management (BSHM), BEEd, BSEd, etc." />
             </div>
           </div>
 
@@ -2717,11 +2722,11 @@
                     </div>
                     <div class="item-statement">The applicant portal provides useful information about my simulated application status.</div>
                   </td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-01" value="5" onchange="updateProgress()"><span>5</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-01" value="4" onchange="updateProgress()"><span>4</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-01" value="3" onchange="updateProgress()"><span>3</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-01" value="2" onchange="updateProgress()"><span>2</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-01" value="1" onchange="updateProgress()"><span>1</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-01" value="5" @checked((string) old('STU-PU-01') === '5') onchange="updateProgress()"><span>5</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-01" value="4" @checked((string) old('STU-PU-01') === '4') onchange="updateProgress()"><span>4</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-01" value="3" @checked((string) old('STU-PU-01') === '3') onchange="updateProgress()"><span>3</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-01" value="2" @checked((string) old('STU-PU-01') === '2') onchange="updateProgress()"><span>2</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-01" value="1" @checked((string) old('STU-PU-01') === '1') onchange="updateProgress()"><span>1</span></label></td>
                 </tr>
 
                 <tr data-item="STU-PU-02">
@@ -2732,11 +2737,11 @@
                     </div>
                     <div class="item-statement">The inquiry reply provides useful information about admission requirements.</div>
                   </td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-02" value="5" onchange="updateProgress()"><span>5</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-02" value="4" onchange="updateProgress()"><span>4</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-02" value="3" onchange="updateProgress()"><span>3</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-02" value="2" onchange="updateProgress()"><span>2</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-02" value="1" onchange="updateProgress()"><span>1</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-02" value="5" @checked((string) old('STU-PU-02') === '5') onchange="updateProgress()"><span>5</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-02" value="4" @checked((string) old('STU-PU-02') === '4') onchange="updateProgress()"><span>4</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-02" value="3" @checked((string) old('STU-PU-02') === '3') onchange="updateProgress()"><span>3</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-02" value="2" @checked((string) old('STU-PU-02') === '2') onchange="updateProgress()"><span>2</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-02" value="1" @checked((string) old('STU-PU-02') === '1') onchange="updateProgress()"><span>1</span></label></td>
                 </tr>
 
                 <tr data-item="STU-PU-03">
@@ -2747,11 +2752,11 @@
                     </div>
                     <div class="item-statement">The portal notices provide useful information and announcements regarding my application.</div>
                   </td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-03" value="5" onchange="updateProgress()"><span>5</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-03" value="4" onchange="updateProgress()"><span>4</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-03" value="3" onchange="updateProgress()"><span>3</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-03" value="2" onchange="updateProgress()"><span>2</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-03" value="1" onchange="updateProgress()"><span>1</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-03" value="5" @checked((string) old('STU-PU-03') === '5') onchange="updateProgress()"><span>5</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-03" value="4" @checked((string) old('STU-PU-03') === '4') onchange="updateProgress()"><span>4</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-03" value="3" @checked((string) old('STU-PU-03') === '3') onchange="updateProgress()"><span>3</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-03" value="2" @checked((string) old('STU-PU-03') === '2') onchange="updateProgress()"><span>2</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-03" value="1" @checked((string) old('STU-PU-03') === '1') onchange="updateProgress()"><span>1</span></label></td>
                 </tr>
 
                 <tr data-item="STU-PU-04">
@@ -2762,11 +2767,11 @@
                     </div>
                     <div class="item-statement">The result sheet provides useful information about my examination results.</div>
                   </td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-04" value="5" onchange="updateProgress()"><span>5</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-04" value="4" onchange="updateProgress()"><span>4</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-04" value="3" onchange="updateProgress()"><span>3</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-04" value="2" onchange="updateProgress()"><span>2</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-04" value="1" onchange="updateProgress()"><span>1</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-04" value="5" @checked((string) old('STU-PU-04') === '5') onchange="updateProgress()"><span>5</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-04" value="4" @checked((string) old('STU-PU-04') === '4') onchange="updateProgress()"><span>4</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-04" value="3" @checked((string) old('STU-PU-04') === '3') onchange="updateProgress()"><span>3</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-04" value="2" @checked((string) old('STU-PU-04') === '2') onchange="updateProgress()"><span>2</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-04" value="1" @checked((string) old('STU-PU-04') === '1') onchange="updateProgress()"><span>1</span></label></td>
                 </tr>
 
                 <tr data-item="STU-PU-05">
@@ -2777,11 +2782,11 @@
                     </div>
                     <div class="item-statement">The examination schedule provides useful information to help me prepare for testing.</div>
                   </td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-05" value="5" onchange="updateProgress()"><span>5</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-05" value="4" onchange="updateProgress()"><span>4</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-05" value="3" onchange="updateProgress()"><span>3</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-05" value="2" onchange="updateProgress()"><span>2</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-05" value="1" onchange="updateProgress()"><span>1</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-05" value="5" @checked((string) old('STU-PU-05') === '5') onchange="updateProgress()"><span>5</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-05" value="4" @checked((string) old('STU-PU-05') === '4') onchange="updateProgress()"><span>4</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-05" value="3" @checked((string) old('STU-PU-05') === '3') onchange="updateProgress()"><span>3</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-05" value="2" @checked((string) old('STU-PU-05') === '2') onchange="updateProgress()"><span>2</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PU-05" value="1" @checked((string) old('STU-PU-05') === '1') onchange="updateProgress()"><span>1</span></label></td>
                 </tr>
               </tbody>
             </table>
@@ -2814,11 +2819,11 @@
                     </div>
                     <div class="item-statement">Navigating the applicant portal is easy.</div>
                   </td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-01" value="5" onchange="updateProgress()"><span>5</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-01" value="4" onchange="updateProgress()"><span>4</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-01" value="3" onchange="updateProgress()"><span>3</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-01" value="2" onchange="updateProgress()"><span>2</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-01" value="1" onchange="updateProgress()"><span>1</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-01" value="5" @checked((string) old('STU-PEOU-01') === '5') onchange="updateProgress()"><span>5</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-01" value="4" @checked((string) old('STU-PEOU-01') === '4') onchange="updateProgress()"><span>4</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-01" value="3" @checked((string) old('STU-PEOU-01') === '3') onchange="updateProgress()"><span>3</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-01" value="2" @checked((string) old('STU-PEOU-01') === '2') onchange="updateProgress()"><span>2</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-01" value="1" @checked((string) old('STU-PEOU-01') === '1') onchange="updateProgress()"><span>1</span></label></td>
                 </tr>
 
                 <tr data-item="STU-PEOU-02">
@@ -2829,11 +2834,11 @@
                     </div>
                     <div class="item-statement">Using the inquiry function is easy.</div>
                   </td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-02" value="5" onchange="updateProgress()"><span>5</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-02" value="4" onchange="updateProgress()"><span>4</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-02" value="3" onchange="updateProgress()"><span>3</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-02" value="2" onchange="updateProgress()"><span>2</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-02" value="1" onchange="updateProgress()"><span>1</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-02" value="5" @checked((string) old('STU-PEOU-02') === '5') onchange="updateProgress()"><span>5</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-02" value="4" @checked((string) old('STU-PEOU-02') === '4') onchange="updateProgress()"><span>4</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-02" value="3" @checked((string) old('STU-PEOU-02') === '3') onchange="updateProgress()"><span>3</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-02" value="2" @checked((string) old('STU-PEOU-02') === '2') onchange="updateProgress()"><span>2</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-02" value="1" @checked((string) old('STU-PEOU-02') === '1') onchange="updateProgress()"><span>1</span></label></td>
                 </tr>
 
                 <tr data-item="STU-PEOU-03">
@@ -2844,11 +2849,11 @@
                     </div>
                     <div class="item-statement">Understanding the examination scores on the result sheet is easy.</div>
                   </td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-03" value="5" onchange="updateProgress()"><span>5</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-03" value="4" onchange="updateProgress()"><span>4</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-03" value="3" onchange="updateProgress()"><span>3</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-03" value="2" onchange="updateProgress()"><span>2</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-03" value="1" onchange="updateProgress()"><span>1</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-03" value="5" @checked((string) old('STU-PEOU-03') === '5') onchange="updateProgress()"><span>5</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-03" value="4" @checked((string) old('STU-PEOU-03') === '4') onchange="updateProgress()"><span>4</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-03" value="3" @checked((string) old('STU-PEOU-03') === '3') onchange="updateProgress()"><span>3</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-03" value="2" @checked((string) old('STU-PEOU-03') === '2') onchange="updateProgress()"><span>2</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-03" value="1" @checked((string) old('STU-PEOU-03') === '1') onchange="updateProgress()"><span>1</span></label></td>
                 </tr>
 
                 <tr data-item="STU-PEOU-04">
@@ -2859,11 +2864,11 @@
                     </div>
                     <div class="item-statement">Logging in with the assigned access key and birthdate is easy.</div>
                   </td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-04" value="5" onchange="updateProgress()"><span>5</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-04" value="4" onchange="updateProgress()"><span>4</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-04" value="3" onchange="updateProgress()"><span>3</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-04" value="2" onchange="updateProgress()"><span>2</span></label></td>
-                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-04" value="1" onchange="updateProgress()"><span>1</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-04" value="5" @checked((string) old('STU-PEOU-04') === '5') onchange="updateProgress()"><span>5</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-04" value="4" @checked((string) old('STU-PEOU-04') === '4') onchange="updateProgress()"><span>4</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-04" value="3" @checked((string) old('STU-PEOU-04') === '3') onchange="updateProgress()"><span>3</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-04" value="2" @checked((string) old('STU-PEOU-04') === '2') onchange="updateProgress()"><span>2</span></label></td>
+                  <td class="scale-cell"><label class="radio-pill"><input type="radio" name="STU-PEOU-04" value="1" @checked((string) old('STU-PEOU-04') === '1') onchange="updateProgress()"><span>1</span></label></td>
                 </tr>
               </tbody>
             </table>
@@ -2877,22 +2882,22 @@
           <div class="qualitative-grid">
             <div class="field-card">
               <label for="q_useful">1. What features of NEXIAM did you find most useful or beneficial?</label>
-              <textarea id="q_useful" name="useful_features" placeholder="Write your observations here..."></textarea>
+              <textarea id="q_useful" name="useful_features" placeholder="Write your observations here...">{{ old('useful_features') }}</textarea>
             </div>
 
             <div class="field-card">
               <label for="q_difficulty">2. What aspects or features of NEXIAM caused difficulty, confusion, or delays?</label>
-              <textarea id="q_difficulty" name="difficulties_encountered" placeholder="Describe any issues or delays experienced..."></textarea>
+              <textarea id="q_difficulty" name="difficulties_encountered" placeholder="Describe any issues or delays experienced...">{{ old('difficulties_encountered') }}</textarea>
             </div>
 
             <div class="field-card">
               <label for="q_recommendations">3. What specific recommendations or improvements would you suggest before full institutional deployment?</label>
-              <textarea id="q_recommendations" name="recommendations" placeholder="Share your suggestions for improvement..."></textarea>
+              <textarea id="q_recommendations" name="recommendations" placeholder="Share your suggestions for improvement...">{{ old('recommendations') }}</textarea>
             </div>
 
             <div class="field-card">
               <label for="evaluator_signature">Evaluator Signature / Full Name (Optional):</label>
-              <input type="text" id="evaluator_signature" name="evaluator_signature" placeholder="Type your name or digital signature (Optional)" />
+              <input type="text" id="evaluator_signature" name="evaluator_signature" value="{{ old('evaluator_signature') }}" placeholder="Type your name or digital signature (Optional)" />
             </div>
           </div>
 
@@ -3246,9 +3251,9 @@
       }
     }
 
-    function goToStep(stepNumber) {
+    function goToStep(stepNumber, recoveringValidation = false) {
       // Gating: If trying to navigate to Step 3 or Step 4 without fulfilling video requirement
-      if (stepNumber > 2 && !videoWatchCompleted && !document.getElementById('videoWatched').checked) {
+      if (stepNumber > 2 && !recoveringValidation && !videoWatchCompleted && !document.getElementById('videoWatched').checked) {
         showVideoRequiredNotification();
         return;
       }
@@ -3285,6 +3290,11 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     }
+
+    @if ($errors->has('evaluator_name'))
+      goToStep(4, true);
+      document.getElementById('eval_name').focus();
+    @endif
 
     window.goToStep = goToStep;
     window.handleVideoCheck = handleVideoCheck;
@@ -3406,6 +3416,8 @@
       const pct = Math.round((count / itemCodes.length) * 100);
       document.getElementById('surveyProgressBar').style.width = pct + '%';
     }
+
+    updateProgress();
 
     function clearRow(code) {
       const radios = document.querySelectorAll(`input[name="${code}"]`);

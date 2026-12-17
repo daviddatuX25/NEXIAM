@@ -1,0 +1,37 @@
+name: nexiam-unified-proof-20261101
+services:
+  verify:
+    image: sha256:84707c1d3d1afa8e6d35eb2de2d3a50dfff2da277d514f18cbb3e462e7329579
+    working_dir: /var/www/html
+    network_mode: none
+    read_only: true
+    mem_limit: 768m
+    cpus: 2
+    pids_limit: 192
+    volumes:
+      - .:/var/www/html:ro
+      - ./.cache/proof:/proof-output:rw
+      - ./tests/Fixtures/unified-proof.env:/var/www/html/.env:ro
+    tmpfs:
+      - /tmp:size=192m,mode=1777
+      - /var/www/html/storage:size=256m,mode=0777
+      - /var/www/html/bootstrap/cache:size=8m,mode=0777
+      - /var/www/html/vendor/pestphp/pest/.temp:size=8m,mode=0777
+      - /var/www/html/vendor/pestphp/pest-plugin-browser/.temp:size=8m,mode=0777
+    environment:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      HOME: /tmp
+    entrypoint:
+      - sh
+      - -c
+      - 'mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/private storage/app/temp && exec "$@"'
+      - unified-proof
+    command: [php, artisan, test, --compact]

@@ -67,6 +67,28 @@ final class TaskGrantService
         return $grant->isUsable() ? $grant : null;
     }
 
+    /**
+     * Preserve an unusable restriction for discovery instead of treating it as absent.
+     * Context transitions retire old grants; reads never expire or revoke them.
+     */
+    public function findForDiscovery(
+        string $actorType,
+        string $actorId,
+        string $surfaceKey,
+        string $contextEpoch,
+    ): ?XiamTaskGrant {
+        return XiamTaskGrant::query()
+            ->where('actor_type', $actorType)
+            ->where('actor_id', $actorId)
+            ->where('surface_key', $surfaceKey)
+            ->where(fn ($query) => $query
+                ->where('status', XiamTaskGrant::STATUS_ACTIVE)
+                ->orWhere('context_epoch', $contextEpoch))
+            ->latest('created_at')
+            ->orderByDesc('id')
+            ->first();
+    }
+
     public function findActiveForActor(
         string $actorType,
         string $actorId,

@@ -1,5 +1,6 @@
 <script lang="ts">
   import ApplicantLayout from '@/Pages/Applicant/ApplicantLayout.svelte';
+  import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
   import * as Card from '@/Components/ui/card';
   import { Link } from '@inertiajs/svelte';
   import { CalendarDays, CheckCircle2, Clock3, MapPin, Video } from 'lucide-svelte';
@@ -46,12 +47,12 @@
 </script>
 
 <ApplicantLayout title="Release Day">
-  <div class="mx-auto max-w-3xl space-y-6">
-    <h1 class="text-2xl font-semibold tracking-tight">Release Day</h1>
+  <div class="mx-auto max-w-3xl space-y-6" data-xiam-surface="page:Applicant/ReleaseDay">
+    <PageHeaderBar title="Release Day" tourKey="page:Applicant/ReleaseDay" />
     {#if page_state === 'empty' || release_day === null}
-      <p class="rounded-lg border bg-card p-5 text-sm text-muted-foreground">No application is linked to this account. Contact the Registrar if you have already applied.</p>
+      <p class="rounded-lg border bg-card p-5 text-sm text-muted-foreground" data-tour="release-day-outcome-heading" data-tour-spotlight>No application is linked to this account. Contact the Registrar if you have already applied.</p>
     {:else}
-      <Card.Root>
+      <Card.Root data-tour="release-day-outcome-heading" data-tour-spotlight>
         <Card.Content>
           <div class="space-y-4">
           <div class="flex items-start gap-3">
@@ -87,7 +88,7 @@
             </div>
           </div>
           {#if followUps.length > 0}
-            <ul class="divide-y divide-border border-t border-border">
+            <ul class="divide-y divide-border border-t border-border" data-tour="release-day-followups" data-tour-spotlight>
               {#each followUps as followUp (followUp)}
                 <li class="space-y-2 py-4 last:pb-0">
                   <p class="text-sm font-medium">{followUp.program ?? 'Program review'}</p>
@@ -140,7 +141,7 @@
         </section>
       {/if}
 
-      <div class="divide-y divide-border border-t border-border">
+      <div class="divide-y divide-border border-t border-border" data-tour="release-day-next-links" data-tour-spotlight>
         <section class="space-y-2 py-4" aria-label="My Results">
           {#if release_day.result.review_available && release_day.result.href}
             <Link href={release_day.result.href} class="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">Review My Results</Link>

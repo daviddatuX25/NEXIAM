@@ -15,13 +15,24 @@ final class KnowledgeSourceDetailQuery
     ) {}
 
     /** @return array<string, mixed> */
-    public function handle(User $actor, KnowledgeSource $source): array
+    public function handle(User $actor, KnowledgeSource $source, ?string $sourceClass = null): array
     {
+        abort_if($sourceClass !== null && $source->source_class !== $sourceClass, 404);
         $source->load([
-            'versions' => fn ($query) => $query->orderByDesc('version')->with(['fixtures', 'officeApprovals', 'source'])->limit(1),
+            'versions' => fn ($query) => $query->orderByDesc('version')->with([
+                'fixtures',
+                'officeApprovals',
+                'consensusSignatures',
+                'source',
+            ])->limit(1),
         ]);
         /** @var KnowledgeSourceVersion|null $latest */
         $latest = $source->versions->first();
+        $activePublication = $source->versions()
+            ->where('status', KnowledgeSourceVersion::STATUS_ACTIVE)
+            ->with(['officeApprovals', 'consensusSignatures', 'fixtures', 'source'])
+            ->orderByDesc('version')
+            ->first();
         $this->access->requireViewSource($actor, $source, $latest);
 
         $currentOffice = $actor->actorScope()->office;
@@ -34,6 +45,7 @@ final class KnowledgeSourceDetailQuery
             'establish_cross_office_current_version' => false,
             'publish_current_version' => false,
             'revoke_current_version' => false,
+            'revoke_active_publication' => false,
             'extract_current_version' => false,
         ];
 
@@ -61,7 +73,8 @@ final class KnowledgeSourceDetailQuery
                 && $capabilities['approve']
                 && $latest->publication_digest === $this->digest->forVersion($latest)
                 && ($source->audience !== KnowledgeSource::AUDIENCE_CROSS_OFFICE_STAFF
-                    || $this->hasCurrentJointApprovals($latest));
+                    || $this->hasCurrentJointApprovals($latest))
+                && $this->hasCurrentConsensusSignatures($latest);
             $capabilities['revoke_current_version'] = in_array($latest->status, [
                 KnowledgeSourceVersion::STATUS_ACTIVE,
                 KnowledgeSourceVersion::STATUS_APPROVED,
@@ -69,7 +82,8 @@ final class KnowledgeSourceDetailQuery
             ], true)
                 && $capabilities['approve']
                 && ($source->audience !== KnowledgeSource::AUDIENCE_CROSS_OFFICE_STAFF
-                    || $this->hasCurrentJointApprovals($latest));
+                    || $this->hasCurrentJointApprovals($latest))
+                && $this->hasCurrentConsensusSignatures($latest);
             $capabilities['extract_current_version'] = in_array($latest->status, [
                 KnowledgeSourceVersion::STATUS_DRAFT,
                 KnowledgeSourceVersion::STATUS_INDEX_FAILED,
@@ -78,6 +92,12 @@ final class KnowledgeSourceDetailQuery
                 && $latest->approved_by === null
                 && $latest->publication_digest === null
                 && $capabilities['manage'];
+        }
+        if ($activePublication !== null) {
+            $capabilities['revoke_active_publication'] = $capabilities['approve']
+                && ($source->audience !== KnowledgeSource::AUDIENCE_CROSS_OFFICE_STAFF
+                    || $this->hasCurrentJointApprovals($activePublication))
+                && $this->hasCurrentConsensusSignatures($activePublication);
         }
 
         return [
@@ -93,6 +113,7 @@ final class KnowledgeSourceDetailQuery
                 'purpose' => $source->purpose,
             ],
             'version' => $latest === null ? null : $this->versionPayload($latest),
+            'publishedVersion' => $activePublication === null ? null : $this->versionPayload($activePublication),
             'capabilities' => $capabilities,
             'current_office' => $currentOffice,
         ];
@@ -114,12 +135,22 @@ final class KnowledgeSourceDetailQuery
             'extraction_digest' => $version->extraction_digest,
             'publication_digest' => $version->publication_digest,
             'created_by' => $version->created_by,
+            'created_at' => optional($version->created_at)?->toIso8601String(),
             'approved_by' => $version->approved_by,
             'approved_at' => optional($version->approved_at)?->toIso8601String(),
             'published_at' => optional($version->published_at)?->toIso8601String(),
             'revoked_at' => optional($version->revoked_at)?->toIso8601String(),
             'revoke_reason' => $version->revoke_reason,
             'failure_reason' => $version->failure_reason,
+            'consensus_required_offices' => $version->consensus_required_offices ?? [],
+            'consensus_signatures' => $version->consensusSignatures->map(fn ($signature) => [
+                'office' => $signature->office,
+                'signed' => true,
+                'signer_id' => $signature->signer_id,
+                'signed_digest' => $signature->signed_digest,
+                'reviewed_version' => $signature->reviewed_version,
+                'signed_at' => optional($signature->signed_at)?->toIso8601String(),
+            ])->values()->all(),
             'cross_office_approvals' => $version->officeApprovals->map(fn (KnowledgeSourceApproval $approval) => [
                 'office' => $approval->office,
                 'approver_id' => $approval->approver_id,
@@ -149,5 +180,29 @@ final class KnowledgeSourceDetailQuery
 
         return ! $approvals->contains(fn (KnowledgeSourceApproval $approval): bool => $approval->publication_digest !== $version->publication_digest
             || $approval->approver_id === $version->created_by);
+    }
+
+    private function hasCurrentConsensusSignatures(KnowledgeSourceVersion $version): bool
+    {
+        $signatures = $version->consensusSignatures;
+        $requiredOffices = $version->consensus_required_offices;
+        if (! is_array($requiredOffices) || $requiredOffices === []) {
+            if ($signatures->isEmpty()) {
+                return true;
+            }
+            $requiredOffices = $signatures->pluck('office')->unique()->values()->all();
+        }
+
+        sort($requiredOffices, SORT_STRING);
+        $supportedSets = [['admin', 'registrar'], ['guidance', 'registrar']];
+        if (! in_array($requiredOffices, $supportedSets, true)
+            || $signatures->pluck('office')->sort()->values()->all() !== $requiredOffices
+            || $version->publication_digest !== $this->digest->forVersion($version)) {
+            return false;
+        }
+
+        return ! $signatures->contains(fn ($signature): bool => $signature->signed_digest !== $version->publication_digest
+            || (int) $signature->reviewed_version !== (int) $version->version
+            || (string) $signature->signer_id === (string) $version->created_by);
     }
 }

@@ -18,7 +18,7 @@ final class SetDocumentRequirementActiveRequest extends FormRequest
     {
         return [
             'is_active' => ['required', 'boolean'],
-            'expected_version' => ['sometimes', 'integer', 'min:1'],
+            'expected_version' => ['required', 'integer', 'min:1'],
             'code' => ['prohibited'],
             'label' => ['prohibited'],
             'applicant_track' => ['prohibited'],

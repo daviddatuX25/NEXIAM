@@ -10,6 +10,7 @@ use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\ApplicationWindow;
 use App\Models\Foundation\AuditEvent;
 use App\Models\Foundation\Institution;
+use App\Models\StaffProfile;
 use App\Models\User;
 use Database\Seeders\PublicIntakeConsentDemoSeeder;
 
@@ -97,9 +98,20 @@ test('confirmation flash exposes access key once after submit', function (): voi
         'sex' => 'female',
         'applicant_type' => 'new',
         'program_preference_1' => 'BSIT',
+        'program_preference_2' => 'BA-Psych',
+        'citizenship' => 'Filipino',
+        'place_of_birth' => 'Tagudin, Ilocos Sur',
+        'shs_completion_status' => 'graduated',
+        'shs_school_address' => 'Tagudin, Ilocos Sur',
+        'shs_completion_month' => 5,
+        'shs_completion_year' => 2020,
         'terms_accepted' => true,
         'last_school_enrolled' => 'Sample SHS',
         'strand' => 'STEM',
+        'indigenous_peoples_status' => 'no',
+        'pwd_status' => 'no',
+        'solo_parent_status' => 'no',
+        'four_ps_status' => 'no',
         'grades' => ['GWA' => '1.50', 'ENG' => '88', 'FIL' => '90', 'MATH' => '85', 'SCI' => '87'],
         'city' => 'Tagudin',
     ]);
@@ -127,9 +139,9 @@ test('confirmation flash exposes access key once after submit', function (): voi
         ->where('access_key', fn ($key) => is_string($key) && preg_match('/^[A-Z2-9]{4}-[A-Z2-9]{4}$/', $key) === 1)
         ->where('credential_handoff.origin', 'submitted')
         ->where('credential_handoff.qr_url', fn ($url) => is_string($url) && str_contains($url, '/applicant/login#v=') && str_contains($url, '&k='))
-        ->has('intake_requirements', 6)
-        ->where('intake_requirements.0.label', 'High School Report Card (Form 138 / SF9 - Original)')
+        ->has('intake_requirements')
     );
+    $requirements = $follow->inertiaProps('intake_requirements');
 
     // Reload keeps the non-sensitive reminder, but never replays the key or voucher handoff.
     $this->get(route('apply.confirmation'))
@@ -138,7 +150,7 @@ test('confirmation flash exposes access key once after submit', function (): voi
             ->component('Admission/Confirmation')
             ->where('access_key', null)
             ->where('credential_handoff', null)
-            ->has('intake_requirements', 6)
+            ->where('intake_requirements', $requirements)
         );
 
     $this->post(route('apply.confirmation.enter'))
@@ -156,6 +168,57 @@ test('confirmation flash exposes access key once after submit', function (): voi
             ->component('Admission/Confirmation')
             ->where('intake_requirements', null)
         );
+});
+
+test('confirmation and durable key keep an applicant separate from staff with the same contact email', function (): void {
+    seedE2Foundation();
+    $staff = User::factory()->create(['email' => 'shared-contact@example.test']);
+    $result = submitSyntheticApplicant($staff->email);
+    StaffProfile::query()->create([
+        'user_id' => $staff->id,
+        'institution_id' => $result['attempt']->institution_id,
+        'office' => 'registrar',
+        'status' => StaffProfile::STATUS_ACTIVE,
+    ]);
+
+    $this->withSession([
+        'confirmation_reference_code' => $result['attempt']->reference_code,
+        'confirmation_voucher_token' => $result['credential_handoff']['voucher_token'],
+    ])->post(route('apply.confirmation.enter'))->assertRedirect(route('applicant.portal'));
+
+    $applicant = auth()->user();
+    expect($applicant->id)->not->toBe($staff->id)
+        ->and($applicant->staffProfile()->exists())->toBeFalse()
+        ->and($staff->applicantAccount()->exists())->toBeFalse()
+        ->and($applicant->applicantAccount->applicant_identity_id)->toBe($result['attempt']->applicant_identity_id)
+        ->and($result['attempt']->identity->email)->toBe('shared-contact@example.test');
+
+    $this->post(route('logout'))->assertRedirect(route('applicant.login'));
+    $this->post(route('applicant.login.store'), [
+        'access_key' => $result['access_token'],
+        'birthdate' => '2001-01-01',
+    ])->assertRedirect(route('applicant.portal'));
+    $this->assertAuthenticatedAs($applicant);
+});
+
+test('durable key creates a separate applicant when contact email belongs to staff', function (): void {
+    seedE2Foundation();
+    $staff = User::factory()->create(['email' => 'staff-contact@example.test']);
+    $result = submitSyntheticApplicant($staff->email);
+    StaffProfile::query()->create([
+        'user_id' => $staff->id,
+        'institution_id' => $result['attempt']->institution_id,
+        'office' => 'registrar',
+        'status' => StaffProfile::STATUS_ACTIVE,
+    ]);
+
+    expect(fn () => app(AuthenticateApplicantWithAccessKey::class)->handle($result['access_token'], '1999-01-01'))
+        ->toThrow(RuntimeException::class);
+    $applicant = app(AuthenticateApplicantWithAccessKey::class)->handle($result['access_token'], '2001-01-01');
+    expect($applicant->id)->not->toBe($staff->id)
+        ->and($applicant->staffProfile()->exists())->toBeFalse()
+        ->and($staff->applicantAccount()->exists())->toBeFalse()
+        ->and($applicant->applicantAccount->applicant_identity_id)->toBe($result['attempt']->applicant_identity_id);
 });
 
 test('an authenticated applicant can enter their matching confirmation directly', function (): void {

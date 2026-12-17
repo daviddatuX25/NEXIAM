@@ -83,8 +83,9 @@ final class IndividualScoringReadiness
         }
 
         $freshAttempts = AdmissionAttempt::query()
+            ->with('applicationWindow')
             ->whereIn('id', $attemptIds)
-            ->get(['id', 'status', 'institution_id', 'academic_cycle_id'])
+            ->get(['id', 'status', 'institution_id', 'academic_cycle_id', 'application_window_id'])
             ->keyBy('id');
         $assignmentsByAttempt = ExamAssignment::query()
             ->whereIn('admission_attempt_id', $attemptIds)
@@ -111,7 +112,8 @@ final class IndividualScoringReadiness
             $session = $assignment->examSession;
             $cycle = $session?->academicCycle;
             $gradingSession = $session?->gradingSession;
-            if ($attempt->status !== AdmissionAttempt::STATUS_ACCEPTED
+            $attempt->setRelation('examAssignments', collect([$assignment]));
+            if (! $attempt->canContinueExistingExamSitting($assignment)
                 || $session === null
                 || $cycle === null
                 || (int) $assignment->admission_attempt_id !== (int) $attempt->id

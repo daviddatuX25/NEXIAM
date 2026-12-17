@@ -1,17 +1,8 @@
 <?php
 
-use App\Examination\Actions\AssignApplicantToExamSession;
-use App\Examination\Actions\CloseExamSession;
-use App\Examination\Actions\CreateExamSession;
-use App\Examination\Actions\PublishExamSession;
-use App\Examination\Actions\RecordExamAttendance;
-use App\Examination\Actions\StartExamSession;
-use App\Examination\Queries\MonitoringRosterQuery;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\ApplicantIdentity;
-use App\Models\Assessment\GradingSession;
 use App\Models\Examination\ExamAssignment;
-use App\Models\Examination\ExamAttendanceRecord;
 use App\Models\Examination\ExamSession;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Institution;
@@ -356,7 +347,7 @@ test('absentees from auto-cancelled zero-present sessions and completed mixed-at
 
     // Session 1: Started, 0 present examinees -> closes as cancelled, no GradingSession
     $zeroSessionCode = 'EX-ZERO-PRESENT-'.uniqid();
-    $zeroSession = app(CreateExamSession::class)->handle(
+    $zeroSession = app(\App\Examination\Actions\CreateExamSession::class)->handle(
         $this->cycle,
         $this->room,
         $zeroSessionCode,
@@ -365,19 +356,19 @@ test('absentees from auto-cancelled zero-present sessions and completed mixed-at
         $this->guidance,
         ExamSession::SEATING_MODE_SIMPLE_CAPACITY,
     );
-    $zeroAssignment = app(AssignApplicantToExamSession::class)->handle($zeroSession, $absentZeroSessionApplicant, $this->guidance);
-    $zeroSession = app(PublishExamSession::class)->handle($zeroSession, $this->guidance, $zeroSession->version);
-    $zeroSession = app(StartExamSession::class)->handle($zeroSession, $this->guidance, $zeroSession->version);
-    app(RecordExamAttendance::class)->handle($zeroAssignment, $this->guidance, ExamAttendanceRecord::OUTCOME_ABSENT, 'zero-session-absent');
-    $closedZeroSession = app(CloseExamSession::class)->handle($zeroSession, $this->guidance, $zeroSession->version);
+    $zeroAssignment = app(\App\Examination\Actions\AssignApplicantToExamSession::class)->handle($zeroSession, $absentZeroSessionApplicant, $this->guidance);
+    $zeroSession = app(\App\Examination\Actions\PublishExamSession::class)->handle($zeroSession, $this->guidance, $zeroSession->version);
+    $zeroSession = app(\App\Examination\Actions\StartExamSession::class)->handle($zeroSession, $this->guidance, $zeroSession->version);
+    app(\App\Examination\Actions\RecordExamAttendance::class)->handle($zeroAssignment, $this->guidance, \App\Models\Examination\ExamAttendanceRecord::OUTCOME_ABSENT, 'zero-session-absent');
+    $closedZeroSession = app(\App\Examination\Actions\CloseExamSession::class)->handle($zeroSession, $this->guidance, $zeroSession->version);
 
     expect($closedZeroSession->status)->toBe(ExamSession::STATUS_CANCELLED)
-        ->and(GradingSession::query()->where('exam_session_id', $zeroSession->id)->exists())->toBeFalse()
+        ->and(\App\Models\Assessment\GradingSession::query()->where('exam_session_id', $zeroSession->id)->exists())->toBeFalse()
         ->and($zeroAssignment->fresh()->status)->toBe(ExamAssignment::STATUS_CANCELLED);
 
     // Session 2: Started, 1 present + 1 absent -> closes as completed, opens GradingSession, releases absent examinee to waitlist
     $mixedSessionCode = 'EX-MIXED-ATT-'.uniqid();
-    $mixedSession = app(CreateExamSession::class)->handle(
+    $mixedSession = app(\App\Examination\Actions\CreateExamSession::class)->handle(
         $this->cycle,
         $this->room,
         $mixedSessionCode,
@@ -386,16 +377,16 @@ test('absentees from auto-cancelled zero-present sessions and completed mixed-at
         $this->guidance,
         ExamSession::SEATING_MODE_SIMPLE_CAPACITY,
     );
-    $presentAssignment = app(AssignApplicantToExamSession::class)->handle($mixedSession, $presentCompletedApplicant, $this->guidance);
-    $absentAssignment = app(AssignApplicantToExamSession::class)->handle($mixedSession, $absentCompletedApplicant, $this->guidance);
-    $mixedSession = app(PublishExamSession::class)->handle($mixedSession, $this->guidance, $mixedSession->version);
-    $mixedSession = app(StartExamSession::class)->handle($mixedSession, $this->guidance, $mixedSession->version);
-    app(RecordExamAttendance::class)->handle($presentAssignment, $this->guidance, ExamAttendanceRecord::OUTCOME_PRESENT, 'mixed-session-present');
-    app(RecordExamAttendance::class)->handle($absentAssignment, $this->guidance, ExamAttendanceRecord::OUTCOME_ABSENT, 'mixed-session-absent');
-    $closedMixedSession = app(CloseExamSession::class)->handle($mixedSession, $this->guidance, $mixedSession->version);
+    $presentAssignment = app(\App\Examination\Actions\AssignApplicantToExamSession::class)->handle($mixedSession, $presentCompletedApplicant, $this->guidance);
+    $absentAssignment = app(\App\Examination\Actions\AssignApplicantToExamSession::class)->handle($mixedSession, $absentCompletedApplicant, $this->guidance);
+    $mixedSession = app(\App\Examination\Actions\PublishExamSession::class)->handle($mixedSession, $this->guidance, $mixedSession->version);
+    $mixedSession = app(\App\Examination\Actions\StartExamSession::class)->handle($mixedSession, $this->guidance, $mixedSession->version);
+    app(\App\Examination\Actions\RecordExamAttendance::class)->handle($presentAssignment, $this->guidance, \App\Models\Examination\ExamAttendanceRecord::OUTCOME_PRESENT, 'mixed-session-present');
+    app(\App\Examination\Actions\RecordExamAttendance::class)->handle($absentAssignment, $this->guidance, \App\Models\Examination\ExamAttendanceRecord::OUTCOME_ABSENT, 'mixed-session-absent');
+    $closedMixedSession = app(\App\Examination\Actions\CloseExamSession::class)->handle($mixedSession, $this->guidance, $mixedSession->version);
 
     expect($closedMixedSession->status)->toBe(ExamSession::STATUS_COMPLETED)
-        ->and(GradingSession::query()->where('exam_session_id', $mixedSession->id)->exists())->toBeTrue()
+        ->and(\App\Models\Assessment\GradingSession::query()->where('exam_session_id', $mixedSession->id)->exists())->toBeTrue()
         ->and($presentAssignment->fresh()->status)->toBe(ExamAssignment::STATUS_ASSIGNED)
         ->and($absentAssignment->fresh()->status)->toBe(ExamAssignment::STATUS_REMOVED);
 
@@ -425,7 +416,7 @@ test('absentees from auto-cancelled zero-present sessions and completed mixed-at
     expect($nextSession->assignments()->active()->count())->toBe(2);
 
     // Monitoring history still preserves mixedSession's historical 1 present + 1 absent counts
-    $history = app(MonitoringRosterQuery::class)->historySessionsFor(
+    $history = app(\App\Examination\Queries\MonitoringRosterQuery::class)->historySessionsFor(
         $this->cycle->id,
     );
     $mixedHistoryRow = collect($history->items())->firstWhere('id', $mixedSession->id);

@@ -393,7 +393,7 @@ test('create edit and show follow legacy list then separate pages journey', func
             'focus_assignment_id' => $foreignAssignment->id,
         ]))
         ->assertUnprocessable();
-    $reassignedResult = submitSyntheticApplicant('b2-reassign-focus@example.test');
+    $reassignedResult = submitSyntheticApplicant('b2-reassign-focus@example.test', 'ReassignFocusApplicant');
     authenticatedExamPageStaff($registrar)
         ->post(route('admissions.accept', $reassignedResult['attempt']), ['expected_version' => 1])
         ->assertRedirect();
@@ -446,7 +446,7 @@ test('create edit and show follow legacy list then separate pages journey', func
             ->has('assigned_applicants', 1)
             ->where('assigned_applicants.0.seat_label', null)
             ->missing('assigned_applicants.0.set_code')
-            ->missing('session.material')
+            ->has('session.material')
             ->missing('has_multiple_sets')
         );
 

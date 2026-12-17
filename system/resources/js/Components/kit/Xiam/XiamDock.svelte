@@ -5,6 +5,7 @@
      */
     import { usePage } from '@inertiajs/svelte';
     import XiamAssistPanel from '@/Components/kit/Xiam/XiamAssistPanel.svelte';
+    import { clearXiamLocalDraft } from '@/lib/xiam-local-draft';
     import {
         xiamShouldMount,
         resolveXiamSession,
@@ -16,6 +17,18 @@
     const session = $derived(resolveXiamSession(page.props.xiam));
     const mount = $derived(xiamShouldMount(session));
     const principalId = $derived(page.props.auth?.user?.id ?? null);
+    let previousDraftScope = null;
+
+    $effect(() => {
+        const scope = `${principalId ?? ''}|${page.props.auth?.staff_inactivity_generation ?? ''}`;
+        if (
+            principalId === null ||
+            (previousDraftScope !== null && previousDraftScope !== scope)
+        ) {
+            clearXiamLocalDraft();
+        }
+        previousDraftScope = scope;
+    });
 
     const panelMode = $derived.by(() => {
         if (!session) {

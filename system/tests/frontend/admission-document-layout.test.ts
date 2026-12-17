@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, within } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
     page: { props: { flash: {} as Record<string, unknown> } },
@@ -82,7 +82,8 @@ const documentChecklist = {
     ],
 };
 
-afterEach(() => cleanup());
+beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('admission dossier document layout', () => {
     it('renders the canonical header and status badge without the legacy status bar', () => {
@@ -115,7 +116,7 @@ describe('admission dossier document layout', () => {
         ).toBeGreaterThanOrEqual(1);
     });
 
-    it('shows the canonical Edit application link when correction capability is granted', () => {
+    it('shows the canonical Edit application link when correction capability is granted', async () => {
         render(AdmissionShow, {
             page_state: 'ready',
             attempt,
@@ -123,6 +124,8 @@ describe('admission dossier document layout', () => {
             capabilities: { accept: false, dismiss: false, correct: true },
             document_checklist: documentChecklist,
         });
+        await fireEvent.click(screen.getByLabelText('More session actions'));
+        await vi.waitFor(() => expect(screen.getByRole('link', { name: /Edit application/i })).toBeTruthy());
 
         const editLink = screen.getByRole('link', {
             name: /Edit application/i,
@@ -178,7 +181,7 @@ describe('admission dossier document layout', () => {
         ).toBeNull();
     });
 
-    it('renders a single canonical Edit application link without duplicate inline edit modals when pending or needs_correction', () => {
+    it('renders a single canonical Edit application link without duplicate inline edit modals when pending or needs_correction', async () => {
         render(AdmissionShow, {
             page_state: 'ready',
             attempt: {
@@ -193,6 +196,8 @@ describe('admission dossier document layout', () => {
                 is_clearance_confirmed: false,
             },
         });
+        await fireEvent.click(screen.getByLabelText('More session actions'));
+        await vi.waitFor(() => expect(screen.getByRole('link', { name: /Edit application/i })).toBeTruthy());
 
         const editLink = screen.getByRole('link', {
             name: /Edit application/i,
@@ -203,7 +208,7 @@ describe('admission dossier document layout', () => {
         ).toBeNull();
     });
 
-    it('renders a single canonical Authorize amendment link when accepted and not clearance-fenced', () => {
+    it('renders a single canonical Authorize amendment link when accepted and not clearance-fenced', async () => {
         render(AdmissionShow, {
             page_state: 'ready',
             attempt: {
@@ -218,6 +223,8 @@ describe('admission dossier document layout', () => {
                 is_clearance_confirmed: false,
             },
         });
+        await fireEvent.click(screen.getByLabelText('More session actions'));
+        await vi.waitFor(() => expect(screen.getByRole('link', { name: /Authorize amendment/i })).toBeTruthy());
 
         const amendLinks = screen.getAllByRole('link', {
             name: /Authorize amendment/i,
@@ -232,7 +239,7 @@ describe('admission dossier document layout', () => {
         ).toBeNull();
     });
 
-    it('shows Accept & verify all documents action when unverified documents exist and staff has verify capability', () => {
+    it('shows Accept & verify all documents action when unverified documents exist and staff has verify capability', async () => {
         render(AdmissionShow, {
             page_state: 'ready',
             attempt: { ...attempt, is_clearance_confirmed: false },
@@ -255,6 +262,8 @@ describe('admission dossier document layout', () => {
                 ],
             },
         });
+        await fireEvent.click(screen.getByLabelText('More session actions'));
+        await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Accept & verify all documents' })).toBeTruthy());
 
         expect(
             screen.getAllByRole('button', { name: 'Accept' }).length,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Communications\Queries;
 
+use App\Ai\Knowledge\KnowledgeSourceAccess;
 use App\Communications\PublicPolicySourceAuthorizer;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Communications\PublicPolicy;
@@ -15,7 +16,10 @@ use Illuminate\Support\Str;
 
 final class PublicPolicyQuery
 {
-    public function __construct(private readonly PublicPolicySourceAuthorizer $sources) {}
+    public function __construct(
+        private readonly PublicPolicySourceAuthorizer $sources,
+        private readonly KnowledgeSourceAccess $knowledgeAccess,
+    ) {}
 
     /** @return list<array<string, mixed>> */
     public function publicPolicies(?Program $program = null): array
@@ -145,6 +149,7 @@ final class PublicPolicyQuery
             'page_state' => $rows->isEmpty() ? 'empty' : 'ready',
             'policies' => $items->setCollection($rows)->toArray(),
             'publishers' => $publishers, 'programs' => $programs,
+            'policy_tabs' => $this->policyTabs($fresh),
             'capabilities' => [
                 'manage' => $publishers !== [],
                 'publish' => collect($permissions)->contains(fn (array $grant): bool => $grant['publish']),
@@ -160,12 +165,20 @@ final class PublicPolicyQuery
     public function staffForm(User $actor, ?PublicPolicy $policy = null): array
     {
         $fresh = User::query()->findOrFail($actor->getKey());
-        $publishers = $this->sources->publishers($fresh);
+        $publishers = array_map(
+            fn (array $publisher): array => [
+                ...$publisher,
+                'can_publish' => $this->sources->canPublish($fresh, $publisher['key']),
+            ],
+            $this->sources->publishers($fresh),
+        );
         abort_unless($publishers !== [], 404);
+        $policyTabs = $this->policyTabs($fresh);
         $institutionId = (int) $fresh->actorScope()->institutionId;
         $currentSelection = PublicPolicy::currentIntakeSelection($institutionId);
         $currentSelectionId = $currentSelection === null ? null : (int) $currentSelection->getKey();
         $props = [
+            'policy_tabs' => $policyTabs,
             'publishers' => $publishers,
             'programs' => $this->sources->targetPrograms($fresh),
             'isEdit' => $policy !== null,
@@ -185,6 +198,17 @@ final class PublicPolicyQuery
         }
 
         return $props;
+    }
+
+    /** @return array{active: 'public', internal_url?: string} */
+    private function policyTabs(User $actor): array
+    {
+        return [
+            'active' => 'public',
+            ...($this->knowledgeAccess->canViewCatalog($actor)
+                ? ['internal_url' => route('communications.policies.internal.index', absolute: false)]
+                : []),
+        ];
     }
 
     private function assertReadable(User $actor, PublicPolicy $policy): void

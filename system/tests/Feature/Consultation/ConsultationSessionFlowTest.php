@@ -189,7 +189,17 @@ test('publish requires at least one assignment; lifecycle runs publish/unpublish
         ->post(route('consultation.sessions.assign', $session), ['admission_attempt_id' => $result['attempt']->id])
         ->assertRedirect();
 
-    $session = publishConsultationSession($guidance, $session);
+    $listedSession = collect($this->actingAs($guidance)
+        ->get(route('consultation.sessions.index'))
+        ->assertOk()
+        ->viewData('page')['props']['sessions'])
+        ->firstWhere('id', $session->id);
+    $publishInput = ['expected_version' => $listedSession['version'] ?? null];
+
+    $this->post(route('consultation.sessions.publish', $session), $publishInput)
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+    $session->refresh();
     expect($session->status)->toBe(ConsultationSession::STATUS_PUBLISHED);
 
     $this->actingAs($guidance)
@@ -200,6 +210,10 @@ test('publish requires at least one assignment; lifecycle runs publish/unpublish
         ->assertRedirect();
     expect($session->fresh()->status)->toBe(ConsultationSession::STATUS_DRAFT);
 
+    $this->post(route('consultation.sessions.publish', $session), $publishInput)
+        ->assertSessionHasErrors('publish');
+    expect($session->fresh()->status)->toBe(ConsultationSession::STATUS_DRAFT);
+
     $session = publishConsultationSession($guidance, $session);
 
     $this->actingAs($guidance)
@@ -207,6 +221,46 @@ test('publish requires at least one assignment; lifecycle runs publish/unpublish
         ->assertRedirect();
     expect($session->fresh()->status)->toBe(ConsultationSession::STATUS_COMPLETED)
         ->and(ConsultationAssignment::query()->active()->where('consultation_session_id', $session->id)->count())->toBe(1);
+});
+
+test('list-derived cancel succeeds and stale list version is rejected without mutation', function (): void {
+    seedE2Foundation();
+    $guidance = consultationGuidanceUser();
+    $session = createConsultationDraftSession($guidance, 'CONS-LIST-CANCEL-1');
+    $result = acceptConsultationApplicant('cons-list-cancel@example.test', 'Cancel');
+    recordCompleteConsultationScoring($this, $result);
+    $this->actingAs($guidance)
+        ->post(route('consultation.sessions.assign', $session), ['admission_attempt_id' => $result['attempt']->id])
+        ->assertRedirect();
+
+    $listedSession = collect($this->actingAs($guidance)
+        ->get(route('consultation.sessions.index'))
+        ->assertOk()
+        ->viewData('page')['props']['sessions'])
+        ->firstWhere('id', $session->id);
+    expect($listedSession)->not->toBeNull()
+        ->and($listedSession['version'])->toBe($session->fresh()->version);
+
+    $staleVersion = $listedSession['version'];
+    $this->post(route('consultation.sessions.reservation.open', $session), [
+        'expected_version' => $staleVersion,
+    ])->assertRedirect();
+    $currentVersion = $session->fresh()->version;
+    expect($currentVersion)->toBeGreaterThan($staleVersion);
+    $this->post(route('consultation.sessions.cancel', $session), [
+        'expected_version' => $staleVersion,
+        'reason' => 'Venue unavailable',
+    ])->assertSessionHasErrors('cancel');
+    expect($session->fresh()->status)->toBe(ConsultationSession::STATUS_DRAFT)
+        ->and($session->fresh()->version)->toBe($currentVersion)
+        ->and(ConsultationAssignment::query()->active()->where('consultation_session_id', $session->id)->count())->toBe(1);
+
+    $this->post(route('consultation.sessions.cancel', $session), [
+        'expected_version' => $currentVersion,
+        'reason' => 'Venue unavailable',
+    ])->assertRedirect()->assertSessionHasNoErrors();
+    expect($session->fresh()->status)->toBe(ConsultationSession::STATUS_CANCELLED)
+        ->and(ConsultationAssignment::query()->active()->where('consultation_session_id', $session->id)->count())->toBe(0);
 });
 
 test('open reservation lets applicant reserve into assignment; close blocks new reserves', function (): void {

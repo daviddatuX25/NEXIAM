@@ -1,6 +1,6 @@
 ## Context
 
-The OMR stack already has a server-owned `OmrTemplateLayoutSolver` that turns a semantic blueprint into canonical OMRChecker `fieldBlocks`, and `SaveAuthoredTemplateDraft` persists the solved bundle as an immutable draft. The focused one-page compact profile, matching key, and one-sheet demo dataset now exist and are browser-verified at the transport/review level; real-phone recognition remains unqualified because the current camera layer lacks marker registration and deterministic normalization. The profile must use long-bond geometry without scaling, preserve the provider-native bundle seam, and remain safe to re-seed.
+The OMR stack already has a server-owned `OmrTemplateLayoutSolver` that turns a semantic blueprint into canonical OMRChecker `fieldBlocks`, and `SaveAuthoredTemplateDraft` persists the solved bundle as an immutable draft. The focused one-page compact profile, matching key, and one-sheet demo dataset now exist and are browser-verified at the transport/review level; real-phone recognition remains unqualified because realistic mobile phone captures (such as the Samsung physical scans) exhibit perspective distortion, uneven background surfaces, and slight angle skews that cause raw quadrant marker matching (`CropOnMarkers`) to fail. The profile must use long-bond geometry without scaling, preserve the provider-native bundle seam, and provide a guarded document rectification recovery layer that recovers scorable geometry without altering bubble darkness or introducing third-party scanner SDKs.
 
 ## Goals / Non-Goals
 
@@ -11,12 +11,16 @@ The OMR stack already has a server-owned `OmrTemplateLayoutSolver` that turns a 
 - Use one solver blueprint for preview, persisted bundle, and printed PDF.
 - Provide deterministic answer keys and capture states for review, resume, and retry flows.
 - Add a no-license registration, normalization, and quality-preflight path for uploads first and live camera frames second, while retaining OMRChecker as the provider.
+- Authorize a server-side guarded document rectification recovery deep module inside the inference worker as a secondary recovery seam when raw quadrant fiducial matching fails due to perspective distortion or background desk clutter.
 - Protect real-photo recognition with typed diagnostics, fail-closed alignment, a labeled regression, and a physical acceptance matrix before qualification.
 - Leave v1–v5 seed behavior and active configurations unchanged.
 
 **Non-Goals:**
 
 - No new OMR provider, OCR path, recognition algorithm, or authorization behavior.
+- No vended OpenScan Android JNI/C++ code, OpenCV.js client bundle, or paid document scanner SDK.
+- No pixel-altering image enhancements (no Magic Color `alpha/beta` contrast stretching, sharpening, background suppression, or global Otsu binarization) feeding OMR recognition.
+- No Hough line fallbacks, arbitrary-angle rotation search, threshold weakening, manual corner dragging, or client-side WASM.
 - No migration or schema change; existing layout metadata, capture states, and action APIs are sufficient.
 - No result-sheet printing or production applicant data.
 
@@ -48,13 +52,6 @@ The OMR stack already has a server-owned `OmrTemplateLayoutSolver` that turns a 
    - Add focused tests for solver output (one page, six blocks, 150 labels, compact dimensions and margins), seed persistence/key alignment/idempotency, and route-level profile visibility/preview. Use existing test traits and factories; do not make tests depend on incidental database IDs.
    - PDF visual inspection remains a release verification step; the automated tests assert MIME/status and geometry metadata, while raster evidence confirms no visible overlap or clipping.
 
-## Risks / Trade-offs
-
-- **[Risk] Six compact columns reduce mark size and horizontal whitespace.** → Keep the solver’s 40×40 geometry and 52px option gap, assert all rightmost bubble bounds remain within the 80px margin, and visually inspect the rasterized PDF at 100%.
-- **[Risk] Six aptitude areas may differ between reset environments.** → Resolve by code and fail with the missing codes; document the required catalog seed order in the change handoff.
-- **[Risk] Re-running a partially failed seed can leave staged artifacts or orphan draft rows.** → Guard on natural keys, use existing save/activation actions, and clean only known profile artifacts before rebuilding an incomplete profile.
-- **[Risk] Capture fixtures can be mistaken for provider confidence.** → Keep fake fixture metadata explicit; real-engine confidence remains null until qualification.
-
 ## Physical Readiness Extension
 
 6. **Keep camera guidance in NEXIAM, not OMRChecker.**
@@ -74,6 +71,159 @@ The OMR stack already has a server-owned `OmrTemplateLayoutSolver` that turns a 
 
 10. **Physical acceptance is a gate, not a test fixture.**
    - Baseline, blank, double-mark, erase, rotation, shadow, fold, and wrong-input scans must be recorded against expected gallery/review outcomes before production use.
+
+## Guarded Document Rectification Recovery Design
+
+### 11. Guarded document rectification recovery layer (NEXIAM-owned OpenCV deep module)
+
+Realistic mobile captures (including Samsung smartphone photos) introduce perspective distortion, table background boundaries, and rotational tilt that prevent raw `CropOnMarkers` from locating corner fiducials within naive image quadrants. To close this gap without adding third-party commercial SDKs or client-side WASM, NEXIAM introduces a guarded server-side document rectification recovery deep module inside the inference worker.
+
+```
++---------------------------------------------------------------------------------------------------+
+|                                      INFERENCE WORKER PIPELINE                                    |
+|                                                                                                   |
+|  [Raw Upload Image]                                                                               |
+|          |                                                                                        |
+|          v                                                                                        |
+|  [Raw CropOnMarkers] --------(All 4 markers pass)--------> [OMRChecker Alignment & Recognition]   |
+|          |                                                                                        |
+|    (Fail: marker_missing | marker_mismatch | sheet_partial)                                       |
+|          |                                                                                        |
+|          v                                                                                        |
+|  [Guarded Rectifier Deep Module]                                                                  |
+|    - Downsample image (max 1024px)                                                                |
+|    - Multi-channel edge/contour detection                                                         |
+|    - Polygon approximation & convex 4-point filtering                                             |
+|    - Deterministic ranking (max 3 candidate quads)                                                |
+|          |                                                                                        |
+|          v                                                                                        |
+|  [Pure Perspective Warp] (to exact target pageDimensions, unenhanced raw pixels)                  |
+|          |                                                                                        |
+|          v                                                                                        |
+|  [Re-run Unmodified CropOnMarkers on Warped Candidate]                                            |
+|          |                                                                                        |
+|    +-----+--------------------+                                                                   |
+|    |                          |                                                                   |
+|    | (Unique Valid Candidate) | (0 Valid or >1 Ambiguous Valid Candidates)                        |
+|    v                          v                                                                   |
+|  [Promote to Recognition]    [Preserve Raw Failure State] (with full diagnostic telemetry)        |
+|                                                                                                   |
++---------------------------------------------------------------------------------------------------+
+```
+
+#### 11.1 Source-Validated OpenScan Critique, Provenance, & Server Adaptation
+
+An extensive architectural audit of the open-source document scanning landscape was conducted across primary upstream sources:
+
+* **OpenScan Upstream:** `https://github.com/ethand91/OpenScan` (commit `e18b84920678248c89b8ee20141f2a3219036a49`, License: BSD-3-Clause)
+* **OpenScan Flutter Plugin:** `https://github.com/ethand91/flutter_doc_scanner` (commit `e64259b36940a455a7ee48fa9ea4fc9e71c99f93`, License: Apache-2.0)
+* **AndroidScannerDemo:** `https://github.com/jhansireddy/AndroidScannerDemo` (commit `f3c530bbbbd7b1b36e843fa7a3dd1b0c950d8dc0`, License: MIT)
+
+**Clean-Room Implementation Statement:** The NEXIAM document rectifier (`docker/inference/document_rectifier.py`) is an entirely independent, clean-room Python/OpenCV reimplementation. No source code or assets from upstream C++/JNI/Java projects are copied, vendored, or compiled into NEXIAM.
+
+Key architectural contrasts:
+1. **Architecture & Language:** OpenScan's `scan.cpp` is written in C++ with Android JNI bindings designed for mobile UI callbacks. NEXIAM implements an immutable Python/OpenCV deep module (`docker/inference/document_rectifier.py`) within the containerized inference worker runtime.
+2. **Detection Algorithm:** OpenScan returns immediately from within the first channel loop upon finding contours, which prematurely terminates multi-channel search. NEXIAM's Python deep module evaluates multi-channel edge representations (BGR, LAB luminance, HSV saturation) and ranks all candidate quads with cross-map consensus scoring.
+3. **Warp Dimension Flaws:** OpenScan calculates warped image dimensions using coordinate deltas: `max(top_width, bottom_width)` and `max(left_height, right_height)`, producing non-standard dimensions. In contrast, NEXIAM warps the detected quad directly to the immutable target `pageDimensions` fiducial-center frame dictated by the server-owned layout template.
+4. **Destructive Post-Processing Prohibited:** OpenScan applies "Magic Color" (`alpha=1.9, beta=-80`) and global Otsu binary thresholding to its warped output. NEXIAM strictly prohibits all pixel-altering post-processing on warped images; the perspective warp MUST resample unenhanced original RGB/grayscale pixels.
+#### 11.2 Invariant Hierarchy & Precedence Rules
+
+The rectification subsystem is governed by the following strict architectural invariants:
+
+- **Invariant 1 (Raw Precedence):** Raw `CropOnMarkers` is ALWAYS executed first and is authoritative. If all four fiducials match above the threshold on the raw image, rectification is NEVER attempted (`rectification.attempted = false`).
+- **Invariant 2 (Guarded Recovery Trigger):** Rectification is invoked ONLY as a secondary recovery seam when raw marker matching fails with `marker_missing`, `marker_mismatch`, or `sheet_partial`.
+- **Invariant 3 (Pure Resampling):** The warped document image is generated by resampling original image pixels without contrast adjustments, sharpening, or binarization.
+- **Invariant 4 (Target Dimension Alignment):** The detected document quad is warped directly to immutable target `pageDimensions` derived from the template layout.
+- **Invariant 5 (Unchanged Marker Gate):** The warped image is passed to unmodified `CropOnMarkers`. All four corner fiducials must match above threshold.
+- **Invariant 6 (Downsample Bounding):** Quad detection runs on a downsampled buffer (max dimension 1024–1280px) for noise suppression and performance; resulting quad corners are mapped back to full-resolution coordinates for warping.
+- **Invariant 7 (Deterministic Candidate Ranking):** Generator yields at most 3 candidate quads ranked deterministically by area, edge gradient score, corner orthogonality, and contour confidence.
+- **Invariant 8 (Uniqueness & Ambiguity Gate):** If multiple candidates pass all four-marker and shift gates, the system fails closed with `ambiguous_rectification` rather than guessing.
+- **Invariant 9 (Fail-Safe Containment):** If rectification produces no valid quad, fails marker gates, encounters an exception, or times out, the system degrades gracefully to the raw failure state with diagnostic telemetry; the worker process never crashes.
+- **Invariant 10 (Strict Corner Bounds):** Exact document corners are used; optional outward margin expansion (<= 1%) is permitted only if characterized to prevent clipping corner fiducials, with no arbitrary outward padding.
+- **Invariant 11 (Orientation Isolation):** Exact quarter turns (90°/180°/270°) remain handled in PHP transport candidate generation; arbitrary-angle rotation heuristics and Hough line fallbacks are strictly prohibited.
+
+#### 11.3 Architecture Seam & Deep Module Design
+
+The rectification module is encapsulated as a clean Python deep module in `docker/inference/document_rectifier.py`. It exports:
+
+```python
+@dataclass(frozen=True)
+class RectifiedCandidate:
+    candidate_index: int
+    quad_original: list[tuple[float, float]]       # [[x,y], [x,y], [x,y], [x,y]] in full-res pixels
+    quad_normalized: list[tuple[float, float]]     # [[x,y], ...] in 0.0..1.0 range
+    area_ratio: float                              # quad area / frame area
+    edge_score: float                              # boundary gradient alignment score
+    orthogonality_score: float                     # max cosine deviation from 90 degrees
+    homography_matrix: np.ndarray                  # 3x3 transformation matrix
+    warped_image: np.ndarray                       # unenhanced warped BGR image at target_w x target_h
+
+def detect_document_quads(
+    image_bgr: np.ndarray,
+    target_w: int,
+    target_h: int,
+    max_candidates: int = 3,
+    downsample_dim: int = 1024,
+) -> list[RectifiedCandidate]:
+    """Detects up to max_candidates convex 4-point document quadrilaterals and warps unenhanced pixels."""
+    ...
+```
+
+The recovery flow in `docker/inference/detect.py` wraps the secondary execution:
+1. Run raw `CropOnMarkers`. If successful, return `OmrCheckerDetection` with `rectification: { attempted: false, applied: false }`.
+2. If raw result is `marker_missing`, `marker_mismatch`, or `sheet_partial`, invoke `detect_document_quads`.
+3. For each candidate quad in deterministic rank order:
+   - Run `CropOnMarkers` on `candidate.warped_image`.
+   - If all four fiducials match and registration gates pass, record as a valid candidate.
+4. If exactly ONE valid candidate exists: promote its aligned output to OMR recognition, recording `rectification: { attempted: true, applied: true, selected_candidate_index: i, ... }`.
+5. If ZERO valid candidates exist: return the raw failure result, recording `rectification: { attempted: true, applied: false, reason: "no_valid_candidate" }`.
+6. If MULTIPLE valid candidates exist: fail closed with `ambiguous_rectification`, recording `rectification: { attempted: true, applied: false, reason: "multiple_valid_candidates" }`.
+
+#### 11.4 State, Error, and Provenance Contract
+
+The OMR detection payload, backend DTOs, and capture sheet metadata persist structured rectification telemetry:
+
+```json
+{
+  "rectification": {
+    "attempted": true,
+    "applied": true,
+    "detector_version": "nexiam.rectifier.v1",
+    "candidate_count": 2,
+    "selected_candidate_index": 0,
+    "selection_reason": "unique_four_marker_pass",
+    "quad_normalized": [[0.08, 0.05], [0.92, 0.04], [0.95, 0.96], [0.06, 0.94]],
+    "quad_area_ratio": 0.824,
+    "quad_edge_score": 0.912,
+    "homography_hash": "sha256:3a1f8c...",
+    "input_dimensions": [3000, 4000],
+    "output_dimensions": [2060, 3144],
+    "raw_marker_matches": [0.32, null, 0.28, null],
+    "rectified_marker_matches": [0.684, 0.672, 0.691, 0.678],
+    "duration_ms": 142.5
+  }
+}
+```
+
+- **Raw Image Immutability:** The raw uploaded image bytes remain permanently immutable and are preserved for audit and forensic review.
+- **Evidence Presentation:** The review UI displays the clean aligned raster output from `CropOnMarkers` on the warped candidate. The large unwarped intermediate image is stored ephemerally or lazily loaded for developer diagnostics; it is not returned in ordinary review payloads.
+- **Fail-Closed Diagnostics:** If rectification fails, the primary user-facing error remains the truthful raw failure state (`marker_missing`, `sheet_partial`, etc.) with corrective capture guidance. Rectification telemetry is visible in the diagnostics panel for staff review.
+
+#### 11.5 Performance, Memory, and Timeout Budgets
+
+- **Bounded Downsampling:** Document edge detection is executed on a downsampled image with maximum dimension of 1024px. This limits peak memory during contour hierarchy analysis to < 10MB per worker.
+- **Execution Budget:** Rectification quad detection and warping have a strict total CPU execution ceiling of 250ms per sheet. If the budget is exceeded, the worker aborts rectification and returns the raw failure state with `reason: "rectifier_timeout"`.
+- **Memory Safety:** Intermediate candidate buffers are strictly bounded to `max_candidates = 3`, retained only through the uniqueness decision, and released with the recovery evaluation; ordinary responses retain only the promoted aligned evidence.
+
+#### 11.6 Staged Rollout & No-Stage-Removal Policy
+
+The rectification recovery layer will be rolled out in four disciplined stages:
+1. **Stage 1 (Isolated Module & Corpus):** Implement `docker/inference/document_rectifier.py` and unit-test against synthetic and labeled fixtures (perspective skew 10°–35°, uneven lighting, rotated forms, cluttered desks).
+2. **Stage 2 (Shadow Comparison):** Deploy worker with shadow rectification enabled: run rectification on failed raw captures, log candidate telemetry and match scores, but do not promote results to OMR scoring.
+3. **Stage 3 (Guarded Recovery in Staging/Dev):** Enable automatic promotion for unique passing candidates; verify zero raw-pass regression on the existing fixture suite.
+4. **Stage 4 (Physical Phone Scan Replay):** Replay full Samsung phone captures and physical matrix cases through guarded recovery; verify exact declared answers and identity.
+
+**No-Stage-Removal Invariant:** No existing preprocessor stage, registration gate, or shift threshold may be removed or relaxed prior to accumulating verified shadow and physical evidence confirming zero raw-pass regression and measurable recovery gains.
 
 ## Registration and Capture Preflight Design
 
@@ -117,12 +267,12 @@ The existing physical-readiness extension correctly assigns camera ownership to 
 5. Blur/brightness/glare measurements may surface as advisory guidance (cheap server or canvas metrics); their thresholds remain calibration data until the physical matrix passes.
 6. Every failure returns a typed outcome with an actionable message and a retry/replace path; browser hints never override server rejection.
 
-Typed outcomes include `image_decode_failed`, `image_too_small`, `sheet_out_of_frame`, `sheet_partial`, `marker_missing`, `marker_mismatch`, `geometry_rejected`, `perspective_too_high`, `frame_too_blurry`, `lighting_glare`, `lighting_too_dark`, `wrong_template`, `normalized_image_invalid`, `preflight_failed`, and existing `sheet_misaligned`. Every outcome has an actionable message and a retry/replace path.
+Typed outcomes include `image_decode_failed`, `image_too_small`, `sheet_out_of_frame`, `sheet_partial`, `marker_missing`, `marker_mismatch`, `geometry_rejected`, `perspective_too_high`, `frame_too_blurry`, `lighting_glare`, `lighting_too_dark`, `wrong_template`, `normalized_image_invalid`, `preflight_failed`, `rectification_failed`, `ambiguous_rectification`, and existing `sheet_misaligned` (rectifier timeouts/exceptions preserve the raw typed marker failure and carry reason metadata). Every outcome has an actionable message and a retry/replace path.
 
 ### 5. Keep evidence and recognition fail-closed
 
 - Store original upload evidence and the normalized/aligned evidence separately with hashes and source metadata. Review displays the clean raster; NEXIAM renders option overlays from typed manifest geometry.
-- Worker diagnostics may expose raw per-label values, local bubble means, threshold keys, marker diagnostics, and homography metrics to authorized review, but diagnostics never become answer proposals by themselves.
+- Worker diagnostics may expose raw per-label values, local bubble means, threshold keys, marker diagnostics, homography metrics, and rectification provenance to authorized review, but diagnostics never become answer proposals by themselves.
 - Unsafe field-block shifts crossing option pitch continue to emit `sheet_misaligned` and suppress answer/score proposals.
 - Null confidence remains `Unqualified`. No threshold or confidence mapping becomes qualified from a single synthetic or real sample.
 
@@ -133,6 +283,7 @@ The capture page must show: camera unavailable/requesting/ready, preflight in pr
 ### 7. Qualification sequence
 
 - Unit-test pure geometry/marker/preflight decisions with valid, missing-marker, wrong-form, rotated, partial, blurred, dark, glare, and too-small fixtures.
+- Unit-test document rectification deep module with clean raw pass, perspective skew (10°–35°), low contrast, internal false quads, missing fiducials, and multi-candidate ambiguity fixtures.
 - Browser-test upload fallback and typed camera guidance with no camera device.
 - Protect the labeled real-photo regression (`1=C, 2=B, 3=C, 4=D, 5=D`, `6–150=blank`, applicant `2000600002`) and require exact output or explicit abstention.
 - Run the physical matrix: baseline, blank, double mark, erase, rotation, uneven light/shadow, folded corner, wrong paper, blur, glare, and partial page. Record gallery state, review state, evidence alignment, identity, item states, and staff action.
@@ -162,13 +313,13 @@ The operator should not spend time manually cropping or dragging bubbles during 
 | `Rejected` | red reason, missing/mismatched marker chips, page outline if available | retake, move, replace paper | no |
 | `Validated` | four-corner outline with `TL/TR/BR/BL` chips, page coverage, normalized-size preview | capture/upload | yes, after server recheck |
 | `Uploading` | original-retained and normalized-submission progress | wait/cancel | already accepted by preflight |
-| `Needs review` | clean normalized evidence, read-only manifest overlays and issues | resolve/abstain/adjust through existing review rules | no until required issues resolved |
+| `Needs review` | clean normalized evidence, read-only manifest overlays, rectification chips, issues | resolve/abstain/adjust through existing review rules | no until required issues resolved |
 
-- `Validated` requires the fiducial matched in all four corner quadrants, registration geometry within tolerance, acceptable page coverage, and a successful server recheck. No three-of-four fallback is allowed for the first production profile.
+- `Validated` requires the fiducial matched in all four corner quadrants (directly or via unique guarded rectification), registration geometry within tolerance, acceptable page coverage, and a successful server recheck. No three-of-four fallback is allowed for the first production profile.
 - After each submitted frame, the server response drives marker chips (`TL`, `TR`, `BR`, `BL`), page outline, orientation, and a single concise corrective message; the live preview itself shows only the framing guide and optional advisory nudges. It does not display tunable thresholds to ordinary operators.
 - On failure, the operator gets a retake/replace action. There is no operator page-cropping tool, no freehand quadrilateral editor, and no per-bubble drag in the normal capture/review path.
-- Review displays the normalized page and read-only marker quadrilateral. Item/name crops are generated automatically from the manifest and renderer geometry. If registration fails, the system shows `sheet_misaligned`, suppresses answer proposals, and requires retake, abstention, or approved manual score adjustment.
-- A developer/staff diagnostic view may show the original image, detected corners, homography, normalized image, and manifest coordinates side by side; it is evidence-only and cannot write new bubble coordinates or silently repair a score.
+- Review displays the normalized page and read-only marker quadrilateral. Item/name crops are generated automatically from the manifest and renderer geometry. If registration fails, the system shows `sheet_misaligned` or typed preflight failure, suppresses answer proposals, and requires retake, abstention, or approved manual score adjustment.
+- A developer/staff diagnostic view may show the original image, detected corners, homography, normalized image, rectification telemetry, and manifest coordinates side by side; it is evidence-only and cannot write new bubble coordinates or silently repair a score.
 
 ### 10. Precision verification plan
 
@@ -193,14 +344,25 @@ The operator should not spend time manually cropping or dragging bubbles during 
 - Prove only the all-four-marker validated fixture reaches recognition; every other fixture remains out of the queue or fails closed with an actionable message.
 - Confirm no manual crop UI, page-quad drag, or per-bubble drag exists in the ordinary operator path.
 
-#### D. Review and recognition tests
+#### D. Rectification deep module and recovery tests
+
+- Unit-test Python deep module `docker/inference/document_rectifier.py` for downsample scaling, contour detection, convexity/angle filtering, candidate ranking, and unenhanced pixel perspective warping.
+- Verify raw-pass captures bypass rectification (`attempted=false`) with zero latency regression.
+- Verify perspective-distorted captures (Samsung mobile scans) recover all four fiducials and reach scorable OMR recognition with complete provenance.
+- Verify low-contrast backgrounds fail gracefully without crashing and preserve raw marker diagnostics.
+- Verify internal false quads (e.g. EDQ box sub-rectangles) are rejected because warped sub-regions fail fiducial quadrant matching.
+- Verify missing or wrong-version markers remain rejected after rectification.
+- Verify multiple passing candidate quads trigger fail-closed `ambiguous_rectification`.
+- Verify OpenCV exceptions or execution timeouts degrade safely to raw failure with diagnostic telemetry without crashing the worker.
+
+#### E. Review and recognition tests
 
 - Verify the normalized evidence is clean and unannotated; overlays are generated from the immutable manifest.
 - Verify every item crop includes the row label and all options, and every crop uses the normalized image coordinate frame.
 - Verify unsafe shifts produce `sheet_misaligned`, suppress proposals, preserve diagnostics, and block confirmation.
 - Run the protected real-photo regression and require exact answers/identity or explicit abstention.
 
-#### E. Human acceptance script
+#### F. Human acceptance script
 
 1. Open `/setup/omr/templates/builder` and create/open the profile draft.
 2. Turn on geometry overlays and confirm page size, 80px margin, identity footprint, six blocks, and 150 labels.
@@ -211,21 +373,35 @@ The operator should not spend time manually cropping or dragging bubbles during 
 7. Preview the PDF, rasterize it, and compare the browser/PDF geometry and four markers.
 8. Open `/grading/sessions/{id}/omr`, upload a valid four-marker sheet, and confirm go/no-go → normalized evidence → queue → review.
 9. Upload a missing-marker, wrong-paper, and partial sheet; confirm each is rejected before recognition with a corrective message.
-10. In review, confirm the normalized page and read-only overlays; there is no manual crop or per-bubble alignment step.
+10. In review, confirm the normalized page, read-only overlays, and rectification provenance chips; there is no manual crop or per-bubble alignment step.
+
+## Risks / Trade-offs
+
+- **[Risk] Six compact columns reduce mark size and horizontal whitespace.** → Keep the solver’s 40×40 geometry and 52px option gap, assert all rightmost bubble bounds remain within the 80px margin, and visually inspect the rasterized PDF at 100%.
+- **[Risk] Six aptitude areas may differ between reset environments.** → Resolve by code and fail with the missing codes; document the required catalog seed order in the change handoff.
+- **[Risk] Re-running a partially failed seed can leave staged artifacts or orphan draft rows.** → Guard on natural keys, use existing save/activation actions, and clean only known profile artifacts before rebuilding an incomplete profile.
+- **[Risk] Capture fixtures can be mistaken for provider confidence.** → Keep fake fixture metadata explicit; real-engine confidence remains null until qualification.
+- **[Risk] Document edge detector snaps to false internal quads (e.g. EDQ box, answer block outline).** → Warped candidate must pass unmodified `CropOnMarkers`; internal crops place fiducials in wrong coordinates and fail quadrant matching, guaranteeing rejection.
+- **[Risk] Low contrast between white long-bond sheet and white desk background.** → Multi-channel edge and threshold evaluations (BGR, LAB, HSV) combined with strict contour convexity, minimum area (10%), and orthogonality constraints (<0.3 cosine); if no safe quad is found, system degrades safely to raw marker failure.
+- **[Risk] Multiple valid candidate quads create recognition ambiguity.** → Enforce strict fail-closed uniqueness gate: if >1 candidate passes all four markers and shift gates, emit `ambiguous_rectification` rather than selecting arbitrarily.
+- **[Risk] Document image enhancement distorts bubble grayscale density.** → Prohibit all post-warp filtering (no Magic Color, no Otsu binarization, no sharpening); detection-only maps locate quad edges, but perspective warping resamples unenhanced raw RGB pixels.
+- **[Risk] Rectification processing adds unacceptable latency.** → Restrict quad detection to 1024px bounded downsample, limit candidate evaluation to max 3 quads, and enforce a 250ms execution timeout with automatic fallback to raw result.
 
 ## Migration Plan
 
 1. Keep the focused default seed: one active profile pair, one booklet, one capture batch, one needs-review sheet; keep multi-state fixtures opt-in.
-2. Freeze the capture-policy JSON shape and marker contract before implementation.
+2. Freeze the capture-policy JSON shape, marker contract, and rectification telemetry schema before implementation.
 3. Add marker geometry and the fiducial asset to the solver/renderer and the bundle contract (`SaveAuthoredTemplateDraft`, `NativeBundle`, activation, worker materialization); create a new profile template version without mutating the existing active version.
 4. Enable `CropOnMarkers` on the marker-bearing version and map chain failures to typed preflight states, retaining original evidence.
-5. Add the worker layout-verification diagnostic seam and the builder `Test capture` button (read-only).
-6. Add live camera sampling and typed retry guidance after upload mode is stable.
-7. Repair inference alignment against the protected labeled photo; retain fail-closed behavior until exact output or abstention is proven.
-8. Prove queue self-healing, selected-review synchronization, overlays/crops, and confirmation blocking end to end.
-9. Run focused tests, browser verification, PDF/raster inspection, and the physical acceptance matrix; record evidence in `HANDOFF.md`.
-10. Rollback in development by retiring the new profile version and running the approved foundation reset; no production migration or paid SDK is introduced.
+5. Implement the Python deep module `docker/inference/document_rectifier.py` and secondary recovery seam in `detect.py` under isolated unit tests.
+6. Enable shadow comparison mode in the inference worker to log candidate quads and match telemetry on live/staging traffic without mutating scoring decisions.
+7. Add the worker layout-verification diagnostic seam and the builder `Test capture` button (read-only), including rectification provenance chips.
+8. Add live camera sampling and typed retry guidance after upload mode is stable.
+9. Repair inference alignment against the protected labeled photo; retain fail-closed behavior until exact output or abstention is proven.
+10. Prove queue self-healing, selected-review synchronization, overlays/crops, and confirmation blocking end to end.
+11. Run focused tests, browser verification, PDF/raster inspection, and the physical acceptance matrix (including Samsung mobile scan replays); record evidence in `HANDOFF.md`.
+12. Rollback in development by retiring the new profile version and running the approved foundation reset; no production migration or paid SDK is introduced.
 
 ## Open Questions
 
-None; the profile is fixed to one long-bond page, six columns, six 25-question sections, compact 40×40 bubbles, and the existing identity lock.
+None; the profile is fixed to one long-bond page, six columns, six 25-question sections, compact 40×40 bubbles, and the existing identity lock, with guarded server-side rectification authorized as a secondary recovery seam.

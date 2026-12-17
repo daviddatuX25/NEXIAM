@@ -101,7 +101,13 @@ describe('toast store', () => {
       info(message, { duration: 0 });
     });
 
-    expect(get(toasts).map((toast) => toast.message)).toEqual(['Two', 'Three', 'Four', 'Five']);
+    expect(get(toasts)).toHaveLength(4);
+    expect(get(toasts)).toMatchObject([
+      { message: 'Two' },
+      { message: 'Three' },
+      { message: 'Four' },
+      { message: 'Five' },
+    ]);
   });
 
   it('dismisses a toast after its configured duration', () => {

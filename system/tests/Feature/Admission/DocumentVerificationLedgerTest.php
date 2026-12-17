@@ -3,6 +3,7 @@
 use App\Admission\Actions\InitializeAttemptRequirementSet;
 use App\Admission\Actions\VerifyAdmissionAttemptDocument;
 use App\Admission\Queries\AttemptRequirementChecklistQuery;
+use App\Auth\Actions\EstablishStaffSessionLease;
 use App\Authorization\CapabilityCatalog;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\AdmissionAttemptDocumentVerification;
@@ -529,23 +530,28 @@ test('inspection HTTP route authorizes freshly and hides a foreign nested requir
         'idempotency_key' => 'http-foreign-item',
     ];
 
-    $sessionFor = function (User $user, string $generation): array {
-        $user->authenticationState()->firstOrFail()->forceFill([
+    $authenticate = function (User $user): void {
+        $state = $user->authenticationState()->firstOrFail();
+        $state->forceFill([
             'activation_completed_at' => now(),
             'password_set_at' => now(),
-            'mfa_required' => false,
-            'two_factor_secret' => null,
-            'two_factor_confirmed_at' => null,
+            'must_change_password' => false,
+            'two_factor_secret' => 'JBSWY3DPEHPK3PXP',
+            'two_factor_confirmed_at' => now(),
             'two_factor_generation' => (string) Str::uuid(),
         ])->save();
-
-        return [
+        $this->actingAs($user);
+        $sessionId = Str::random(40);
+        session()->setId($sessionId);
+        $lease = app(EstablishStaffSessionLease::class)->handle($user, $sessionId, now());
+        $this->withSession([
             'auth.surface' => 'staff',
-            'auth.session_version' => (int) $user->authenticationState->session_version,
-            'auth.staff_inactivity_generation' => $generation,
-        ];
+            'auth.session_version' => (int) $state->session_version,
+            'auth.staff_inactivity_generation' => $lease->inactivity_generation,
+        ]);
     };
-    $this->actingAs($httpRegistrar)->withSession($sessionFor($httpRegistrar, 'document-ledger-http-test'))
+    $authenticate($httpRegistrar);
+    $this
         ->postJson(route('registrar.clearance.documents.verify', $attemptA), $payload)
         ->assertNotFound();
 
@@ -559,7 +565,8 @@ test('inspection HTTP route authorizes freshly and hides a foreign nested requir
             ->count())->toBe(0);
 
     $viewOnly = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
-    $this->actingAs($viewOnly)->withSession($sessionFor($viewOnly, 'document-ledger-http-view-test'))
+    $authenticate($viewOnly);
+    $this
         ->postJson(route('registrar.clearance.documents.verify', $attemptA), $payload)
         ->assertForbidden();
 

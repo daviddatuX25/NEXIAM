@@ -1,6 +1,8 @@
 <?php
 
 use App\Admission\Actions\AcceptAdmissionAttempts;
+use App\Admission\Actions\SubmitAdmissionAttempt;
+use App\Admission\Data\AdmissionIntakeData;
 use App\Authorization\CapabilityCatalog;
 use App\Examination\Actions\AssignApplicantToExamSession;
 use App\Examination\Actions\CancelExamSession;
@@ -8,8 +10,11 @@ use App\Examination\Actions\CreateExamSession;
 use App\Examination\Actions\PublishExamSession;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Assessment\OmrQuestionBookletVersion;
+use App\Models\Communications\PublicPolicy;
 use App\Models\Examination\ExamSession;
 use App\Models\Foundation\AcademicCycle;
+use App\Models\Foundation\ApplicationWindow;
+use App\Models\Foundation\Institution;
 use App\Models\Foundation\Room;
 use App\Models\Notifications\CommunicationTemplate;
 use App\Models\User;
@@ -20,7 +25,10 @@ use App\Notifications\Templates\AdmissionExaminationNoticeContext;
 use App\Notifications\Templates\CommunicationTemplateRegistry;
 use App\Notifications\Templates\Email\NoticeEmailAssetVerifier;
 use App\Notifications\Templates\Email\NoticeEmailRenderer;
+use App\Notifications\Templates\ProvisionCanonicalCommunicationTemplates;
+use Database\Seeders\CommunicationTemplateSeeder;
 use Database\Seeders\ExamMaterialRoutingDemoSeeder;
+use Database\Seeders\PublicIntakeConsentDemoSeeder;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -180,6 +188,101 @@ test('simple capacity publication notice omits the internal logical seat from re
         ->and($delivery->payload['context']['values']['application_no'])->toBe($attempt->reference_code)
         ->and($delivery->payload['event_resource']['assignment_id'])->toBe($assignment->id);
     Mail::assertNothingSent();
+});
+
+test('canonical simple-capacity publication email does not require building or assigned seat', function (): void {
+    $guidance = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
+    $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
+    $institution = Institution::query()->whereKey($cycle->institution_id)->firstOrFail();
+    $window = ApplicationWindow::query()->where('code', 'SYN-WINDOW-2026-A')->firstOrFail();
+    $room = Room::query()->where('code', 'RM-101')->firstOrFail();
+    (new PublicIntakeConsentDemoSeeder)->run();
+    $policy = PublicPolicy::designatedIntake((int) $institution->getKey())
+        ?? throw new RuntimeException('A designated published public intake privacy policy is required.');
+    $revision = $policy->publishedRevision
+        ?? throw new RuntimeException('The designated intake policy must have a published immutable revision.');
+    $cycle->update(['exam_notification_policy' => ['schema_version' => 1, 'version' => 1, 'publication_email_enabled' => true,
+        'reminder_email_enabled' => true, 'reminder_offsets_minutes' => [1440]]]);
+    app(ProvisionCanonicalCommunicationTemplates::class)->provision(
+        (int) $institution->getKey(),
+        $guidance,
+        'examination',
+        ['session-published'],
+    );
+
+    $attempt = app(SubmitAdmissionAttempt::class)->handle(
+        $institution,
+        $cycle,
+        $window,
+        new AdmissionIntakeData(
+            firstName: 'Test',
+            lastName: 'Simple Email',
+            birthdate: '2001-01-01',
+            sex: 'male',
+            contactEmail: 'notice.simple.email@example.test',
+            applicantType: 'new',
+            programPreferenceCodes: ['BSIT', 'BA-Psych'],
+            contactPhone: '09171234567',
+            lastSchoolEnrolled: 'Sample Senior High School',
+            strand: 'STEM',
+            addressLine: '123 Sample St',
+            city: 'Tagudin',
+            province: 'Ilocos Sur',
+            zipCode: '2714',
+            termsAccepted: true,
+            publicPolicyId: (int) $policy->getKey(),
+            publicPolicyRevisionId: (int) $revision->getKey(),
+            publicPolicyRevisionDigest: $revision->contentDigest(),
+            citizenship: 'Filipino',
+            placeOfBirth: 'Tagudin, Ilocos Sur',
+            shsCompletionStatus: 'graduated',
+            shsSchoolAddress: 'Tagudin, Ilocos Sur',
+            shsCompletionMonth: 5,
+            shsCompletionYear: 2020,
+            indigenousPeoplesStatus: 'no',
+            pwdStatus: 'no',
+            soloParentStatus: 'no',
+            fourPsStatus: 'no',
+        ),
+        'test',
+    )['attempt']->fresh();
+    $attempt->update(['status' => AdmissionAttempt::STATUS_ACCEPTED, 'accepted_at' => now()]);
+    $session = app(CreateExamSession::class)->handle($cycle, $room, 'NOTICE-SIMPLE-EMAIL',
+        now()->addDays(4)->setTime(9, 0)->toDateTimeString(), now()->addDays(4)->setTime(11, 0)->toDateTimeString(),
+        $guidance, ExamSession::SEATING_MODE_SIMPLE_CAPACITY);
+    app(AssignApplicantToExamSession::class)->handle($session, $attempt, $guidance);
+
+    $session = app(PublishExamSession::class)->handle($session, $guidance, $session->version);
+    $delivery = NotificationDelivery::query()
+        ->where('event_type', 'exam.session_published.v1')
+        ->where('recipient_id', $attempt->applicant_identity_id)
+        ->where('channel', NotificationDelivery::CHANNEL_MAIL)
+        ->sole();
+    $slot = CommunicationTemplateRegistry::findBySlug('examination', 'session-published');
+
+    expect($slot['default_email_body'])->not->toContain('{{building}}', '{{seat_number}}')
+        ->and($delivery->payload['email']['preparation_failure'])->toBeNull()
+        ->and($delivery->payload['context']['missing_required_keys'])->toBeEmpty()
+        ->and($session->status)->toBe(ExamSession::STATUS_PUBLISHED);
+});
+test('canonical template seeder excludes seat number from publication defaults', function (): void {
+    app(CommunicationTemplateSeeder::class)->run();
+
+    $institution = Institution::query()->where('code', 'SYN-INST-001')->firstOrFail();
+    $template = CommunicationTemplate::query()
+        ->where('institution_id', $institution->getKey())
+        ->where('domain', 'examination')
+        ->where('slug', 'session-published')
+        ->firstOrFail();
+    $version = $template->versions()->where('version', 1)->firstOrFail();
+    $slot = CommunicationTemplateRegistry::findBySlug('examination', 'session-published');
+    $emailContent = json_encode([$version->email_body, $version->email_blueprint], JSON_THROW_ON_ERROR);
+
+    expect($slot['default_email_body'])->not->toContain('{{building}}', '{{seat_number}}')
+        ->and($slot['default_in_app_body'])->not->toContain('{{seat_number}}')
+        ->and($version->body)->not->toContain('{{seat_number}}')
+        ->and($version->in_app_body)->not->toContain('{{seat_number}}')
+        ->and($emailContent)->not->toContain('{{building}}', '{{seat_number}}');
 });
 
 test('built-in dispatch freezes configured copy without authored versions and never adds mail on replay', function (): void {

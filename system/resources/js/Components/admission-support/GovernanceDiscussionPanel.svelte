@@ -6,10 +6,11 @@
     import { governanceRoute as route, governanceRequest, governanceError, GovernanceRequestError } from '@/lib/governanceRequests';
     import { success as toastSuccess, error as toastError } from '@/lib/toast.js';
     import { newIdempotencyKey } from '@/lib/utils';
+    import { formatManilaDateTime } from '@/lib/date-utils';
     /** @typedef {{ type: 'discussion.read' | 'discussion.message-sent', threadId: number }} GovernanceDiscussionActivity */
 
-    /** @type {{ program: any, cycle: any, topic: string, initialList?: any, onGovernanceActivity?: (activity: GovernanceDiscussionActivity) => void }} */
-    let { program, cycle, topic, initialList = null, onGovernanceActivity = () => {} } = $props();
+    /** @type {{ program: any, cycle: any, topic: string, initialList?: any, initialTranscript?: any, onGovernanceActivity?: (activity: GovernanceDiscussionActivity) => void }} */
+    let { program, cycle, topic, initialList = null, initialTranscript = null, onGovernanceActivity = () => {} } = $props();
     let list = $state(null);
     let transcript = $state(null);
     let messages = $state([]);
@@ -27,8 +28,8 @@
         untrack(() => {
             sequence++;
             list = initialList;
-            transcript = null;
-            messages = [];
+            transcript = initialTranscript;
+            messages = initialTranscript?.messages ?? [];
             subject = '';
             body = '';
             pending = null;
@@ -135,11 +136,16 @@
             <Button variant="outline" size="sm" disabled={busy} onclick={() => { transcript = null; messages = []; loadList(list?.pagination?.current_page ?? 1); }}>Back to discussions</Button>
             <span class="text-xs text-muted-foreground">{transcript.thread.status.replace('_', ' ')} · {transcript.thread.unread && transcript.thread.message_count === 0 ? 'New discussion' : `${transcript.unread_count} unread`}</span>
         </div>
-        <h4 class="font-medium break-words">{transcript.thread.subject}</h4>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="font-medium break-words">{transcript.thread.subject}</h4>
+            {#if transcript.thread.messages_url}<a class="text-sm underline underline-offset-2" href={transcript.thread.messages_url}>View in Messages</a>{/if}
+        </div>
+        {#if transcript.thread.admission_benchmark_revision_id}<p class="text-xs text-muted-foreground">Benchmark revision ID {transcript.thread.admission_benchmark_revision_id}</p>{/if}
+        {#if transcript.thread.quota_change_id}<p class="text-xs text-muted-foreground">Quota change ID {transcript.thread.quota_change_id}</p>{/if}
         {#if transcript.pagination?.has_more}<Button variant="outline" size="sm" disabled={busy} onclick={() => openHistory(transcript.thread, true)}>Load older messages</Button>{/if}
         <ol class="max-h-[28rem] space-y-4 overflow-y-auto" aria-label="Messages">
             {#each messages as message (message.id)}
-                <li class="space-y-1 border-b pb-3"><p class="text-xs text-muted-foreground"><span class="font-medium text-foreground">{message.sender?.name ?? 'Staff'}</span> · {new Date(message.created_at).toLocaleString()}</p><p class="whitespace-pre-wrap break-words text-sm">{message.body}</p></li>
+                <li class="space-y-1 border-b pb-3"><p class="text-xs text-muted-foreground"><span class="font-medium text-foreground">{message.sender?.name ?? 'Staff'}</span> · {formatManilaDateTime(message.created_at)} PHT</p><p class="whitespace-pre-wrap break-words text-sm">{message.body}</p></li>
             {:else}<li class="text-sm text-muted-foreground">No messages yet.</li>{/each}
         </ol>
         {#if transcript.can_read && transcript.thread.unread}

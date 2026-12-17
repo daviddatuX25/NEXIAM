@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import ApplicantIntakeSuggestionInput from '../../resources/js/Components/ApplicantIntakeSuggestionInput.svelte';
 import type { ApplicantIntakeSuggestion } from '../../resources/js/lib/applicant-intake-suggestions';
-import IntakeSuggestionFormHarness from './fixtures/IntakeSuggestionFormHarness.svelte';
 
 afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
 });
 
 const suggestions: readonly ApplicantIntakeSuggestion[] = [
@@ -36,21 +36,38 @@ function renderCourseInput() {
 }
 
 describe('ApplicantIntakeSuggestionInput', () => {
-    it('binds saved course history and typing/selection back to the correction form', async () => {
-        const view = render(IntakeSuggestionFormHarness);
-        const input = screen.getByRole('combobox', { name: 'Previous course or program' });
-        const parentValue = () => view.getByTestId('form-strand').textContent;
-
-        expect(input).toHaveProperty('value', 'Previously saved course');
-        expect(parentValue()).toBe('Previously saved course');
-
+    it('closes and disables an open suggestion menu when the field becomes disabled', async () => {
+        const onselect = vi.fn();
+        const view = render(ApplicantIntakeSuggestionInput, {
+            props: {
+                id: 'previous-course',
+                label: 'Previous course',
+                value: '',
+                suggestions,
+                onselect,
+            },
+        });
+        const input = view.getByRole('combobox', { name: 'Previous course' });
         await fireEvent.input(input, { target: { value: 'BSIT' } });
-        expect(parentValue()).toBe('BSIT');
-        await fireEvent.keyDown(input, { key: 'ArrowDown' });
-        await fireEvent.keyDown(input, { key: 'Enter' });
-        await waitFor(() => expect(parentValue()).toBe('Bachelor of Science in Information Technology'));
-    });
+        const option = view.getByRole('option', {
+            name: 'Bachelor of Science in Information Technology',
+        });
 
+        await view.rerender({
+            id: 'previous-course',
+            label: 'Previous course',
+            value: 'BSIT',
+            suggestions,
+            onselect,
+            disabled: true,
+        });
+
+        expect(input).toHaveProperty('disabled', true);
+        expect(view.queryByRole('listbox')).toBeNull();
+        await fireEvent.click(option);
+        expect(input).toHaveProperty('value', 'BSIT');
+        expect(onselect).not.toHaveBeenCalled();
+    });
     it('keeps an unaliased school acronym until an explicit Enter choice', async () => {
         const view = render(ApplicantIntakeSuggestionInput, {
             props: {
@@ -108,6 +125,101 @@ describe('ApplicantIntakeSuggestionInput', () => {
             'Bachelor of Science in Information Technology',
         );
         expect(view.queryByRole('listbox')).toBeNull();
+    });
+    it('exposes an explicit stored address only after a deliberate suggestion selection', async () => {
+        const onselect = vi.fn();
+        const view = render(ApplicantIntakeSuggestionInput, {
+            props: {
+                id: 'school-with-address',
+                label: 'School',
+                value: '',
+                suggestions: [
+                    {
+                        key: 'school',
+                        label: 'Example High School',
+                        aliases: [],
+                        address: 'Main Street, Tagudin',
+                    },
+                ],
+                onselect,
+            },
+        });
+        const input = view.getByRole('combobox', { name: 'School' });
+        await fireEvent.input(input, { target: { value: 'Example' } });
+        expect(onselect).not.toHaveBeenCalled();
+        await fireEvent.click(
+            view.getByRole('option', { name: /Example High School/ }),
+        );
+        expect(onselect).toHaveBeenCalledWith(
+            expect.objectContaining({
+                label: 'Example High School',
+                address: 'Main Street, Tagudin',
+            }),
+        );
+        expect(input).toHaveProperty('value', 'Example High School');
+    });
+    it('searches later bounded school pages without replacing free text or selecting an address', async () => {
+        const requests: URL[] = [];
+        const onselect = vi.fn();
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (input: RequestInfo | URL) => {
+                requests.push(new URL(String(input), 'http://nexiam.test'));
+                return {
+                    ok: true,
+                    json: async () => ({
+                        items: [
+                            {
+                                key: 'school-44',
+                                label: 'Synthetic School 44',
+                                aliases: ['SYN44'],
+                                address: 'School Road 44',
+                            },
+                        ],
+                        next_cursor: null,
+                    }),
+                };
+            }),
+        );
+
+        const view = render(ApplicantIntakeSuggestionInput, {
+            props: {
+                id: 'school',
+                label: 'School',
+                value: '',
+                suggestions: [
+                    {
+                        key: 'school-1',
+                        label: 'Synthetic School 1',
+                        aliases: ['SYN1'],
+                        address: 'School Road 1',
+                    },
+                ],
+                optionsUrl: '/apply/school-suggestions',
+                initialNextCursor: 25,
+                onselect,
+            },
+        });
+        const input = view.getByRole('combobox', { name: 'School' });
+        await fireEvent.input(input, { target: { value: 'SYN44' } });
+        expect(input).toHaveProperty('value', 'SYN44');
+        expect(onselect).not.toHaveBeenCalled();
+
+        const option = await view.findByRole('option', {
+            name: /Synthetic School 44/,
+        });
+        expect(requests).toHaveLength(1);
+        expect(requests[0].pathname).toBe('/apply/school-suggestions');
+        expect(requests[0].searchParams.get('search')).toBe('SYN44');
+        expect(onselect).not.toHaveBeenCalled();
+        await fireEvent.click(option);
+        expect(input).toHaveProperty('value', 'Synthetic School 44');
+        expect(onselect).toHaveBeenCalledWith(
+            expect.objectContaining({
+                key: 'school-44',
+                address: 'School Road 44',
+            }),
+        );
     });
 
     it('keeps an unlisted freeform value when the applicant chooses it', async () => {

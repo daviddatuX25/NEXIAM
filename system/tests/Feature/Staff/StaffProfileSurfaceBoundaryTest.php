@@ -60,10 +60,10 @@ test('authenticated staff with active profile and staff surface can view profile
         'auth.surface' => 'staff',
         'auth.session_version' => $sessionVersion,
     ])
-        ->put('/staff/profile/name', ['name' => 'Valid Staff Name'])
+        ->put('/staff/profile/name', ['first_name' => 'Valid', 'last_name' => 'Staff'])
         ->assertRedirect('/staff/profile');
 
-    expect($staff->fresh()->name)->toBe('Valid Staff Name');
+    expect($staff->fresh()->name)->toBe('Valid Staff');
 });
 
 test('guest can access public email confirmation GET and HEAD with valid token but POST requires auth', function (): void {

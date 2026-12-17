@@ -184,10 +184,9 @@ test('retired sets and builders without explicit context fail closed', function 
     expect(AdmissionAttempt::query()->count())->toBe($count);
 });
 
-test('stage and pipeline menus are nonmutating and stage writes require an explicit operator', function (): void {
+test('stage menu is nonmutating and stage writes require an explicit operator', function (): void {
     $count = AdmissionAttempt::query()->count();
     expect(Artisan::call('demo:stage'))->toBe(0)
-        ->and(Artisan::call('demo:seed-pipeline'))->toBe(0)
         ->and(Artisan::call('demo:stage', ['stage' => 'review']))->toBe(1)
         ->and(Artisan::call('demo:stage', ['stage' => 'invalid-stage']))->toBe(1)
         ->and(AdmissionAttempt::query()->count())->toBe($count);

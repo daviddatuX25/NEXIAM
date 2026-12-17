@@ -274,11 +274,16 @@ describe('document requirements catalog', () => {
         expect(mocks.post).toHaveBeenCalledWith('/setup/requirements', {
             code: 'DOC-020',
             label: 'Transfer records',
+            details_plain_text: '',
             applicant_track: 'transfer',
             item_kind: 'container',
             sort_order: 12,
             is_mandatory: false,
             is_active: false,
+            online_submission_enabled: false,
+            show_optional_upload_on_apply: false,
+            condition_mode: 'ALL',
+            conditions: [],
         });
     });
 
@@ -301,13 +306,73 @@ describe('document requirements catalog', () => {
         expect(mocks.put).toHaveBeenCalledOnce();
         expect(mocks.put).toHaveBeenCalledWith('/setup/requirements/1', {
             label: 'Certificate of live birth',
+            details_plain_text: '',
             applicant_track: 'freshman',
             item_kind: 'document',
             sort_order: 10,
             is_mandatory: true,
             is_active: true,
+            online_submission_enabled: false,
+            show_optional_upload_on_apply: false,
+            condition_mode: 'ALL',
+            conditions: [],
             expected_version: 7,
+            expected_policy_revision: null,
         });
         expect(mocks.put.mock.calls[0][1]).not.toHaveProperty('code');
+    });
+
+    it('opens a historical container as Other and saves the canonical category', async () => {
+        render(RequirementForm, {
+            requirement: { ...activeRequirement, item_kind: 'container', version: 7 },
+            tracks: [{ value: 'freshman', label: 'First-year applicant' }],
+            kinds: [{ value: 'document', label: 'Document' }, { value: 'other', label: 'Other' }],
+        });
+
+        expect(screen.getByLabelText('Item kind')).toHaveProperty('value', 'other');
+        await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+        expect(mocks.put).toHaveBeenCalledWith(
+            '/setup/requirements/1',
+            expect.objectContaining({ item_kind: 'other', expected_version: 7 }),
+        );
+    });
+
+    it('submits details, online submission toggles, and conditions in create mode', async () => {
+        mocks.post.mockClear();
+        render(RequirementForm, {
+            tracks: [{ value: 'freshman', label: 'First-year applicant' }],
+            kinds: [{ value: 'document', label: 'Document' }],
+        });
+
+        await fireEvent.input(screen.getByLabelText('Code'), {
+            target: { value: 'DOC-030' },
+        });
+        await fireEvent.input(screen.getByLabelText('Requirement label'), {
+            target: { value: 'NCIP Tribal Certificate' },
+        });
+        await fireEvent.input(screen.getByLabelText('Details & instructions (plain text)'), {
+            target: { value: 'Submit valid NCIP certificate of confirmation.' },
+        });
+
+        await fireEvent.click(screen.getByLabelText('Allow online submission'));
+        await fireEvent.click(screen.getByLabelText('Show optional upload on Apply'));
+
+        await fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
+
+        await fireEvent.click(
+            screen.getByRole('button', { name: 'Create requirement' }),
+        );
+
+        expect(mocks.post).toHaveBeenCalledWith('/setup/requirements', expect.objectContaining({
+            code: 'DOC-030',
+            label: 'NCIP Tribal Certificate',
+            details_plain_text: 'Submit valid NCIP certificate of confirmation.',
+            online_submission_enabled: true,
+            show_optional_upload_on_apply: true,
+            condition_mode: 'ALL',
+            conditions: [
+                { field_key: 'indigenous_peoples_status', equals_value: 'yes' },
+            ],
+        }));
     });
 });

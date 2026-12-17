@@ -132,10 +132,10 @@ import { newIdempotencyKey } from '@/lib/utils';
 <svelte:head><title>Your program plans</title></svelte:head>
 
 <ApplicantLayout title="Your program plans">
-  <div class="mx-auto max-w-2xl space-y-5">
+  <div class="mx-auto max-w-2xl space-y-5" data-xiam-surface="applicant-program-choice">
     {#if page_state !== 'ready'}
       <div class="sr-only"><E2PageState state={page_state} /></div>
-      <Card.Root>
+      <Card.Root data-tour="program-choice-status" data-tour-spotlight>
         <Card.Content class="space-y-3 p-6 text-center">
           <Clock3 class="mx-auto size-8 text-muted-foreground" />
           <p class="font-medium">Program choice unavailable</p>
@@ -147,7 +147,7 @@ import { newIdempotencyKey } from '@/lib/utils';
         </Card.Content>
       </Card.Root>
     {:else}
-      <div class="space-y-1">
+      <div class="space-y-1" data-tour="program-choice-heading" data-tour-spotlight>
         <div class="flex flex-wrap items-center gap-2">
           <h1 class="text-2xl font-semibold tracking-tight">Your program plans</h1>
           <TourTriggerGlyph tourKey="applicant-program-choice" label="Need help choosing a program? Ask Kuya Xiam!" onclick={() => (tourOpen = true)} />
@@ -156,7 +156,7 @@ import { newIdempotencyKey } from '@/lib/utils';
       </div>
 
       {#if tabfm.status === 'available' && tabfm.matches?.length > 0}
-        <Card.Root class="border-sky-600/30 bg-sky-50/70 shadow-sm dark:bg-sky-950/20" data-tour="program-choice-tabfm">
+        <Card.Root class="border-sky-600/30 bg-sky-50/70 shadow-sm dark:bg-sky-950/20" data-tour="program-choice-tabfm" data-tour-spotlight>
           <Card.Header class="border-b border-sky-600/20 pb-3">
             <Card.Title class="text-lg">TabPFN Decision-Support Notice</Card.Title>
             <Card.Description>{tabfm.disclaimer}</Card.Description>
@@ -195,7 +195,7 @@ import { newIdempotencyKey } from '@/lib/utils';
           </Card.Content>
         </Card.Root>
       {/if}
-      <Card.Root class="overflow-hidden shadow-sm" data-tour="program-choice-status">
+      <Card.Root class="overflow-hidden shadow-sm" data-tour="program-choice-status" data-tour-spotlight>
         <Card.Header class="border-b bg-muted/20 pb-3">
           <Card.Title class="text-lg">Your recorded program</Card.Title>
         </Card.Header>
@@ -231,7 +231,7 @@ import { newIdempotencyKey } from '@/lib/utils';
           {/if}
         </Card.Content>
       </Card.Root>
-      <section class="space-y-3 rounded-lg border bg-card p-4" data-tour="program-choice-plans">
+      <section class="space-y-3 rounded-lg border bg-card p-4" data-tour="program-choice-plans" data-tour-spotlight>
         <p class="text-sm text-muted-foreground">Updating your plans helps staff keep your record accurate. This is optional—not required for clearance.</p>
         <div class="flex flex-wrap items-start gap-3">
           {#if actions.can_acknowledge}
@@ -270,7 +270,7 @@ import { newIdempotencyKey } from '@/lib/utils';
       {/if}
 
       {#if canStillChoose && options.length > 0}
-        <Card.Root id="program-choice-options" class="overflow-hidden shadow-sm" data-tour="program-choice-options">
+        <Card.Root id="program-choice-options" class="overflow-hidden shadow-sm" data-tour="program-choice-options" data-tour-spotlight>
           <Card.Header class="border-b bg-muted/20 pb-3">
             <Card.Title class="text-lg">{selectionExists ? 'Other Guidance options' : 'Available Guidance options'}</Card.Title>
             <Card.Description>
@@ -326,7 +326,7 @@ import { newIdempotencyKey } from '@/lib/utils';
         {/if}
 
       {#if analysis}
-        <Card.Root data-tour="program-choice-analysis">
+        <Card.Root data-tour="program-choice-analysis" data-tour-spotlight>
           <Card.Header class="pb-3">
             <Card.Title class="text-lg">Analysis</Card.Title>
             <Card.Description>Program compatibility evidence summary</Card.Description>

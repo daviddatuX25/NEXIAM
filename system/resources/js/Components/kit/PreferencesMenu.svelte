@@ -51,6 +51,7 @@
         walkthroughCoordinator,
         type WalkthroughPlaybackMode,
     } from '@/lib/walkthrough/coordinator';
+    import PwaInstallControls from '@/Components/kit/PwaInstallControls.svelte';
 
     let {
         variant = 'default',
@@ -62,7 +63,7 @@
         isStaff?: boolean;
     } = $props();
     let soundEnabled = $state(sound.isEnabled());
-    let alertStatus = $state<StaffIdleAlertStatus>(getStaffIdleAlertStatus());
+    let alertStatus = $state<StaffIdleAlertStatus>('disabled');
     let workstationTimeout = $state<TimeoutPreset>(
         readWorkstationTimeoutPreference(),
     );
@@ -71,16 +72,13 @@
     let pushLoading = $state(false);
     const isIosTab = $derived(isIosSafari());
     const pushSupported = $derived(isPushSupported());
-    const notificationPermission = $derived(getNotificationPermission());
+    let notificationPermission = $state(getNotificationPermission());
     let preferencesOpen = $state(false);
+    const alertsEnabled = $derived(pushSubscribed || (isStaff && alertStatus === 'enabled'));
     const currentTheme = $derived(getThemePreference());
     const currentScale = $derived(getScale());
     let walkthroughMode = $state<WalkthroughPlaybackMode>(walkthroughCoordinator.getPlaybackMode());
-    const walkthroughModes: { value: WalkthroughPlaybackMode; label: string; description: string }[] = [
-        { value: 'auto', label: 'Auto', description: 'Introduce pages you have not completed or skipped.' },
-        { value: 'always', label: 'Always', description: 'Show an introduction once per eligible page visit, including completed pages.' },
-        { value: 'off', label: 'Off', description: 'No automatic introductions.' },
-    ];
+    const walkthroughDescription = 'Off disables automatic introductions only; question-mark page guides remain available.';
 
     const themes = [
         { value: 'light', label: 'Light', Icon: Sun },
@@ -99,8 +97,10 @@
     ];
 
     const alertStatusText = $derived.by(() => {
-        if (pushSubscribed || alertStatus === 'enabled') {
-            return 'Enabled. Device alerts and background notifications active.';
+        if (alertsEnabled) {
+            return pushSubscribed
+                ? 'Enabled. Device alerts and background notifications active.'
+                : 'Staff session inactivity alerts enabled. Background device notifications are off.';
         }
         if (isIosTab) {
             return 'On iOS Safari, tap Share and "Add to Home Screen" to enable background alerts.';
@@ -108,7 +108,7 @@
         if (notificationPermission === 'denied' || alertStatus === 'permission-denied') {
             return 'Browser permission is denied. Enable notifications in your browser settings.';
         }
-        if (!pushSupported && alertStatus === 'unsupported') {
+        if (!pushSupported && (!isStaff || alertStatus === 'unsupported')) {
             return 'Alerts are unavailable in this browser or context.';
         }
         return 'Off. Turn on to receive background alerts for exam schedules and clearance.';
@@ -123,17 +123,17 @@
         subscriptionVersion += 1;
         pushLoading = true;
         try {
-            if (isStaff) {
-                alertStatus = await enableStaffIdleAlertsFromUserGesture();
-            }
             if (pushSupported && !isIosTab) {
                 const res = await subscribeToPush();
-                if (res.success) {
-                    pushSubscribed = true;
-                    success('Device alerts enabled.');
-                } else if (res.error) {
-                    error(res.error);
+                if (!res.success) {
+                    error(res.error ?? 'Could not enable device alerts.');
+                    return;
                 }
+                pushSubscribed = true;
+                success('Device alerts enabled.');
+            }
+            if (isStaff) {
+                alertStatus = await enableStaffIdleAlertsFromUserGesture();
             }
             if (!sound.isEnabled()) {
                 sound.enable(false);
@@ -144,19 +144,25 @@
             const message = err instanceof Error ? err.message : 'Could not enable alerts.';
             error(message);
         } finally {
+            notificationPermission = getNotificationPermission();
             pushLoading = false;
         }
     }
 
     async function disableBrowserAlertsFromClick(): Promise<void> {
+        if (pushLoading) return;
         subscriptionVersion += 1;
         pushLoading = true;
         try {
+            const result = await unsubscribeFromPush();
+            if (!result.success) {
+                error(result.error ?? 'Could not disable device alerts.');
+                return;
+            }
             if (isStaff) {
                 disableStaffIdleAlerts();
                 alertStatus = getStaffIdleAlertStatus();
             }
-            await unsubscribeFromPush();
             pushSubscribed = false;
             success('Device alerts disabled.');
         } catch (err: unknown) {
@@ -168,7 +174,8 @@
     }
     $effect(() => {
         if (preferencesOpen) {
-            alertStatus = getStaffIdleAlertStatus();
+            alertStatus = isStaff ? getStaffIdleAlertStatus() : 'disabled';
+            notificationPermission = getNotificationPermission();
             workstationTimeout = readWorkstationTimeoutPreference();
             if (pushSupported) {
                 const version = ++subscriptionVersion;
@@ -228,7 +235,7 @@
     </Popover.Trigger>
     <Popover.Content
         data-walkthrough-blocker="true"
-        class="max-h-[calc(100dvh-2rem)] w-84 max-w-[calc(100vw-2rem)] space-y-4 overflow-y-auto p-4 rounded-xl border-border/80 shadow-xl backdrop-blur-md"
+        class="max-h-[50dvh] w-84 max-w-[calc(100vw-2rem)] space-y-4 overflow-y-auto p-4 rounded-xl border-border/80 shadow-xl backdrop-blur-md"
         align="end"
         sideOffset={8}
     >
@@ -312,34 +319,30 @@
             </div>
         </section>
 
-        <section class="space-y-2" aria-labelledby="preferences-walkthrough-label">
-            <h3 id="preferences-walkthrough-label" class="text-foreground text-xs font-semibold">
-                Xiam walkthroughs
-            </h3>
-            <div
-                class="bg-muted/60 border-border/40 grid grid-cols-3 gap-1 rounded-lg border p-1"
-                role="group"
-                aria-label="Xiam walkthroughs"
-            >
-                {#each walkthroughModes as mode (mode.value)}
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        class="h-auto py-2 {walkthroughMode === mode.value
-                            ? 'bg-background text-foreground shadow-xs'
-                            : 'text-muted-foreground'}"
-                        aria-pressed={walkthroughMode === mode.value}
-                        aria-describedby="preferences-walkthrough-description"
-                        onclick={() => walkthroughCoordinator.setPlaybackMode(mode.value)}
-                    >
-                        {mode.label}
-                    </Button>
-                {/each}
+        <section
+            class="flex items-center justify-between gap-3"
+            aria-labelledby="preferences-walkthrough-label"
+        >
+            <div class="space-y-1">
+                <h3 id="preferences-walkthrough-label" class="text-foreground text-xs font-semibold">
+                    Xiam walkthroughs
+                </h3>
+                <p
+                    id="preferences-walkthrough-description"
+                    class="text-muted-foreground text-[11px] leading-tight"
+                >
+                    {walkthroughDescription}
+                </p>
             </div>
-            <p id="preferences-walkthrough-description" class="text-muted-foreground text-[11px] leading-tight" aria-live="polite">
-                {walkthroughModes.find((mode) => mode.value === walkthroughMode)?.description}
-                Manual page guides stay available. Saved for this account and workspace in this browser.
-            </p>
+            <label class="flex min-h-14 min-w-14 cursor-pointer items-center gap-2">
+                <span class="text-muted-foreground text-xs">{walkthroughMode === 'on' ? 'On' : 'Off'}</span>
+                <Switch
+                    checked={walkthroughMode === 'on'}
+                    aria-label="Automatically show Xiam walkthroughs"
+                    aria-describedby="preferences-walkthrough-description"
+                    onCheckedChange={(enabled) => walkthroughCoordinator.setPlaybackMode(enabled ? 'on' : 'off')}
+                />
+            </label>
         </section>
 
         <section
@@ -372,6 +375,8 @@
             />
         </section>
 
+        <PwaInstallControls />
+
         <section
             class="space-y-2"
             aria-labelledby="preferences-browser-alert-label"
@@ -381,7 +386,7 @@
                     id="preferences-browser-alert-label"
                     class="text-foreground flex items-center gap-1.5 text-xs font-semibold"
                 >
-                    {#if pushSubscribed || alertStatus === 'enabled'}
+                    {#if alertsEnabled}
                         <Bell class="h-3.5 w-3.5" aria-hidden="true" />
                     {:else}
                         <BellOff class="h-3.5 w-3.5" aria-hidden="true" />
@@ -395,7 +400,7 @@
                     {alertStatusText}
                 </p>
             </div>
-            {#if pushSubscribed || alertStatus === 'enabled'}
+            {#if alertsEnabled}
                 <div class="flex items-center gap-2">
                     <Button
                         variant="outline"
@@ -427,7 +432,7 @@
                     size="sm"
                     class="w-full"
                     disabled={pushLoading ||
-                        (!pushSupported && alertStatus === 'unsupported') ||
+                        (!pushSupported && (!isStaff || alertStatus === 'unsupported')) ||
                         notificationPermission === 'denied' ||
                         alertStatus === 'permission-denied' ||
                         isIosTab}

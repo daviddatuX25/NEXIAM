@@ -109,7 +109,6 @@ final class OpenExamSessionReservation
 
             $session->update([
                 'booking_mode' => ExamSession::BOOKING_OPEN_FOR_RESERVATION,
-                'auto_assign_enabled' => false,
                 'reservation_opened_at' => now(),
                 'reservation_closed_at' => null,
                 'version' => $session->version + 1,

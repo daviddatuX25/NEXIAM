@@ -3,6 +3,9 @@
  * Unknown contract versions must render degraded/manual fallback.
  */
 
+import type { XiamOpeningHelp } from '@/lib/xiam-session-collection';
+import type { XiamDraftKey } from '@/lib/xiam-local-draft';
+
 export type XiamAvailability =
     | 'hidden'
     | 'inquiry_only'
@@ -43,6 +46,8 @@ export type XiamModeView = {
     interaction_modes: XiamInteractionModeOption[];
     context_epoch: string | null;
     usage: XiamUsageView;
+    help?: XiamOpeningHelp;
+    draft_key?: XiamDraftKey;
 };
 
 export type XiamSessionView = {

@@ -1,6 +1,9 @@
 <script>
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
     import ResultSheetTemplateEditor from '@/Components/ResultSheet/ResultSheetTemplateEditor.svelte';
+    import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+    import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+    import { resolveResultSheetTemplateFormGuide } from '@/lib/walkthrough/tours/setup-result-sheet-templates';
 
     let {
         draft = null,
@@ -12,6 +15,15 @@
         sampleContext = {},
         builderCompilerVersion = 'result-sheet-builder-1',
     } = $props();
+    let formChanged = $state(false);
+    let guideOpen = $state(false);
+    const guideContext = $derived({
+        editing: false,
+        hasDraft: draft != null,
+        changed: formChanged,
+        enabled: true,
+    });
+    const guideDefinition = $derived(resolveResultSheetTemplateFormGuide(guideContext));
 
     const breadcrumbs = [
         { label: 'Setup', href: '/setup' },
@@ -23,17 +35,51 @@
 <svelte:head><title>New Result Sheet Template · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 p-4 sm:p-6">
-        <ResultSheetTemplateEditor
-            mode="create"
-            {placeholderGroups}
-            {domainPlaceholders}
-            {builderCatalog}
-            {builderCapabilities}
-            {builderDefaults}
-            {builderCompilerVersion}
-            {sampleContext}
-            {draft}
+    <div class="min-w-0 p-4 sm:p-6" data-xiam-surface="page:Setup/ResultSheetTemplates/Form">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2" data-tour="setup-result-sheet-form-bar" data-tour-spotlight>
+            <p class="text-muted-foreground text-sm" data-tour="setup-result-sheet-form-notice" data-tour-spotlight>
+                Template setup and sample preview do not release applicant results or deliver documents.
+            </p>
+            <TourTriggerGlyph
+                tourKey="page:Setup/ResultSheetTemplates/Form"
+                pageKey="page:Setup/ResultSheetTemplates/Create"
+                revision={guideDefinition.revision}
+                label="Result Sheet Template Editor Guide"
+                location="above the template editor"
+                onclick={() => (guideOpen = true)}
+            />
+        </div>
+        <XiamNpcDialog
+            tourKey="page:Setup/ResultSheetTemplates/Form"
+            pageKey="page:Setup/ResultSheetTemplates/Create"
+            context={guideContext}
+            definition={guideDefinition}
+            canAskAi={false}
+            bind:open={guideOpen}
         />
+        <div
+            data-tour="setup-result-sheet-form-workspace"
+            data-tour-spotlight
+            data-walkthrough-dirty={draft || formChanged ? 'true' : 'false'}
+            oninput={() => (formChanged = true)}
+            onchange={() => (formChanged = true)}
+            onclick={(event) => {
+                if (event.target instanceof Element && event.target.closest('button, input, select, textarea, [contenteditable="true"]')) {
+                    formChanged = true;
+                }
+            }}
+        >
+            <ResultSheetTemplateEditor
+                mode="create"
+                {placeholderGroups}
+                {domainPlaceholders}
+                {builderCatalog}
+                {builderCapabilities}
+                {builderDefaults}
+                {builderCompilerVersion}
+                {sampleContext}
+                {draft}
+            />
+        </div>
     </div>
 </StaffLayout>

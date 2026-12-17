@@ -4,10 +4,33 @@
   import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
   import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
   import BentoCard from '@/Components/kit/BentoCard.svelte';
+  import CleanQuotaList from '@/Components/kit/CleanQuotaList.svelte';
   import { Badge } from '@/Components/ui/badge';
   import { Button } from '@/Components/ui/button';
   import { Link } from '@inertiajs/svelte';
-  import { Activity, CheckCircle2, Clock } from 'lucide-svelte';
+  import {
+    Activity,
+    AlertTriangle,
+    Archive,
+    Building2,
+    CalendarCheck2,
+    CheckCircle2,
+    ClipboardCheck,
+    Clock,
+    Compass,
+    FileWarning,
+    GraduationCap,
+    Inbox,
+    KeyRound,
+    MessageSquareDot,
+    RefreshCw,
+    ShieldCheck,
+    SlidersHorizontal,
+    Target,
+    TrendingUp,
+    UserCheck,
+    Users,
+  } from 'lucide-svelte';
 
   let { staff, dashboard } = $props();
   let tourOpen = $state(false);
@@ -17,39 +40,68 @@
 
   const cycleRoadmap = $derived(dashboard?.cycle_roadmap ?? null);
   const setupReadiness = $derived(dashboard?.setup_readiness ?? null);
+  const hrOperations = $derived(dashboard?.hr_operations ?? null);
   const academicScope = $derived(dashboard?.academic_scope ?? null);
   const registrar = $derived(dashboard?.registrar ?? null);
   const guidance = $derived(dashboard?.guidance ?? null);
   const programHead = $derived(dashboard?.program_head ?? null);
   const myActivity = $derived(dashboard?.my_activity ?? []);
   const activeCycle = $derived(dashboard?.active_cycle ?? null);
-  const isAcademicLeader = $derived(Boolean(programHead) && !registrar && !guidance && !setupReadiness);
-  const isDeanLeader = $derived(Boolean(programHead?.is_dean) || (academicScope?.scope_mode === 'department'));
-  const isGuidanceCounselor = $derived(Boolean(guidance) && !registrar && !setupReadiness && !isAcademicLeader);
-  const isRegistrarStaff = $derived(Boolean(registrar) && !guidance && !setupReadiness && !isAcademicLeader);
-  const canViewAuditLogs = $derived(
-    (staff?.capabilities ?? dashboard?.actor?.capabilities ?? []).includes('audit.logs.view') ||
-    (staff?.capabilities ?? dashboard?.actor?.capabilities ?? []).includes('audit.logs.view.own')
+  const directToExam = $derived(Boolean(dashboard?.cycle_policy?.direct_to_exam_enabled));
+
+  const roleProfile = $derived.by(() => {
+    if (dashboard?.role_profile) return dashboard.role_profile;
+    if (programHead && !registrar && !guidance && !setupReadiness) {
+      return Boolean(programHead?.is_dean) || academicScope?.scope_mode === 'department' ? 'dean' : 'program_head';
+    }
+    if (hrOperations && !registrar && !guidance) return 'hr_administrator';
+    if (guidance && !registrar) return 'guidance_counselor';
+    if (registrar && !guidance) return 'registrar_admin';
+    if (setupReadiness) return 'institutional_admin';
+    return 'operations';
+  });
+
+  const isSuperAdmin = $derived(roleProfile === 'institutional_admin');
+  const isHrAdmin = $derived(roleProfile === 'hr_administrator');
+  const isAcademicLeader = $derived((roleProfile === 'dean' || roleProfile === 'program_head') && Boolean(programHead));
+  const isDeanLeader = $derived(roleProfile === 'dean' || Boolean(programHead?.is_dean) || academicScope?.scope_mode === 'department');
+  const isGuidanceRole = $derived(roleProfile.startsWith('guidance_') && Boolean(guidance));
+  const isRegistrarRole = $derived(roleProfile.startsWith('registrar_') && Boolean(registrar));
+
+  const capabilities = $derived(staff?.capabilities ?? dashboard?.actor?.capabilities ?? []);
+  const canViewAuditLogs = $derived(capabilities.includes('audit.logs.view') || capabilities.includes('audit.logs.view.own'));
+  const canViewAdmissions = $derived(capabilities.includes('registrar.applications.view'));
+  const canViewClearance = $derived(capabilities.includes('registrar.enrollment.eligibility'));
+  const canViewReports = $derived(
+    capabilities.includes('registrar.reports.view')
+    || capabilities.includes('guidance.reports.view')
+    || capabilities.includes('executive.dashboard.view')
+    || capabilities.includes('program_head.view'),
+  );
+  const canConsultationDecide = $derived(capabilities.includes('guidance.consultation.decide'));
+  const canExamSchedule = $derived(capabilities.includes('guidance.exam.schedule'));
+  const canManualScoring = $derived(capabilities.includes('guidance.scoring.manual'));
+  const canOpenMessages = $derived(
+    capabilities.includes('office.inquiry.handle')
+    || capabilities.includes('record.thread.participate')
+    || capabilities.includes('office.coordination.view'),
   );
 
   const deptOptions = $derived(academicScope?.departments ?? []);
   const canFilterDept = $derived(Boolean(academicScope?.can_filter_department) && deptOptions.length > 1);
-  const deptFilteredPrograms = $derived.by(() => {
+  const scopedPrograms = $derived.by(() => {
     const all = academicScope?.programs ?? [];
     if (!canFilterDept || selectedDept === 'ALL') return all;
     return all.filter((program) => program.department_code === selectedDept);
   });
-  const scopedPrograms = $derived(deptFilteredPrograms);
   const primaryProgramHref = $derived(
     isDeanLeader || !programHead?.program_code || scopedPrograms.length > 1
       ? '/staff/programs'
       : `/staff/programs/${programHead.program_code}`
   );
   const placementSummary = $derived(dashboard?.course_placement ?? null);
-
-  function selectDepartment(code) {
-    selectedDept = code;
-  }
+  const scopedConfigChecks = $derived(setupReadiness?.scoped_categories ?? []);
+  const roomsCategory = $derived(scopedConfigChecks.find((c) => c.key === 'rooms') ?? null);
 
   const operationsContext = $derived.by(() => {
     const hasReg = Boolean(registrar);
@@ -57,7 +109,7 @@
     const hasPh = Boolean(programHead);
     const office = staff?.scope?.office ?? 'Campus Administration';
     const name = staff?.name ?? 'Colleague';
-    const safetyKey = `${office}:${hasReg ? 'reg' : 'noreg'}:${hasGui ? 'gui' : 'nogui'}:${hasPh ? 'ph' : 'noph'}:${activeCycle?.name ?? 'nocycle'}`;
+    const safetyKey = `${roleProfile}:${office}:${hasReg ? 'reg' : 'noreg'}:${hasGui ? 'gui' : 'nogui'}:${hasPh ? 'ph' : 'noph'}:${activeCycle?.name ?? 'nocycle'}`;
 
     return {
       entityKey: 'staff-operations-hub',
@@ -73,14 +125,18 @@
     };
   });
 
-  function formatTime(iso) {
-    if (!iso) return '';
-    try {
-      const date = new Date(iso);
-      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    } catch {
-      return iso;
+  const pendingOrDocQueueCount = $derived.by(() => {
+    if (!registrar?.kpis) return 0;
+    if (typeof registrar.kpis.pending_count === 'number') {
+      return registrar.kpis.pending_count;
     }
+    return Math.max(0, (registrar.kpis.total ?? 0) - (registrar.kpis.completed ?? 0) - (registrar.kpis.dismissed ?? 0));
+  });
+
+  function badgeClassForSeverity(severity) {
+    if (severity === 'critical') return 'border-destructive/40 bg-destructive/10 text-destructive';
+    if (severity === 'warning') return 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+    return 'border-border bg-muted text-muted-foreground';
   }
 </script>
 
@@ -88,32 +144,91 @@
   <title>Dashboard &bull; NEXIAM</title>
 </svelte:head>
 
+{#snippet configReadinessCard(title, subtitle, categories, linkHref = '/setup', linkLabel = 'Open Setup ->')}
+  <BentoCard accent="neutral" icon={SlidersHorizontal} class="space-y-3 p-4 sm:p-5">
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <h2 class="text-sm font-bold text-foreground">{title}</h2>
+        <p class="text-xs text-muted-foreground">{subtitle}</p>
+      </div>
+      {#if linkHref}
+        <Link href={linkHref} class="shrink-0 font-mono text-xs font-semibold text-primary hover:underline">
+          {linkLabel}
+        </Link>
+      {/if}
+    </div>
+
+    {#if categories.length > 0}
+      <ul class="divide-y divide-border/60 border-t border-border/60">
+        {#each categories as item (item.key)}
+          <li class="flex items-center justify-between gap-3 py-2.5 first:pt-2 last:pb-0">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                {#if item.ready}
+                  <CheckCircle2 class="size-3.5 shrink-0 text-pine" />
+                {:else}
+                  <AlertTriangle class="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                {/if}
+                <span class="truncate text-xs font-semibold text-foreground">{item.label}</span>
+              </div>
+              <p class="truncate pl-5 text-xs text-muted-foreground">{item.detail}</p>
+            </div>
+            <div class="flex shrink-0 items-center gap-2">
+              <span class={`rounded border px-1.5 py-0.5 font-mono text-xs font-semibold ${item.ready ? 'border-pine-border bg-pine-soft text-pine' : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'}`}>
+                {item.passed}/{item.total}
+              </span>
+              {#if item.href}
+                <Link href={item.href} class="font-mono text-xs font-bold text-primary hover:underline">
+                  {item.ready ? 'View' : (item.action_label || 'Fix')} &rarr;
+                </Link>
+              {/if}
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="py-4 text-center text-xs text-muted-foreground">No configuration items assigned to this role.</p>
+    {/if}
+  </BentoCard>
+{/snippet}
+
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-5 p-4 sm:p-5 lg:p-6" data-tour="operations-dashboard-summary">
+  <div class="min-w-0 space-y-5 p-4 sm:p-5 lg:p-6" data-xiam-surface="staff-operations-dashboard">
     <!-- Operational Overview Header -->
-    <div class="rounded-2xl border border-border/80 bg-card/90 p-5 shadow-xs backdrop-blur-xs" data-tour="operations-welcome-compass">
+    <div class="relative isolate overflow-hidden rounded-xl border border-border bg-anchor p-5 text-anchor-foreground shadow-sm sm:px-6" data-tour="operations-header" data-tour-spotlight>
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="space-y-1">
-          <div class="flex flex-wrap items-center gap-2">
-            <h1 class="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-              Welcome back, {staff?.name ?? dashboard?.actor?.name ?? 'Colleague'}
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h1 class="font-display text-xl font-bold tracking-tight text-anchor-foreground sm:text-2xl">
+              Welcome back, {staff?.first_name?.trim() || dashboard?.actor?.first_name?.trim() || staff?.name || 'Colleague'}
             </h1>
             {#if activeCycle}
-              <span class="inline-flex max-w-full items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-primary">
-                <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-primary"></span>
+              <span class="inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-anchor-foreground">
+                <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-crimson"></span>
                 <span class="truncate">{activeCycle.name}</span>
               </span>
             {/if}
+            {#if directToExam && (isRegistrarRole || isSuperAdmin || isGuidanceRole)}
+              <span class="inline-flex items-center rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-100">
+                Direct-to-Exam Mode
+              </span>
+            {/if}
           </div>
-          <p class="text-xs text-muted-foreground">
-            {#if isAcademicLeader}
+          <p class="text-sm text-anchor-foreground/80">
+            {#if isSuperAdmin}
+              Institutional configuration readiness, office governance, staffing umbrella, and system oversight.
+            {:else if isHrAdmin}
+              Personnel provisioning, cycle rollover coverage, MFA compliance, and live office presence.
+            {:else if isAcademicLeader}
               {isDeanLeader
                 ? `Departmental quota allocations, applicant demand, and referral reviews for ${programHead?.department_name ?? 'your college'}.`
                 : `Program quota allocation, applicant demand, and referral reviews for ${programHead?.program_code ?? 'your assigned program'}.`}
-            {:else if isGuidanceCounselor}
-              Assessment throughput, examinee scheduling, and academic advising for candidate course placement.
-            {:else if isRegistrarStaff}
-              Admissions verification, document discrepancy handling, and final admission clearance.
+            {:else if isGuidanceRole}
+              Assessment throughput, exam room readiness, and academic advising for candidate course placement.
+            {:else if isRegistrarRole}
+              {directToExam
+                ? 'Parallel document verification, discrepancy handling, admission clearance, and intake readiness.'
+                : 'Admissions verification, document discrepancy handling, and final admission clearance.'}
             {:else}
               Central operations console across admissions, examinations, and clearance.
             {/if}
@@ -121,258 +236,505 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <TourTriggerGlyph tourKey="staff-operations-dashboard" label="Open the staff operations guide" onclick={() => (tourOpen = true)} />
-          {#if isAcademicLeader}
+          <TourTriggerGlyph tourKey="staff-operations-dashboard" surface="anchor" label="Open the staff operations guide" location="in the actions row below the dashboard summary" onclick={() => (tourOpen = true)} />
+          {#if isSuperAdmin}
+            <Link href="/setup">
+              <Button size="sm">Open Setup Hub &rarr;</Button>
+            </Link>
+            <Link href="/staff/personnel" class="inline-flex h-8 items-center rounded-md border border-white/25 bg-white/10 px-3 text-xs font-semibold text-anchor-foreground transition-colors hover:bg-white/20">
+              Personnel
+            </Link>
+            <Link href="/staff/logs" class="inline-flex h-8 items-center rounded-md border border-white/25 bg-white/10 px-3 text-xs font-semibold text-anchor-foreground transition-colors hover:bg-white/20">
+              Audit Logs
+            </Link>
+          {:else if isHrAdmin}
+            <Link href="/staff/personnel">
+              <Button size="sm">Manage Personnel &rarr;</Button>
+            </Link>
+            {#if canViewAuditLogs}
+              <Link href="/staff/logs" class="inline-flex h-8 items-center rounded-md border border-white/25 bg-white/10 px-3 text-xs font-semibold text-anchor-foreground transition-colors hover:bg-white/20">
+                Audit &amp; Presence
+              </Link>
+            {/if}
+          {:else if isAcademicLeader}
             <Link href={primaryProgramHref}>
-              <Button size="sm" class="h-8 text-xs font-semibold">
+              <Button size="sm">
                 {isDeanLeader ? `Open My Programs (${scopedPrograms.length})` : `Open ${programHead?.program_code ?? 'My Program'}`} &rarr;
               </Button>
             </Link>
-          {:else if isGuidanceCounselor}
-            <Link href="/consultation">
-              <Button size="sm" class="h-8 text-xs font-semibold">
-                Open Release Day &rarr;
-              </Button>
-            </Link>
-            <Link href="/exams/sessions">
-              <Button size="sm" variant="outline" class="h-8 text-xs font-semibold">
-                Exam Sessions
-              </Button>
-            </Link>
-          {:else if isRegistrarStaff}
-            <Link href="/admissions">
-              <Button size="sm" class="h-8 text-xs font-semibold">
-                Review Applications &rarr;
-              </Button>
-            </Link>
-            <Link href="/registrar/enrollment-eligibility">
-              <Button size="sm" variant="outline" class="h-8 text-xs font-semibold">
+          {:else if isGuidanceRole}
+            {#if canConsultationDecide}
+              <Link href="/consultation">
+                <Button size="sm">Open Release Day &rarr;</Button>
+              </Link>
+            {/if}
+            {#if canExamSchedule}
+              <Link href="/exams/sessions" class={canConsultationDecide ? 'inline-flex h-8 items-center rounded-md border border-white/25 bg-white/10 px-3 text-xs font-semibold text-anchor-foreground transition-colors hover:bg-white/20' : ''}>
+                {#if canConsultationDecide}
+                  Exam Sessions
+                {:else}
+                  <Button size="sm">Exam Sessions &rarr;</Button>
+                {/if}
+              </Link>
+            {/if}
+            {#if roomsCategory?.href}
+              <Link href="/setup/rooms" class="inline-flex h-8 items-center rounded-md border border-white/25 bg-white/10 px-3 text-xs font-semibold text-anchor-foreground transition-colors hover:bg-white/20">
+                Exam Rooms
+              </Link>
+            {/if}
+          {:else if isRegistrarRole}
+            {#if canViewAdmissions}
+              <Link href="/admissions">
+                <Button size="sm">Review Applications &rarr;</Button>
+              </Link>
+            {/if}
+            {#if canViewClearance}
+              <Link href="/registrar/enrollment-eligibility" class="inline-flex h-8 items-center rounded-md border border-white/25 bg-white/10 px-3 text-xs font-semibold text-anchor-foreground transition-colors hover:bg-white/20">
                 Clearance Desk
-              </Button>
-            </Link>
+              </Link>
+            {/if}
           {/if}
         </div>
       </div>
     </div>
-    {#if isAcademicLeader && programHead}
-      <section class="space-y-4" data-tour="operations-program-quota">
+
+    {#if isHrAdmin && hrOperations}
+      <!-- HR Operations & Staffing Dashboard -->
+      <section class="space-y-4" data-tour="operations-hr-focus" data-tour-spotlight>
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <BentoCard class="space-y-2 p-4 sm:p-5">
+          <BentoCard accent="primary" icon={Users} class="space-y-2 p-4 sm:p-5">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Active Staff</span>
+              <span class="rounded-full border border-pine-border bg-pine-soft px-2 py-0.5 font-mono text-xs font-bold text-pine">
+                Roster
+              </span>
+            </div>
+            <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
+              {(hrOperations.kpis?.total_staff ?? 0).toLocaleString()}
+            </div>
+            <div class="border-t border-border/50 pt-1.5 font-mono text-xs text-muted-foreground">
+              {(hrOperations.kpis?.inactive_staff ?? 0).toLocaleString()} inactive / archived accounts
+            </div>
+          </BentoCard>
+
+          <BentoCard accent="warning" icon={KeyRound} class="space-y-2 p-4 sm:p-5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Activation &amp; MFA</span>
+              <span class={`rounded-full border px-2 py-0.5 font-mono text-xs font-bold ${(hrOperations.kpis?.awaiting_activation ?? 0) + (hrOperations.kpis?.mfa_pending ?? 0) > 0 ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'border-pine-border bg-pine-soft text-pine'}`}>
+                {(hrOperations.kpis?.awaiting_activation ?? 0) + (hrOperations.kpis?.mfa_pending ?? 0) > 0 ? 'Pending' : 'All Ready'}
+              </span>
+            </div>
+            <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
+              {((hrOperations.kpis?.awaiting_activation ?? 0) + (hrOperations.kpis?.mfa_pending ?? 0)).toLocaleString()}
+            </div>
+            <div class="border-t border-border/50 pt-1.5 font-mono text-xs text-muted-foreground">
+              {hrOperations.kpis?.awaiting_activation ?? 0} awaiting activation · {hrOperations.kpis?.mfa_pending ?? 0} setup/2FA · {hrOperations.kpis?.active_vouchers ?? 0} vouchers
+            </div>
+          </BentoCard>
+
+          <BentoCard accent="info" icon={RefreshCw} class="space-y-2 p-4 sm:p-5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Cycle Rollover &amp; Gaps</span>
+              <span class={`rounded-full border px-2 py-0.5 font-mono text-xs font-bold ${(hrOperations.kpis?.needs_rollover ?? 0) + (hrOperations.kpis?.academic_gaps ?? 0) > 0 ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'border-pine-border bg-pine-soft text-pine'}`}>
+                {hrOperations.cycle_summary?.status === 'ready' ? 'Current' : 'Review'}
+              </span>
+            </div>
+            <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
+              {((hrOperations.kpis?.needs_rollover ?? 0) + (hrOperations.kpis?.academic_gaps ?? 0)).toLocaleString()}
+            </div>
+            <div class="border-t border-border/50 pt-1.5 font-mono text-xs text-muted-foreground">
+              {hrOperations.kpis?.needs_rollover ?? 0} need rollover · {hrOperations.kpis?.academic_gaps ?? 0} missing/conflict roles
+            </div>
+          </BentoCard>
+
+          <BentoCard accent="success" icon={Activity} class="space-y-2 p-4 sm:p-5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Live Staff Presence</span>
+              <span class="rounded-full border border-pine-border bg-pine-soft px-2 py-0.5 font-mono text-xs font-bold text-pine">
+                Online
+              </span>
+            </div>
+            <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-pine sm:text-3xl">
+              {(hrOperations.kpis?.online_staff ?? 0).toLocaleString()}
+            </div>
+            <div class="border-t border-border/50 pt-1.5 font-mono text-xs text-muted-foreground">
+              {hrOperations.kpis?.recent_staff ?? 0} recently active in past 30m
+            </div>
+          </BentoCard>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <BentoCard accent="warning" icon={ShieldCheck} class="space-y-3 p-4 sm:p-5 lg:col-span-7">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-foreground">Staffing &amp; Access Attention Queue</h2>
+                <p class="text-xs text-muted-foreground">Unassigned academic positions, rollover tasks, and incomplete onboarding</p>
+              </div>
+              <Link href="/staff/personnel" class="font-mono text-xs font-bold text-primary hover:underline">
+                Open Personnel &rarr;
+              </Link>
+            </div>
+
+            {#if (hrOperations.attention_items ?? []).length > 0}
+              <ul class="divide-y divide-border/60 border-t border-border/60">
+                {#each hrOperations.attention_items as item (item.key + item.issue)}
+                  <li class="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-2 last:pb-0">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-2">
+                        <span class="truncate text-xs font-bold text-foreground">{item.name}</span>
+                        {#if item.scope_code}
+                          <Badge variant="outline">{item.scope_code}</Badge>
+                        {/if}
+                      </div>
+                      <p class="text-xs text-muted-foreground">{item.role} &middot; {item.issue}</p>
+                    </div>
+                    <span class={`rounded border px-2 py-0.5 font-mono text-xs font-semibold ${badgeClassForSeverity(item.severity)}`}>
+                      {item.severity}
+                    </span>
+                  </li>
+                {/each}
+              </ul>
+            {:else}
+              <p class="rounded-lg border border-dashed border-border bg-muted/20 py-8 text-center text-xs text-muted-foreground">
+                All staff accounts and academic assignments are active and covered.
+              </p>
+            {/if}
+          </BentoCard>
+
+          <div class="space-y-4 lg:col-span-5">
+            <BentoCard accent="info" icon={Building2} class="space-y-3 p-4 sm:p-5">
+              <div>
+                <h2 class="text-sm font-bold text-foreground">Staff Headcount by Office &amp; Live Sessions</h2>
+                <p class="text-xs text-muted-foreground">Active institutional roster distribution</p>
+              </div>
+              <div class="space-y-2 border-t border-border/60 pt-2.5 font-mono text-xs">
+                {#each hrOperations.office_distribution ?? [] as row (row.key)}
+                  {@const total = Math.max(1, hrOperations.kpis?.total_staff ?? 1)}
+                  <div class="space-y-1">
+                    <div class="flex items-center justify-between">
+                      <span class="font-sans font-semibold text-foreground">{row.label}</span>
+                      <span class="font-bold tabular-nums">{row.count}</span>
+                    </div>
+                    <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                      <div class="h-full rounded-full bg-pine" style={`width: ${Math.min(100, Math.round((row.count / total) * 100))}%`}></div>
+                    </div>
+                  </div>
+                {/each}
+              </div>
+
+              {#if (hrOperations.online_sessions ?? []).length > 0}
+                <div class="border-t border-border/60 pt-2.5">
+                  <div class="mb-2 flex items-center justify-between font-mono text-xs">
+                    <span class="font-bold uppercase text-muted-foreground">Active Sessions</span>
+                    <Link href="/staff/logs" class="font-bold text-primary hover:underline">Presence Monitor &rarr;</Link>
+                  </div>
+                  <ul class="space-y-1.5 text-xs">
+                    {#each hrOperations.online_sessions.slice(0, 4) as sess (sess.name + sess.last_active_human)}
+                      <li class="flex items-center justify-between gap-2">
+                        <span class="flex items-center gap-2 truncate">
+                          <span class={`size-2 shrink-0 rounded-full ${sess.status === 'online' ? 'bg-pine' : 'bg-amber-500'}`}></span>
+                          <span class="truncate font-medium text-foreground">{sess.name}</span>
+                        </span>
+                        <span class="shrink-0 font-mono text-xs text-muted-foreground">{sess.last_active_human}</span>
+                      </li>
+                    {/each}
+                  </ul>
+                </div>
+              {/if}
+            </BentoCard>
+
+            {#if scopedConfigChecks.length > 0}
+              {@render configReadinessCard('Staffing Readiness', 'Cycle coverage and personnel governance checks', scopedConfigChecks, '/staff/personnel', 'Open Personnel ->')}
+            {/if}
+          </div>
+        </div>
+      </section>
+    {:else if isSuperAdmin && setupReadiness}
+      <!-- Institutional Admin (MIS Superadmin) Configuration & Governance Console -->
+      <section class="space-y-4" data-tour="operations-setup-readiness" data-tour-spotlight>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <BentoCard accent="success" icon={ShieldCheck} class="space-y-2 p-4 sm:p-5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Setup Readiness</span>
+              <span class="rounded-full border border-pine-border bg-pine-soft px-2 py-0.5 font-mono text-xs font-bold text-pine">
+                {setupReadiness.overall_percent ?? 0}%
+              </span>
+            </div>
+            <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
+              {setupReadiness.passed ?? 0} <span class="text-base font-normal text-muted-foreground">/ {setupReadiness.total ?? 0} gates</span>
+            </div>
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div class="h-full rounded-full bg-pine" style={`width: ${Math.min(100, setupReadiness.overall_percent ?? 0)}%`}></div>
+            </div>
+          </BentoCard>
+
+          <BentoCard accent="primary" icon={Clock} class="space-y-2 p-4 sm:p-5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Active Cycle</span>
+              <span class="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-primary">
+                {cycleRoadmap?.progress_percent ?? 0}%
+              </span>
+            </div>
+            <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
+              Day {cycleRoadmap?.days_elapsed ?? 0} <span class="text-base font-normal text-muted-foreground">/ {cycleRoadmap?.days_total ?? 0}</span>
+            </div>
+            <div class="border-t border-border/50 pt-1.5 font-mono text-xs text-muted-foreground">
+              {cycleRoadmap?.days_remaining ?? 0}d left · {setupReadiness.facility_health?.open_application_windows ?? 0} open intake window(s)
+            </div>
+          </BentoCard>
+
+          <BentoCard accent="info" icon={Building2} class="space-y-2 p-4 sm:p-5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Rooms &amp; Seats</span>
+              <span class="rounded-full border border-border bg-muted px-2 py-0.5 font-mono text-xs font-bold text-foreground">
+                Venues
+              </span>
+            </div>
+            <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
+              {(setupReadiness.facility_health?.active_exam_rooms ?? 0).toLocaleString()} rooms
+            </div>
+            <div class="border-t border-border/50 pt-1.5 font-mono text-xs text-muted-foreground">
+              {(setupReadiness.facility_health?.seat_capacity ?? 0).toLocaleString()} seats configured
+            </div>
+          </BentoCard>
+
+          <BentoCard accent="warning" icon={Users} class="space-y-2 p-4 sm:p-5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Workforce &amp; Delegations</span>
+              <span class="rounded-full border border-border bg-muted px-2 py-0.5 font-mono text-xs font-bold text-foreground">
+                {hrOperations?.kpis?.online_staff ?? 0} online
+              </span>
+            </div>
+            <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
+              {(hrOperations?.kpis?.total_staff ?? 0).toLocaleString()} staff
+            </div>
+            <div class="border-t border-border/50 pt-1.5 font-mono text-xs text-muted-foreground">
+              {setupReadiness.facility_health?.active_setup_delegations?.length ?? 0} delegations · {setupReadiness.supervisory_audit?.last_24_hours ?? 0} audits (24h)
+            </div>
+          </BentoCard>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div class="space-y-4 lg:col-span-7">
+            {@render configReadinessCard('Institutional Configuration Gates', 'Incomplete gates listed first across academic, testing, and staffing setup', scopedConfigChecks.slice(0, 8), '/setup', 'Full Setup Hub ->')}
+
+            <BentoCard accent="neutral" icon={Compass} class="space-y-2.5 p-4 sm:p-5">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-sm font-bold text-foreground">Active Setup Delegations</h2>
+                <Link href="/staff/personnel" class="font-mono text-xs font-semibold text-primary hover:underline">Manage -&gt;</Link>
+              </div>
+              {#if (setupReadiness.facility_health?.active_setup_delegations ?? []).length > 0}
+                <ul class="space-y-2 text-xs">
+                  {#each setupReadiness.facility_health.active_setup_delegations as delegation (delegation.id)}
+                    <li class="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/25 px-3 py-2">
+                      <span class="font-semibold text-foreground">{delegation.recipient?.name ?? 'Staff'}</span>
+                      <span class="text-muted-foreground">{delegation.reason || 'Active setup delegation'}</span>
+                    </li>
+                  {/each}
+                </ul>
+              {:else}
+                <p class="text-xs text-muted-foreground">No temporary setup delegations currently active.</p>
+              {/if}
+            </BentoCard>
+          </div>
+
+          <div class="space-y-4 lg:col-span-5">
+            <BentoCard accent="primary" icon={Activity} class="space-y-3 p-4 sm:p-5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-bold text-foreground">Institution Operations Snapshot</h2>
+                  <p class="text-xs text-muted-foreground">Live cycle metrics across offices</p>
+                </div>
+                <Link href="/reports" class="font-mono text-xs font-bold text-primary hover:underline">Analytics &rarr;</Link>
+              </div>
+              <dl class="grid grid-cols-2 gap-3">
+                <div class="rounded-lg border border-border/60 bg-muted/25 p-3">
+                  <dt class="font-mono text-xs uppercase text-muted-foreground">Applications</dt>
+                  <dd class="mt-0.5 font-mono text-xl font-bold tabular-nums text-foreground">{(registrar?.kpis?.total ?? 0).toLocaleString()}</dd>
+                </div>
+                <div class="rounded-lg border border-border/60 bg-muted/25 p-3">
+                  <dt class="font-mono text-xs uppercase text-muted-foreground">Clearances</dt>
+                  <dd class="mt-0.5 font-mono text-xl font-bold tabular-nums text-pine">{(registrar?.kpis?.admission_clearances_confirmed ?? 0).toLocaleString()}</dd>
+                </div>
+                <div class="rounded-lg border border-border/60 bg-muted/25 p-3">
+                  <dt class="font-mono text-xs uppercase text-muted-foreground">Tested</dt>
+                  <dd class="mt-0.5 font-mono text-xl font-bold tabular-nums text-foreground">{(guidance?.kpis?.candidates_tested ?? 0).toLocaleString()}</dd>
+                </div>
+                <div class="rounded-lg border border-border/60 bg-muted/25 p-3">
+                  <dt class="font-mono text-xs uppercase text-muted-foreground">Staff Alerts</dt>
+                  <dd class="mt-0.5 font-mono text-xl font-bold tabular-nums text-foreground">{(hrOperations?.attention_items?.length ?? 0).toLocaleString()}</dd>
+                </div>
+              </dl>
+            </BentoCard>
+
+            <BentoCard accent="neutral" icon={FileWarning} class="space-y-3 p-4 sm:p-5">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-sm font-bold text-foreground">Supervisory Audit Pulse</h2>
+                <Link href="/staff/logs" class="font-mono text-xs font-bold text-primary hover:underline">Audit Explorer &rarr;</Link>
+              </div>
+              <ul class="divide-y divide-border/60 text-xs">
+                {#each (setupReadiness.supervisory_audit?.recent_events ?? []).slice(0, 5) as ev (ev.id)}
+                  <li class="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                    <span class="truncate font-mono font-medium text-foreground">{ev.event_type}</span>
+                    <span class="shrink-0 font-mono text-muted-foreground">{formatRelative(ev.created_at)}</span>
+                  </li>
+                {:else}
+                  <li class="py-4 text-center text-muted-foreground">No recent institutional events.</li>
+                {/each}
+              </ul>
+            </BentoCard>
+          </div>
+        </div>
+      </section>
+    {:else if isAcademicLeader && programHead}
+      <section class="space-y-4" data-tour="operations-program-quota" data-tour-spotlight>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <BentoCard accent="success" icon={Target} class="space-y-2 p-4 sm:p-5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 {isDeanLeader ? 'Department Quota' : 'Program Quota'}
               </span>
-              <span class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+              <span class="rounded-full border border-pine-border bg-pine-soft px-2 py-0.5 font-mono text-xs font-bold text-pine">
                 {programHead.percentage ?? 0}% Filled
               </span>
             </div>
             <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
               {(programHead.allocated ?? 0).toLocaleString()} <span class="text-base font-normal text-muted-foreground">/ {(programHead.quota ?? 0).toLocaleString()}</span>
             </div>
-            <div class="border-t border-border/50 pt-1.5 font-mono text-[10px] text-muted-foreground">
-              {(programHead.open_slots ?? Math.max(0, (programHead.quota ?? 0) - (programHead.allocated ?? 0))).toLocaleString()} open quota slots remaining
+            <div class="border-t border-border pt-1.5 font-mono text-xs text-muted-foreground">
+              {(programHead.open_slots ?? Math.max(0, (programHead.quota ?? 0) - (programHead.allocated ?? 0))).toLocaleString()} open slots remaining
             </div>
           </BentoCard>
 
-          <BentoCard class="space-y-2 p-4 sm:p-5">
+          <BentoCard accent="primary" icon={Users} class="space-y-2 p-4 sm:p-5">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">1st-Choice Demand</span>
-              <span class="rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-600 dark:text-sky-400">
-                Primary Choice
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">1st-Choice Demand</span>
+              <span class="rounded-full border border-crimson-border bg-crimson-soft px-2 py-0.5 font-mono text-xs font-bold text-crimson">
+                Primary
               </span>
             </div>
             <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
               {(programHead.potential_candidates ?? 0).toLocaleString()}
             </div>
-            <div class="border-t border-border/50 pt-1.5 font-mono text-[10px] text-muted-foreground">
-              {(programHead.all_choice_candidates ?? programHead.potential_candidates ?? 0).toLocaleString()} total 1st–3rd preferences
+            <div class="border-t border-border pt-1.5 font-mono text-xs text-muted-foreground">
+              {(programHead.all_choice_candidates ?? programHead.potential_candidates ?? 0).toLocaleString()} total 1st or 2nd preferences
             </div>
           </BentoCard>
 
-          <BentoCard class="space-y-2 p-4 sm:p-5">
+          <BentoCard accent="success" icon={GraduationCap} class="space-y-2 p-4 sm:p-5">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Advising &amp; Tested Pool</span>
-              <span class="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Advising &amp; Tested Pool</span>
+              <span class="rounded-full border border-pine-border bg-pine-soft px-2 py-0.5 font-mono text-xs font-bold text-pine">
                 Exam Present
               </span>
             </div>
-            <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-3xl">
+            <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-pine sm:text-3xl">
               {(programHead.advising_pool ?? 0).toLocaleString()}
             </div>
-            <div class="border-t border-border/50 pt-1.5 font-mono text-[10px] text-muted-foreground">
-              {(programHead.cleared_candidates ?? 0).toLocaleString()} confirmed admission clearances
+            <div class="border-t border-border pt-1.5 font-mono text-xs text-muted-foreground">
+              {(programHead.cleared_candidates ?? 0).toLocaleString()} confirmed clearances
             </div>
           </BentoCard>
 
-          <BentoCard class="space-y-2 p-4 sm:p-5">
+          <BentoCard accent="warning" icon={FileWarning} class="space-y-2 p-4 sm:p-5">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Open Follow-ups</span>
-              <span class="rounded-full border {(programHead.pending_follow_ups ?? 0) > 0 ? 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'border-border bg-muted text-muted-foreground'} px-2 py-0.5 font-mono text-[10px] font-bold">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Open Follow-ups</span>
+              <span class={`rounded-full border px-2 py-0.5 font-mono text-xs font-bold ${(programHead.pending_follow_ups ?? 0) > 0 ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'border-border bg-muted text-muted-foreground'}`}>
                 {(programHead.pending_follow_ups ?? 0) > 0 ? 'Action Needed' : 'All Clear'}
               </span>
             </div>
-            <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums {(programHead.pending_follow_ups ?? 0) > 0 ? 'text-amber-500' : 'text-foreground'} sm:text-3xl">
+            <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
               {(programHead.pending_follow_ups ?? 0).toLocaleString()}
             </div>
-            <div class="border-t border-border/50 pt-1.5 font-mono text-[10px] text-muted-foreground">
+            <div class="border-t border-border/50 pt-1.5 font-mono text-xs text-muted-foreground">
               Targeted referrals &amp; interview cases
             </div>
           </BentoCard>
         </div>
 
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <BentoCard class="space-y-3 p-4 sm:p-5 lg:col-span-8">
-            <div class="flex flex-wrap items-start justify-between gap-2">
+          <BentoCard accent="primary" icon={Target} class="space-y-3 p-4 sm:p-5 lg:col-span-8">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-sm font-bold text-foreground">
-                  {#if isDeanLeader}
-                    {programHead.department_code ? `${programHead.department_code} Department Programs — Quota & Placement` : 'My Department Programs — Quota & Placement'}
-                  {:else}
-                    {programHead.program_code ? `${programHead.program_code} — Program Quota & Placement` : 'My Program — Quota & Placement'}
-                  {/if}
+                  {isDeanLeader ? `${programHead.department_code ?? 'Department'} Programs — Quota & Placement` : `${programHead.program_code ?? 'Program'} — Quota & Placement`}
                 </h2>
-                <p class="font-mono text-[10px] text-muted-foreground">
-                  {#if isDeanLeader}
-                    Showing all {scopedPrograms.length} active programs in {programHead.department_code ?? 'your department'} &middot; Calibrated 0%&ndash;100% quota meters
-                  {:else}
-                    {programHead.program_name ?? 'Assigned Academic Program'} &middot; Calibrated 0%&ndash;100% quota meter
-                  {/if}
-                </p>
+                <p class="text-xs text-muted-foreground">Clean seat fill status and 1st-choice demand</p>
               </div>
-              <div class="flex items-center gap-2 font-mono text-[10px]">
-                <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full bg-emerald-500"></span> Placed</span>
-                <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full border border-sky-500 bg-sky-500/40"></span> 1st-Choice</span>
-              </div>
+              <Link href="/reports" class="font-mono text-xs font-bold text-primary hover:underline">Analytics &rarr;</Link>
             </div>
-
-            <div class="space-y-2.5 border-t border-border/50 pt-3">
-              {#if scopedPrograms.length > 0}
-                {#each scopedPrograms as prog (prog.code)}
-                  {@const placedPct = Math.min(100, Math.max(0, prog.utilization_percent ?? 0))}
-                  {@const choicePct = Math.min(100, Math.max(0, prog.demand_percent ?? 0))}
-                  <div class="space-y-2 rounded-lg border border-border/60 bg-muted/25 p-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <div class="flex min-w-0 items-center gap-1.5">
-                        <span class="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">{prog.code}</span>
-                        <span class="truncate text-xs font-semibold text-foreground">{prog.name}</span>
-                      </div>
-                      <div class="flex shrink-0 flex-wrap items-center gap-2.5 font-mono text-[10px]">
-                        <span class="text-emerald-600 dark:text-emerald-400">Placed {prog.course_placed ?? prog.actual_committed ?? 0}/{prog.planned_quota}</span>
-                        <span class="text-muted-foreground">1st-Choice {prog.first_choice_demand}</span>
-                        <Link href={`/staff/programs/${prog.code}`} class="rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 font-bold text-primary hover:bg-primary/20">
-                          Open &rarr;
-                        </Link>
-                      </div>
-                    </div>
-                    <div class="relative h-2.5 w-full overflow-hidden rounded-full border border-border/70 bg-muted/90" aria-label="{prog.code} quota meter">
-                      <div class="absolute inset-y-0 left-1/4 z-10 w-px bg-border/80" aria-hidden="true"></div>
-                      <div class="absolute inset-y-0 left-2/4 z-10 w-px bg-border/80" aria-hidden="true"></div>
-                      <div class="absolute inset-y-0 left-3/4 z-10 w-px bg-border/80" aria-hidden="true"></div>
-                      <div class="absolute inset-y-0 left-0 rounded-full border-r border-sky-500 bg-sky-500/35 transition-all duration-300" style="width: {choicePct}%"></div>
-                      <div class="relative h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300" style="width: {placedPct}%"></div>
-                    </div>
-                    <div class="flex flex-wrap justify-between gap-2 font-mono text-[9px] text-muted-foreground">
-                      <span>{prog.open_slots ?? Math.max(0, (prog.planned_quota ?? 0) - (prog.course_placed ?? 0))} of {prog.planned_quota} slots open &middot; Total 1st–3rd choices: {prog.total_choice_demand ?? prog.first_choice_demand}</span>
-                      <span>{placedPct}% placed &middot; {choicePct}% 1st-choice</span>
-                    </div>
-                  </div>
-                {/each}
-              {:else}
-                <p class="rounded-lg bg-muted/30 py-6 text-center text-xs text-muted-foreground">No active programs are assigned to your scope.</p>
-              {/if}
-            </div>
+            <CleanQuotaList programs={scopedPrograms} limit={12} showOpenLink={true} showDeptBadge={false} />
           </BentoCard>
 
-          <BentoCard class="flex flex-col justify-between gap-3 p-4 sm:p-5 lg:col-span-4">
-            <div class="space-y-3">
-              <div>
-                <h2 class="text-sm font-bold text-foreground">
-                  {isDeanLeader ? 'Department Governance & Actions' : 'Program Governance & Actions'}
-                </h2>
-                <p class="font-mono text-[10px] text-muted-foreground">
-                  Direct access to your {isDeanLeader ? 'departmental' : 'program'} workspaces
-                </p>
-              </div>
+          <div class="space-y-4 lg:col-span-4">
+            {#if (programHead.config_readiness ?? []).length > 0}
+              <BentoCard accent="neutral" icon={SlidersHorizontal} class="space-y-3 p-4 sm:p-5">
+                <h2 class="text-sm font-bold text-foreground">Program Configuration Readiness</h2>
+                <ul class="divide-y divide-border/60 border-t border-border/60 text-xs">
+                  {#each programHead.config_readiness as item (item.key)}
+                    <li class="flex items-start justify-between gap-2 py-2.5 first:pt-2 last:pb-0">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 font-semibold text-foreground">
+                          <CheckCircle2 class={`size-3.5 shrink-0 ${item.passed ? 'text-pine' : 'text-amber-500'}`} />
+                          <span>{item.label}</span>
+                        </div>
+                        <p class="pl-5 text-muted-foreground">{item.detail}</p>
+                      </div>
+                      <Link href={item.href} class="shrink-0 font-mono font-bold text-primary hover:underline">Open &rarr;</Link>
+                    </li>
+                  {/each}
+                </ul>
+              </BentoCard>
+            {/if}
 
-              <div class="space-y-2 border-t border-border/50 pt-2.5 text-xs">
-                <Link href={primaryProgramHref} class="block rounded-lg border border-border/60 bg-muted/30 p-3 transition-colors hover:border-primary/40 hover:bg-muted/50">
-                  <div class="flex items-center justify-between font-semibold text-foreground">
-                    <span>{isDeanLeader ? 'My Programs Selection' : `${programHead.program_code ?? 'My'} Program Workspace`}</span>
-                    <span class="font-mono text-primary">&rarr;</span>
-                  </div>
-                  <p class="mt-1 text-[11px] text-muted-foreground">
-                    {isDeanLeader
-                      ? 'Inspect candidate pools, endorse pre-enrollment lists, and resolve follow-ups per program.'
-                      : 'Review candidate pools, endorse pre-enrollment lists, and resolve targeted follow-ups.'}
-                  </p>
+            <BentoCard accent="neutral" icon={Compass} class="space-y-2.5 p-4 sm:p-5">
+              <h2 class="text-sm font-bold text-foreground">Workspaces</h2>
+              <div class="space-y-2 text-xs">
+                <Link href={primaryProgramHref} class="flex items-center justify-between rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5 font-semibold text-foreground hover:border-primary/40">
+                  <span>{isDeanLeader ? 'My Programs Selection' : `${programHead.program_code ?? 'My'} Program Workspace`}</span>
+                  <span class="font-mono text-primary">&rarr;</span>
                 </Link>
-
-                <Link href="/reports" class="block rounded-lg border border-border/60 bg-muted/30 p-3 transition-colors hover:border-primary/40 hover:bg-muted/50">
-                  <div class="flex items-center justify-between font-semibold text-foreground">
-                    <span>{isDeanLeader ? 'Department Analytics & Reports' : 'Program Analytics & Reports'}</span>
-                    <span class="font-mono text-primary">&rarr;</span>
-                  </div>
-                  <p class="mt-1 text-[11px] text-muted-foreground">
-                    {isDeanLeader
-                      ? `Scoped choice demand lenses, demographics, and quota summaries for ${programHead.department_code ?? 'your department'}.`
-                      : `Scoped choice demand lenses, demographics, and quota qualifiers for ${programHead.program_code ?? 'your program'}.`}
-                  </p>
+                <Link href="/setup/quotas" class="flex items-center justify-between rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5 font-semibold text-foreground hover:border-primary/40">
+                  <span>Program Quotas</span>
+                  <span class="font-mono text-primary">&rarr;</span>
                 </Link>
-
-                <Link href="/setup" class="block rounded-lg border border-border/60 bg-muted/30 p-3 transition-colors hover:border-primary/40 hover:bg-muted/50">
-                  <div class="flex items-center justify-between font-semibold text-foreground">
-                    <span>Benchmark &amp; Quota Governance</span>
-                    <span class="font-mono text-primary">&rarr;</span>
-                  </div>
-                  <p class="mt-1 text-[11px] text-muted-foreground">
-                    Configure admission support benchmarks, advising notes, and quota deliberations.
-                  </p>
-                </Link>
-
-                <Link href="/staff/inquiries" class="block rounded-lg border border-border/60 bg-muted/30 p-3 transition-colors hover:border-primary/40 hover:bg-muted/50">
-                  <div class="flex items-center justify-between font-semibold text-foreground">
+                {#if canOpenMessages}
+                  <Link href="/communications/messages" class="flex items-center justify-between rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5 font-semibold text-foreground hover:border-primary/40">
                     <span>Case &amp; Office Messages</span>
                     <span class="font-mono text-primary">&rarr;</span>
-                  </div>
-                  <p class="mt-1 text-[11px] text-muted-foreground">
-                    Coordinate with Guidance counselors on referred applicants and case deliberations.
-                  </p>
-                </Link>
+                  </Link>
+                {/if}
               </div>
-            </div>
-          </BentoCard>
+            </BentoCard>
+          </div>
         </div>
       </section>
-    {:else if isGuidanceCounselor && guidance}
+    {:else if isGuidanceRole && guidance}
       <!-- Guidance Operational Cockpit -->
-      <section class="space-y-4" data-tour="operations-guidance-focus">
+      <section class="space-y-4" data-tour="operations-guidance-focus" data-tour-spotlight>
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <BentoCard class="flex flex-col justify-between space-y-2 p-4 sm:p-5">
+          <BentoCard accent="primary" icon={CalendarCheck2} class="flex flex-col justify-between space-y-2 p-4 sm:p-5">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Release Day Advising</span>
-              <span class="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary">
-                Today
-              </span>
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Release Day Advising</span>
+              <span class="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-primary">Today</span>
             </div>
             <div>
               <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
                 {(guidance.kpis?.today_release_appointments ?? 0).toLocaleString()}
               </div>
-              <div class="border-t border-border/50 pt-1.5 font-mono text-[10px] text-muted-foreground">
+              <div class="border-t border-border/50 pt-1.5 font-mono text-xs text-muted-foreground">
                 {(guidance.kpis?.pending_advising_qualifiers ?? 0).toLocaleString()} examinees awaiting advising
               </div>
             </div>
-            <div class="pt-1">
-              <Link href="/consultation" class="inline-flex items-center gap-1 font-mono text-xs font-bold text-primary hover:underline">
-                Enter Board &rarr;
-              </Link>
-            </div>
+            {#if canConsultationDecide}
+              <Link href="/consultation" class="inline-flex items-center gap-1 font-mono text-xs font-bold text-primary hover:underline">Enter Board &rarr;</Link>
+            {/if}
           </BentoCard>
 
-          <BentoCard class="flex flex-col justify-between space-y-2 p-4 sm:p-5">
+          <BentoCard accent="warning" icon={ClipboardCheck} class="flex flex-col justify-between space-y-2 p-4 sm:p-5">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Score Finalization</span>
-              <span class="rounded-full border {(guidance.kpis?.pending_scoring ?? 0) > 0 ? 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'border-border bg-muted text-muted-foreground'} px-2 py-0.5 font-mono text-[10px] font-bold">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Score Finalization</span>
+              <span class={`rounded-full border px-2 py-0.5 font-mono text-xs font-bold ${(guidance.kpis?.pending_scoring ?? 0) > 0 ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'border-border bg-muted text-muted-foreground'}`}>
                 {(guidance.kpis?.pending_scoring ?? 0) > 0 ? 'Review Needed' : 'Complete'}
               </span>
             </div>
@@ -380,21 +742,17 @@
               <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
                 {(guidance.kpis?.pending_scoring ?? 0).toLocaleString()}
               </div>
-              <div class="border-t border-border/50 pt-1.5 font-mono text-[10px] text-muted-foreground">
-                Sessions awaiting score review and lock
-              </div>
+              <div class="border-t border-border/50 pt-1.5 font-mono text-xs text-muted-foreground">Sessions awaiting score review &amp; lock</div>
             </div>
-            <div class="pt-1">
-              <Link href="/scoring" class="inline-flex items-center gap-1 font-mono text-xs font-bold text-primary hover:underline">
-                Finalize Scores &rarr;
-              </Link>
-            </div>
+            {#if canManualScoring}
+              <Link href="/scoring" class="inline-flex items-center gap-1 font-mono text-xs font-bold text-primary hover:underline">Finalize Scores &rarr;</Link>
+            {/if}
           </BentoCard>
 
-          <BentoCard class="flex flex-col justify-between space-y-2 p-4 sm:p-5">
+          <BentoCard accent="warning" icon={UserCheck} class="flex flex-col justify-between space-y-2 p-4 sm:p-5">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Academic Referrals</span>
-              <span class="rounded-full border {(guidance.kpis?.pending_referrals ?? 0) > 0 ? 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'border-border bg-muted text-muted-foreground'} px-2 py-0.5 font-mono text-[10px] font-bold">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Academic Referrals</span>
+              <span class={`rounded-full border px-2 py-0.5 font-mono text-xs font-bold ${(guidance.kpis?.pending_referrals ?? 0) > 0 ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'border-border bg-muted text-muted-foreground'}`}>
                 {(guidance.kpis?.pending_referrals ?? 0) > 0 ? 'Follow-ups' : 'Clear'}
               </span>
             </div>
@@ -402,21 +760,17 @@
               <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
                 {(guidance.kpis?.pending_referrals ?? 0).toLocaleString()}
               </div>
-              <div class="border-t border-border/50 pt-1.5 font-mono text-[10px] text-muted-foreground">
-                Departmental reviews &amp; interview cases
-              </div>
+              <div class="border-t border-border/50 pt-1.5 font-mono text-xs text-muted-foreground">Departmental reviews &amp; interview cases</div>
             </div>
-            <div class="pt-1">
-              <Link href="/admissions" class="inline-flex items-center gap-1 font-mono text-xs font-bold text-primary hover:underline">
-                Triage Referrals &rarr;
-              </Link>
-            </div>
+            {#if canViewAdmissions}
+              <Link href="/admissions" class="inline-flex items-center gap-1 font-mono text-xs font-bold text-primary hover:underline">Triage Referrals &rarr;</Link>
+            {/if}
           </BentoCard>
 
-          <BentoCard class="flex flex-col justify-between space-y-2 p-4 sm:p-5">
+          <BentoCard accent="info" icon={MessageSquareDot} class="flex flex-col justify-between space-y-2 p-4 sm:p-5">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Applicant Inquiries</span>
-              <span class="rounded-full border {(guidance.kpis?.open_inquiries ?? 0) > 0 ? 'border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400' : 'border-border bg-muted text-muted-foreground'} px-2 py-0.5 font-mono text-[10px] font-bold">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Applicant Inquiries</span>
+              <span class={`rounded-full border px-2 py-0.5 font-mono text-xs font-bold ${(guidance.kpis?.open_inquiries ?? 0) > 0 ? 'border-info/30 bg-info/10 text-info' : 'border-border bg-muted text-muted-foreground'}`}>
                 {(guidance.kpis?.open_inquiries ?? 0) > 0 ? 'Active' : 'All Clear'}
               </span>
             </div>
@@ -424,181 +778,97 @@
               <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
                 {(guidance.kpis?.open_inquiries ?? 0).toLocaleString()}
               </div>
-              <div class="border-t border-border/50 pt-1.5 font-mono text-[10px] text-muted-foreground">
-                Direct candidate counseling communications
-              </div>
+              <div class="border-t border-border/50 pt-1.5 font-mono text-xs text-muted-foreground">Direct candidate counseling communications</div>
             </div>
-            <div class="pt-1">
-              <Link href="/staff/inquiries" class="inline-flex items-center gap-1 font-mono text-xs font-bold text-primary hover:underline">
-                Open Inbox &rarr;
-              </Link>
-            </div>
+            {#if canOpenMessages}
+              <Link href="/communications/messages" class="inline-flex items-center gap-1 font-mono text-xs font-bold text-primary hover:underline">Open Inbox &rarr;</Link>
+            {/if}
           </BentoCard>
         </div>
 
-        <!-- Campus Program Quotas & Advising Radar -->
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <BentoCard class="space-y-3 p-4 sm:p-5 lg:col-span-8">
-            <div class="flex flex-wrap items-start justify-between gap-2">
+          <BentoCard accent="primary" icon={Target} class="space-y-3 p-4 sm:p-5 lg:col-span-7">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-sm font-bold text-foreground">Campus Program Quotas &amp; Advising Radar</h2>
-                <p class="font-mono text-[10px] text-muted-foreground">Live capacity indicators for candidate course placement during Release Day advising</p>
+                <p class="text-xs text-muted-foreground">Live capacity indicators for Release Day course placement</p>
               </div>
-              <div class="flex items-center gap-2 font-mono text-[10px]">
-                <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full bg-emerald-500"></span> Placed</span>
-                <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full border border-sky-500 bg-sky-500/40"></span> 1st-Choice</span>
-              </div>
-            </div>
-
-            {#if canFilterDept}
-              <div class="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-2" aria-label="Filter by college">
-                <span class="mr-1 font-mono text-[10px] font-bold uppercase text-muted-foreground">College</span>
-                <Button size="sm" variant={selectedDept === 'ALL' ? 'default' : 'outline'} class="h-7 px-2.5 font-mono text-[10px]" onclick={() => selectDepartment('ALL')}>
-                  All
-                </Button>
-                {#each deptOptions as dept (dept.code)}
-                  <Button size="sm" variant={selectedDept === dept.code ? 'default' : 'outline'} class="h-7 px-2.5 font-mono text-[10px]" onclick={() => selectDepartment(dept.code)}>
-                    {dept.code}
-                  </Button>
-                {/each}
-              </div>
-            {/if}
-
-            <div class="space-y-2 border-t border-border/50 pt-2">
-              {#if scopedPrograms.length > 0}
-                {#each scopedPrograms.slice(0, 5) as prog (prog.code)}
-                  {@const placedPct = Math.min(100, Math.max(0, prog.utilization_percent ?? 0))}
-                  {@const choicePct = Math.min(100, Math.max(0, prog.demand_percent ?? 0))}
-                  <div class="space-y-1.5 rounded-lg border border-border/60 bg-muted/25 p-2.5">
-                    <div class="flex flex-wrap items-center justify-between gap-1.5">
-                      <div class="flex min-w-0 items-center gap-1.5">
-                        <span class="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">{prog.code}</span>
-                        <span class="truncate text-[11px] font-semibold text-foreground">{prog.name}</span>
-                        <Badge variant="outline" class="shrink-0 font-mono text-[9px]">{prog.department_code}</Badge>
-                      </div>
-                      <div class="flex shrink-0 flex-wrap items-center gap-2 font-mono text-[10px]">
-                        <span class="text-emerald-600 dark:text-emerald-400">Placed {prog.course_placed ?? prog.actual_committed ?? 0}/{prog.planned_quota}</span>
-                        <span class="text-muted-foreground">1st-Choice {prog.first_choice_demand}</span>
-                      </div>
-                    </div>
-                    <div class="relative h-2 w-full overflow-hidden rounded-full border border-border/70 bg-muted/90" aria-label="{prog.code} quota meter">
-                      <div class="absolute inset-y-0 left-1/4 z-10 w-px bg-border/80" aria-hidden="true"></div>
-                      <div class="absolute inset-y-0 left-2/4 z-10 w-px bg-border/80" aria-hidden="true"></div>
-                      <div class="absolute inset-y-0 left-3/4 z-10 w-px bg-border/80" aria-hidden="true"></div>
-                      <div class="absolute inset-y-0 left-0 rounded-full border-r border-sky-500 bg-sky-500/35 transition-all duration-300" style="width: {choicePct}%"></div>
-                      <div class="relative h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300" style="width: {placedPct}%"></div>
-                    </div>
-                    <div class="flex justify-between font-mono text-[9px] text-muted-foreground">
-                      <span>{prog.open_slots ?? Math.max(0, (prog.planned_quota ?? 0) - (prog.course_placed ?? 0))} of {prog.planned_quota} slots open</span>
-                      <span>{placedPct}% placed &middot; {choicePct}% 1st-choice</span>
-                    </div>
-                  </div>
-                {/each}
-              {:else}
-                <p class="rounded-lg bg-muted/30 py-6 text-center text-xs text-muted-foreground">No active programs are available in this scope.</p>
+              {#if canViewReports}
+                <Link href="/reports" class="font-mono text-xs font-bold text-primary hover:underline">Open All in Analytics &rarr;</Link>
               {/if}
             </div>
-
-            <div class="border-t border-border/50 pt-2 text-right">
-              <Link href="/reports" class="font-mono text-[10px] font-bold text-primary hover:underline">
-                Open All {scopedPrograms.length} Programs &amp; Comparison Lenses in Analytics &rarr;
-              </Link>
-            </div>
+            <CleanQuotaList programs={scopedPrograms} {deptOptions} {canFilterDept} bind:selectedDept limit={5} />
           </BentoCard>
 
-          <!-- Assessment Progression & Summary -->
-          <BentoCard class="flex flex-col justify-between space-y-4 p-4 sm:p-5 lg:col-span-4">
-            <div>
-              <h2 class="text-sm font-bold text-foreground">Assessment Progression</h2>
-              <p class="font-mono text-[10px] text-muted-foreground">Examinee conversion across lifecycle phases</p>
-            </div>
-
-            <dl class="space-y-3">
-              <div class="flex items-center justify-between rounded-lg border border-border/50 bg-muted/20 p-2.5">
+          <div class="space-y-4 lg:col-span-5">
+            <BentoCard accent="info" icon={TrendingUp} class="space-y-3 p-4 sm:p-5">
+              <div class="flex items-center justify-between gap-2">
                 <div>
-                  <dt class="font-mono text-[10px] uppercase text-muted-foreground">Registered Applicants</dt>
-                  <dd class="text-lg font-bold tabular-nums text-foreground">
-                    {(cycleRoadmap?.velocity?.total_applications ?? 0).toLocaleString()}
-                  </dd>
+                  <h2 class="text-sm font-bold text-foreground">Assessment Progression</h2>
+                  <p class="text-xs text-muted-foreground">Examinee conversion across phases</p>
                 </div>
-                <Badge variant="outline" class="font-mono text-[9px]">Cycle Total</Badge>
+                {#if canExamSchedule}
+                  <Link href="/exams/sessions" class="font-mono text-xs font-bold text-primary hover:underline">Sessions &rarr;</Link>
+                {/if}
               </div>
-
-              <div class="flex items-center justify-between rounded-lg border border-border/50 bg-muted/20 p-2.5">
-                <div>
-                  <dt class="font-mono text-[10px] uppercase text-muted-foreground">Examinees Tested</dt>
-                  <dd class="text-lg font-bold tabular-nums text-foreground">
-                    {(guidance.kpis?.candidates_tested ?? 0).toLocaleString()}
-                  </dd>
+              <dl class="grid grid-cols-2 gap-2.5">
+                <div class="rounded-lg border border-border/50 bg-muted/20 p-2.5">
+                  <dt class="font-mono text-xs uppercase text-muted-foreground">Registered Applicants</dt>
+                  <dd class="mt-0.5 text-lg font-bold tabular-nums text-foreground">{(cycleRoadmap?.velocity?.total_applications ?? 0).toLocaleString()}</dd>
                 </div>
-                <Badge variant="outline" class="font-mono text-[9px] text-emerald-600 dark:text-emerald-400">
-                  {guidance.kpis?.attendance_percentage ?? 0}% Attendance
-                </Badge>
-              </div>
-
-              <div class="flex items-center justify-between rounded-lg border border-border/50 bg-muted/20 p-2.5">
-                <div>
-                  <dt class="font-mono text-[10px] uppercase text-muted-foreground">Sessions Completed</dt>
-                  <dd class="text-lg font-bold tabular-nums text-foreground">
-                    {(guidance.kpis?.completed_sessions ?? 0).toLocaleString()}
-                  </dd>
+                <div class="rounded-lg border border-border/50 bg-muted/20 p-2.5">
+                  <dt class="font-mono text-xs uppercase text-muted-foreground">Examinees Tested</dt>
+                  <dd class="mt-0.5 text-lg font-bold tabular-nums text-foreground">{(guidance.kpis?.candidates_tested ?? 0).toLocaleString()}</dd>
                 </div>
-                <Badge variant="outline" class="font-mono text-[9px]">
-                  {guidance.kpis?.scheduled_sessions ?? 0} Total
-                </Badge>
-              </div>
-
-              <div class="flex items-center justify-between rounded-lg border border-border/50 bg-muted/20 p-2.5">
-                <div>
-                  <dt class="font-mono text-[10px] uppercase text-muted-foreground">Reserved program places</dt>
-                  <dd class="text-lg font-bold tabular-nums text-foreground">
-                    {placementSummary ? placementSummary.placed.toLocaleString() : '—'}
-                  </dd>
+                <div class="rounded-lg border border-border/50 bg-muted/20 p-2.5">
+                  <dt class="font-mono text-xs uppercase text-muted-foreground">Sessions Completed</dt>
+                  <dd class="mt-0.5 text-lg font-bold tabular-nums text-foreground">{(guidance.kpis?.completed_sessions ?? 0).toLocaleString()}</dd>
                 </div>
-                <Badge variant="outline" class="font-mono text-[9px] text-primary">
-                  {placementSummary ? `${placementSummary.percent}% Filled` : 'Pending'}
-                </Badge>
-              </div>
-            </dl>
+                <div class="rounded-lg border border-border/50 bg-muted/20 p-2.5">
+                  <dt class="font-mono text-xs uppercase text-muted-foreground">Reserved program places</dt>
+                  <dd class="mt-0.5 text-lg font-bold tabular-nums text-foreground">{placementSummary ? placementSummary.placed.toLocaleString() : '—'}</dd>
+                </div>
+              </dl>
+            </BentoCard>
 
-            <div class="border-t border-border/50 pt-2 text-right">
-              <Link href="/exams/sessions" class="font-mono text-[10px] font-bold text-primary hover:underline">
-                Manage Exam Schedule &rarr;
-              </Link>
-            </div>
-          </BentoCard>
+            {#if scopedConfigChecks.length > 0}
+              {@render configReadinessCard('Guidance Configuration & Venues', 'Rooms, exam prep, benchmarks, and templates', scopedConfigChecks)}
+            {/if}
+          </div>
         </div>
       </section>
-    {:else if isRegistrarStaff && registrar}
+    {:else if isRegistrarRole && registrar}
       <!-- Registrar Operational Cockpit -->
-      <section class="space-y-4" data-tour="operations-registrar-focus">
+      <section class="space-y-4" data-tour="operations-registrar-focus" data-tour-spotlight>
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <BentoCard class="flex flex-col justify-between space-y-2 p-4 sm:p-5">
+          <BentoCard accent="info" icon={Inbox} class="flex flex-col justify-between space-y-2 p-4 sm:p-5">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Pending Review</span>
-              <span class="rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-600 dark:text-sky-400">
-                Inbox
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                {directToExam ? 'Direct-to-Exam · Doc Check' : 'Pending Review'}
+              </span>
+              <span class="rounded-full border border-info/30 bg-info/10 px-2 py-0.5 font-mono text-xs font-bold text-info">
+                {directToExam ? 'Auto-Eligible' : 'Inbox'}
               </span>
             </div>
             <div>
               <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
-                {Math.max(0, (registrar.kpis?.total ?? 0) - (registrar.kpis?.completed ?? 0) - (registrar.kpis?.dismissed ?? 0)).toLocaleString()}
+                {pendingOrDocQueueCount.toLocaleString()}
               </div>
-              <div class="border-t border-border/50 pt-1.5 font-mono text-[10px] text-muted-foreground">
-                Applications awaiting document verification
+              <div class="border-t border-border/50 pt-1.5 font-mono text-xs text-muted-foreground">
+                {directToExam
+                  ? 'Exam-eligible · awaiting doc verification'
+                  : 'Applications awaiting document verification'}
               </div>
             </div>
-            <div class="pt-1">
-              <Link href="/admissions" class="inline-flex items-center gap-1 font-mono text-xs font-bold text-primary hover:underline">
-                Start Review &rarr;
-              </Link>
-            </div>
+            <Link href="/admissions" class="inline-flex items-center gap-1 font-mono text-xs font-bold text-primary hover:underline">
+              {directToExam ? 'Verify Documents' : 'Start Review'} &rarr;
+            </Link>
           </BentoCard>
 
-          <BentoCard class="flex flex-col justify-between space-y-2 p-4 sm:p-5">
+          <BentoCard accent="warning" icon={FileWarning} class="flex flex-col justify-between space-y-2 p-4 sm:p-5">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">In Review &amp; Deficiencies</span>
-              <span class="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-600 dark:text-amber-400">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">In Review &amp; Deficiencies</span>
+              <span class="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 font-mono text-xs font-bold text-amber-700 dark:text-amber-300">
                 Action
               </span>
             </div>
@@ -606,43 +876,41 @@
               <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
                 {(registrar.kpis?.in_pipeline ?? 0).toLocaleString()}
               </div>
-              <div class="border-t border-border/50 pt-1.5 font-mono text-[10px] text-muted-foreground">
+              <div class="border-t border-border/50 pt-1.5 font-mono text-xs text-muted-foreground">
                 In verification pipeline or returning corrections
               </div>
             </div>
-            <div class="pt-1">
-              <Link href="/admissions" class="inline-flex items-center gap-1 font-mono text-xs font-bold text-primary hover:underline">
-                Review Deficiencies &rarr;
-              </Link>
-            </div>
+            <Link href="/admissions?status=needs_correction" class="inline-flex items-center gap-1 font-mono text-xs font-bold text-primary hover:underline">
+              Review Deficiencies &rarr;
+            </Link>
           </BentoCard>
 
-          <BentoCard class="flex flex-col justify-between space-y-2 p-4 sm:p-5">
+          <BentoCard accent="success" icon={ShieldCheck} class="flex flex-col justify-between space-y-2 p-4 sm:p-5">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Confirmed Clearances</span>
-              <span class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Confirmed Clearances</span>
+              <span class="rounded-full border border-pine-border bg-pine-soft px-2 py-0.5 font-mono text-xs font-bold text-pine">
                 Confirmed
               </span>
             </div>
             <div>
-              <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-3xl">
+              <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-pine sm:text-3xl">
                 {(registrar.kpis?.admission_clearances_confirmed ?? registrar.kpis?.completed ?? 0).toLocaleString()}
               </div>
-              <div class="border-t border-border/50 pt-1.5 font-mono text-[10px] text-muted-foreground">
+              <div class="border-t border-border/50 pt-1.5 font-mono text-xs text-muted-foreground">
                 Matriculation-ready confirmed admission records
               </div>
             </div>
-            <div class="pt-1">
+            {#if canViewClearance}
               <Link href="/registrar/enrollment-eligibility" class="inline-flex items-center gap-1 font-mono text-xs font-bold text-primary hover:underline">
                 Clearance Desk &rarr;
               </Link>
-            </div>
+            {/if}
           </BentoCard>
 
-          <BentoCard class="flex flex-col justify-between space-y-2 p-4 sm:p-5">
+          <BentoCard accent="neutral" icon={Archive} class="flex flex-col justify-between space-y-2 p-4 sm:p-5">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Dismissed / Closed</span>
-              <span class="rounded-full border border-border bg-muted px-2 py-0.5 font-mono text-[10px] font-bold text-muted-foreground">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">Dismissed / Closed</span>
+              <span class="rounded-full border border-border bg-muted px-2 py-0.5 font-mono text-xs font-bold text-muted-foreground">
                 Terminal
               </span>
             </div>
@@ -650,433 +918,119 @@
               <div class="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-foreground sm:text-3xl">
                 {(registrar.kpis?.dismissed ?? 0).toLocaleString()}
               </div>
-              <div class="border-t border-border/50 pt-1.5 font-mono text-[10px] text-muted-foreground">
+              <div class="border-t border-border/50 pt-1.5 font-mono text-xs text-muted-foreground">
                 Ineligible or withdrawn applicant records
               </div>
             </div>
-            <div class="pt-1">
-              <Link href="/admissions" class="inline-flex items-center gap-1 font-mono text-xs font-bold text-muted-foreground hover:underline">
-                View Archive &rarr;
-              </Link>
-            </div>
+            <Link href="/admissions?status=dismissed" class="inline-flex items-center gap-1 font-mono text-xs font-bold text-muted-foreground hover:underline">
+              View Archive &rarr;
+            </Link>
           </BentoCard>
         </div>
 
-        <!-- Admissions Velocity & Quota Telemetry -->
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <BentoCard class="space-y-3 p-4 sm:p-5 lg:col-span-8">
-            <div class="flex flex-wrap items-start justify-between gap-2">
+          <BentoCard accent="primary" icon={Target} class="space-y-3 p-4 sm:p-5 lg:col-span-7">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-sm font-bold text-foreground">Program Quota &amp; Admissions Demand</h2>
-                <p class="font-mono text-[10px] text-muted-foreground">Active capacity fill and applicant demand across campus programs</p>
+                <p class="text-xs text-muted-foreground">Active capacity fill and 1st-choice demand</p>
               </div>
-              <div class="flex items-center gap-2 font-mono text-[10px]">
-                <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full bg-emerald-500"></span> Placed</span>
-                <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full border border-sky-500 bg-sky-500/40"></span> 1st-Choice</span>
-              </div>
-            </div>
-
-            {#if canFilterDept}
-              <div class="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-2" aria-label="Filter by college">
-                <span class="mr-1 font-mono text-[10px] font-bold uppercase text-muted-foreground">College</span>
-                <Button size="sm" variant={selectedDept === 'ALL' ? 'default' : 'outline'} class="h-7 px-2.5 font-mono text-[10px]" onclick={() => selectDepartment('ALL')}>
-                  All
-                </Button>
-                {#each deptOptions as dept (dept.code)}
-                  <Button size="sm" variant={selectedDept === dept.code ? 'default' : 'outline'} class="h-7 px-2.5 font-mono text-[10px]" onclick={() => selectDepartment(dept.code)}>
-                    {dept.code}
-                  </Button>
-                {/each}
-              </div>
-            {/if}
-
-            <div class="space-y-2 border-t border-border/50 pt-2">
-              {#if scopedPrograms.length > 0}
-                {#each scopedPrograms.slice(0, 5) as prog (prog.code)}
-                  {@const placedPct = Math.min(100, Math.max(0, prog.utilization_percent ?? 0))}
-                  {@const choicePct = Math.min(100, Math.max(0, prog.demand_percent ?? 0))}
-                  <div class="space-y-1.5 rounded-lg border border-border/60 bg-muted/25 p-2.5">
-                    <div class="flex flex-wrap items-center justify-between gap-1.5">
-                      <div class="flex min-w-0 items-center gap-1.5">
-                        <span class="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">{prog.code}</span>
-                        <span class="truncate text-[11px] font-semibold text-foreground">{prog.name}</span>
-                        <Badge variant="outline" class="shrink-0 font-mono text-[9px]">{prog.department_code}</Badge>
-                      </div>
-                      <div class="flex shrink-0 flex-wrap items-center gap-2 font-mono text-[10px]">
-                        <span class="text-emerald-600 dark:text-emerald-400">Placed {prog.course_placed ?? prog.actual_committed ?? 0}/{prog.planned_quota}</span>
-                        <span class="text-muted-foreground">1st-Choice {prog.first_choice_demand}</span>
-                      </div>
-                    </div>
-                    <div class="relative h-2 w-full overflow-hidden rounded-full border border-border/70 bg-muted/90" aria-label="{prog.code} quota meter">
-                      <div class="absolute inset-y-0 left-1/4 z-10 w-px bg-border/80" aria-hidden="true"></div>
-                      <div class="absolute inset-y-0 left-2/4 z-10 w-px bg-border/80" aria-hidden="true"></div>
-                      <div class="absolute inset-y-0 left-3/4 z-10 w-px bg-border/80" aria-hidden="true"></div>
-                      <div class="absolute inset-y-0 left-0 rounded-full border-r border-sky-500 bg-sky-500/35 transition-all duration-300" style="width: {choicePct}%"></div>
-                      <div class="relative h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300" style="width: {placedPct}%"></div>
-                    </div>
-                  </div>
-                {/each}
-              {:else}
-                <p class="rounded-lg bg-muted/30 py-6 text-center text-xs text-muted-foreground">No active programs are available in this scope.</p>
+              {#if canViewReports}
+                <Link href="/reports" class="font-mono text-xs font-bold text-primary hover:underline">View Analytics &rarr;</Link>
               {/if}
             </div>
-
-            <div class="border-t border-border/50 pt-2 text-right">
-              <Link href="/reports" class="font-mono text-[10px] font-bold text-primary hover:underline">
-                View All Programs &amp; Quota Qualifiers in Reports &rarr;
-              </Link>
-            </div>
+            <CleanQuotaList programs={scopedPrograms} {deptOptions} {canFilterDept} bind:selectedDept limit={5} />
           </BentoCard>
 
-          <!-- Cycle Admissions Velocity -->
-          <BentoCard class="flex flex-col justify-between space-y-4 p-4 sm:p-5 lg:col-span-4">
-            <div>
-              <h2 class="text-sm font-bold text-foreground">Admissions Intake Pulse</h2>
-              <p class="font-mono text-[10px] text-muted-foreground">Current application registration activity</p>
-            </div>
-
-            <dl class="space-y-3">
-              <div class="rounded-lg border border-border/50 bg-muted/20 p-3">
-                <dt class="font-mono text-[10px] uppercase text-muted-foreground">Total Ingested</dt>
-                <dd class="mt-1 text-2xl font-bold tabular-nums text-foreground">
-                  {(registrar.kpis?.total ?? 0).toLocaleString()}
-                </dd>
-                <p class="mt-1 font-mono text-[10px] text-primary">+{cycleRoadmap?.velocity?.today_count ?? 0} registered today</p>
+          <div class="space-y-4 lg:col-span-5">
+            <BentoCard accent="primary" icon={TrendingUp} class="space-y-3 p-4 sm:p-5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-bold text-foreground">Admissions Intake Pulse</h2>
+                  <p class="text-xs text-muted-foreground">Current cycle registration velocity</p>
+                </div>
+                <Link href="/admissions" class="font-mono text-xs font-bold text-primary hover:underline">Registry &rarr;</Link>
               </div>
+              <dl class="grid grid-cols-2 gap-3">
+                <div class="rounded-lg border border-border/60 bg-muted/25 p-3">
+                  <dt class="font-mono text-xs uppercase text-muted-foreground">Total Ingested</dt>
+                  <dd class="mt-0.5 text-xl font-bold tabular-nums text-foreground">{(registrar.kpis?.total ?? 0).toLocaleString()}</dd>
+                  <p class="mt-0.5 font-mono text-xs text-primary">+{cycleRoadmap?.velocity?.today_count ?? 0} today</p>
+                </div>
+                <div class="rounded-lg border border-border/60 bg-muted/25 p-3">
+                  <dt class="font-mono text-xs uppercase text-muted-foreground">YoY Comparison</dt>
+                  <dd class="mt-0.5 text-sm font-bold text-foreground">{registrar.kpis?.yoy_growth ?? 'No baseline'}</dd>
+                </div>
+              </dl>
+            </BentoCard>
 
-              <div class="rounded-lg border border-border/50 bg-muted/20 p-3">
-                <dt class="font-mono text-[10px] uppercase text-muted-foreground">Year-over-Year Delta</dt>
-                <dd class="mt-1 text-base font-bold text-foreground">
-                  {registrar.kpis?.yoy_growth ?? 'No prior cycle comparison'}
-                </dd>
-              </div>
-            </dl>
-
-            <div class="border-t border-border/50 pt-2 text-right">
-              <Link href="/admissions" class="font-mono text-[10px] font-bold text-primary hover:underline">
-                Open Admissions Registry &rarr;
-              </Link>
-            </div>
-          </BentoCard>
+            {#if scopedConfigChecks.length > 0}
+              {@render configReadinessCard('Registrar Configuration Readiness', 'Intake windows, requirements, policies, and announcements', scopedConfigChecks)}
+            {/if}
+          </div>
         </div>
       </section>
     {:else}
-    {#if cycleRoadmap}
-      {@const pct = Math.min(100, Math.max(0, cycleRoadmap.progress_percent ?? 0))}
-      {@const arcRadius = 58}
-      {@const arcCircumference = Math.PI * arcRadius}
-      {@const arcOffset = arcCircumference - (pct / 100) * arcCircumference}
-      {@const testedCount = cycleRoadmap.milestones?.find((stage) => stage.key === 'examination')?.count ?? 0}
-      {@const completedSessionCount = cycleRoadmap.milestones?.find((stage) => stage.key === 'scoring')?.count ?? 0}
+      <!-- Generic / Minimal Fallback Operations View -->
+      {#if cycleRoadmap}
+        {@const pct = Math.min(100, Math.max(0, cycleRoadmap.progress_percent ?? 0))}
+        {@const testedCount = cycleRoadmap.milestones?.find((stage) => stage.key === 'examination')?.count ?? 0}
+        {@const completedSessionCount = cycleRoadmap.milestones?.find((stage) => stage.key === 'scoring')?.count ?? 0}
 
-      <section class="space-y-3" data-tour="operations-cycle-road-meter">
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <BentoCard class="space-y-4 p-4 sm:p-5 lg:col-span-8">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div class="flex min-w-0 items-center gap-4">
-                <div class="relative flex shrink-0 flex-col items-center justify-center">
-                  <svg viewBox="0 0 140 84" class="h-20 w-32 overflow-visible" aria-hidden="true">
-                    <path
-                      d="M 12 72 A 58 58 0 0 1 128 72"
-                      fill="none"
-                      stroke="currentColor"
-                      class="text-muted/60"
-                      stroke-width="11"
-                      stroke-linecap="round"
-                    />
-                    <path
-                      d="M 12 72 A 58 58 0 0 1 128 72"
-                      fill="none"
-                      stroke="currentColor"
-                      class="text-primary transition-all duration-500"
-                      stroke-width="11"
-                      stroke-linecap="round"
-                      stroke-dasharray={arcCircumference}
-                      stroke-dashoffset={arcOffset}
-                    />
-                  </svg>
-                  <div class="-mt-7 text-center">
-                    <div class="font-mono text-xl font-extrabold tabular-nums text-foreground">{pct}%</div>
-                    <div class="font-mono text-[9px] uppercase tracking-wider text-muted-foreground">Cycle Elapsed</div>
-                  </div>
+        <section class="space-y-3" data-tour="operations-cycle-road-meter" data-tour-spotlight>
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <BentoCard accent="primary" icon={Clock} class="space-y-3 p-4 sm:p-5 lg:col-span-7">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-base font-bold text-foreground">Academic Cycle Progress</h2>
+                  <p class="font-mono text-xs text-muted-foreground">{cycleRoadmap.cycle_label} &middot; {pct}% elapsed</p>
                 </div>
-
-                <div class="min-w-0 space-y-1">
-                  <h2 class="text-base font-bold text-foreground">Academic Cycle Road Meter</h2>
-                  <p class="font-mono text-xs text-muted-foreground">{cycleRoadmap.cycle_label}</p>
-                  <p class="inline-flex items-center gap-1.5 font-mono text-xs text-foreground">
-                    <Clock class="size-3.5 text-primary" />
-                    Day {cycleRoadmap.days_elapsed} of {cycleRoadmap.days_total} &middot; {cycleRoadmap.days_remaining}d remaining
-                  </p>
-                  <p class="font-mono text-[10px] text-muted-foreground">
-                    <span>{cycleRoadmap.start_date} &rarr; {cycleRoadmap.end_date}</span>
-                    {#if cycleRoadmap.window_label}
-                      <span class="text-muted-foreground/75">&middot; Intake: {cycleRoadmap.window_label}</span>
-                    {/if}
-                  </p>
-                </div>
+                <span class="font-mono text-xs text-muted-foreground">Day {cycleRoadmap.days_elapsed} / {cycleRoadmap.days_total}</span>
               </div>
-
-            </div>
-
-            <div class="space-y-3 border-t border-border/50 pt-3">
-
-              <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
-                {#each cycleRoadmap.milestones ?? [] as stage (stage.key)}
-                  <div class="min-w-0 rounded-lg border p-2 transition-colors {stage.status === 'completed' ? 'border-emerald-500/30 bg-emerald-500/5' : stage.status === 'current' ? 'border-primary/50 bg-primary/10 ring-1 ring-primary/30' : 'border-border/50 bg-muted/30 opacity-80'}">
-                    <div class="flex items-center justify-between gap-1">
-                      <span class="font-mono text-[10px] font-bold uppercase {stage.status === 'completed' ? 'text-emerald-600 dark:text-emerald-400' : stage.status === 'current' ? 'text-primary' : 'text-muted-foreground'}">
-                        {stage.step}. {stage.label}
-                      </span>
-                      {#if stage.status === 'completed'}
-                        <CheckCircle2 class="size-3.5 shrink-0 text-emerald-500" />
-                      {:else if stage.status === 'current'}
-                        <span class="size-2 shrink-0 animate-pulse rounded-full bg-primary"></span>
-                      {/if}
-                    </div>
-                    <div class="mt-1 truncate font-mono text-[10px] text-muted-foreground" title={stage.metric}>{stage.metric}</div>
+              <div class="h-2 w-full overflow-hidden rounded-full bg-muted">
+                <div class="h-full rounded-full bg-primary" style={`width: ${pct}%`}></div>
+              </div>
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {#each (cycleRoadmap.milestones ?? []).slice(0, 4) as stage (stage.key)}
+                  <div class="rounded-lg border border-border/60 bg-muted/25 p-2.5 text-xs">
+                    <div class="font-mono font-bold text-foreground">{stage.step}. {stage.label}</div>
+                    <div class="mt-0.5 truncate text-muted-foreground">{stage.metric}</div>
                   </div>
                 {/each}
               </div>
-            </div>
-          </BentoCard>
+            </BentoCard>
 
-          <BentoCard class="flex flex-col gap-3 p-4 sm:p-5 lg:col-span-4">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <h2 class="text-sm font-bold text-foreground">Cycle Summary</h2>
-                <p class="text-xs text-muted-foreground">Current academic cycle</p>
-              </div>
-              <Activity class="size-4 shrink-0 text-primary" />
-            </div>
-
-            <dl class="grid grid-cols-2 gap-x-4 gap-y-5">
-              <div class="min-w-0">
-                <dt class="text-xs text-muted-foreground">Applications</dt>
-                <dd class="mt-1 text-2xl font-bold tabular-nums text-foreground">
-                  {(cycleRoadmap.velocity?.total_applications ?? 0).toLocaleString()}
-                </dd>
-              </div>
-              <div class="min-w-0">
-                <dt class="text-xs text-muted-foreground">Applicants tested</dt>
-                <dd class="mt-1 text-2xl font-bold tabular-nums text-foreground">{testedCount.toLocaleString()}</dd>
-              </div>
-              <div class="min-w-0">
-                <dt class="text-xs text-muted-foreground">Exam sessions completed</dt>
-                <dd class="mt-1 text-2xl font-bold tabular-nums text-foreground">{completedSessionCount.toLocaleString()}</dd>
-              </div>
-              <div class="min-w-0">
-                <dt class="text-xs text-muted-foreground">Reserved program places</dt>
-                <dd class="mt-1 text-2xl font-bold tabular-nums text-foreground">{placementSummary ? placementSummary.placed.toLocaleString() : '—'}</dd>
-                <p class="mt-1 text-xs text-muted-foreground">{placementSummary ? 'Current program commitments' : 'Not available in this scope'}</p>
-              </div>
-            </dl>
-
-            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2">
-              <span class="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 font-mono text-[11px] font-bold text-primary">
-                Today: +{cycleRoadmap.velocity?.today_count ?? 0}
-              </span>
-              <div class="flex items-center gap-3 font-mono text-[11px]">
-                {#if registrar}
-                  <Link href="/admissions" class="font-semibold text-foreground hover:text-primary hover:underline">Admissions &rarr;</Link>
-                {/if}
-                <Link href="/reports" class="font-bold text-primary hover:underline">Velocity &amp; Funnel Plots &rarr;</Link>
-              </div>
-            </div>
-          </BentoCard>
-        </div>
-      </section>
+            <BentoCard accent="info" icon={Activity} class="space-y-3 p-4 sm:p-5 lg:col-span-5">
+              <h2 class="text-sm font-bold text-foreground">Cycle Summary</h2>
+              <dl class="grid grid-cols-2 gap-3">
+                <div class="min-w-0">
+                  <dt class="text-xs text-muted-foreground">Applications</dt>
+                  <dd class="mt-0.5 text-xl font-bold tabular-nums text-foreground">{(cycleRoadmap.velocity?.total_applications ?? 0).toLocaleString()}</dd>
+                </div>
+                <div class="min-w-0">
+                  <dt class="text-xs text-muted-foreground">Applicants tested</dt>
+                  <dd class="mt-0.5 text-xl font-bold tabular-nums text-foreground">{testedCount.toLocaleString()}</dd>
+                </div>
+                <div class="min-w-0">
+                  <dt class="text-xs text-muted-foreground">Exam sessions completed</dt>
+                  <dd class="mt-0.5 text-xl font-bold tabular-nums text-foreground">{completedSessionCount.toLocaleString()}</dd>
+                </div>
+                <div class="min-w-0">
+                  <dt class="text-xs text-muted-foreground">Reserved program places</dt>
+                  <dd class="mt-0.5 text-xl font-bold tabular-nums text-foreground">{placementSummary ? placementSummary.placed.toLocaleString() : '—'}</dd>
+                </div>
+              </dl>
+            </BentoCard>
+          </div>
+        </section>
+      {/if}
     {/if}
 
-    <section class="space-y-3" data-tour="operations-setup-readiness">
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {#if setupReadiness}
-          {@const readyPct = Math.min(100, Math.max(0, setupReadiness.overall_percent ?? 0))}
-          {@const ringRadius = 36}
-          {@const ringCircumference = 2 * Math.PI * ringRadius}
-          {@const ringOffset = ringCircumference - (readyPct / 100) * ringCircumference}
-          {@const examTrack = setupReadiness.tracks?.find((track) => track.key === 'exam_preparation') ?? null}
-          {@const institutionalTrack = setupReadiness.tracks?.find((track) => track.key === 'institutional_setup') ?? null}
-
-          <BentoCard class="space-y-3 p-4 sm:p-5 lg:col-span-5">
-            <div class="flex items-center justify-between gap-2">
-              <h2 class="text-sm font-bold text-foreground">Institutional Setup &amp; Governance</h2>
-              <Link href="/setup" class="shrink-0 font-mono text-[10px] font-semibold text-primary hover:underline">Open Setup &rarr;</Link>
-            </div>
-
-            <div class="flex items-center gap-3">
-              <div class="relative flex shrink-0 items-center justify-center">
-                <svg viewBox="0 0 88 88" class="size-20 -rotate-90" aria-hidden="true">
-                  <circle cx="44" cy="44" r={ringRadius} fill="none" stroke="currentColor" class="text-muted/60" stroke-width="8" />
-                  <circle
-                    cx="44"
-                    cy="44"
-                    r={ringRadius}
-                    fill="none"
-                    stroke="currentColor"
-                    class="text-emerald-500 transition-all duration-500"
-                    stroke-width="8"
-                    stroke-linecap="round"
-                    stroke-dasharray={ringCircumference}
-                    stroke-dashoffset={ringOffset}
-                  />
-                </svg>
-                <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span class="font-mono text-lg font-extrabold tabular-nums text-foreground">{readyPct}%</span>
-                  <span class="font-mono text-[8px] uppercase text-muted-foreground">Ready</span>
-                </div>
-              </div>
-              <div class="min-w-0 space-y-0.5">
-                <div class="font-mono text-xs font-bold text-foreground">
-                  {setupReadiness.passed} of {setupReadiness.total} Readiness Gates
-                </div>
-                <p class="text-[10px] text-muted-foreground">Institutional checklist progress</p>
-              </div>
-            </div>
-
-            <div class="space-y-2 border-t border-border/50 pt-2">
-              <div class="space-y-1">
-                <div class="flex items-center justify-between gap-2 font-mono text-[10px]">
-                  <span class="text-foreground">Exam preparation</span>
-                  <span class="text-muted-foreground">{examTrack?.passed ?? 0}/{examTrack?.total ?? 0} ({examTrack?.percent ?? 0}%)</span>
-                </div>
-                <div class="h-1.5 overflow-hidden rounded-full bg-muted">
-                  <div class="h-full rounded-full bg-emerald-500" style="width: {examTrack?.percent ?? 0}%"></div>
-                </div>
-              </div>
-              <div class="space-y-1">
-                <div class="flex items-center justify-between gap-2 font-mono text-[10px]">
-                  <span class="text-foreground">Institutional setup</span>
-                  <span class="text-muted-foreground">{institutionalTrack?.passed ?? 0}/{institutionalTrack?.total ?? 0} ({institutionalTrack?.percent ?? 0}%)</span>
-                </div>
-                <div class="h-1.5 overflow-hidden rounded-full bg-muted">
-                  <div class="h-full rounded-full bg-sky-500" style="width: {institutionalTrack?.percent ?? 0}%"></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-3 gap-2 border-t border-border/50 pt-2">
-              <div class="rounded-lg bg-muted/35 p-2 text-center">
-                <div class="font-mono text-[9px] uppercase text-muted-foreground">Exam Rooms</div>
-                <div class="font-mono text-base font-bold tabular-nums text-foreground">{setupReadiness.facility_health?.active_exam_rooms ?? 0}</div>
-              </div>
-              <div class="rounded-lg bg-muted/35 p-2 text-center">
-                <div class="font-mono text-[9px] uppercase text-muted-foreground">Delegations</div>
-                <div class="font-mono text-base font-bold tabular-nums text-foreground">{setupReadiness.facility_health?.active_setup_delegations?.length ?? 0}</div>
-              </div>
-              <div class="rounded-lg bg-muted/35 p-2 text-center">
-                <div class="font-mono text-[9px] uppercase text-muted-foreground">Audit (24h)</div>
-                <div class="font-mono text-base font-bold tabular-nums text-foreground">{setupReadiness.supervisory_audit?.last_24_hours ?? 0}</div>
-              </div>
-            </div>
-          </BentoCard>
-        {:else}
-          <BentoCard class="space-y-3 p-4 sm:p-5 lg:col-span-5">
-            <div class="flex items-center justify-between gap-2">
-              <h2 class="text-sm font-bold text-foreground">Office Operational Queue</h2>
-              <Activity class="size-4 shrink-0 text-primary" />
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <div class="rounded-lg border border-border/60 bg-muted/35 p-3">
-                <div class="font-mono text-[10px] uppercase text-muted-foreground">Total Applications</div>
-                <div class="mt-1 font-mono text-xl font-extrabold tabular-nums text-foreground">
-                  {(registrar?.kpis?.total ?? cycleRoadmap?.velocity?.total_applications ?? 0).toLocaleString()}
-                </div>
-              </div>
-              <div class="rounded-lg border border-border/60 bg-muted/35 p-3">
-                <div class="font-mono text-[10px] uppercase text-muted-foreground">Verified / Accepted</div>
-                <div class="mt-1 font-mono text-xl font-extrabold tabular-nums text-foreground">{registrar?.kpis?.completed ?? '—'}</div>
-              </div>
-              <div class="rounded-lg border border-border/60 bg-muted/35 p-3">
-                <div class="font-mono text-[10px] uppercase text-muted-foreground">Exam Sessions</div>
-                <div class="mt-1 font-mono text-xl font-extrabold tabular-nums text-foreground">
-                  {guidance?.kpis?.scheduled_sessions ?? cycleRoadmap?.milestones?.find((stage) => stage.key === 'scheduling')?.count ?? '—'}
-                </div>
-              </div>
-              <div class="rounded-lg border border-border/60 bg-muted/35 p-3">
-                <div class="font-mono text-[10px] uppercase text-muted-foreground">Pending Scoring</div>
-                <div class="mt-1 font-mono text-xl font-extrabold tabular-nums text-foreground">{guidance?.kpis?.pending_scoring ?? '—'}</div>
-              </div>
-            </div>
-          </BentoCard>
-        {/if}
-
-        <BentoCard class="space-y-3 p-4 sm:p-5 lg:col-span-7">
-          <div class="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 class="text-sm font-bold text-foreground">Top Program Quota &amp; Course Placement Snapshot</h2>
-              <p class="font-mono text-[10px] text-muted-foreground">Top 4 Active Programs &middot; Calibrated 0%&ndash;100% quota meters</p>
-            </div>
-            <div class="flex items-center gap-2 font-mono text-[10px]">
-              <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full bg-emerald-500"></span> Placed</span>
-              <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full border border-sky-500 bg-sky-500/40"></span> 1st-Choice</span>
-            </div>
-          </div>
-
-          {#if canFilterDept}
-            <div class="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-2" aria-label="Filter by college">
-              <span class="mr-1 font-mono text-[10px] font-bold uppercase text-muted-foreground">College</span>
-              <Button size="sm" variant={selectedDept === 'ALL' ? 'default' : 'outline'} class="h-7 px-2.5 font-mono text-[10px]" onclick={() => selectDepartment('ALL')}>
-                All
-              </Button>
-              {#each deptOptions as dept (dept.code)}
-                <Button size="sm" variant={selectedDept === dept.code ? 'default' : 'outline'} class="h-7 px-2.5 font-mono text-[10px]" onclick={() => selectDepartment(dept.code)}>
-                  {dept.code}
-                </Button>
-              {/each}
-            </div>
-          {/if}
-
-          <div class="space-y-2 border-t border-border/50 pt-2">
-            {#if scopedPrograms.length > 0}
-              {#each scopedPrograms.slice(0, 4) as prog (prog.code)}
-                {@const placedPct = Math.min(100, Math.max(0, prog.utilization_percent ?? 0))}
-                {@const choicePct = Math.min(100, Math.max(0, prog.demand_percent ?? 0))}
-                <div class="space-y-1.5 rounded-lg border border-border/60 bg-muted/25 p-2.5">
-                  <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <div class="flex min-w-0 items-center gap-1.5">
-                      <span class="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">{prog.code}</span>
-                      <span class="truncate text-[11px] font-semibold text-foreground">{prog.name}</span>
-                      <Badge variant="outline" class="shrink-0 font-mono text-[9px]">{prog.department_code}</Badge>
-                    </div>
-                    <div class="flex shrink-0 flex-wrap items-center gap-2 font-mono text-[10px]">
-                      <span class="text-emerald-600 dark:text-emerald-400">Placed {prog.course_placed ?? prog.actual_committed ?? 0}/{prog.planned_quota}</span>
-                      <span class="text-muted-foreground">1st-Choice {prog.first_choice_demand}</span>
-                    </div>
-                  </div>
-                  <div class="relative h-2.5 w-full overflow-hidden rounded-full border border-border/70 bg-muted/90" aria-label="{prog.code} quota meter">
-                    <div class="absolute inset-y-0 left-1/4 z-10 w-px bg-border/80" aria-hidden="true"></div>
-                    <div class="absolute inset-y-0 left-2/4 z-10 w-px bg-border/80" aria-hidden="true"></div>
-                    <div class="absolute inset-y-0 left-3/4 z-10 w-px bg-border/80" aria-hidden="true"></div>
-                    <div class="absolute inset-y-0 left-0 rounded-full border-r border-sky-500 bg-sky-500/35 transition-all duration-300" style="width: {choicePct}%"></div>
-                    <div class="relative h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300" style="width: {placedPct}%"></div>
-                  </div>
-                  <div class="flex justify-between font-mono text-[9px] text-muted-foreground">
-                    <span>{placedPct}% placed &middot; {choicePct}% 1st-choice</span>
-                    <span>0% &middot; 25% &middot; 50% &middot; 75% &middot; 100%</span>
-                  </div>
-                </div>
-              {/each}
-            {:else}
-              <p class="rounded-lg bg-muted/30 py-6 text-center text-xs text-muted-foreground">No active programs are available in this scope.</p>
-            {/if}
-          </div>
-
-          <div class="border-t border-border/50 pt-2 text-right">
-            <Link href="/reports" class="font-mono text-[10px] font-bold text-primary hover:underline">
-              Open All {scopedPrograms.length} Programs &amp; Comparison Lenses in Analytics &rarr;
-            </Link>
-          </div>
-        </BentoCard>
-      </div>
-    </section>
-    {/if}
-
-    <section class="space-y-3" data-tour="operations-activity">
+    <section class="space-y-2.5" data-tour="operations-activity" data-tour-spotlight>
       <div class="flex items-center justify-between gap-2">
         <h2 class="text-sm font-bold text-foreground">Recent Activity Stream</h2>
         {#if canViewAuditLogs}
-          <Link href="/staff/logs" class="shrink-0 font-mono text-[11px] font-bold text-primary hover:underline">Open Audit Log &rarr;</Link>
+          <Link href="/staff/logs" class="shrink-0 font-mono text-xs font-bold text-primary hover:underline">Open Audit Log &rarr;</Link>
         {/if}
       </div>
       <BentoCard class="p-3 sm:p-4">
@@ -1086,11 +1040,9 @@
               <div class="min-w-0 rounded-lg border border-border/60 bg-muted/25 p-3">
                 <div class="flex items-start gap-2">
                   <Activity class="mt-0.5 size-3.5 shrink-0 text-primary" />
-                  <div class="min-w-0 flex-1">
-                    <p class="line-clamp-2 text-xs font-medium text-foreground">{entry.summary}</p>
-                  </div>
+                  <p class="line-clamp-2 text-xs font-medium text-foreground">{entry.summary}</p>
                 </div>
-                <p class="mt-2 text-right font-mono text-[9px] text-muted-foreground">{formatRelative(entry.created_at)}</p>
+                <p class="mt-2 text-right font-mono text-xs text-muted-foreground">{formatRelative(entry.created_at)}</p>
               </div>
             {/each}
           </div>
@@ -1103,4 +1055,3 @@
     <XiamNpcDialog tourKey="staff-operations-dashboard" context={operationsContext} bind:open={tourOpen} />
   </div>
 </StaffLayout>
-

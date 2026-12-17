@@ -82,7 +82,7 @@
 <svelte:head><title>My QR Pass</title></svelte:head>
 
 <ApplicantLayout title="My QR Pass">
-  <div class="mx-auto max-w-lg space-y-5">
+  <div class="mx-auto max-w-lg space-y-5" data-xiam-surface="applicant-qr">
     {#if page_state !== 'ready'}
       <div class="sr-only"><E2PageState state={page_state} /></div>
       <Card.Root>
@@ -95,7 +95,7 @@
         </Card.Content>
       </Card.Root>
     {:else}
-      <div class="space-y-1">
+      <div class="space-y-1" data-tour="qr-pass-overview" data-tour-spotlight>
         <div class="flex items-center gap-2">
           <h1 class="text-2xl font-semibold tracking-tight">My QR Pass</h1>
           <TourTriggerGlyph tourKey="applicant-qr" label="Need tips on using your QR pass? Ask Kuya Xiam!" onclick={() => (tourOpen = true)} />
@@ -105,7 +105,7 @@
         {/if}
       </div>
 
-      <Card.Root class="overflow-hidden shadow-sm" data-tour="qr-card">
+      <Card.Root class="overflow-hidden shadow-sm">
         <Card.Content class="flex flex-col items-center gap-4 p-6">
           <div class="rounded-xl border bg-white p-3">
             <canvas
@@ -115,19 +115,18 @@
               aria-label="Your applicant QR code"
             ></canvas>
           </div>
-          <div class="space-y-1 text-center">
+          <div class="space-y-1 text-center" data-tour="qr-pass-instructions" data-tour-spotlight>
             <p class="text-sm font-medium">Show this QR when requested by university staff</p>
             <p class="text-xs text-muted-foreground">
               Use it at the Release Day desk, registrar counter, or with any university staff scan.
             </p>
           </div>
-          <div class="flex flex-wrap justify-center gap-2">
+          <div class="flex flex-wrap justify-center gap-2" data-tour="qr-pass-security" data-tour-spotlight>
             <Button
               class="min-h-11 gap-2"
               type="button"
               onclick={handlePrint}
               disabled={printing}
-              data-tour="qr-print-button"
             >
               <Printer class="size-4" />
               {printing ? 'Preparing print…' : 'Print Pass'}

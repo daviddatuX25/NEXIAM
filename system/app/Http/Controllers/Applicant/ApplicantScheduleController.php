@@ -7,12 +7,15 @@ use App\Examination\Actions\ChangeApplicantExamSlot;
 use App\Examination\Actions\ReconcileOverdueExamSessions;
 use App\Examination\Actions\ReserveExamSlot;
 use App\Examination\Queries\ApplicantSlotCalendar;
+use App\Examination\Support\PublishedExamInterval;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Examination\SwitchExamSlotRequest;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamAttendanceRecord;
 use App\Models\Examination\ExamSession;
+use App\Models\Reports\ReportTemplate;
+use App\Reports\Services\IcatApplicationFormContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -37,7 +40,7 @@ class ApplicantScheduleController extends Controller
         }
 
         $attempt = AdmissionAttempt::query()
-            ->with(['identity:id,first_name,last_name,email'])
+            ->with(['identity:id,first_name,last_name,email', 'applicationWindow'])
             ->where('applicant_identity_id', $identityId)
             ->orderByDesc('id')
             ->first();
@@ -49,28 +52,27 @@ class ApplicantScheduleController extends Controller
             );
         }
 
+        $schedulingPolicy = [
+            'requires_acceptance' => $attempt->requiresAcceptanceForExamScheduling(),
+            'can_schedule_while_pending' => ! $attempt->requiresAcceptanceForExamScheduling(),
+            'continuing_opt_in_sitting' => false,
+        ];
+
         $attemptPayload = [
             'id' => $attempt->id,
             'reference_code' => $attempt->reference_code,
             'status' => $attempt->status,
             'academic_cycle_id' => $attempt->academic_cycle_id,
+            'exam_eligible' => $attempt->isExamEligible(),
+            'exam_scheduling_requires_acceptance' => $schedulingPolicy['requires_acceptance'],
         ];
 
         $application = $this->applicationPayload($attempt);
 
-        if (! $attempt->isExamEligible()) {
-            return $this->renderSchedule(
-                pageState: 'pending_acceptance',
-                attempt: $attemptPayload,
-                application: $application,
-                message: 'Exam scheduling opens after your application is accepted.',
-            );
-        }
-
         $assignment = ExamAssignment::query()
             ->active()
             ->with([
-                'examSession.room:id,code,name,building_name,floor_level,directions_hint,photo_path,latitude,longitude',
+                'examSession.room:id,institution_id,code,name,building_name,floor_level,directions_hint,photo_path,latitude,longitude',
                 'examSession.currentLogisticsPlan',
                 'examSession.currentMaterialSnapshot',
                 'activeSeatAllocation.sessionSeat',
@@ -86,7 +88,7 @@ class ApplicantScheduleController extends Controller
             $reconciledSession = app(ReconcileOverdueExamSessions::class)->reconcileSessionIfOverdue($assignment->examSession);
             if ($reconciledSession->status !== $assignment->examSession->status) {
                 $assignment = $assignment->fresh([
-                    'examSession.room:id,code,name,building_name,floor_level,directions_hint,photo_path,latitude,longitude',
+                    'examSession.room:id,institution_id,code,name,building_name,floor_level,directions_hint,photo_path,latitude,longitude',
                     'examSession.currentLogisticsPlan',
                     'examSession.currentMaterialSnapshot',
                     'activeSeatAllocation.sessionSeat',
@@ -98,6 +100,20 @@ class ApplicantScheduleController extends Controller
             if ($assignment !== null && ! $assignment->isActive()) {
                 $assignment = null;
             }
+        }
+
+        if ($assignment !== null && ! $attempt->canContinueExistingExamSitting($assignment)) {
+            $assignment = null;
+        }
+
+        if ($assignment === null && ! $attempt->isExamEligible()) {
+            return $this->renderSchedule(
+                pageState: 'pending_acceptance',
+                attempt: $attemptPayload,
+                application: $application,
+                message: 'Exam scheduling opens after your application is accepted.',
+                schedulingPolicy: $schedulingPolicy,
+            );
         }
 
         if ($assignment !== null) {
@@ -112,7 +128,7 @@ class ApplicantScheduleController extends Controller
                 || ($session?->status === ExamSession::STATUS_COMPLETED
                     && $attendanceOutcome === ExamAttendanceRecord::OUTCOME_PRESENT);
 
-            $room = $session?->room;
+            $room = $published ? $session?->room : null;
             $venue = $room === null ? null : [
                 'id' => $room->id,
                 'code' => $room->code,
@@ -129,7 +145,7 @@ class ApplicantScheduleController extends Controller
                 'longitude' => $room->longitude,
             ];
 
-            $plan = $session?->currentLogisticsPlan;
+            $plan = $published ? $session?->currentLogisticsPlan : null;
             if ($plan !== null) {
                 $logisticsAllocation = $assignment->activeLogisticsSeatAllocation;
                 $seat = $logisticsAllocation?->seat;
@@ -144,16 +160,31 @@ class ApplicantScheduleController extends Controller
                     && $seat !== null
                     && (int) $seat->logistics_plan_id === (int) $plan->id;
             } else {
-                $snapshot = $session?->hasLogisticsGeneration() ? null : $session?->currentMaterialSnapshot;
-                $allocation = $assignment->activeSeatAllocation;
+                $snapshot = $published ? ($session?->hasLogisticsGeneration() ? null : $session?->currentMaterialSnapshot) : null;
+                $allocation = $published ? $assignment->activeSeatAllocation : null;
                 $seat = $allocation?->sessionSeat;
-                $hasAssignedSeatInstruction = $snapshot?->is_current
+                $hasAssignedSeatInstruction = $published
+                    && $snapshot?->is_current
                     && $snapshot->seating_mode === ExamSession::SEATING_MODE_ASSIGNED_SEATING
                     && (int) $snapshot->exam_session_id === (int) $session->id
                     && $allocation !== null && $allocation->effective_to === null
                     && (int) $allocation->exam_assignment_id === (int) $assignment->id
                     && $seat !== null && (int) $seat->material_snapshot_id === (int) $snapshot->id;
             }
+
+            $publishedInterval = $published && $session !== null
+                && (int) $session->academic_cycle_id === (int) $attempt->academic_cycle_id
+                && (int) $session->academicCycle?->institution_id === (int) $attempt->institution_id
+                && (int) $session->room?->institution_id === (int) $attempt->institution_id
+                    ? PublishedExamInterval::resolve($session)
+                    : null;
+            $scheduledStart = $published ? ($publishedInterval['starts_at'] ?? null) : null;
+            $scheduledEnd = $published ? ($publishedInterval['ends_at'] ?? null) : null;
+            $scheduledStart = $scheduledStart?->toImmutable()->setTimezone('Asia/Manila');
+            $scheduledEnd = $scheduledEnd?->toImmutable()->setTimezone('Asia/Manila');
+            $permitTemplateId = $this->eligiblePermitTemplateId($attempt);
+
+            $schedulingPolicy['continuing_opt_in_sitting'] = (bool) $assignment->authorized_without_acceptance;
 
             return $this->renderSchedule(
                 pageState: $published ? 'assigned_published' : 'assigned_tentative',
@@ -162,6 +193,7 @@ class ApplicantScheduleController extends Controller
                     'id' => $assignment->id,
                     'version' => $assignment->version,
                     'source' => $assignment->source,
+                    'authorized_without_acceptance' => (bool) $assignment->authorized_without_acceptance,
                     'source_label' => $assignment->source === ExamAssignment::SOURCE_APPLICANT_RESERVED
                         ? 'Reserved by you'
                         : 'Assigned by Guidance',
@@ -170,14 +202,19 @@ class ApplicantScheduleController extends Controller
                     'session' => $session ? [
                         'code' => $session->code,
                         'status' => $session->status,
-                        'date' => $session->starts_at?->toDateString(),
-                        'start_time' => $session->starts_at?->format('H:i'),
-                        'end_date' => $session->effective_end_at?->toDateString(),
-                        'end_time' => $session->effective_end_at?->format('H:i'),
-                        'scheduled_at' => $session->starts_at?->toIso8601String(),
-                        'effective_end_at' => $session->effective_end_at?->toIso8601String(),
-                        'started_at' => $session->started_at?->toIso8601String(),
-                        'closed_at' => $session->closed_at?->toIso8601String(),
+                        'date' => $scheduledStart?->toDateString(),
+                        'start_time' => $scheduledStart?->format('H:i'),
+                        'end_date' => $scheduledEnd?->toDateString(),
+                        'end_time' => $scheduledEnd?->format('H:i'),
+                        'scheduled_at' => $scheduledStart?->toIso8601String(),
+                        'scheduled_end_at' => $scheduledEnd?->toIso8601String(),
+                        'published_interval_available' => $publishedInterval !== null,
+                        'published_interval_guidance' => $published && $publishedInterval === null
+                            ? PublishedExamInterval::UNAVAILABLE_GUIDANCE
+                            : null,
+                        'effective_end_at' => $published ? $session->effective_end_at?->toIso8601String() : null,
+                        'started_at' => $published ? $session->started_at?->toIso8601String() : null,
+                        'closed_at' => $published ? $session->closed_at?->toIso8601String() : null,
                         'room_id' => $room?->id,
                         'room_code' => $room?->code,
                         'room' => $room === null ? null : ($room->code.' — '.$room->name),
@@ -185,7 +222,7 @@ class ApplicantScheduleController extends Controller
                         'published' => $published,
                     ] : null,
                 ],
-                slotSwitch: $session?->status === ExamSession::STATUS_DRAFT
+                slotSwitch: ($session?->status === ExamSession::STATUS_DRAFT && $attempt->isExamEligible())
                     ? ['target_calendar_days' => $this->calendar->calendarDays($attempt, excludeSessionId: (int) $session->id)]
                     : null,
                 message: $examCompleted
@@ -194,8 +231,14 @@ class ApplicantScheduleController extends Controller
                         ? ($assignment->source === ExamAssignment::SOURCE_APPLICANT_RESERVED
                             ? 'Reserved by you'
                             : 'Assigned by Guidance')
-                        : 'You are assigned to an exam session. Staff will publish the schedule when ready.'),
+                        : 'Seat reserved · schedule not yet published. Guidance will notify you when it is official.'),
                 hasAssignedSeatInstruction: $hasAssignedSeatInstruction,
+                icatForm: $permitTemplateId === null ? null : [
+                    'attempt_id' => (int) $attempt->id,
+                    'combined_template_id' => null,
+                    'permit_template_id' => $permitTemplateId,
+                ],
+                application: $application,
             );
         }
 
@@ -207,6 +250,7 @@ class ApplicantScheduleController extends Controller
                 attempt: $attemptPayload,
                 application: $application,
                 message: 'No reservation window is open yet. Check back after Guidance opens a session for booking.',
+                schedulingPolicy: $schedulingPolicy,
             );
         }
 
@@ -218,6 +262,7 @@ class ApplicantScheduleController extends Controller
             application: $application,
             calendarDays: $calendarDays,
             message: 'Select an available exam slot and confirm your reservation.',
+            schedulingPolicy: $schedulingPolicy,
         );
     }
 
@@ -287,6 +332,8 @@ class ApplicantScheduleController extends Controller
         ?array $application = null,
         bool $hasAssignedSeatInstruction = false,
         ?array $slotSwitch = null,
+        ?array $icatForm = null,
+        ?array $schedulingPolicy = null,
     ): Response {
         return Inertia::render('Applicant/Schedule', [
             'page_state' => $pageState,
@@ -298,7 +345,32 @@ class ApplicantScheduleController extends Controller
             'application' => $application,
             'pipeline' => $this->pipelineFor($pageState, $attempt, $assignment),
             'has_assigned_seat_instruction' => $hasAssignedSeatInstruction,
+            'icat_form' => $icatForm,
+            'scheduling_policy' => $schedulingPolicy ?? [
+                'requires_acceptance' => (bool) ($attempt['exam_scheduling_requires_acceptance'] ?? true),
+                'can_schedule_while_pending' => ! (bool) ($attempt['exam_scheduling_requires_acceptance'] ?? true),
+                'continuing_opt_in_sitting' => (bool) ($assignment['authorized_without_acceptance'] ?? false),
+            ],
         ]);
+    }
+
+    private function eligiblePermitTemplateId(AdmissionAttempt $attempt): ?int
+    {
+        if (! IcatApplicationFormContext::hasCurrentPublishedAssignment($attempt)) {
+            return null;
+        }
+
+        $template = ReportTemplate::query()
+            ->where('surface_key', IcatApplicationFormContext::SURFACE_KEY)
+            ->where('mode', ReportTemplate::MODE_DOCX)
+            ->where('document_checksum', IcatApplicationFormContext::PERMIT_TEMPLATE_CHECKSUM)
+            ->where(static fn ($query) => $query->whereNull('institution_id')->orWhere('institution_id', $attempt->institution_id))
+            ->orderByDesc('id')
+            ->first();
+
+        return $template !== null && IcatApplicationFormContext::isEligibleCurrentTemplate($template)
+            ? (int) $template->id
+            : null;
     }
 
     /**
@@ -306,8 +378,9 @@ class ApplicantScheduleController extends Controller
      */
     private function applicationPayload(AdmissionAttempt $attempt): array
     {
+        $hasExamAssignment = $attempt->examAssignments()->exists();
         $needsCorrection = $attempt->status === AdmissionAttempt::STATUS_NEEDS_CORRECTION;
-        $canQuietAmend = $attempt->status === AdmissionAttempt::STATUS_PENDING;
+        $canQuietAmend = $attempt->status === AdmissionAttempt::STATUS_PENDING && ! $hasExamAssignment;
         $frozenAfterAccept = $attempt->status === AdmissionAttempt::STATUS_ACCEPTED;
 
         return [
@@ -337,7 +410,8 @@ class ApplicantScheduleController extends Controller
             return [];
         }
 
-        $acceptedDone = $pageState !== 'pending_acceptance';
+        $isAccepted = ($attempt['status'] ?? null) === AdmissionAttempt::STATUS_ACCEPTED;
+        $acceptedDone = $isAccepted;
         $windowStatus = match ($pageState) {
             'pending_acceptance' => 'upcoming',
             'waiting_for_reservation_open' => 'current',
@@ -364,7 +438,8 @@ class ApplicantScheduleController extends Controller
         };
 
         $appointmentSummary = match ($pageState) {
-            'assigned_tentative', 'assigned_published' => $isExamCompleted
+            'assigned_tentative' => 'Seat reserved — waiting for official schedule publication.',
+            'assigned_published' => $isExamCompleted
                 ? 'Exam Completed'
                 : (isset($assignment['session'])
                     ? trim(($assignment['session']['date'] ?? '').' · '.($assignment['session']['room'] ?? ''))
@@ -379,18 +454,20 @@ class ApplicantScheduleController extends Controller
                 ? 'Exam Completed'
                 : (($assignment['session']['published'] ?? false)
                     ? 'Published — this is your official exam schedule.'
-                    : 'Assigned; waiting for staff to publish the official schedule.'),
+                    : 'Seat reserved · schedule not yet published.'),
             default => 'Official schedule confirmation will appear once assigned.',
         };
 
         return [
             [
                 'id' => 'accepted',
-                'label' => 'Application accepted',
+                'label' => $isAccepted ? 'Application accepted' : 'Application review',
                 'status' => $acceptedDone ? 'done' : 'current',
-                'summary' => $acceptedDone
+                'summary' => $isAccepted
                     ? ('Ref '.($attempt['reference_code'] ?? '—').' is exam-eligible.')
-                    : 'Registrar must accept before you can schedule.',
+                    : ($pageState === 'pending_acceptance'
+                        ? 'Registrar must accept before you can schedule.'
+                        : 'Pending Registrar review; exam scheduling is open for your intake.'),
             ],
             [
                 'id' => 'window',

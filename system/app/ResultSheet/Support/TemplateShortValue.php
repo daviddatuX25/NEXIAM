@@ -9,7 +9,7 @@ use Normalizer;
  */
 final class TemplateShortValue
 {
-    public const MAP_VERSION = 1;
+    public const MAP_VERSION = 2;
 
     /**
      * @return array{value: string, basis: string}
@@ -121,7 +121,19 @@ final class TemplateShortValue
             ['key' => 'ABM', 'value' => 'ABM'],
             ['key' => 'Science, Technology, Engineering and Mathematics', 'value' => 'STEM'],
             ['key' => 'Science, Technology, Engineering and Mathematics (legacy SHS strand)', 'value' => 'STEM'],
+            ['key' => 'Science, Technology, Engineering, and Mathematics (STEM) (Strengthened SHS elective cluster)', 'value' => 'STEM'],
             ['key' => 'STEM', 'value' => 'STEM'],
+            ['key' => 'General Academic Strand', 'value' => 'GAS'],
+            ['key' => 'General Academic Strand (legacy SHS strand)', 'value' => 'GAS'],
+            ['key' => 'GAS', 'value' => 'GAS'],
+            ['key' => 'Academic Track (legacy K–12)', 'value' => 'ACADEMIC'],
+            ['key' => 'Academic Track (Strengthened SHS)', 'value' => 'ACADEMIC'],
+            ['key' => 'Technical Professional Track (TechPro)', 'value' => 'TECHPRO'],
+            ['key' => 'TechPro Track', 'value' => 'TECHPRO'],
+            ['key' => 'Technical-Vocational-Livelihood Track (legacy K–12)', 'value' => 'TVL'],
+            ['key' => 'Technical Vocational Livelihood', 'value' => 'TVL'],
+            ['key' => 'TVL', 'value' => 'TVL'],
+            ['key' => 'Information and Communications Technology', 'value' => 'TVL-ICT'],
             ['key' => 'Bachelor of Science in Computer Engineering', 'value' => 'BSCpE'],
             ['key' => 'BSCpE', 'value' => 'BSCpE'],
         ];

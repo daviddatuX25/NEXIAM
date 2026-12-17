@@ -64,9 +64,40 @@ class ApplicantConsultationController extends Controller
         ];
 
         if ($attemptPayload['advised']) {
+            $assignment = ConsultationAssignment::query()
+                ->with(['consultationSession.room:id,code,name,building_name,floor_level,photo_path,directions_hint,latitude,longitude'])
+                ->where('admission_attempt_id', $attempt->id)
+                ->whereIn('status', [ConsultationAssignment::STATUS_ASSIGNED, ConsultationAssignment::STATUS_CONSULTED])
+                ->latest('id')
+                ->first();
+
             return $this->renderConsultation(
                 pageState: 'advised_completed',
                 attempt: $attemptPayload,
+                assignment: $assignment === null ? null : [
+                    'id' => $assignment->id,
+                    'status' => $assignment->status,
+                    'consulted_at' => $assignment->consulted_at?->toIso8601String(),
+                    'session' => $assignment->consultationSession ? [
+                        'code' => $assignment->consultationSession->code,
+                        'status' => $assignment->consultationSession->status,
+                        'scheduled_at' => $assignment->consultationSession->scheduled_at?->toIso8601String(),
+                        'date' => $assignment->consultationSession->scheduled_at?->toDateString(),
+                        'start_time' => $assignment->consultationSession->scheduled_at?->format('H:i'),
+                        'room' => $assignment->consultationSession->room?->name ?: $assignment->consultationSession->room?->code,
+                        'venue' => $assignment->consultationSession->room ? [
+                            'id' => $assignment->consultationSession->room->id,
+                            'code' => $assignment->consultationSession->room->code,
+                            'name' => $assignment->consultationSession->room->name,
+                            'building_name' => $assignment->consultationSession->room->building_name,
+                            'floor_level' => $assignment->consultationSession->room->floor_level,
+                            'photo_path' => $assignment->consultationSession->room->photo_path,
+                            'directions_hint' => $assignment->consultationSession->room->directions_hint,
+                            'latitude' => $assignment->consultationSession->room->latitude,
+                            'longitude' => $assignment->consultationSession->room->longitude,
+                        ] : null,
+                    ] : null,
+                ],
                 message: 'Release Day completed',
             );
         }

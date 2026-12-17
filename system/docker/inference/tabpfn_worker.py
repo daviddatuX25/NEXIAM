@@ -321,7 +321,7 @@ def _get_classifier() -> Any:
 
 def _tabpfn_scores(
     exemplars: list[dict[str, Any]], applicant: dict[str, Any], programs: list[str], classifier: Any,
-) -> dict[str, float]:
+) -> dict[str, int]:
     import numpy as np
 
     feature_columns = [column for column in FEATURE_COLUMNS if column != "candidate_program"]
@@ -367,7 +367,7 @@ def _tabpfn_scores(
     classifier.fit(matrix[:len(context_rows)], np.asarray(labels))
     probabilities = classifier.predict_proba(matrix[len(context_rows):])[:, 1]
     return {
-        program_code: round(float(probability) * 100, 2)
+        program_code: max(0, min(100, int(round(float(probability) * 100))))
         for program_code, probability in zip(programs, probabilities, strict=True)
     }
 
@@ -389,7 +389,7 @@ def evaluate_pairwise_tabpfn(payload: dict) -> dict:
 
     backend = "bayesian_prior_kernel_v1"
     fallback_reason: str | None = None
-    scores: dict[str, float] = {}
+    scores: dict[str, int] = {}
 
     target_classes = {row["target"] for row in exemplars}
     if len(target_classes) <= 1:

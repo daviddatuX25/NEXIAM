@@ -9,6 +9,7 @@ use App\Assessment\Omr\Review\OmrReviewDecision;
 use App\Assessment\Omr\Review\OmrReviewDecisionResult;
 use App\Assessment\Omr\Review\OmrReviewDecisionValidator;
 use App\Assessment\Omr\Review\VerificationOmrReviewContextResolver;
+use App\Assessment\Omr\Review\OmrItemReviewReasonCatalog;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
 use App\Foundation\Actions\RecordAuditEvent;
@@ -71,7 +72,7 @@ final class RecordOmrItemReviewDecision
         ?string $note = null,
     ): OmrReviewDecisionResult {
         $selectedOption = $this->nullableString($selectedOption);
-        $reasonCode = $this->nullableString($reasonCode);
+        $reasonCode = $this->nullableString($reasonCode) ?? OmrItemReviewReasonCatalog::RECOMMENDED;
         $note = $this->nullableString($note);
         $reviewedEvidenceHash = strtolower(trim($reviewedEvidenceHash));
         $idempotencyKey = trim($idempotencyKey);
@@ -474,7 +475,7 @@ final class RecordOmrItemReviewDecision
         ?string $reasonCode,
         ?string $note,
     ): array {
-        return OmrReviewDecisionValidator::validate(
+        [$option, $validatedReason, $validatedNote] = OmrReviewDecisionValidator::validate(
             $context->machineState,
             $context->machineSelectedOption,
             $context->optionSet,
@@ -483,6 +484,16 @@ final class RecordOmrItemReviewDecision
             $reasonCode,
             $note,
         );
+        if ($validatedReason !== null && ! OmrItemReviewReasonCatalog::contains($validatedReason)) {
+            throw new RuntimeException('omr_review_reason_code_invalid');
+        }
+        if ($validatedReason !== null
+            && OmrItemReviewReasonCatalog::requiresNote($validatedReason)
+            && trim((string) $validatedNote) === '') {
+            throw new RuntimeException('omr_review_note_required');
+        }
+
+        return [$option, $validatedReason, $validatedNote];
     }
 
     private function incrementParentVersion(

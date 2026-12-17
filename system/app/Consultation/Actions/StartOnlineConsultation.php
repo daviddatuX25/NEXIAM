@@ -55,6 +55,10 @@ final class StartOnlineConsultation
             ->where('institution_id', $attempt->institution_id)
             ->firstOrFail();
         $this->authorizeStart($actor, (int) $attempt->institution_id);
+        if (! $this->policies->isOnlineEnabled((int) $cycle->institution_id, (int) $cycle->id)) {
+            throw ValidationException::withMessages(['online' => 'Online consultation is disabled for this deployment or academic cycle.']);
+        }
+
         $fingerprint = $this->commandFingerprint($attempt, $actor, $cycle);
 
         $replayed = ConsultationEncounter::query()
@@ -96,6 +100,9 @@ final class StartOnlineConsultation
                         ->findOrFail($attempt->id);
 
                     $this->authorizeStart($actor, (int) $lockedAttempt->institution_id);
+                    if (! $this->policies->isOnlineEnabled((int) $lockedCycle->institution_id, (int) $lockedCycle->id)) {
+                        throw ValidationException::withMessages(['online' => 'Online consultation is disabled for this deployment or academic cycle.']);
+                    }
 
                     $existing = ConsultationEncounter::query()
                         ->where('idempotency_key', $idempotencyKey)

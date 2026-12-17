@@ -250,8 +250,10 @@
 <svelte:head><title>Email &amp; Notifications · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-8 px-4 pb-40 pt-20 sm:px-6 sm:pb-40 sm:pt-24">
+  <div data-xiam-surface="page:Setup/Notifications" class="min-w-0 space-y-8 px-4 pb-40 pt-20 sm:px-6 sm:pb-40 sm:pt-24">
     <PageHeaderBar
+      tourKey="page:Setup/Notifications"
+      context={{ pageState: 'ready', canManage: master_controls.can_manage, activeChannelCount: channelControls.filter((item) => controls[item.key]).length, channelCount: channelControls.length, visibleOccurrenceCount: rows.length, totalOccurrenceCount: activityPage.total }}
       title="Email & Notifications"
       description="System delivery channels, office notice policies, and recent dispatch activity."
     />
@@ -265,11 +267,10 @@
                 <Sliders class="size-5" />
               </span>
               <div class="space-y-1">
-                <Card.Title id="delivery-channels-heading" class="text-lg">Delivery Channels</Card.Title>
+                <div data-tour="notification-channels-heading" data-tour-spotlight><Card.Title id="delivery-channels-heading" class="text-lg">Delivery Channels</Card.Title></div>
                 <Card.Description>
                   System channels active for {master_controls.cycle_label ?? 'the active academic cycle'}.
                 </Card.Description>
-              </div>
             </div>
             {#if allChannelsOperational}
               <Badge variant="outline" class="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
@@ -324,7 +325,7 @@
     <section aria-labelledby="operational-desks-heading" class="space-y-4">
       <div class="flex flex-wrap items-end justify-between gap-2">
         <div class="space-y-1">
-          <h2 id="operational-desks-heading" class="text-lg font-semibold tracking-tight text-foreground">Operational Desks</h2>
+          <h2 id="operational-desks-heading" data-tour="notification-desks-heading" data-tour-spotlight class="text-lg font-semibold tracking-tight text-foreground">Operational Desks</h2>
           <p class="text-sm text-muted-foreground">Notice templates, countdown schedules, and document attachments managed by each office.</p>
         </div>
       </div>
@@ -374,7 +375,7 @@
 
     <section aria-labelledby="activity-heading" class="space-y-4">
       <div class="space-y-1">
-        <h2 id="activity-heading" class="text-lg font-semibold tracking-tight text-foreground">Recent Dispatch Activity</h2>
+        <h2 id="activity-heading" data-tour="notification-activity-heading" data-tour-spotlight class="text-lg font-semibold tracking-tight text-foreground">Recent Dispatch Activity</h2>
         <p class="text-sm text-muted-foreground">Record of recent candidate and staff notifications across all offices.</p>
       </div>
 

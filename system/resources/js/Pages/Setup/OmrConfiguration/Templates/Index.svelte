@@ -31,21 +31,28 @@
 </script>
 
 <StaffLayout {breadcrumbs}>
+    <div class="min-w-0" data-xiam-surface="page:Setup/OmrConfiguration/Templates/Index">
+    <div data-tour="omr-template-index-header" data-tour-spotlight>
     <PageHeaderBar
         title="Answer-Sheet Templates"
+        tourKey="page:Setup/OmrConfiguration/Templates/Index"
         description="Optical mark recognition layout templates with immutable version histories for exam bubble sheets."
     >
         {#snippet actions()}
-            <Button href="/setup/exam-materials/answer-sheets" size="sm"
-                >New answer sheet</Button
-            >
-            <Button href="/setup/omr/intake" variant="outline" size="sm"
-                >Register bundle</Button
-            >
+            <div class="flex flex-wrap items-center gap-2" data-tour="omr-template-actions" data-tour-spotlight>
+                <Button href="/setup/exam-materials/answer-sheets" size="sm"
+                    >New answer sheet</Button
+                >
+                <Button href="/setup/omr/intake" variant="outline" size="sm"
+                    >Register bundle</Button
+                >
+            </div>
         {/snippet}
     </PageHeaderBar>
+    </div>
 
     <section class="space-y-6 p-6">
+        <h2 class="text-foreground text-sm font-semibold" data-tour="omr-template-catalog" data-tour-spotlight>Template catalog</h2>
         <div class="grid gap-4 sm:grid-cols-2">
             {#each templates as template (template.id)}
                 {@const latest = latestVersion(template)}
@@ -168,4 +175,5 @@
             {/if}
         </div>
     </section>
+    </div>
 </StaffLayout>

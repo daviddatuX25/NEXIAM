@@ -1,8 +1,8 @@
 <?php
 
-use App\Http\Controllers\Examination\ExamMonitoringAttendanceController;
 use App\Http\Controllers\Examination\ExamMonitoringController;
 use App\Http\Controllers\Examination\ExamSessionController;
+use App\Http\Controllers\Examination\ExamMonitoringAttendanceController;
 use Illuminate\Support\Facades\Route;
 
 test('each exam surface routes to its single-responsibility controller', function (): void {

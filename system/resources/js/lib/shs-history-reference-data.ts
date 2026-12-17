@@ -211,3 +211,5 @@ export const legacyShsHistory = [
         sourceVersion: 'DepEd revised TVL specializations PDF',
     },
 ] as const;
+
+export const legacyShsStrandSuggestions = legacyShsHistory;

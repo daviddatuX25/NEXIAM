@@ -143,9 +143,9 @@ Dependencies: M1 → nothing (parallel-safe with M2–M5). M3 and M4 independent
 - [ ] Metric dictionary: each chart's definition, scope (active cycle), freshness, denominator
 - [ ] Vitest for data transforms + Playwright smoke per page
 
-**Shell & notification polish** (decision #1 pending founder on sounds)
+**Shell & notification polish** (sound approved; new-item toast remains deferred)
 - [ ] Applicant shell: flash toasts, footer, theme toggle
-- [ ] Notification: new-item toast + optional chime (restore or formally drop)
+- [ ] Notification: new unread sound is implemented under `notification-policy-and-delivery-cohesion`; authenticated browser acceptance remains pending, and no new-item toast is added
 - [ ] Staff nav icons: BadgeCheck (Enrollment Eligibility) + GraduationCap (Program Head)
 - [ ] Breadcrumb + mobile parity across shells, Playwright cases
 
@@ -317,7 +317,7 @@ Offline-first surfaces per founder: **proctor conduct roster** and **OMR capture
 
 ## 6. Open decisions needing founder
 
-1. Notification sounds + new-notification toast — restore or formally drop?
+1. [Resolved 2026-10-16] Notification sound: use a soft cue for new unread items through the existing Interface Sounds setting. A new-item toast remains a separate deferred decision.
 2. Rating-scale label layer on top of the locked conversion table — build or REJECT?
 3. Direct assessment — in scope now (M2) or deferred (§6.6)?
 4. Import confirm shape — full preview page (legacy, recommended) or dialog?
@@ -421,7 +421,7 @@ Offline-first surfaces per founder: **proctor conduct roster** and **OMR capture
 - ResultSheetBulk: paper + scale controls, fit-to-bounds, print all, mark all printed; per-applicant result sheet view + PDF + DOCX; mark-printed per grading session.
 - Private checksummed artifacts (greenfield seam exists); DOCX merged/ZIP.
 
-### A16. Notifications (`NotificationDropdown.svelte`, `lib/notifStore.js`, `lib/notification-sound.js`) — decision #1
+### A16. Notifications (`NotificationDropdown.svelte`, `lib/notifStore.js`, `lib/notification-sound.js`) — sound direction resolved 2026-10-16
 - 45s poll, red-dot badge, new-notification toast with 5s cooldown, mark read/all; chime tiers (background 0.35 / action 0.85), audio preload.
 
 ### A17. Marketing home (`Pages/Home/Index.svelte`, `Pages/Home/About.svelte`, `Components/blocks/*`)

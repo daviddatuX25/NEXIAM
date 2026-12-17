@@ -1,6 +1,7 @@
 <script lang="ts">
     import { Link, router, usePage } from '@inertiajs/svelte';
     import HomeLayout from '@/Layouts/HomeLayout.svelte';
+    import ManualPageGuideTrigger from '@/Components/kit/Walkthrough/ManualPageGuideTrigger.svelte';
     import { filterFaqs, type PublicFaqItem } from '@/lib/public-faq';
 
     let {
@@ -68,23 +69,27 @@
 </svelte:head>
 
 <HomeLayout {institution} {alerts}>
-    <div class="mx-auto w-full max-w-full max-w-5xl overflow-x-hidden px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-        <header class="max-w-[72ch]">
+    <div class="mx-auto w-full max-w-full max-w-5xl overflow-x-hidden px-4 py-12 sm:px-6 sm:py-16 lg:px-8" data-xiam-surface="page:Public/Faqs">
+        <header class="max-w-[72ch]" data-tour="public-faqs-header" data-tour-spotlight>
             <Link
                 href="/"
                 class="text-primary mb-4 inline-flex min-h-[44px] items-center text-sm font-semibold underline underline-offset-4"
             >
                 Back to Home
             </Link>
-            <h1 class="text-foreground text-4xl font-semibold tracking-tight sm:text-5xl">
-                Frequently Asked Questions
-            </h1>
+            <div class="flex items-center gap-3">
+                <h1 class="text-foreground text-4xl font-semibold tracking-tight sm:text-5xl">
+                    Frequently Asked Questions
+                </h1>
+                <ManualPageGuideTrigger tourKey="page:Public/Faqs" label="Frequently Asked Questions guide" location="beside the FAQs heading" />
+            </div>
             <p class="text-muted-foreground mt-4 text-base leading-7">
                 Official, verified guidance for admissions, examinations, and university life.
             </p>
         </header>
 
         <section class="mt-8 space-y-5" aria-label="Frequently asked questions">
+            <div class="space-y-5" data-tour="public-faqs-controls" data-tour-spotlight>
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <label for="faq-search" class="sr-only">Search frequently asked questions</label>
                 <div class="relative min-w-0 flex-1">
@@ -120,6 +125,7 @@
             <p class="text-muted-foreground text-sm" aria-live="polite">
                 {filteredFaqs.length} {filteredFaqs.length === 1 ? 'answer' : 'answers'}
             </p>
+            </div>
 
             {#if filteredFaqs.length > 0}
                 <div class="space-y-3">
@@ -158,7 +164,7 @@
             {/if}
         </section>
 
-        <aside class="border-border/80 bg-card mt-8 flex flex-col gap-3 rounded-xl border p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+        <aside data-tour="public-faqs-inquiry" data-tour-spotlight class="border-border/80 bg-card mt-8 flex flex-col gap-3 rounded-xl border p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
             <p class="text-foreground font-medium">Still need help?</p>
             {#if isAuthenticatedApplicant}
                 <Link href="/applicant/admission-support?group=offices" class="bg-primary text-primary-foreground inline-flex min-h-[44px] items-center justify-center rounded-lg px-4 text-center text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

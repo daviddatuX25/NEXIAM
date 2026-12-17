@@ -11,6 +11,7 @@ use App\Models\Consultation\ConsultationSession;
 use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamSession;
 use App\Models\Foundation\AcademicCycle;
+use App\Models\Foundation\ApplicationWindow;
 use App\Models\User;
 use App\Scheduling\AssignmentInvariant;
 use App\Scheduling\AssignmentPlanningMutex;
@@ -74,6 +75,15 @@ final class CommitCohortDistribution
             $actor,
             $autoAssignEnabled,
         ): array {
+            $lockedWindows = $domain === AssignmentInvariant::DOMAIN_EXAM
+                ? ApplicationWindow::query()
+                    ->where('academic_cycle_id', $academicCycleId)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id')
+                : collect();
+
             $sortedIds = collect($targetSessionIds)->unique()->sort()->values()->all();
             $sessionClass = $domain === AssignmentInvariant::DOMAIN_EXAM ? ExamSession::class : ConsultationSession::class;
 
@@ -162,6 +172,9 @@ final class CommitCohortDistribution
 
             foreach ($attempts as $attempt) {
                 if ($domain === AssignmentInvariant::DOMAIN_EXAM) {
+                    if ($attempt->application_window_id !== null && $lockedWindows->has($attempt->application_window_id)) {
+                        $attempt->setRelation('applicationWindow', $lockedWindows->get($attempt->application_window_id));
+                    }
                     if (! $attempt->isExamEligible()) {
                         throw new StalePlanConflictException("Applicant [{$attempt->reference_code}] is no longer exam-eligible.");
                     }
@@ -191,10 +204,15 @@ final class CommitCohortDistribution
             if ($domain === AssignmentInvariant::DOMAIN_EXAM) {
                 $assignmentRows = [];
                 foreach ($plan['assignments'] as $assignment) {
+                    /** @var AdmissionAttempt $plannedAttempt */
+                    $plannedAttempt = $attempts->get($assignment['admission_attempt_id']);
+                    $optIn = ExamAssignment::optInAuthorizationAttributes($plannedAttempt);
                     $assignmentRows[] = [
                         'exam_session_id' => $assignment['session_id'],
                         'admission_attempt_id' => $assignment['admission_attempt_id'],
                         'status' => ExamAssignment::STATUS_ASSIGNED,
+                        'authorized_without_acceptance' => $optIn['authorized_without_acceptance'],
+                        'authorized_window_id' => $optIn['authorized_window_id'],
                         'source' => ExamAssignment::SOURCE_STAFF_ASSIGNED,
                         'origin' => ExamAssignment::ORIGIN_BATCH,
                         'version' => 1,

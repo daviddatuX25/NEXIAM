@@ -49,6 +49,7 @@ The Institution collects and processes the following personal information and se
 
 Personal data collected through this application intake portal shall be used exclusively for:
 • Validating candidate identity, pre-requisite eligibility, and compliance with statutory admission criteria.
+• Receiving and reviewing optional digital document copies submitted through Apply or the applicant portal to support admissions review and communicating any correction request.
 • Scheduling examination dates, testing venues, proctor assignments, and consultation encounters.
 • Evaluating cognitive aptitude and academic potential through normalized multi-factor assessment scoring.
 • Generating official examination rosters, room assignment masterlists, and admission clearance certificates.
@@ -58,6 +59,7 @@ Personal data collected through this application intake portal shall be used exc
 4. PHYSICAL RECORD VERIFICATION & AUTHENTICITY
 
 Online electronic submission represents an initial intent to apply and does not constitute final verification or guaranteed enrollment:
+• Optional digital copies uploaded during intake or through the applicant portal are received as supporting evidence for admissions review; uploading a digital copy does not mark a requirement physically verified.
 • Academic grades, graduation credentials, and identity claims entered into this system must be verified against original physical Form 138 (Report Card) or Official Transcript of Records (TOR) at the Office of the Registrar.
 • Any willful misrepresentation, falsification, tampering, or fraudulent omission of academic marks, disciplinary status, or identity discovered during verification shall result in immediate disqualification and forfeiture of admission eligibility.
 • The Institution reserves the right to authenticate credentials directly with originating secondary or tertiary institutions and government examination repositories.
@@ -74,7 +76,8 @@ Applicant information is treated with strict confidentiality and will not be sha
 
 Personal information is retained only as long as necessary to fulfill admissions evaluation, regulatory reporting, and institutional audit obligations:
 • Matriculating Applicants: For applicants who are accepted and successfully complete enrollment clearance, admissions dossiers transition into permanent student scholastic records governed by the National Archives of the Philippines.
-• Non-Matriculating Applicants: Records of applicants who withdraw, are not admitted, or do not proceed with enrollment are retained in secure institutional digital storage for a period of two (2) academic calendar years following the close of the admission cycle.
+• Non-Matriculating Applicants: Admissions records other than the Document Evidence & Supporting Files described below, for applicants who withdraw, are not admitted, or do not proceed with enrollment, are retained in secure institutional digital storage for two (2) academic calendar years following the close of the admission cycle.
+• Document Evidence & Supporting Files: Optional digital files and copies uploaded by applicants are retained in secure institutional storage for five (5) academic calendar years following the close of the admission cycle, and verification receipts and audit trails are retained for seven (7) years, subject to active legal or administrative holds.
 • Upon expiration of the designated retention cycle, digital files are irreversibly sanitized and paper artifacts shredded in accordance with NPC guidelines.
 
 7. DATA SUBJECT RIGHTS UNDER THE DATA PRIVACY ACT

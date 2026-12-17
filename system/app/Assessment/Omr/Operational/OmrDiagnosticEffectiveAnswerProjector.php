@@ -209,10 +209,14 @@ final class OmrDiagnosticEffectiveAnswerProjector
         if (! in_array($state, ['marked', 'blank', 'ambiguous', 'unreadable', 'unresolved'], true)) {
             $state = $selected !== null ? 'marked' : 'unresolved';
         }
+        $issues = is_array($raw['issues'] ?? null) ? $raw['issues'] : [];
+        if (in_array('registered_geometry_inferred_review_required', $issues, true)) {
+            $state = 'unreadable';
+            $selected = null;
+        }
         if ($state !== 'marked') {
             $selected = null;
         }
-
         $confidence = is_numeric($raw['confidence'] ?? ($detected['confidence'] ?? null))
             ? (float) ($raw['confidence'] ?? $detected['confidence'])
             : ($item->machine_confidence !== null ? (float) $item->machine_confidence : null);

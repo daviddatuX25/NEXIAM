@@ -23,7 +23,7 @@ final class PrintStaffVoucherBatchRequest extends FormRequest
             'cards.*.fallback' => ['required', 'string', 'regex:/^[A-Z2-7]{4}-[A-Z2-7]{4}$/D'],
             'cards.*.hash' => ['required', 'string', 'size:64', 'regex:/^[a-f0-9]{64}$/D'],
             'format' => ['sometimes', Rule::in(['html', 'pdf'])],
-            'layout' => ['sometimes', Rule::in(['grouped', 'individual'])],
+            'layout' => ['sometimes', Rule::in(['grouped', 'combined', 'individual'])],
         ];
     }
 }

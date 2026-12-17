@@ -1,6 +1,8 @@
 /**
  * Browser Web Push subscription and lifecycle helper.
  */
+import { csrfHeaders } from '@/lib/utils.js';
+
 
 export function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -54,18 +56,37 @@ async function getOrRegisterServiceWorker(): Promise<ServiceWorkerRegistration |
     if (reg.active) {
       return reg;
     }
-    const { promise, resolve } = typeof Promise.withResolvers === 'function'
+    const timeout = typeof Promise.withResolvers === 'function'
       ? Promise.withResolvers<ServiceWorkerRegistration>()
       : (() => {
-          let res!: (val: ServiceWorkerRegistration) => void;
-          const p = new Promise<ServiceWorkerRegistration>((r) => { res = r; });
-          return { promise: p, resolve: res };
+          let resolve!: (registration: ServiceWorkerRegistration) => void;
+          const promise = new Promise<ServiceWorkerRegistration>((complete) => {
+            resolve = complete;
+          });
+          return { promise, resolve };
         })();
-    setTimeout(() => resolve(reg as ServiceWorkerRegistration), 2000);
-    return await Promise.race([navigator.serviceWorker.ready, promise]);
+    setTimeout(() => timeout.resolve(reg as ServiceWorkerRegistration), 2000);
+    return await Promise.race([navigator.serviceWorker.ready, timeout.promise]);
   } catch {
     return null;
   }
+}
+
+
+async function revokeServerSubscription(endpoint: string | null, subscriptionId?: string): Promise<boolean> {
+  const url = subscriptionId
+    ? `/notifications/push-subscriptions/${encodeURIComponent(subscriptionId)}`
+    : '/notifications/push-subscriptions';
+  const response = await fetch(url, {
+    method: 'DELETE',
+    headers: {
+      'Accept': 'application/json',
+      ...(endpoint ? { 'Content-Type': 'application/json' } : {}),
+      ...csrfHeaders(),
+    },
+    ...(endpoint ? { body: JSON.stringify({ endpoint }) } : {}),
+  });
+  return response.ok;
 }
 
 export async function getCurrentSubscription(): Promise<PushSubscription | null> {
@@ -84,6 +105,7 @@ export async function subscribeToPush(): Promise<{ success: boolean; id?: string
     return { success: false, error: 'Push notifications are not supported on this browser.' };
   }
 
+  let createdSubscription: PushSubscription | null = null;
   try {
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') {
@@ -106,17 +128,16 @@ export async function subscribeToPush(): Promise<{ success: boolean; id?: string
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(public_key),
       });
+      createdSubscription = subscription;
     }
 
     const subJson = subscription.toJSON();
-    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
-    const token = csrfMeta instanceof HTMLMetaElement ? csrfMeta.content : '';
 
     const storeRes = await fetch('/notifications/push-subscriptions', {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        'X-CSRF-TOKEN': token,
+        ...csrfHeaders(),
         'Accept': 'application/json',
       },
       body: JSON.stringify({
@@ -134,41 +155,61 @@ export async function subscribeToPush(): Promise<{ success: boolean; id?: string
           serverError = errorJson.message;
         }
       } catch {}
+      try {
+        if (createdSubscription && !await createdSubscription.unsubscribe()) {
+          serverError += ' The browser subscription could not be removed.';
+        }
+      } catch {
+        serverError += ' The browser subscription could not be removed.';
+      }
+      createdSubscription = null;
       return { success: false, error: serverError };
     }
 
-    const data = await storeRes.json();
-    return { success: true, id: data.id };
+    createdSubscription = null;
+    let id: string | undefined;
+    try {
+      const data = await storeRes.json();
+      id = typeof data?.id === 'string' ? data.id : undefined;
+    } catch {}
+    return { success: true, ...(id ? { id } : {}) };
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
+    let message = err instanceof Error ? err.message : String(err);
+    if (createdSubscription) {
+      try {
+        if (!await createdSubscription.unsubscribe()) {
+          message += ' The browser subscription could not be removed.';
+        }
+      } catch {
+        message += ' The browser subscription could not be removed.';
+      }
+    }
     return { success: false, error: message };
   }
 }
 
-export async function unsubscribeFromPush(subscriptionId?: string): Promise<{ success: boolean }> {
+export async function unsubscribeFromPush(subscriptionId?: string): Promise<{ success: boolean; error?: string }> {
   try {
-    if (subscriptionId) {
-      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
-      const token = csrfMeta instanceof HTMLMetaElement ? csrfMeta.content : '';
-      await fetch(`/notifications/push-subscriptions/${subscriptionId}`, {
-        method: 'DELETE',
-        headers: {
-          'X-CSRF-TOKEN': token,
-          'Accept': 'application/json',
-        },
-      });
+    let subscription: PushSubscription | null = null;
+    if (isPushSupported()) {
+      const registration = await navigator.serviceWorker.getRegistration();
+      subscription = registration ? await registration.pushManager.getSubscription() : null;
     }
 
-    if (isPushSupported()) {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      if (sub) {
-        await sub.unsubscribe();
+    if (subscriptionId || subscription) {
+      const serverRevoked = await revokeServerSubscription(subscription?.endpoint ?? null, subscriptionId);
+      if (!serverRevoked) {
+        return { success: false, error: 'Failed to disable this device on the server.' };
       }
     }
 
+    if (subscription && !(await subscription.unsubscribe())) {
+      return { success: false, error: 'The browser could not disable alerts on this device.' };
+    }
+
     return { success: true };
-  } catch {
-    return { success: false };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return { success: false, error: message };
   }
 }

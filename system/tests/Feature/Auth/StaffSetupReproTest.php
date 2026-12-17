@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Auth\StaffActivationVoucher;
+use App\Models\Auth\StaffAuthenticationState;
 use App\Models\User;
 use App\Staffing\Actions\IssueStaffActivationVoucher;
 use Illuminate\Support\Facades\Hash;

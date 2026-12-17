@@ -1,0 +1,10 @@
+direction: down
+style.font-size: 20
+guidance: {label: "GUIDANCE OFFICE\nCreate Release Day session dates + slots"; shape: rectangle}
+platform: {label: "NEXIAM PLATFORM\nValidate daily counseling queue capacities"; shape: rectangle}
+assign: {label: "GUIDANCE OFFICE\nAssign scored batch to release sessions"; shape: rectangle}
+allocate: {label: "NEXIAM PLATFORM\nAllocate appointment queue numbers + dates"; shape: rectangle}
+publish: {label: "GUIDANCE OFFICE\nPublish release schedule"; shape: rectangle}
+lock: {label: "NEXIAM PLATFORM\nLock release schedule; emit portal notice"; shape: rectangle}
+applicant: {label: "APPLICANT\nView assigned Release Day schedule + venue"; shape: rectangle}
+guidance -> platform -> assign -> allocate -> publish -> lock -> applicant

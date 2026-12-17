@@ -69,10 +69,10 @@ After conversion, the UI shows every intermediate page; staff confirm each page 
 - Per-page independent per-side mm settings: **printer-safe margin** (unprintable band), **marker inset** (marker-center distance from the paper edge), **content margin** (staff-configured content safe zone). All stored in mm, converted deterministically.
 - Placement: proportional scale `s` with white padding only. Downscaling is always allowed (`0 < s ≤ 1`). Proportional visual ENLARGEMENT (`s > 1`) is allowed ONLY when the effective source DPI after physical placement stays at or above the source-type-aware floor (e.g., ≥150 effective DPI for the ≥4.2 mm bubble contract); no detail is invented below the floor — such placements are rejected (`insufficient_resolution`). A 9-point alignment reference chooses which page corner/edge/center lands on which canvas corner/edge/center (default center); X/Y offset completes placement.
 - Output: one 300-PPI PNG per page (mapping underlay) + one exact-size PDF whose page size in mm equals the paper size and whose image is placed at internal renderer scale 100% — the print authority.
-- **External printer scope (honest boundary):** the system controls the PDF page box and its own render scale; it CANNOT detect or refuse a printer dialog's Fit-to-page/scale setting. Every print surface shows an explicit `Print at 100% / actual size — do not fit to page` instruction and warning; physical qualification verifies measured output (e.g., printed marker-center distance vs expected mm) before activation. Later printer profiles can warn or require institution policy qualification per printer.
+- **External printer scope:** the system controls the PDF page box and its own render scale; it CANNOT detect or refuse a printer dialog's Fit-to-page/scale setting. Every print surface shows an explicit `Print at 100% / actual size — do not fit to page` instruction and warning; physical qualification verifies measured output (e.g., printed marker-center distance vs expected mm) before activation. Later printer profiles can warn or require institution policy qualification per printer.
 - The composer records `composition_hash` over page assets + settings; `BundleRenderer::PPI` (242) is untouched for existing templates — canonical templates render via the new exact-size path only.
 
-*Rationale:* deterministic math makes mm↔px provable in tests; the DPI gate keeps enlargement honest; image-backed PDF avoids font/subset drift. *Alternatives rejected:* vector PDF from HTML/DOCX directly; unconditional `s ≤ 1`; claiming enforcement of external printer settings.
+*Rationale:* deterministic math makes mm↔px provable in tests; the DPI gate rejects unsupported enlargement; image-backed PDF avoids font/subset drift. *Alternatives rejected:* vector PDF from HTML/DOCX directly; unconditional `s ≤ 1`; claiming enforcement of external printer settings.
 
 ### D5. Marker profiles: versioned domain, candidate→qualified promotion, per-template selection
 
@@ -148,7 +148,7 @@ Two additive tables, **no applicant FK anywhere**:
 
 ### D11. Verification: draft-scoped digital proof, version-scoped physical qualification
 
-- **Digital proof** (`GenerateOmrDigitalProofJob`, DRAFT-scoped): starts from the draft's final composed exact-size PDF, programmatically shades a DETERMINISTIC declared answer vector derived from mapped labels (e.g., cycle A/B/C/D per question — a paired booklet is NOT required for template proof), plus the signed instance QR + display code. A deterministic identity is shaded ONLY when a mapped identity grid exists (e.g., an applicant-number grid); otherwise NO fabricated identity field is added. Booklet compatibility (answer key ↔ fieldBlocks/options) is tested separately when a pairing exists.
+- **Digital proof** (`GenerateOmrDigitalProofJob`, DRAFT-scoped): starts from the draft's final composed exact-size PDF, programmatically shades a DETERMINISTIC declared answer vector derived from mapped labels (e.g., cycle A/B/C/D per question — a paired booklet is NOT required for template proof), plus a separate signed calibration-purpose QR + display code for verification. The signed blank-instance QR is injected only by a real print job. A deterministic identity is shaded ONLY when a mapped identity grid exists (e.g., an applicant-number grid); otherwise NO fabricated identity field is added. Booklet compatibility (answer key ↔ fieldBlocks/options) is tested separately when a pairing exists.
 - **No-go matrix** (`RunOmrNoGoMatrixJob`, draft-scoped with digital proof): runs clean + perspective/rotation/light/blur/glare/low-res/partial/missing-marker/wrong-marker/wrong-instance/superseded/duplicate/multipage-order variants; every variant must produce the declared outcome or a typed rejection — no false accepts.
 - **Post-compile parity smoke**: after compile, the digital proof re-runs against the frozen PDF/bundle; only hash parity of repeated identical runs is asserted (no cross-path byte equality).
 - **Physical qualification** (`RunOmrPhysicalQualification`, VERSION-scoped — runs against the COMPILED template version/PDF): staff print at 100% on the target printer (UI instructs actual-size) and capture via the extended Test-capture panel. TEMPLATE evidence binds the compiled template version + the ALREADY-QUALIFIED marker profile + canonical renderer version and records printer identity, device, paper, measured output (e.g., marker-center distance vs expected mm), and per-variant outcomes; gates `physical_qualified`. The selected marker profile was qualified independently through the system marker-calibration artifact (D5) — template qualification never re-qualifies the profile. Software cannot enforce an external printer's Fit setting — later new-printer profiles may warn or require institution policy qualification.
@@ -346,7 +346,7 @@ flowchart LR
 - **Recognition Mapping** always keeps the full printable canonical sheet as its fixed base—including visual content, four markers, and the read-only QR reservation. `Print Sheet`, `Aligned Check`, and `Recognition Overlay` switch only the diagnostic surface. Every authoring source renders the same translucent bubble/ID guides. Unlocked guides edit native field-block coordinates only; print components remain unchanged. Lock state is editor metadata. Collision guards stop invalid geometry before autosave.
 - **Digital verification** runs the declared synthetic/no-go variants through the same worker endpoint and candidate artifact hash; expected outcomes are assertions, not recorded actuals.
 - **Compile** byte-promotes the passing candidate artifact set into the immutable version. Any byte/hash change forces re-verification.
-- **Verification & Test Capture** exposes the candidate PDF with Actual Size print instructions, then accepts camera/photo/scan evidence only after immutable compile. It defaults to OMRChecker's returned aligned raster, with the engine overlay as the comparison tab.
+- **Verification & Test Capture** exposes the candidate PDF with Actual Size print instructions and allows method-bound camera/photo/scan rehearsal against a candidate; final physical qualification accepts captures only after immutable compile. It defaults to OMRChecker's returned aligned raster, with the engine overlay as the comparison tab. Grading Test Capture remains compiled-version scoped.
 - **Runtime pairing** resolves the signed blank-instance QR to the immutable template version; capture-batch/template-booklet pairing resolves the answer key. Scanner code loads internal native `template.json` automatically and never guesses geometry from appearance alone.
 - **Native download** remains an authenticated diagnostics endpoint for engineering evidence, but ordinary staff authoring UI does not expose `template.json`, client mapping JSON, or copy/download controls.
 
@@ -366,7 +366,7 @@ flowchart LR
 **AD-1 — One diagnostic kernel**
 - **Binds:** canonical verification, template Test Capture, and grading scanner evidence.
 - **Prevents:** three request builders, three evidence schemas, or browser-owned recognition math.
-- **Rule:** `OmrTemplateDiagnosticRunner` consumes an `OmrDiagnosticTarget`, input image, and optional `OmrProofPlan`; it delegates only to `OmrDiagnosticRequestBuilder` + `OmrLayoutVerificationPort`/`OmrDetectionPort` and returns `OmrDiagnosticEvidence`.
+- **Rule:** `OmrCaptureAnalysisPipeline` consumes an immutable `OmrCaptureAnalysisRequest`; after `OmrCapturePreflight`, `OmrQuarterTurnNormalizer`, and `OmrLayoutVerificationPort`, it invokes the existing `OmrTemplateDiagnosticRunner`/`OmrDiagnosticRequestBuilder` + detection seam and returns `OmrPreparedCaptureEvidence`. The runner receives only the accepted normalized layout and target snapshot; no browser path performs recognition math.
 
 **AD-2 — Two target adapters, one interface**
 - **Binds:** draft candidate artifact and immutable compiled version.
@@ -374,9 +374,9 @@ flowchart LR
 - **Rule:** `CandidateArtifactDiagnosticTarget` exposes current artifact/native/mapping hashes and is rehearsal-only; `CompiledVersionDiagnosticTarget` exposes pinned version/native/manifest/config hashes and is qualification-capable. Every result repeats target kind/id/hashes.
 
 **AD-3 — One deterministic proof plan**
-- **Binds:** digital synthetic proof, quick physical rehearsal, and full qualification challenge.
+- **Binds:** digital synthetic proof and the required `pre_shaded` / `hand_shaded` physical methods.
 - **Prevents:** random retries, browser-selected answers, fabricated applicant identity, and digital/physical expected-vector drift.
-- **Rule:** `OmrProofPlanner::plan(target, purpose, seed)` returns versioned `OmrProofPlan` with expected label→value vector, optional calibration digits only when an identity grid exists, per-page shading instructions, challenge code, seed, and plan hash. Seed = artifact/native hash + plan version + purpose. `OmrDigitalProofGenerator` renders a machine-filled plan; `OmrPhysicalChallengeRenderer` renders the exact blank/signed-QR sheet plus a separate human guide.
+- **Rule:** `OmrProofPlanner::plan(target, purpose, seed)` returns versioned `OmrProofPlan` with method-bound expected label→value vector, optional calibration-number marks only when an identity grid exists, per-page shading instructions, challenge code, seed, and plan hash. Seed = artifact/native hash + plan version + purpose + method. `OmrDigitalProofGenerator` renders a machine-filled plan; `OmrPhysicalChallengeRenderer` renders the exact method-bound sheet plus separate **Shading instructions** for the hand-shaded method. Historical `quick_rehearsal` / `full_qualification` values remain internal plan modes only.
 
 **AD-4 — Template geometry and answer keys have separate owners**
 - **Binds:** canonical compile/activation and grading review.
@@ -389,14 +389,14 @@ flowchart LR
 - **Rule:** `OmrDiagnosticEvidence` carries target/proof hashes, captured/aligned/overlay assets, gates, marker matches, shifts, declared-option item crops/rectangles/means/threshold status, expected/detected values, timings, and safe issues. It contains no applicant binding or score command.
 
 **AD-6 — Durable runs report real progress**
-- **Binds:** digital matrix and physical challenge/capture.
+- **Binds:** digital matrix and physical method challenge/capture.
 - **Prevents:** fake percentages, request timeouts, lost retries, and UI-only run state.
-- **Rule:** `omr_template_verification_runs` owns `queued|preparing_proof|clean_recovery|variant_matrix|awaiting_print|awaiting_capture|analyzing_capture|needs_review|passed|failed`, phase detail, progress done/total, hashes, safe error, actor, timestamps, and optimistic version. The normalized run/evidence rows—not the generic operation ledger, browser state, or job payload—are the recovery and qualification authority. POST starts idempotently and returns `202`; status GET polls persisted progress. Jobs lock the run, verify expected run version/target hashes, update after each actual phase/variant, and dispatch follow-on work only after commit.
+- **Rule:** `omr_template_verification_runs` remains the overall durable authority for `queued|preparing_proof|clean_recovery|variant_matrix|awaiting_print|awaiting_capture|analyzing_capture|needs_review|passed|failed`, phase detail, progress done/total, hashes, safe error, actor, timestamps, and optimistic version; `omr_template_verification_methods` and `omr_template_verification_method_pages` own method/page state and selection, and the run derives its physical summary from those rows. The normalized run/method/evidence rows—not the generic operation ledger, browser state, or job payload—are the recovery and qualification authority. POST starts idempotently and returns `202`; status GET polls persisted progress. Jobs lock the run and affected method/page rows, verify expected run version/target hashes, update after each actual phase/variant, and dispatch follow-on work only after commit.
 
 **AD-7 — Qualification is derived, never checked manually**
-- **Binds:** challenge result and activation gate.
+- **Binds:** method results and activation gate.
 - **Prevents:** “matrix passed” checkbox or rehearsal evidence activating production.
-- **Rule:** candidate quick/full runs are rehearsal-only. Physical qualification requires compiled target, full plan, exact expected-vector recovery, passing marker/dimension/shift gates, qualified profile, printer/device/paper/measurement evidence, and stored capture hashes. `RunOmrPhysicalQualification` derives pass from the run.
+- **Rule:** candidate/draft `pre_shaded` and `hand_shaded` runs are rehearsal-only. Physical qualification requires a compiled target, both method plans, exact expected-vector recovery, passing marker/dimension/shift gates, a qualified profile, printer/device/paper/measurement evidence, and stored capture hashes. `RunOmrPhysicalQualification` derives pass from the run.
 
 **AD-8 — Runtime identification is QR + pinned pair**
 - **Binds:** blank-instance capture and grading scanner.
@@ -406,7 +406,7 @@ flowchart LR
 **AD-9 — Shared frontend is diagnostic presentation, not workflow**
 - **Binds:** setup Test Capture, canonical Stage 3, and grading review.
 - **Prevents:** coupling canonical builder to grading sessions/applicants/scores, or duplicating 428/556-line diagnostic panels.
-- **Rule:** extract one deep `OmrDiagnosticEvidencePanel.svelte` (tabs, gates, problems filter, item/ID evidence, return link) and one `OmrCaptureInput.svelte` (camera/upload/preflight). `OmrRegionCrop.svelte` moves under the shared diagnostic module. Canonical and scanner workflows remain separate callers.
+- **Rule:** extract one deep `OmrDiagnosticEvidencePanel.svelte` plus planned `OmrDiagnosticEvidenceModal.svelte` (tabs, gates, area pagination, problems filter, item evidence, return link) and one `OmrCaptureInput.svelte` (camera/upload boundary). `OmrRegionCrop.svelte` moves under the shared diagnostic module. The frontend emits read-only intents; `OmrPhysicalAssuranceCoordinator` and each caller adapter own mutations. Canonical and scanner workflows remain separate callers.
 
 **AD-10 — Data and asset deletion order is explicit**
 - **Binds:** failed compile, failed run/capture, retry, and GC.
@@ -417,34 +417,45 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  CAND[Candidate artifact adapter] --> TARGET[OmrDiagnosticTarget]
-  VER[Compiled version adapter] --> TARGET
+  CAND[CandidateArtifactDiagnosticTarget] --> TARGET[OmrDiagnosticTarget]
+  VER[CompiledVersionDiagnosticTarget] --> TARGET
   TARGET --> PLAN[OmrProofPlanner]
-  TARGET --> RUNNER[OmrTemplateDiagnosticRunner]
-  PLAN --> DIGITAL[Machine-filled proof renderer]
+  PLAN --> DIGITAL[Digital proof renderer]
   PLAN --> PHYSICAL[Physical challenge renderer]
-  DIGITAL --> RUNNER
-  CAPTURE[Camera/upload adapter] --> RUNNER
-  RUNNER --> EVIDENCE[OmrDiagnosticEvidence]
-  EVIDENCE --> PANEL[Shared evidence panel]
-  PANEL --> BUILDER[Canonical verification workflow]
-  PANEL --> SCANNER[Grading review workflow]
+  DIGITAL --> PIPE[OmrCaptureAnalysisPipeline]
+  CAMERA[OmrCaptureInput camera/upload] --> COORD[OmrPhysicalAssuranceCoordinator]
+  COORD -- calls injected analysis port --> PIPE
+  PIPE --> PREFLIGHT[OmrCapturePreflight]
+  PREFLIGHT --> TURN[OmrQuarterTurnNormalizer]
+  TURN --> LAYOUT[OmrLayoutVerificationPort / CropOnMarkers]
+  LAYOUT --> RUNNER[Existing diagnostic/detection runner]
+  TARGET --> PIPE
+  RUNNER --> EVIDENCE[OmrPreparedCaptureEvidence / immutable evidence]
+  COORD --> PERSIST[(attempt + method/page + audit)]
+  EVIDENCE --> PERSIST
+  PERSIST --> QUERY[OmrEvidenceQuery]
+  QUERY --> PANEL[EvidencePanel / planned Modal]
+  PANEL --> CANON[Canonical caller adapter]
+  PANEL --> SCANNER[Grading caller adapter]
   MANIFEST[Native review manifest] --> PROJECTOR[OmrTemplateGeometryProjector]
   PROJECTOR --> GEOMETRY[(Template geometry rows)]
-  BOOKLET[(Pinned booklet key)] --> QUERY[OmrReviewGeometryQuery]
-  GEOMETRY --> QUERY
-  QUERY --> SCANNER
+  BOOKLET[(Pinned booklet key)] --> REVIEW[OmrReviewGeometryQuery]
+  GEOMETRY --> REVIEW
+  REVIEW --> SCANNER
 ```
 
 ### Persistence seed
 
 | table | ownership | required fields |
 |---|---|---|
-| `omr_template_verification_runs` | draft XOR version target | purpose, status/phase, progress, target/artifact/native/manifest/config hashes, proof-plan hash, summary, safe error, actor, timestamps, version |
-| `omr_physical_challenges` | verification run | challenge code, mode `quick|full`, plan version/seed/hash, expected vector, instruction manifest, signed QR/display code, sheet/guide asset ids |
-| `omr_template_verification_captures` | verification run + attempt | attempt no, input/aligned/overlay asset ids+hashes, outcome/gates/evidence, printer/device/paper/measurements, created/finished timestamps |
+| `omr_template_verification_runs` | draft XOR version target | overall purpose/status/phase, progress, target/artifact/native/manifest/config hashes, proof-plan hash, derived method summary, safe error, actor, timestamps, version |
+| `omr_template_verification_methods` | verification run + method | unique run+method, `method` (`pre_shaded|hand_shaded`), method state, plan/challenge/page summary, version, target/plan/vector hashes |
+| `omr_template_verification_method_pages` | verification method + page | unique method+page, required flag, page state/version, audited `selected_attempt_id` pointer to a same-method/page passed attempt |
+| `omr_physical_challenges` | verification run + method | immutable method, internal mode (`quick|full` only for historical compatibility), method-bound target/plan hashes, expected vector, instruction manifest, signed QR/display code, sheet/guide asset ids, page manifest |
+| `omr_template_verification_captures` | verification run + method/page/attempt | method, page, positive attempt number/state (`active|passed|failed|superseded`), typed safe failure reason, input/aligned/overlay/evidence asset ids+hashes, orientation, outcome/gates, superseded-by attempt/reason, printer/device/paper/measurements, created/finished timestamps |
+| `omr_template_verification_item_evidence` | capture + item | one row per capture+item with `area_key`, `area_position`, `question_no`, `item_id`, declared option set, inline option evidence, expected/detected/state/means, private crop references, row version |
 
-Images remain immutable `omr_template_assets`; rows reference asset ids and never embed image bytes. Additive DB CHECKs enforce exactly one run target, phase/status enums, mode, positive attempt numbers, and compiled-only qualification.
+Images remain immutable `omr_template_assets`; rows reference asset ids and never embed image bytes. Additive DB CHECKs enforce exactly one run target, method/state/attempt enums, page/selection identity, phase/status enums, internal mode, and compiled-only qualification. The run remains overall durable authority and derives its summary from method rows.
 
 ### Complexity and deletion rules
 
@@ -462,7 +473,7 @@ Images remain immutable `omr_template_assets`; rows reference asset ids and neve
 | `html` | sanitizer allowlist; scripts/events/remote/iframes rejected; dynamic-looking tokens rejected unless `data-omr-overlay` | existing HTML→PDF path once | 300-PPI page images + mm size | dynamic slots = fixed `data-omr-overlay`; plain static text fine |
 | `docx` | zip magic, member cap, zip-bomb ratio, `content-types`/`document.xml` present, no VBA/macros | LibreOffice headless → PDF once (queue worker) | same | result-sheet DOCX pattern |
 | `pdf` | xref parse, page count ≤ cap, no encryption/password, MediaBox size/orientation per page | page rasterization | same | mixed page sizes → typed reject list |
-| `image` | MIME+magic, EXIF orientation, ICC→sRGB, alpha flatten white, DPI floor | n/a (single page; multipage TIFF rejected v1) | same | authoring photo → mandatory manual quad rectification + quality gates |
+| `image` | MIME+magic, EXIF orientation, no-profile/sRGB acceptance, non-sRGB ICC conversion only through the researched deterministic pipeline or typed `image_icc_unsupported`, alpha flatten white, DPI floor | n/a (single page; multipage TIFF rejected v1) | same | authoring photo → mandatory manual quad rectification + quality gates |
 | `preset` | solver draft exists | existing rendered PDF's actual page box measured; normalized physical transform of `fieldBlocks` | exact mm size | parity checks; no fixed PPI-ratio transform |
 
 All adapters return `OmrSourceIngestionResult` through `OmrSourceAdapterRegistry`. Conversion runs as `RenderOmrSourcePagesJob` (queued, progress/cancel/retry).
@@ -495,11 +506,13 @@ All adapters return `OmrSourceIngestionResult` through `OmrSourceAdapterRegistry
 | `/drafts/{draft}/overlay` | PUT | save overlay layer |
 | `/drafts/{draft}/mapping` | GET/PUT | read/save mapping (autosave endpoint, lock_version) |
 | `/drafts/{draft}/marker-profile` | PUT | select marker profile (candidate list) |
-| `/drafts/{draft}/verification-runs` | POST | idempotently start queued digital/quick candidate verification; returns 202 + status URL |
+| `/drafts/{draft}/verification-runs` | POST | idempotently start queued digital or method-bound candidate verification; returns 202 + status URL |
 | `/drafts/{draft}/verification-runs/{run}` | GET | owner/capability-scoped persisted phase/progress/result/evidence |
 | `/drafts/{draft}/verification-runs/{run}/retry` | POST | next attempt against the pinned proof plan |
-| `/drafts/{draft}/verification-runs/{run}/challenges` | POST | create quick/full challenge, printable sheet, and shading guide |
-| `/drafts/{draft}/verification-runs/{run}/captures` | POST | submit camera/upload capture and queue analysis |
+| `/drafts/{draft}/verification-runs/{run}/challenges` | POST | create one explicit `pre_shaded` or `hand_shaded` challenge, its printable sheet, and (for hand-shaded) `Shading instructions` |
+| `/drafts/{draft}/verification-runs/{run}/captures` | POST | submit camera/upload capture and queue analysis through `OmrPhysicalAssuranceCoordinator` |
+| `/drafts/{draft}/verification-runs/{run}/captures/{capture}/select` | POST | select a same-method/page passing attempt; explicit replacement supersedes the prior selected pass under lock/audit/reason |
+| `/drafts/{draft}/verification-runs/{run}/evidence` | GET | authorized immutable paginated evidence (`method`, `capture_id`, `area`, `filter`, `page`, `per_page`) |
 | `/drafts/{draft}/compile` | POST | atomic compile → immutable version + frozen PDF/bundle + geometry projection (requires qualified profile + digital) |
 | `/setup/omr/templates/canonical/diagnostics` | GET | staff-only diagnostics |
 
@@ -515,11 +528,13 @@ All adapters return `OmrSourceIngestionResult` through `OmrSourceAdapterRegistry
 
 | route | verb | purpose |
 |---|---|---|
-| `/setup/omr/templates/{templateVersion}/verification-runs` | POST | start compiled full challenge/qualification run |
+| `/setup/omr/templates/{templateVersion}/verification-runs` | POST | start compiled dual-method physical-assurance run |
 | `/setup/omr/templates/{templateVersion}/verification-runs/{run}` | GET | persisted phase/result/evidence |
-| `/setup/omr/templates/{templateVersion}/verification-runs/{run}/challenges` | POST | render full challenge pack |
-| `/setup/omr/templates/{templateVersion}/verification-runs/{run}/captures` | POST | submit compiled challenge capture |
-| `/setup/omr/templates/{templateVersion}/verify/physical` | POST | derive physical qualification from a passing compiled full-challenge run |
+| `/setup/omr/templates/{templateVersion}/verification-runs/{run}/challenges` | POST | render the method-bound compiled challenge pack |
+| `/setup/omr/templates/{templateVersion}/verification-runs/{run}/captures` | POST | submit compiled challenge capture through `OmrPhysicalAssuranceCoordinator` |
+| `/setup/omr/templates/{templateVersion}/verification-runs/{run}/captures/{capture}/select` | POST | select a same-method/page passing attempt; explicit replacement supersedes the prior selected pass under lock/audit/reason |
+| `/setup/omr/templates/{templateVersion}/verification-runs/{run}/evidence` | GET | authorized immutable paginated evidence (`method`, `capture_id`, `area`, `filter`, `page`, `per_page`) |
+| `/setup/omr/templates/{templateVersion}/verify/physical` | POST | derive physical qualification from passing compiled `pre_shaded` and `hand_shaded` method runs |
 | `/setup/omr/templates/{templateVersion}/activate` | POST | activation (requires compiled + qualified profile + derived physical qualification) |
 | `/setup/omr/templates/{templateVersion}/blank/print` | POST | print blank instances (chunked) |
 | `/setup/omr/templates/{templateVersion}/blank/instances` | GET | instance history (sets + pages) |
@@ -535,11 +550,11 @@ All adapters return `OmrSourceIngestionResult` through `OmrSourceAdapterRegistry
 
 ### Actions (`system/app/Assessment/Actions/Omr/Canonical/`)
 
-`CreateOmrAuthoringDraft`, `IngestOmrSourceDocument`, `RectifyOmrSourcePage`, `ConfirmOmrSourcePages`, `ComposeOmrCanonicalPages`, `SaveOmrCanonicalOverlay`, `SaveOmrCanonicalMapping`, `SelectOmrMarkerProfile`, `GenerateOmrMarkerCalibrationArtifact`, `QualifyOmrMarkerProfile`, `RunOmrDigitalVerification`, `CompileOmrCanonicalDraft`, `RunOmrPhysicalQualification`, `ActivateOmrCanonicalTemplate`, `PrintOmrBlankInstances`, `SupersedeOmrBlankInstanceSet`, `VoidOmrBlankInstanceSet`, `RegisterOmrBlankInstanceCapture`, `ResolveOmrBlankInstanceManually`, `ResolveOmrBlankInstanceIssue`.
+`CreateOmrAuthoringDraft`, `IngestOmrSourceDocument`, `RectifyOmrSourcePage`, `ConfirmOmrSourcePages`, `ComposeOmrCanonicalPages`, `SaveOmrCanonicalOverlay`, `SaveOmrCanonicalMapping`, `SelectOmrMarkerProfile`, `GenerateOmrMarkerCalibrationArtifact`, `QualifyOmrMarkerProfile`, `RunOmrDigitalVerification`, `CompileOmrCanonicalDraft`, `RunOmrPhysicalQualification`, `ActivateOmrCanonicalTemplate`, `PrintOmrBlankInstances`, `SupersedeOmrBlankInstanceSet`, `VoidOmrBlankInstanceSet`, `RegisterOmrBlankInstanceCapture`, `ResolveOmrBlankInstanceManually`, `ResolveOmrBlankInstanceIssue`, `SelectOmrVerificationAttempt` (explicit same-method/page pass selection and supersession).
 
 ### Requests (`system/app/Http/Requests/Omr/Canonical/`)
 
-`CreateOmrAuthoringDraftRequest`, `IngestOmrSourceRequest`, `RectifyOmrSourcePageRequest`, `ConfirmOmrSourcePagesRequest`, `ComposeOmrCanonicalRequest`, `SaveOmrOverlayRequest`, `SaveOmrMappingRequest`, `SelectOmrMarkerProfileRequest`, `GenerateOmrMarkerCalibrationArtifactRequest`, `QualifyOmrMarkerProfileRequest`, `RunOmrDigitalVerificationRequest`, `CompileOmrCanonicalDraftRequest`, `RunOmrPhysicalQualificationRequest`, `PrintOmrBlankInstancesRequest`, `SupersedeOmrBlankInstanceRequest`, `RegisterOmrBlankInstanceCaptureRequest`, `ResolveOmrBlankInstanceManualRequest` (idempotency key on every mutating request).
+`CreateOmrAuthoringDraftRequest`, `IngestOmrSourceRequest`, `RectifyOmrSourcePageRequest`, `ConfirmOmrSourcePagesRequest`, `ComposeOmrCanonicalRequest`, `SaveOmrOverlayRequest`, `SaveOmrMappingRequest`, `SelectOmrMarkerProfileRequest`, `GenerateOmrMarkerCalibrationArtifactRequest`, `QualifyOmrMarkerProfileRequest`, `RunOmrDigitalVerificationRequest`, `CompileOmrCanonicalDraftRequest`, `RunOmrPhysicalQualificationRequest`, `PrintOmrBlankInstancesRequest`, `SupersedeOmrBlankInstanceRequest`, `RegisterOmrBlankInstanceCaptureRequest`, `ResolveOmrBlankInstanceManualRequest`, `SelectOmrVerificationAttemptRequest` (idempotency key on every mutating request). Evidence GETs use an authorized projection request with bounded `per_page`, not a mutating idempotency path.
 
 ### Jobs
 
@@ -547,7 +562,7 @@ All adapters return `OmrSourceIngestionResult` through `OmrSourceAdapterRegistry
 
 ### Shared diagnostic modules
 
-`OmrDiagnosticTarget` + candidate/version adapters; `OmrProofPlanner`, `OmrProofPlan`, `OmrPhysicalChallengeRenderer`; `OmrTemplateDiagnosticRunner`, `OmrDiagnosticEvidence`; `OmrTemplateGeometryProjector`; `OmrReviewGeometryQuery`. Existing `OmrDiagnosticRequestBuilder`, detection/layout ports, OMRChecker adapter, native expansion, and unsafe-shift gates remain the implementation seams.
+`OmrDiagnosticTarget` + candidate/version adapters; `OmrProofPlanner`, `OmrProofPlan`, `OmrPhysicalChallengeRenderer`; `OmrCapturePreflight`, `OmrQuarterTurnNormalizer`, existing `OmrLayoutVerificationPort` with `CropOnMarkers`, `OmrCaptureAnalysisPipeline` → immutable `OmrPreparedCaptureEvidence`; `OmrPhysicalAssuranceCoordinator`; `OmrEvidenceQuery`; `OmrDiagnosticEvidencePanel` + planned `OmrDiagnosticEvidenceModal`; `OmrTemplateDiagnosticRunner`, `OmrDiagnosticEvidence`; `OmrTemplateGeometryProjector`; `OmrReviewGeometryQuery`. Existing `OmrDiagnosticRequestBuilder`, detection/layout ports, OMRChecker adapter, native expansion, and unsafe-shift gates remain the implementation seams; no duplicate crop/detection implementation is added.
 
 ### Worker (`docker/inference/`)
 
@@ -556,14 +571,15 @@ Extend the EXISTING `/v1/layout-verification` endpoint (`server.py`, child `veri
 ### Shared and workflow Svelte modules
 
 - `resources/js/Components/Omr/Diagnostics/OmrDiagnosticEvidencePanel.svelte`: deep read-only evidence presentation.
-- `resources/js/Components/Omr/Diagnostics/OmrCaptureInput.svelte`: camera/upload/preflight input.
+- `resources/js/Components/Omr/Diagnostics/OmrDiagnosticEvidenceModal.svelte`: planned responsive modal wrapper for the shared evidence panel (wide columns/tablet tabs/phone read-only).
+- `resources/js/Components/Omr/Diagnostics/OmrCaptureInput.svelte`: camera/upload input; `OmrCapturePreflight` remains the server analysis boundary.
 - `resources/js/Components/Omr/Diagnostics/OmrRegionCrop.svelte`: lazy aligned-region crop and declared-option markers.
 - Canonical `StudioExportVerifyPanel.svelte` and legacy `Templates/TestCapturePanel.svelte` become workflow callers.
 - Grading `Capture.svelte` retains batch/applicant/review/score orchestration and calls shared evidence presentation; no wholesale scanner redesign in this cut.
 
 ## UX IA and wireframes
 
-IA: `Setup › OMR Configuration › Templates › Canonical authoring`. Three staff-facing top stages: Sheet Designer/Source Preparation → Recognition Mapping → Verification & Test. Verification contains five persisted checkpoints: Digital engine check → Physical challenge → Capture → Evidence review → Qualification/activation. Domain stages and compile pivot remain server-owned; Blank print appears only after activation.
+IA: `Setup › OMR Configuration › Templates › Canonical authoring`. Three staff-facing top stages: Sheet Designer/Source Preparation → Recognition Mapping → Verification & Test. Verification presents five persisted checkpoints: **Digital check → Physical tests → Capture → Evidence review → Qualification readiness**. Domain stages and the compile pivot remain server-owned; Blank print appears only after activation. The earlier checkpoint labels remain historical implementation terminology in completed §35 records only.
 
 ### Stage wireframes
 
@@ -635,30 +651,33 @@ IA: `Setup › OMR Configuration › Templates › Canonical authoring`. Three s
 
 **Verification & Test — five persisted checkpoints**
 ```
-│ 1 Digital engine check                                         │
+│ 1 Digital check                                               │
 │   ✓ prepare plan  ✓ render  ● clean recovery  ○ variant 3/10   │
 │   Current: rotation · persisted progress · [Retry]              │
 │                                                                │
-│ 2 Physical challenge                                           │
-│   Mode: Quick rehearsal | Full qualification                   │
-│   Challenge PC-7D41A2 · [Printable sheet] [Shading guide]      │
+│ 2 Physical tests                                               │
+│   [Pre-shaded test]        [Hand-shaded test]                  │
+│   [Prepare] [Print]        [Prepare] [Shading instructions]    │
 │                                                                │
-│ 3 Capture printed challenge                                    │
-│   [Device camera] [Upload photo/scan] · preflight → analyze     │
+│ 3 Capture                                                      │
+│   Select method · [Device camera] [Upload photo/scan]          │
+│   preflight → analyze · method/page status stays separate       │
 │                                                                │
 │ 4 Evidence review                                              │
-│   [Captured] [Aligned] [Recognition] · gates · 147/150 exact   │
-│   [Problems only] Q37 expected C / detected B / crop+means      │
-│   [Return to Recognition Mapping]                               │
+│   area [All areas] [Aptitude 1–6] [Identity] [Calibration]      │
+│   [Input] [Aligned] [Recognition overlay] · gates              │
+│   [Mismatches only] · area 2 · page 1/1 · 25 rows               │
+│   Q37 expected C / detected B / crop+means                     │
+│   [Previous] [Next] · [Return to Recognition Mapping]           │
 │                                                                │
-│ 5 Compile / Qualification / Activate                           │
-│   Candidate quick run: Rehearsal only                          │
-│   Full compiled run: exact recovery + printer/device/paper      │
-│   [Compile] → [Record derived qualification] → [Activate]       │
+│ 5 Qualification readiness                                      │
+│   Candidate methods: Rehearsal only                            │
+│   Compiled dual methods: printer/device/paper measurements      │
+│   [Compile] → [Record qualification] → [Activate]              │
 └────────────────────────────────────────────────────────────────┘
 ```
 
-The progress list reflects durable run phases and completed variants, never timer animation. The shading guide is separate from the exact sheet. Candidate evidence cannot qualify. The shared evidence panel is read-only; canonical workflow owns compile/qualification and grading workflow owns review/scores.
+The progress list reflects durable run phases and completed variants, never timer animation. **Shading instructions** is separate from the exact sheet. Candidate evidence cannot qualify. The shared evidence panel is read-only; canonical workflow owns compile/qualification and grading workflow owns review/scores.
 
 **9 Blank print**
 ```
@@ -682,9 +701,9 @@ The progress list reflects durable run phases and completed variants, never time
 | Prepare | Confirm page composition | "Resolve collisions / DPI warning first" | composition error → Re-open controls | ghost frame + saving | page_prepared | unsaved margins guard | return to offending control |
 | Overlay | Save overlay | "Select a tag from the allowed set" | tag_forbidden: "Applicant tags are not allowed" | saving… | overlay saved | autosave conflict banner | return to box |
 | Map | Save mapping | overfull/irregular: "Split this block explicitly" | validation errors named → Fix | autosave dot | mapping_complete | lock_version conflict → reload | return to selected row |
-| Digital engine check | Start / Retry | "Current mapping and marker profile required" | named variant/worker/stale-target issue → evidence/retry | persisted phase + actual variant done/total | exact clean + declared matrix outcomes | stale target fails run | failed variant/item |
-| Physical challenge/capture | Print guide / Analyze capture | candidate quick = rehearsal; qualification requires compiled full | preflight/QR/marker/vector/gate issue → retry or mapping | persisted awaiting/analyzing phase and attempts | evidence `needs_review|passed` | new challenge explicitly changes plan hash | failed item/ID or mapping row |
-| Compile/Qualification/Activate | Compile → derived qualification → Activate | qualified profile + digital; qualification requires compiled full exact run | no partial compile; physical evidence issue → capture | actual job/capture state | immutable version / physical_qualified / active | version/hash mismatch fails closed | failing gate |
+| Digital check | Start / Retry | "Current mapping and marker profile required" | named variant/worker/stale-target issue → evidence/retry | persisted phase + actual variant done/total | exact clean + declared matrix outcomes | stale target fails run | failed variant/item |
+| Physical tests / Capture | Prepare or analyze the selected method | candidate methods are rehearsal only; qualification requires compiled dual methods | preflight/QR/marker/vector/gate issue → retry or mapping | persisted awaiting/analyzing phase and method/page attempts | method evidence `needs_review|passed` | new challenge explicitly changes plan hash | failed item/ID or mapping row |
+| Qualification readiness | Compile → derived qualification → Activate | qualified profile + digital; qualification requires both compiled method runs | no partial compile; physical evidence issue → capture | actual job/capture state | immutable version / physical_qualified / active | version/hash mismatch fails closed | failing gate |
 | Blank print | Print instances | "No active compiled version" (disabled until active); manual QR: undecodable/absent → audited confirmation; present-but-invalid signature → hard reject, no override | partial failure list → Retry chunk | chunk progress | sets printed | duplicate retry blocked (idempotency) | return to failed instance |
 
 Phone view-only throughout the editor stages (≥1024 px required; explicit open-on-tablet message).
@@ -695,11 +714,11 @@ Draft stages: `draft → source_confirmed → page_prepared → mapping_complete
 
 Typed errors (all carry HTTP status, corrective copy, and a retry/recover path): `unsupported_source`, `hostile_docx`, `zip_bomb`, `macro_rejected`, `encrypted_pdf`, `invalid_pdf_xref`, `page_count_over_cap`, `pixel_budget_exceeded` (per-page/job), `paper_out_of_bounds`, `unsanitizable_html`, `dynamic_token_rejected`, `remote_asset_forbidden`, `image_icc_unsupported`, `transparency_unflattenable`, `insufficient_resolution` (incl. enlargement DPI gate), `quad_confirmation_required`, `quad_quality_failed`, `page_not_confirmed`, `mixed_page_sizes`, `composition_failed`, `marker_missing`, `marker_mismatch`, `marker_quadrant_violation`, `corner_false_positive`, `marker_profile_unqualified` (compile/activation gate), `marker_profile_not_selected`, `tag_forbidden` (applicant tag), `overlay_invalid`, `mapping_invalid`, `bubble_too_small`, `pitch_too_tight`, `overfull_row`, `irregular_options`, `explicit_split_required`, `page_parity_mismatch`, `stale_mapping`, `verification_invalidated`, `digital_verification_failed`, `no_go_variant_failed`, `compile_gate_missing`, `compile_failed`, `physical_evidence_missing`, `activation_gate_missing`, `draft_not_found`, `concurrency_conflict` (draft `lock_version`), `asset_owner_violation`, `duplicate_instance`, `page_already_captured`, `page_missing_from_set`, `qr_signature_invalid`, `qr_key_unknown`, `tamper_detected`, `template_mismatch`, `superseded_instance`, `page_set_reused`, `instance_resolved_manually` (recorded outcome, not an error), `idempotency_conflict`.
 
-Verification/scanner additions: `verification_run_stale`, `proof_plan_invalid`, `challenge_mode_invalid`, `candidate_not_qualification_capable`, `challenge_qr_mismatch`, `expected_vector_mismatch`, `geometry_projection_missing`, `geometry_projection_stale`, `pair_geometry_coverage_mismatch`, `pair_option_set_mismatch`, `capture_attempt_active`, `qualification_run_invalid`.
+Verification/scanner additions: `verification_run_stale`, `proof_plan_invalid`, `challenge_mode_invalid`, `candidate_not_qualification_capable`, `challenge_qr_mismatch`, `expected_vector_mismatch`, `orientation_candidate_failed`, `geometry_projection_missing`, `geometry_projection_stale`, `pair_geometry_coverage_mismatch`, `pair_option_set_mismatch`, `capture_attempt_active`, `evidence_query_failed`, `evidence_asset_expired`, `evidence_cache_unavailable`, `qualification_run_invalid`. `No mismatches` and `No evidence yet` are typed empty projections, not failures.
 
 ## Authz / Audit / Idempotency / Concurrency
 
-- **Authz**: every route behind `CapabilityAuthorizer` with `guidance.scoring.omr`; drafts owner-scoped for edit (authorized staff may view); manual QR recovery and marker-profile qualification additionally require the capability and are audited; diagnostics staff-only; downloads re-authorize and stream `private, no-store`.
+- **Authz**: every route behind `CapabilityAuthorizer` with `guidance.scoring.omr`; drafts owner-scoped for edit (authorized staff may view); manual QR recovery and marker-profile qualification additionally require the capability and are audited; diagnostics staff-only; every download re-authorizes before streaming, with immutable evidence/images using private version-keyed caching + ETag and mutable/status responses remaining `no-store`.
 - **Audit**: `RecordAuditEvent` on draft create, ingest, confirm, compose, overlay save, mapping save, marker-profile selection/qualification, digital verification, compile, physical qualification, activation, blank print, supersede/void, capture registration, and MANUAL resolution — actor, draft/version/profile id, event type, hashes.
 - **Idempotency**: mutating actions require an idempotency key (`newIdempotencyKey()`, `operations` table); blank-print batch retries are idempotent per chunk and per page (pinned inputs: version + page_set_no + chunk range + page_no).
 - **Concurrency**: autosave optimistic lock on the DRAFT `lock_version` (`concurrency_conflict` → stale-draft banner, merge-by-reload); one conversion per draft; blank-print chunk jobs independent with per-page statuses; marker-profile qualification is serialized (one `qualified` profile); compile and activation are serialized — compile validates + creates the immutable version atomically (no partial version), activation locks/switches the active version atomically with the previous active remaining live until commit. Terminal lifecycle transitions are enforced in the actions and covered by tests.
@@ -719,7 +738,7 @@ Verification/scanner additions: `verification_run_stale`, `proof_plan_invalid`, 
 - **Python worker**: `test_corner_false_positive.py` (decorations/partial markers/imported borders → no registration), item-evidence payload contract within the existing `/v1/layout-verification` response, and `test_source_rectification.py` (staff-confirmed quad → rectified raster + quality metrics; HMAC envelope).
 - **Browser**: stage flow incl. compile-gate and physical-after-compile sequencing, SVG editor (px scene, 4px snap, keyboard/touch/undo/autosave/conflict/accessibility), per-stage states and microcopy, explicit-split UX, blank print chunk UI + per-page states, manual recovery UI, Test-capture per-item evidence + return-to-row, actual-size print warning surfaces.
 - Seeds/handoff: `OmrCanonicalDemoSeeder` seeds five authoring drafts at useful stages (one per adapter kind) and MAY compile the digitally verified examples, but MUST NOT fabricate physical qualification or activate supplier templates; marker profiles are seeded as candidates only; credentials and recreate steps recorded in `HANDOFF.md`.
-- **Shared verification/scanner**: `OmrProofPlanTest`, `OmrTemplateGeometryProjectorTest`, `OmrTemplateVerificationRunTest`, `OmrPhysicalChallengeTest`; contract tests for candidate/version targets and normalized evidence; canonical compile→pair→grading props prove exact nonzero item/option geometry and correct-option merge; camera/upload equivalence; candidate cannot qualify; full compiled challenge derives qualification.
+- **Shared verification/scanner**: `OmrProofPlanTest`, `OmrTemplateGeometryProjectorTest`, `OmrTemplateVerificationRunTest`, `OmrPhysicalChallengeTest`; contract tests for candidate/version targets and normalized evidence; canonical compile→pair→grading props prove exact nonzero item/option geometry and correct-option merge; camera/upload equivalence; candidate cannot qualify; compiled `pre_shaded` and `hand_shaded` method runs derive qualification together.
 - **Complexity regression**: imports/static checks prove one projector, one evidence panel, one capture input, no duplicate native expansion/detector, no geometry fallback, and no shared-module imports of grading/applicant/score actions.
 
 ## Risks / Trade-offs
@@ -737,5 +756,425 @@ Verification/scanner additions: `verification_run_stale`, `proof_plan_invalid`, 
 - **[Trade-off] Draft staging doubles persistence (drafts + versions)** → necessary to keep the immutable version table clean; compile is the single atomic hand-off and the physical-qualification anchor.
 - **[Risk] Shared diagnostic UI grows grading authority** → normalized evidence is read-only; workflow commands stay in canonical/grading callers and import checks enforce the direction.
 - **[Risk] Canonical per-item scanner crops use missing legacy links** → template-owned projector/query is a stop gate before scanner adoption; no full-page fallback regions.
-- **[Risk] Human shading variance obscures geometry defects** → digital machine-filled plan isolates engine geometry; quick rehearsal isolates usability; only a full compiled challenge with exact recovery may qualify.
+- **[Risk] Human shading variance obscures geometry defects** → digital and pre-shaded machine-filled plans isolate engine geometry; the hand-shaded method isolates usability and mark-density behavior; only a compiled dual-method run with exact recovery may qualify.
 - **[Trade-off] Dedicated verification-run tables over generic operations payload** → more schema, but truthful progress, retries, evidence provenance, and qualification gates remain local and queryable.
+## 36. Stage 3 dual physical assurance and evidence review (implementation work pending)
+
+This append-only addendum is the binding design for Stage 3. Earlier `quick` / `full` labels and the two-line “Shading guide” presentation remain useful historical context and internal plan modes, but they are not staff choices. The staff-facing methods are exactly `Pre-shaded test` and `Hand-shaded test`; the hand method's separate printable artifact is labelled `Shading instructions`.
+
+### 36.1 Binding scope, sequence, and terminology
+
+- Stage 3 is the persisted sequence `Digital check → Physical tests → Capture → Evidence review → Qualification readiness`.
+- The lifecycle invariant remains `digital → marker profile readiness → compile → compiled dual physical tests → qualification → activation`.
+- Both physical methods are REQUIRED for a physical-assurance pass and may be completed in either order. Each method has independent state, challenge, capture, evidence, and attempts; one method never writes or clears the other method's state.
+- `Pre-shaded test` fills every mapped answer from a deterministic expected vector. Staff print the exact target sheet at `100% / actual size`, then capture it; candidate sheets are rehearsal-only and final qualification reruns the method on the immutable compiled sheet. It exercises printer, paper, camera/scanner, four-marker `CropOnMarkers`, alignment, and full-position recognition.
+- `Hand-shaded test` prints a blank challenge sheet with a signed calibration-purpose QR plus concise `Shading instructions`. Staff manually shade the deterministic target-bound default sample: first/middle/last item of each of six sections (18 marks), option-balanced across A/B/C/D, plus deterministic calibration marks (calibration-number marks only when a mapped calibration-number grid exists, never a fabricated identity field). The operator records the medium as `HB/#2 pencil` or `dark black pen`.
+- Candidate/draft runs are rehearsal-only even if both methods pass. They can expose evidence and improve mapping, but they can never set `physical_qualified` or activate a version.
+- Marker-profile qualification remains the separate template-independent calibration-artifact workflow. Compile still requires a `qualified` marker profile; template rehearsal never promotes a marker profile.
+- Final template qualification is post-compile only and reruns both methods against the immutable compiled version and exact compiled PDF/bundle. It requires every required page passed, exact recovery and recognition gates passed, the already-qualified marker profile, and recorded printer/device/paper/measurement evidence. Qualification is derived from those facts, never a checkbox.
+- Use `pre_shaded` and `hand_shaded` as persisted/internal method values and `Pre-shaded test` and `Hand-shaded test` as UI labels. Keep `quick|full` only as internal plan modes for historical rows and compatibility; never expose them as a user method choice.
+
+### 36.2 Deep modules, ports, and caller adapters
+
+The implementation extends the existing diagnostic spine with small, concrete modules and one existing layout port; it does not introduce a generic workflow framework, a second detector, or a second cropper. Every module is constructed through dependency injection and exchanges typed immutable DTOs/value objects. Interfaces are reserved for real seams: the existing `OmrLayoutVerificationPort` and the narrow `OmrCaptureAnalysisPort` implemented by `OmrCaptureAnalysisPipeline`; no hypothetical adapter interfaces are introduced.
+
+#### Immutable boundary types
+
+- `OmrCaptureInput`: immutable submitted asset reference, MIME, byte count, pixel dimensions, page count, SHA-256, method/challenge/page binding, and target revision; it never carries applicant or score data.
+- `OmrPreflightResult`: immutable accepted metadata or a typed safe failure; it contains no crop, detection, workflow, or persistence result.
+- `OmrOrientationCandidate`: immutable original-asset hash, one quarter-turn (`0°|90°|180°|270°`), rotated dimensions, and temporary asset reference.
+- `OmrOrientationDiagnostics`: immutable ordered candidate list with rotation timings and safe per-candidate failures.
+- `OmrLayoutVerificationResult`: immutable accepted frame/aligned asset, all-four marker matches, skew/perspective diagnostics, frame dimensions, and typed gate outcome.
+- `OmrCaptureAnalysisRequest`: immutable capture input, target snapshot, qualified marker profile, canonical geometry, expected-vector hash, and diagnostic options.
+- `OmrPreparedCaptureEvidence`: immutable input/orientation/layout/diagnostic hashes, accepted orientation, marker/frame/shift gates, per-item evidence references, timings, and typed safe failure; it has no state-transition methods.
+
+#### Exact module contracts
+
+| Module/port | Owns | Input → output | Forbidden responsibilities |
+|---|---|---|---|
+| `OmrCapturePreflight` | Capture resource limits | `validate(OmrCaptureInput)` → `OmrPreflightResult`; checks MIME, byte, pixel, and page limits only | QR decode, orientation, crop/detection, thresholding, target lookup, state writes, or audit |
+| `OmrQuarterTurnNormalizer` | Deterministic rotation candidates | `candidates(ImmutableCaptureAsset)` → ordered `OmrOrientationDiagnostics` containing exactly `0°`, `90°`, `180°`, `270°` candidates | Marker detection, crop/alignment, arbitrary-angle search, workflow persistence, or state writes |
+| `OmrLayoutVerificationPort` (existing) with `CropOnMarkers` adapter | Registration and alignment | `verify(OmrOrientationCandidate, QualifiedMarkerProfile, CanonicalGeometry)` → `OmrLayoutVerificationResult`; handles small skew/perspective after quarter-turn and requires all four markers | Hough/manual/browser crop, three-marker fallback, arbitrary-angle search, recognition thresholds, score/state writes, or a new external crop provider |
+| `OmrCaptureAnalysisPipeline` (`OmrCaptureAnalysisPort`) | Pure analysis orchestration | `analyze(OmrCaptureAnalysisRequest)` → `OmrPreparedCaptureEvidence`; sequence is preflight → quarter-turn candidates → layout port → existing diagnostic/detection runner | Method/run/page/attempt transitions, idempotency, locks, audit, qualification, score writes, or direct workflow mutation |
+| `OmrPhysicalAssuranceCoordinator` | Physical assurance workflow boundary | `submit(OmrPhysicalCaptureCommand)` / `select(OmrAttemptSelection)` → durable attempt receipt and method/page projection; constructor-injects and calls `OmrCaptureAnalysisPort` | GD/OpenCV/threshold code, crop/detection implementation, geometry projection, score writes, or changing the other method's state |
+| `OmrEvidenceQuery` | Authorized immutable evidence read | `page(OmrEvidenceScope, OmrEvidencePageRequest)` → complete `OmrEvidencePage` with rows/assets and area/page totals | Any state, score, qualification, selection, or evidence mutation; returning unauthorized data or mutable projections |
+| `OmrDiagnosticEvidencePanel` + planned `OmrDiagnosticEvidenceModal` | Shared presentation | props `OmrEvidencePage`/gates/assets → read-only tabs, rows, details; emits `requestPage`, `openAsset`, `returnToMapping` intents | Fetching or mutating workflow state, selecting attempts, qualification, applicant/review/score commands, or embedding base64 |
+
+#### Shared target and caller adapters
+
+- `CandidateArtifactDiagnosticTarget` and `CompiledVersionDiagnosticTarget` are concrete adapters of the existing `OmrDiagnosticTarget`: the former exposes current candidate hashes and is rehearsal-only; the latter exposes pinned immutable version/native/manifest/config hashes and is qualification-capable. Results repeat target kind/id and every input hash.
+- `CanonicalPhysicalAssuranceAdapter` is a thin canonical caller: it supplies the candidate/compiled target, invokes `OmrPhysicalAssuranceCoordinator`, consumes `OmrEvidenceQuery`, and owns draft/version readiness, physical qualification derivation, compile, and activation.
+- `GradingCaptureAdapter` is a thin scanner caller: it supplies the pinned compiled target and template-owned geometry from `OmrTemplateGeometryProjector`/`OmrReviewGeometryQuery`, consumes the same analysis/evidence projection, and retains grading-session, applicant review, answer-key, and score authority. It cannot call canonical qualification or activation.
+- Both caller adapters use the same `OmrCaptureAnalysisPipeline`, `OmrDiagnosticEvidencePanel`, and planned modal; neither reimplements capture preflight, orientation, layout verification, item evidence mapping, or crop rendering.
+
+The dependency direction is `target snapshot → proof/challenge plan → challenge renderer → shared capture coordinator → analysis pipeline → existing diagnostic/detection runner → immutable evidence → OmrEvidenceQuery → panel/modal`, while caller adapters own their workflow commands. The grading caller may share camera/upload/evidence presentation but never canonical qualification or score-write actions. Contract tests cover the pipeline and both caller adapters; no generic workflow framework is introduced.
+
+#### 36.2.1 Failure ownership and propagation
+
+A failure is classified once at the deepest module that can prove it, then returned as a typed immutable result. The coordinator owns persistence of the failure on the active attempt; no lower module writes workflow state or retries itself.
+
+| Failure boundary | Owner and typed outcome | Coordinator/caller action |
+|---|---|---|
+| Capture resource boundary | `OmrCapturePreflight` → MIME/byte/pixel/page-limit failure | Persist the submitted attempt as `failed` with the safe reason; do not invoke orientation or detection. |
+| Rotation candidate generation | `OmrQuarterTurnNormalizer` → ordered diagnostics plus typed rotation/decode failure | Persist `failed`; retain original input and candidate diagnostics; retry appends a new attempt. |
+| Registration/alignment | `OmrLayoutVerificationPort`/`CropOnMarkers` → `marker_missing`, `marker_mismatch`, or quadrant/frame gate failure | Persist `failed` or `needs_review` per existing gate policy; never run recognition on a non-all-four frame. |
+| Recognition/evidence execution | Existing diagnostic/detection runner → typed unsafe-shift, threshold, or recognition outcome inside `OmrPreparedCaptureEvidence` | Coordinator persists immutable aligned/overlay/item evidence and terminal attempt outcome; it does not reinterpret thresholds. |
+| Binding/idempotency/concurrency | `OmrPhysicalAssuranceCoordinator` → `challenge_qr_mismatch`, `verification_run_stale`, `capture_attempt_active`, `idempotency_conflict`, or lock conflict | Reject before a new attempt or leave prior evidence unchanged; own lock, audit, and after-commit job dispatch. |
+| Attempt selection/supersession | `OmrPhysicalAssuranceCoordinator` → invalid/non-passing/mismatched selection | Reject selection; only an explicit replacement pass may supersede a selected pass with actor/reason/audit. |
+| Evidence read/cache/asset authorization | `OmrEvidenceQuery` → denied, expired asset, query/cache error, or typed empty state | Return authorized error/empty projection; never mutate attempts or turn a cache failure into `No evidence`. |
+| Qualification and activation | Canonical caller adapter + `OmrPhysicalQualificationDeriver` → named blocking gate | Keep method evidence unchanged; only compiled dual-method evidence can derive `physical_qualified`, and activation remains caller-owned. |
+
+### 36.3 Method and attempt state machines
+
+Each method owns one durable lifecycle. The two lifecycles may advance in either order, but they are never merged into one “physical passed” flag.
+
+```text
+not_started
+    │ create method challenge
+    ▼
+challenge_ready
+    │ print / select capture
+    ▼
+awaiting_capture
+    │ upload or camera submission
+    ▼
+analyzing
+    ├── needs_review ── staff opens evidence / retry ──> awaiting_capture
+    ├── passed
+    └── failed ─────── retry with a new attempt ───────> awaiting_capture
+```
+
+The method lifecycle and attempt lifecycle are separate authorities:
+
+```text
+submit capture
+      │
+      ▼
+   active ───────────────► passed
+      │                       │
+      └──────────────────────► failed (typed safe reason)
+                              │
+selected passed + explicit replacement passed
+      └── lock + actor/reason/audit ─────► superseded
+
+failed and superseded facts are terminal; retry always appends a new attempt_no.
+Only a selected passed attempt can be superseded; no generic ignore/removal transition exists.
+```
+
+- `challenge_ready` means the method plan and printable artifacts exist; it does not mean the page was printed.
+- `needs_review` means analysis completed but the evidence/gate decision needs staff review; review is read-only and a retry appends another attempt.
+- `passed` is method-level only when every required page has a selected passing attempt; a passing candidate method remains rehearsal-only.
+- A new challenge may use the same plan hash for a retry, or a new plan hash only after an explicit plan regeneration; changing the plan never mutates old evidence.
+- State transitions are action-owned, persisted, idempotent, and audited. A stale target/hash or wrong method returns `verification_run_stale`, `challenge_qr_mismatch`, or `expected_vector_mismatch` and leaves prior evidence unchanged.
+
+Attempts are append-only evidence rows with `attempt_state` values `active|passed|failed|superseded`.
+
+- Before submission, the client may cancel local file selection without creating an attempt. A submitted capture starts `active`; analysis terminates it as `passed` or `failed`. An accidental or unusable submitted capture remains a `failed` attempt with a typed safe reason; its input and any produced evidence are retained.
+- A prior `passed` attempt may become `superseded` only when an explicitly selected replacement `passed` attempt replaces the pointer. Supersession records `superseded_by_attempt_id`, actor, reason, and timestamp; it is not a generic ignore mechanism.
+- Terminal attempt facts and evidence assets are immutable. Retrying creates a new positive attempt number; it never reopens or overwrites an old attempt.
+- `omr_template_verification_method_pages.selected_attempt_id` is the sole current progression pointer for each required method/page. It may point only to a same-method, same-page `passed` attempt whose target, plan, vector, and hashes match. Failed attempts are never selected and never block a later selected pass.
+- Replacing a selected pass is one lock-protected transaction: validate the replacement, set the pointer, mark the old selected pass `superseded`, persist actor/reason/audit, and re-derive method readiness. No operation deletes, hides, or removes evidence from the query.
+- The default summary shows the selected attempt and compact counts. Attempts beyond the summary collapse under `Earlier attempts (N)`; no bulk ignore control or five-plus-attempt wall is shown.
+
+### 36.4 Candidate versus compiled sequencing
+
+```text
+draft digital_verified
+        │
+        ├─ marker profile readiness (separate calibration artifact)
+        ▼
+compile → immutable compiled version
+        │
+        ├─ Pre-shaded test (compiled target)
+        ├─ Hand-shaded test (compiled target)
+        │       └─ either order; both required
+        ▼
+evidence review → qualification readiness
+        │
+        ▼
+derived physical_qualified → atomic activation
+```
+
+- A draft/candidate target may run both methods for rehearsal, and its method cards may show `passed`, but its qualification capability is `candidate_not_qualification_capable`.
+- `CompileOmrCanonicalDraft` remains gated by current mapping, digital verification, and an already `qualified` marker profile. Compile freezes the PDF/bundle and target hashes; no physical run can silently follow a changed draft.
+- Version-scoped physical runs pin the immutable compiled version, canonical renderer version, qualified marker profile, proof-plan hash, expected-vector hash, and page manifest. Any mismatch fails closed.
+- Qualification readiness requires the selected passing attempt for every required page in both methods, exact marker/dimension/shift/recovery gates, all required evidence review decisions, and measurements/printer/device/paper. `RunOmrPhysicalQualification` derives `physical_qualified`; `ActivateOmrCanonicalTemplate` accepts only that derived state.
+- Run31 is a historical/fixture proof of this rule: its first landscape capture failed `marker_mismatch`, its second portrait capture passed, and the run passed. The first failed attempt remains history and is not qualification poison.
+- Draft1 is currently `digital_verified`, uncompiled, and selected against a candidate marker profile. It remains rehearsal-only and cannot qualify.
+
+### 36.5 Additive persistence and constraints
+
+The existing durable run/challenge/capture records remain the evidence authority. Additive rows/columns make method state and selection explicit without embedding image bytes or applicant identity.
+
+| Record | Additions/required fields | Invariants |
+|---|---|---|
+| `omr_template_verification_runs` | Keep draft XOR compiled-version target, target/artifact/native/manifest/config hashes, proof-plan hash, truthful phase/progress, actor, safe error, and optimistic version; add physical-assurance summary derived from child method rows. | Candidate targets cannot derive `physical_qualified`; run target and all child target hashes must match. |
+| `omr_template_verification_methods` | `run_id`, `method`, `method_state`, plan version/seed/hash, expected-vector hash, challenge id, required page count, summary timestamps, and version. | Unique `(run_id, method)`; `method` is `pre_shaded|hand_shaded`; state values are `not_started|challenge_ready|awaiting_capture|analyzing|needs_review|passed|failed`. |
+| `omr_template_verification_method_pages` | `method_run_id`, `page_no`, required flag, `selected_attempt_id`, page state/summary, and version. | Unique `(method_run_id, page_no)`; selected attempt is same method/page, `passed`, target/plan/vector-hash equal, and not `superseded`. |
+| `omr_physical_challenges` | `method`, internal `mode` (`quick|full` only), target/hash snapshot, plan version/seed/hash, expected-vector hash, signed QR payload/hash, sheet/guide asset ids/hashes, required-page manifest, and print metadata. | Challenge method is immutable; candidate challenge can never be used by version qualification; `hand_shaded` always has `Shading instructions`. |
+| `omr_template_verification_captures` | `method`, `page_no`, positive `attempt_no`, `attempt_state` (`active|passed|failed|superseded`), typed safe failure reason, selected-pointer audit data, input/aligned/overlay/evidence asset ids and hashes, orientation tried/accepted, marker/gate result, superseded-by attempt/reason, printer/device/paper/measurements, actor and timestamps. | Unique `(run_id, method, page_no, attempt_no)`; evidence assets are immutable; all attempts retain history; no applicant FK. |
+| `omr_template_verification_item_evidence` | Capture id, `area_key`, `area_position`, `question_no`, `item_id`, declared option set, expected/detected value, state, per-option means, threshold delta/status, crop asset id/hash, rectangle, and row version. | Unique `(capture_id, item_id)` gives one row per item, not one row per option; `(capture_id, area_key, area_position, question_no, item_id)` is the stable traversal order. Item rows are server-paginated and reference private assets instead of base64. |
+| Derived qualification summary on the existing run/version authority | Version id, both selected method/page attempt ids, target/plan/vector/renderer/profile hashes, all-page gate summary, printer/device/paper/measurement values, actor, and derived timestamp. | Derived from immutable evidence; no manual boolean override; any later hash/version change invalidates readiness. No separate method or qualification authority is introduced. |
+
+Database checks enforce method/state/attempt enums, positive page and attempt numbers, unique method/page selection, same-run foreign keys, and compiled-only qualification. The application action enforces transition and target checks because terminal lifecycle rules and selection changes need actor/reason/audit context.
+
+#### 36.5.1 Persistence and read-flow diagram
+
+```mermaid
+flowchart LR
+  SUB[Capture submission] --> COORD[OmrPhysicalAssuranceCoordinator]
+  COORD --calls pure analysis--> PIPE[OmrCaptureAnalysisPipeline]
+  PIPE --> PRE[OmrCapturePreflight]
+  PRE --> TURN[OmrQuarterTurnNormalizer]
+  TURN --> LAYOUT[OmrLayoutVerificationPort / CropOnMarkers]
+  LAYOUT --> RUNNER[Existing diagnostic/detection runner]
+  RUNNER --> PREP[OmrPreparedCaptureEvidence immutable]
+  PREP --single after-result transaction--> ATT[(capture attempt + immutable assets)]
+  ATT --> ITEM[(item evidence rows)]
+  ATT --> PAGE[(method/page row)]
+  PAGE --> SEL[selected_attempt_id]
+  SEL --> READY[Derived method/qualification readiness]
+  ITEM --> QUERY[OmrEvidenceQuery]
+  QUERY --> AUTH[authorize scope first]
+  AUTH --> CACHE[(private hash/version cache)]
+  CACHE --> PANEL[Panel/modal read-only view]
+  STATUS[mutable status/readiness/permissions] -. bypass or invalidate .-> CACHE
+  COORD --> AUDIT[(audit + idempotency + lock)]
+```
+
+`PIPE` and its value objects have no workflow write edge; only `COORD` persists the immutable result and owns transitions/selection. `QUERY` reads complete item rows/assets and has no write edge. Cache keys include authorized scope plus immutable hashes/version and dimensions; mutable status never enters the immutable evidence cache.
+
+### 36.6 Request, response, and projection contracts
+
+#### Start or render a method challenge
+
+- Candidate route `POST /drafts/{draft}/verification-runs/{run}/challenges` and compiled route `/templates/{templateVersion}/verification-runs/{run}/challenges` accept an explicit `method` (`pre_shaded|hand_shaded`), idempotency key, and target revision/hash; `quick|full` may be accepted only as an internal plan mode.
+- The response returns `202` for queued rendering (or the existing idempotent completed response) with `run_id`, `method`, method state, status URL, plan hash, expected-vector hash, and printable sheet/`Shading instructions` asset links when ready. It does not return item crops or a large expected vector in normal status.
+- Challenge and printable assets are bound to target, method, page manifest, plan hash, and signing key; a challenge cannot be submitted under the other method.
+
+#### Submit and analyze capture
+
+- `POST .../captures` accepts `challenge_id`, explicit `method`, `page_no`, camera/upload input, idempotency key, and the target revision/hash. Server validation compares method/challenge/page/target before persisting an `active` attempt.
+- The selected method/page lock rejects a second active submission with `capture_attempt_active`; the other method remains independent and may be prepared or captured in either order.
+- `202` returns only run/method/page/attempt identifiers, attempt state, method state, durable phase/progress, and status/evidence URLs. The normal status response contains no base64 crops and no 150-item evidence payload.
+- `POST .../captures/{capture}/select` selects a same-method/page `passed` attempt; replacing an existing selected pass marks only that old selected pass `superseded` in the same lock-protected transaction. The replacement request requires the candidate attempt id, non-empty reason, capability, CSRF, idempotency key, and audit event. It never deletes, hides, or rewrites the input, aligned image, overlay, item evidence, or history. No post-submission removal or ignore route exists.
+
+#### Method summary and evidence
+
+The workflow shell receives a compact projection:
+
+```text
+physical_tests:
+  required: [pre_shaded, hand_shaded]
+  methods:
+    pre_shaded:
+      label: "Pre-shaded test"
+      method_state: <locked lifecycle value>
+      required_pages: <n>
+      passed_pages: <n>
+      selected_attempts: <n>
+      attempts_total: <n>
+      latest_outcome: <safe status>
+      open_evidence_url: <authorized URL>
+    hand_shaded:
+      label: "Hand-shaded test"
+      method_state: <locked lifecycle value>
+      required_pages: <n>
+      passed_pages: <n>
+      selected_attempts: <n>
+      attempts_total: <n>
+      latest_outcome: <safe status>
+      open_evidence_url: <authorized URL>
+  qualification_readiness: <derived checklist and one next action>
+```
+
+The projection may carry page and attempt counts for server-side gate computation, but the normal sidebar renders method state, latest outcome, `Open evidence`, and one next action without progress-count copy. Technical identifiers, hashes, renderer versions, and internal mode values are hidden from normal staff UI under `Technical details`; they remain in authorized evidence responses and audit records.
+
+`GET .../evidence` is served by `OmrEvidenceQuery` and accepts `method`, `capture_id`, `area` (`all|<canonical aptitude-area key>|identity|calibration`), `filter` (`all|mismatches`), `page`, and `per_page`; `per_page` defaults to 25 and is bounded to a maximum of 50. `capture_id` scopes the immutable attempt evidence; omitting it uses the selected attempt for the method/page projection. The default grouping is aptitude area in canonical area order. For the current six-area/150-item sheet, each area naturally contains 25 rows; identity and calibration items are separate named groups, not silently mixed into aptitude totals. An `All areas` navigation entry traverses every group.
+
+The query returns complete evidence, never a sampled or deleted view: `total`, `mismatch_total`, `area`, `area_position`, `page`, `per_page`, `page_count`, area navigation totals/pages, `filter`, one row per item, and signed lazy asset URLs. Stable row order is `area_position → question_no → item id`; the same order is used across pages and filters. The default filter is `Mismatches only` if any item/gate problem exists, otherwise `All items`; filters change only the view and never remove evidence. Each row contains inline declared options (A–D for MCQ4, A–E for MCQ5, 0–9 for int), expected, detected, state, means, and a detail URL. Detail/crop is loaded only when its row is opened.
+
+`OmrEvidenceQuery` authorizes the institution/resource scope before query or cache lookup and returns a typed empty state (`No mismatches` or `No evidence yet`) distinct from denied, expired-asset, and query-error states. It executes a bounded projection query with no N+1 asset/item lookups.
+
+### 36.7 Orientation normalization and marker gate
+
+Orientation normalization is deterministic and occurs before the existing crop authority:
+
+1. Preflight the upload, preserve the original input asset and hash, and verify the capture is bound to the selected challenge/method/page/target.
+2. Produce lossless quarter-turn candidates in fixed order `0° → 90° → 180° → 270°`; do not search arbitrary angles or mutate the original.
+3. For each candidate, call the existing `CropOnMarkers` path with the challenge's qualified marker profile and current geometry. Record the orientation, four marker detections, quadrant checks, page/frame checks, and safe gate outcome.
+4. Accept only a candidate with all four valid markers and valid profile/frame gates. A missing or partial set returns `marker_missing`/`marker_mismatch`; no three-marker fallback is allowed.
+5. If more than one candidate appears valid, use only the existing deterministic matcher ordering/tie behavior; if no deterministic winner exists, fail closed as `marker_mismatch`. Do not add a confidence algorithm.
+6. Persist the accepted orientation, normalized aligned raster, and diagnostic overlay as immutable evidence. Continue recognition only after the all-four gate; the original input remains the `Input` view.
+
+No Hough transform, manual crop, arbitrary-angle search, new external crop library, or browser-only crop is permitted. QR decode may identify the challenge but never becomes crop or recognition authority.
+
+### 36.8 Evidence review architecture and responsive wireframes
+
+`OmrDiagnosticEvidencePanel` and the planned `OmrDiagnosticEvidenceModal` own presentation only. `OmrPhysicalAssuranceCoordinator` owns method/run/page/attempt transitions and selection; canonical and grading caller adapters retain qualification, review, and score-write authority. The sidebar never embeds a full evidence table:
+
+```text
+Desktop (wide)
+┌ Verification & Test ───────────────────────────────────────────────┐
+│ 1 Digital check ✓    2 Physical tests    3 Capture    4 Evidence   │
+│ ┌ Pre-shaded test ───────────────┐ ┌ Hand-shaded test ───────────┐ │
+│ │ Passed · selected pass         │ │ Needs capture                │ │
+│ │ [Open evidence]                │ │ [Prepare challenge]          │ │
+│ └────────────────────────────────┘ └─────────────────────────────┘ │
+│ Qualification readiness                                             │
+│ □ digital passed □ marker profile approved □ final sheet compiled │
+│ □ pre-shaded passed □ hand-shaded passed □ measurements recorded   │
+│ Next: Capture Hand-shaded test                                      │
+└─────────────────────────────────────────────────────────────────────┘
+
+Wide evidence modal
+┌ Evidence · Pre-shaded test · Aptitude area 2 ───────────────────────┐
+│ Area: [All areas] [Area 1] [Area 2] [Area 3] [Area 4] [Area 5] [Area 6]│
+│       [Identity] [Calibration] [Close]                             │
+│ [Input] [Aligned] [Recognition overlay]                              │
+│ ┌ image (only active tab loaded) ┐ ┌ Mismatches only · 25 rows ┐     │
+│ │                                 │ │ Q37  A B C D              │     │
+│ │                                 │ │ expected C · detected B   │     │
+│ │                                 │ │ state mismatch · means …  │     │
+│ │                                 │ │ [Open crop/detail]         │     │
+│ └─────────────────────────────────┘ └ area page 1/1 · Next       ┘     │
+│ Area 2: 25 total · 2 mismatches · 1 page · All areas: 150 total      │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+Tablet (evidence modal is tabbed)
+┌ Evidence · Hand-shaded test ───────────────────────┐
+│ area [All] [Aptitude 1] [Aptitude 2] [Aptitude 3]    │
+│      [Aptitude 4] [Aptitude 5] [Aptitude 6]          │
+│      [Identity] [Calibration]                       │
+│ [Input] [Aligned] [Recognition overlay]             │
+│ Aptitude 1 · 25 total · page 1/1 · Mismatches only  │
+│ Q1  A B C D · expected A · detected A · pass        │
+│ Q7  A B C D · expected D · detected C · mismatch    │
+│ [Previous] [Next] · [Open crop/detail]              │
+└────────────────────────────────────────────────────┘
+
+Phone (method cards stack; evidence is full-screen/read-only)
+┌ Physical tests ───────────────┐
+│ Pre-shaded test                │
+│ Passed · selected pass         │
+│ [Open evidence]                │
+│ Hand-shaded test               │
+│ Awaiting capture               │
+│ [Prepare challenge]            │
+└────────────────────────────────┘
+```
+
+- Desktop method cards/columns become stacked cards on narrow widths. Method actions are one-line controls, side-by-side on desktop and stacked on narrow screens.
+- The evidence modal uses image/evidence columns on wide desktop, tabs on tablet, and a full-screen read-only surface on phone where editing/selection is not appropriate. Area navigation always includes `All areas`, the canonical aptitude-area order, and separately named `Identity`/`Calibration` groups. It shows total counts, mismatch counts, and page counts for the active area; navigation traverses every item without sampling. Only the active image/tab and opened row crop are loaded.
+- The default summary shows the selected attempt and compact history count under `Earlier attempts (N)`. It does not show challenge IDs/hashes/renderer codes outside `Technical details`, does not show `Collapse all`, and does not repeat method descriptions.
+- Every checkpoint has one title, one short sentence, one primary action, and at most one secondary action. Remove `(N of 5 complete)`, redundant badges, repeated descriptions, and multi-line buttons; method actions stay one line, side-by-side on desktop and stacked on narrow screens.
+
+### 36.9 Copy and state presentation contract
+
+Copy is concise, human, and jargon-light. Every checkpoint has one primary action and at most one secondary action.
+
+| Surface/state | Title or sentence | Primary action | Secondary/actionable recovery |
+|---|---|---|---|
+| Digital check ready | `Check the mapped sheet before printing.` | `Start digital check` | `View results` |
+| Physical tests | `Run both tests on the same required pages.` | `Prepare next test` | `Open evidence` |
+| Pre-shaded ready | `The system fills every mapped answer.` | `Prepare Pre-shaded test` | `View plan` |
+| Hand-shaded ready | `Shade the marked sample, then record your medium.` | `Prepare Hand-shaded test` | `View Shading instructions` |
+| Awaiting capture | `Print at 100% / actual size, then capture this page.` | `Capture` | `Replace capture` |
+| Analyzing | `Checking markers, alignment, and answers…` | `View progress` | `Cancel` only when the durable job supports cancellation |
+| Needs review | `Review the evidence before choosing another attempt.` | `Open evidence` | `Capture again` |
+| Failed marker gate | `We could not confirm all four markers. Try a clearer capture.` | `Capture again` | `Open evidence` |
+| Passed method | `This method passed for every required page.` | `Open evidence` | `View earlier attempts` |
+| Candidate restriction | `Rehearsal only. Compile before qualification.` | `Compile final sheet` | `Open marker profile` |
+| Qualification ready | `All required checks are recorded.` | `Record qualification` | `Open evidence` |
+| Qualification blocked | `Complete the next required check: <derived action>.` | `<one derived next action>` | `Open evidence` only when useful |
+| Earlier attempts | `Earlier attempts (N)` | `View earlier attempts` | `Open evidence` when useful |
+
+The readiness card replaces `Calibration status: Unqualified` with exactly these concise checks: `digital passed`, `marker profile approved`, `final sheet compiled`, `pre-shaded passed`, `hand-shaded passed`, and `measurements recorded`. It always derives one clear next action in deterministic order: digital check, marker-profile readiness, compile, Pre-shaded test, Hand-shaded test, measurements, then evidence/qualification. It never renders a disabled unexplained `Next`.
+
+### 36.10 Accessibility and responsive behavior
+
+- Method cards expose their method label, method state, required-page progress, selected attempt, and next action as one accessible group; state is conveyed by text and icon/colour together, never colour alone.
+- Durable phase and analysis outcome updates use an `aria-live="polite"` region; failures include the corrective sentence and a focus return to the failed page or row.
+- Camera permission, upload errors, orientation attempts, marker failure, and retry controls have labelled status text. Upload and camera controls remain keyboard reachable; touch targets are at least 44px.
+- The evidence modal traps focus while open, restores focus to `Open evidence` on close, supports Escape and an explicit close button, labels each image view, and exposes the active tab/filter/page to screen readers.
+- Item rows are real table/list semantics with one item per row; inline A/B/C/D options have accessible names containing option, expected, detected, and state. Crop/detail opens from the row without changing the selected attempt.
+- Pagination has labelled Previous/Next controls and a page announcement. Loading, empty (`No mismatches` / `No evidence yet`), error, retry, and inaccessible/expired asset states are distinct and actionable.
+- Stage editor responsiveness remains the existing contract (tablet editor at ≥1024px; phone view-only where editing is unsafe). Physical method cards stack on narrow screens. Evidence presentation uses wide columns on desktop, tabs on tablet, and full-screen/read-only on phone where appropriate. Reduced-motion settings disable progress animation; no state depends on motion.
+
+### 36.11 Performance, security, audit, rollback, and seed contracts
+
+**Performance, projection, and index contracts**
+
+- Keep normal run/status/sidebar projections compact: no base64 crops, no 150-item evidence payload, no inactive method images/tabs, and no mutable readiness rows in an immutable evidence response. The status JSON budget is `status_payload_max_bytes` (default 64 KiB); the initial sidebar includes method summaries, area counts, and one next action only.
+- The evidence projection fetches 25 rows by default and never more than 50. Its JSON budget is `evidence_page_payload_max_bytes` (default 256 KiB, apart from separately streamed media); first render fetches one active image/tab, and a crop is fetched only after its row detail opens. The UI never prefetches all areas or all 150 item crops.
+- Measure and record `query_count`, `payload_bytes`, and `render_ms` for status/sidebar, first evidence page, area navigation, and row-detail/image requests. Configured budgets are acceptance gates: sidebar and evidence-page query counts must remain within their named query budgets, and a cache hit must not bypass authorization measurement.
+- Required query indexes avoid N+1 lookups:
+  - template projection rows use unique `(template_version_id, area_position)`, `(area_id, question_no)`, and `(template_question_id, option_position)` keys;
+  - `omr_template_verification_method_pages` uses unique `(method_run_id, page_no)` plus `(method_run_id, page_state, page_no)`;
+  - `omr_template_verification_captures` uses unique `(run_id, method, page_no, attempt_no)` plus `(run_id, method, page_no, attempt_state, created_at)`;
+  - `omr_template_verification_item_evidence` uses unique `(capture_id, item_id)` plus `(capture_id, area_key, area_position, question_no, item_id)` and a state/filter index;
+  - private assets use indexed content hashes and owner/version foreign keys.
+  `OmrEvidenceQuery` joins the bounded item, geometry, and asset projection in one planned query (or a fixed bounded query set), never one query per item/option/image. Query plans and counts are measured in contract tests.
+- Heavy rendering/analysis remains queued with truthful persisted phases, progress, cancellation, retry, one active attempt per selected method/page, and existing pixel/time/concurrency caps. Digital and each physical method report independent progress.
+
+**Private, version-keyed cache contract**
+
+- Evidence rows/assets are immutable after capture. The server cache key is `omr:evidence:v1:{institution_scope_hash}:{authorized_scope_hash}:{capture_hash}:{evidence_version}:{area}:{filter}:{page}:{per_page}`; a numeric capture id may be an index component only when the immutable capture/evidence hash and version are also present. No key may be based on a numeric id alone.
+- Authorization and resource-scope checks run before cache lookup, `If-None-Match` evaluation, `304`, or private-asset streaming. A cache hit cannot reveal row counts, hashes, timing, or asset existence to an unauthorized actor.
+- Immutable evidence JSON and hash-addressed private images use `Cache-Control: private` plus an ETag derived from the immutable evidence hash/version and projection dimensions. `If-None-Match` may return `304` only after authorization; caches are never public/shared. Mutable qualification readiness, `selected_attempt_id`, method/attempt state, permissions, and current workflow status bypass this cache or carry an explicit mutable version that invalidates it.
+- Cache invalidation follows immutable evidence/version hashes and projection version, not fragile manual deletion. A cache miss, backend/cache error, or expired asset falls back to the DB/private store and returns a typed loading/error state; it must never be rendered as an empty evidence result.
+- Frontend URL query or Inertia remembered state preserves method, capture, area, filter, page, `per_page`, and open tab. Refresh restores that view and conditionally refetches the immutable page and active asset after authorization; it never replays a write or attempt selection.
+
+**Security**
+
+- Every route uses `CapabilityAuthorizer` with `guidance.scoring.omr`, CSRF, idempotency, owner/scope checks, authorization-before-cache/304/asset, private version-keyed streaming, and the existing signed worker HMAC envelope.
+- Server rechecks method, target, challenge, page, expected-vector, marker-profile, and hash bindings; the browser cannot choose an expected vector, alter geometry, select another scope, or promote a candidate. `OmrEvidenceQuery` performs no state, score, qualification, or selection write.
+- Challenge QR is signed/versioned and challenge-purpose bound. A present invalid signature is a hard error; undecodable/absent payload follows the explicitly audited display-code confirmation branch. QR is identification assistance only; four-marker `CropOnMarkers` remains recognition authority.
+- `OmrCapturePreflight` enforces only MIME, byte, pixel, and page limits. Adapter/source hostile-file checks remain at their own ingress boundary (magic/extension, DOCX/PDF/HTML/image checks); neither boundary accepts an unbounded payload.
+- Evidence assets remain private, checksummed, immutable, and hash-addressed. Logs/metrics carry ids, hashes, timings, and typed safe outcomes only—never uploaded bytes, base64 crops, QR secrets, or applicant identity. Temp candidates are cleaned after reference checks, but version-owned provenance and failed-attempt evidence are retained. No applicant identity, score action, or applicant tag enters physical evidence.
+
+**Audit and immutability**
+
+- Audit challenge creation/print, capture submission, orientation outcomes, analysis, evidence opening/review, attempt selection, supersession reason, plan regeneration, measurement recording, qualification derivation, and activation with actor, target, method, page, attempt, hashes, and timestamps.
+- Never physically delete a failed/accidental capture or its evidence. GC may remove only newly-created unreferenced temporary assets after reference checks; run/challenge/capture/evidence history remains per evidence policy.
+- The selected pointer is auditable and replaceable; attempt facts are immutable. Grading review may annotate its own review state but cannot mutate canonical physical evidence or scoring through the shared panel.
+
+**Rollback**
+
+- During parity, disable the canonical flag/restore the previous route while retaining all additive rows and evidence. After clean cutover, deploy the previous release while keeping canonical tables/assets/data forward-compatible.
+- Never roll back by deleting evidence, clearing selected pointers, or dropping additive tables. Migration `down()` remains test/dev teardown only with an explicit data-loss warning. The prior active template remains live until an activation transaction commits.
+- A worker/projection failure leaves the attempt/run retryable with history; it does not mark another method failed or fabricate qualification.
+
+**Seed/handoff**
+
+- `OmrCanonicalDemoSeeder` and the active `HANDOFF.md` must show both `pre_shaded` and `hand_shaded` method cards, method states, challenge assets, and representative failed-then-selected-passing attempt history (including the Run31-shaped marker failure example where useful).
+- Seeds may compile a digitally verified example, but MUST NOT seed `physical_qualified`, activation, genuine printer/device/paper measurements, or a qualified marker profile. Marker profiles remain candidates unless real calibration evidence promotes one.
+- Handoff records staff credentials, seeder/reset commands, expected starting state, method status/attempt examples, evidence URLs, and the explicit statement that candidate/draft physical passes are rehearsal-only.
+
+### 36.12 Rejected alternatives and implementation boundaries
+
+**Rejected alternatives**
+
+- Exposing `Quick` / `Full` as the staff method choice: rejected because both physical methods are required; `quick|full` survives only as internal/historical plan mode.
+- Treating hand shading as an optional guide or folding it into pre-shaded capture: rejected because human mark density, incomplete marks, erasure, and medium are separate assurance evidence.
+- Letting a candidate pass qualify, using a manual qualification checkbox, or inferring marker-profile qualification from template rehearsal: rejected by the compiled-only and separate-calibration invariants.
+- Accepting three markers, Hough/manual/arbitrary-angle crop, a new crop provider, or a browser crop as recovery: rejected; only all-four `CropOnMarkers` after the four quarter-turn attempts is valid.
+- Deleting failed captures, replacing attempt rows, or allowing a failed earlier attempt to poison a later selected pass: rejected; immutable evidence plus audited selection and explicit supersession is the history model.
+- Sending all item crops/base64 in status, rendering one row per option, or duplicating the diagnostic panel in canonical and grading pages: rejected by the paginated read-only evidence contract.
+- Moving recognition thresholds, `fieldBlocks`, geometry, score authority, or state transitions into the shared presentation module: rejected; existing engine and caller authorities remain.
+
+**Junior implementation ownership (pending work; do not implement in this planning section)**
+
+| Owner boundary | May change | Must not change | Completion proof |
+|---|---|---|---|
+| Challenge-plan owner | Method plan derivation, deterministic seeds, expected vectors, printable sheet/`Shading instructions` assets, plan persistence | Recognition, `fieldBlocks`, marker-profile qualification, applicant tags | Plan hash/vector fixtures prove target-bound determinism and both methods' exact assets. |
+| Run/method-state owner | Method rows, method/page projections, durable transitions, idempotent challenge/capture commands | Other method state, immutable version status, generic workflow framework | State transition and stale-target tests prove independent either-order progression. |
+| Capture/worker owner | Explicit method capture contract, quarter-turn normalization, existing `CropOnMarkers` invocation, orientation evidence fields | Crop algorithm, Hough fallback, threshold/recognition changes, manual crop | Run31-shaped first-failure/second-pass and all-four orientation fixtures prove history and gates. |
+| Attempt-history owner | Immutable attempt rows, selected pointer, explicit supersession reason action, compact `Earlier attempts (N)` summary | Physical deletion, generic ignore/delete action, qualification bypass, score writes | Failed → later selected pass, supersession, and idempotency tests retain all assets. |
+| Evidence-projection/panel owner | Shared `OmrDiagnosticEvidencePanel`, 25-row query, filters, lazy tabs/crops, modal responsive states | Caller state/qualification/grading authority, base64 payloads | Canonical and grading contract tests show identical presentation projection and isolated caller commands. |
+| Qualification/activation owner | Derived six-check readiness, exact recovery/gates, printer/device/paper/measurements, compiled-only action | Marker-profile promotion, candidate qualification, manual boolean override | Draft blocks, compiled dual pass derives readiness, and old active version stays live until atomic activation. |
+| Migration/seed owner | Additive constraints, private asset references, demo method states/history, HANDOFF entries | Destructive down migration, seeded qualification/activation | Constraint, reset, and handoff evidence show both methods and no fabricated qualification. |
+
+Implementation order is intentionally narrow: persistence constraints → deterministic plans/challenge assets → method/run state → capture/orientation worker seam → attempt selection/history → evidence projection/panel → compiled qualification derivation → browser states/seeds. Every owner consumes the preceding contract and keeps changes inside the existing capability, lock, CSRF/idempotency, audit, geometry, QR, and shared diagnostic seams.

@@ -1,12 +1,14 @@
 ---
 name: NEXIAM AI Assistant Foundation — Visual Guide
 type: architecture-rendering
-status: final
+status: superseded-historical
 companion: ARCHITECTURE-SPINE.md
 audience: founder and implementation team
 ---
 
 # NEXIAM AI Assistant Foundation — Visual Guide
+
+> **SUPERSEDED 2026-09-20:** This rendering shows the former universal Capability Kernel design and Nexi name. Use [`ARCHITECTURE-SPINE.md`](ARCHITECTURE-SPINE.md) and [`ARCHITECTURE-RESET-PLAN.md`](ARCHITECTURE-RESET-PLAN.md) for the adopted Xiam architecture.
 
 This is the readable picture of the architecture. It does not introduce a second design; it renders the decisions in [ARCHITECTURE-SPINE.md](./ARCHITECTURE-SPINE.md).
 

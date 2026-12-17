@@ -12,8 +12,16 @@
         selectedId = null,
         blind = false,
         mode = 'markings',
+        stencilOpaque = false,
+        toolsVisible = true,
         onSelect = null,
+        onModeChange = null,
     } = $props();
+
+    type CanvasMode = 'raw' | 'markings' | 'stencil';
+    type ModeChange = (mode: CanvasMode) => void;
+    const changeMode = $derived(onModeChange as ModeChange | null);
+    const showTools = $derived(Boolean(toolsVisible));
 
     let svgElement = $state<SVGSVGElement | null>(null);
     let view = $state({ x: 0, y: 0, w: 1, h: 1 });
@@ -29,6 +37,7 @@
     const width = $derived(Number(sheetMap?.width ?? 0));
     const height = $derived(Number(sheetMap?.height ?? 0));
     const ready = $derived(Boolean(imageUrl && width > 0 && height > 0));
+
     const items = $derived<NormalizedItem[]>(
         (Array.isArray(sheetMap?.items) ? sheetMap.items : [])
             .map(
@@ -82,7 +91,8 @@
         view = { x: nextX, y: nextY, w: nextWidth, h: nextHeight };
     }
 
-    function chooseItem(item: NormalizedItem): void {
+    function chooseItem(item: NormalizedItem, trigger: SVGElement): void {
+        trigger.focus();
         onSelect?.(item);
     }
 
@@ -212,6 +222,13 @@
 
         return { card, hole, path, expectedCode: expectedOption?.code ?? null };
     }
+    const stencilAvailable = $derived(
+        items.some((item) => {
+            const region = item.crop_rect ?? item.region;
+            return region !== null && region !== undefined &&
+                makeSheetStencilGeometry(item, region, width, height) !== null;
+        }),
+    );
 
     $effect(() => {
         const dimensions = `${width}:${height}`;
@@ -227,13 +244,16 @@
     aria-label="Full-sheet evidence map"
 >
     <div
-        class="border-border bg-background flex items-center justify-between gap-2 border-b px-3 py-2"
+        id="omr-evidence-toolbar"
+        hidden={!showTools}
+        class="border-border bg-background flex items-center justify-between gap-2 border-b px-3 py-1.5"
+        data-omr-evidence-toolbar
     >
         <div class="flex min-w-0 items-center gap-2 text-xs font-semibold">
             <Move class="text-muted-foreground size-3.5" aria-hidden="true" />
             <span class="truncate"
                 >{mode === 'raw'
-                    ? 'Raw capture'
+                    ? 'Raw aligned scan'
                     : mode === 'stencil'
                       ? 'Answer stencil'
                       : 'Marked sheet'}</span
@@ -241,8 +261,15 @@
             <span class="text-muted-foreground hidden font-normal sm:inline"
                 >{items.length} mapped sheet items</span
             >
-        </div>
+</div>
         <div class="flex items-center gap-1.5">
+            {#if changeMode}
+                <div class="border-border bg-muted/40 flex rounded-md border p-0.5" role="group" aria-label="Evidence image mode">
+                    {#each [{ mode: 'raw', label: 'Raw' }, { mode: 'markings', label: 'Markings' }, { mode: 'stencil', label: 'Stencil' }] as choice (choice.mode)}
+                        <button type="button" class={`min-h-11 rounded px-3 text-[10px] xl:min-h-0 xl:px-2 ${mode === choice.mode ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground'}`} aria-pressed={mode === choice.mode} onclick={() => changeMode?.(choice.mode as CanvasMode)}>{choice.label}</button>
+                    {/each}
+                </div>
+            {/if}
             <button
                 type="button"
                 class="icon-button"
@@ -263,10 +290,15 @@
             >
         </div>
     </div>
+    {#if mode === 'stencil' && blind}
+        <p class="border-amber-300/50 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:bg-amber-950/20 dark:text-amber-100" role="status">Stencil is unavailable during blind review; expected-answer truth is not shown.</p>
+    {:else if mode === 'stencil' && !stencilAvailable}
+        <p class="border-amber-300/50 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:bg-amber-950/20 dark:text-amber-100" role="status">Stencil is unavailable because authorized expected-answer geometry is missing.</p>
+    {/if}
 
     {#if ready}
         <div
-            class="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-slate-900 p-2"
+            class="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-slate-900 p-1 sm:p-2"
         >
             <svg
                 bind:this={svgElement}
@@ -275,8 +307,7 @@
                 viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
                 preserveAspectRatio="xMidYMid meet"
                 role="img"
-                aria-label={`${mode === 'raw' ? 'Raw captured' : mode === 'stencil' ? 'Expected-answer stencil' : 'Machine-marked'} answer sheet`}
-                onwheel={wheelZoom}
+                aria-label={`${mode === 'raw' ? 'Raw aligned' : mode === 'stencil' ? 'Expected-answer stencil' : 'Machine-marked'} answer sheet`}
                 onpointerdown={startPan}
                 onpointermove={pan}
                 onpointerup={stopPan}
@@ -306,14 +337,15 @@
                             role="button"
                             tabindex="0"
                             aria-label={`Inspect ${item.label}`}
-                            onclick={() => chooseItem(item)}
+                            onclick={(event) =>
+                                chooseItem(item, event.currentTarget)}
                             onkeydown={(event) => {
                                 if (
                                     event.key === 'Enter' ||
                                     event.key === ' '
                                 ) {
                                     event.preventDefault();
-                                    chooseItem(item);
+                                    chooseItem(item, event.currentTarget);
                                 }
                             }}
                         >
@@ -327,7 +359,7 @@
                                         class="stencil-card"
                                         d={stencil.path}
                                         fill="#ffffff"
-                                        fill-opacity="1"
+                                        fill-opacity={stencilOpaque ? 1 : 0.25}
                                         fill-rule="evenodd"
                                         stroke="none"
                                     />
@@ -464,6 +496,12 @@
         outline-offset: 2px;
     }
 
+    @media (max-width: 1279px) {
+        .icon-button {
+            min-height: 2.75rem;
+            width: 2.75rem;
+        }
+    }
     .sheet-item {
         cursor: pointer;
     }

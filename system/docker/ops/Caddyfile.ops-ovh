@@ -1,0 +1,19 @@
+{
+    admin off
+    auto_https off
+}
+
+http://:8088 {
+    bind {$OVH_TAILSCALE_IP}
+    root * /srv/ops-portal
+    file_server
+}
+
+http://:7890 {
+    bind {$OVH_TAILSCALE_IP}
+    root * /srv/goaccess
+    handle /ws {
+        reverse_proxy 127.0.0.1:7891
+    }
+    file_server
+}

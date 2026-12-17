@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
     WalkthroughCoordinator,
+    WALKTHROUGH_PLAYBACK_STORAGE_PREFIX,
+    WALKTHROUGH_REMINDER_STORAGE_PREFIX,
     type WalkthroughProgressEnvelope,
 } from '../../resources/js/lib/walkthrough/coordinator';
 import {
@@ -101,7 +103,10 @@ describe('walkthrough coordinator', () => {
             disposition: 'in_progress',
             updatedAt: Date.now() + 1,
         }, storage);
-        expect(coordinator.beginManual('applicant-portal', 4)).toBeNull();
+        const replay = coordinator.beginManual('applicant-portal', 4);
+        expect(replay?.kind).toBe('manual-replay');
+        coordinator.updateCursor('applicant-portal', 'replay-step');
+        coordinator.finish('applicant-portal', 'skipped', 'replay-step');
         expect(readWalkthroughProgress(applicantScope, 'applicant-portal', 4, storage)).toMatchObject({
             cursor: 'guidance',
             disposition: 'completed',
@@ -112,7 +117,7 @@ describe('walkthrough coordinator', () => {
         coordinator.setCurrentPage('applicant-program-choice', 3);
         coordinator.beginAutomatic('applicant-program-choice', 3);
         coordinator.finish('applicant-program-choice', 'skipped', 'advising-workflow');
-        expect(coordinator.beginManual('applicant-program-choice', 3)).toBeNull();
+        expect(coordinator.beginManual('applicant-program-choice', 3)?.kind).toBe('manual-replay');
         expect(coordinator.progress('applicant-program-choice', 3)?.disposition).toBe('skipped');
     });
 
@@ -266,7 +271,7 @@ describe('walkthrough coordinator', () => {
         expect(coordinator.beginAutomatic('page:Applicant/Results', 1)).toBeNull();
         expect(coordinator.progress('page:Applicant/Results', 1)).toBeNull();
         expect(coordinator.beginManual('page:Applicant/Results', 1)?.kind).toBe('manual-first');
-        coordinator.setPlaybackMode('auto');
+        coordinator.setPlaybackMode('on');
         expect(coordinator.activeForTour('page:Applicant/Results')?.kind).toBe('manual-first');
     });
 
@@ -285,7 +290,7 @@ describe('walkthrough coordinator', () => {
     });
 
     it.each(['completed', 'skipped'] as const)(
-        'replays %s pages once per visit in Always without erasing terminal progress',
+        'does not automatically replay %s pages when On is enabled',
         (disposition) => {
             const storage = new MemoryStorage();
             const coordinator = new WalkthroughCoordinator({ storage });
@@ -295,20 +300,7 @@ describe('walkthrough coordinator', () => {
             };
             coordinator.configure({ ...createEnvelope(applicantScope, false), records: [record] });
             coordinator.setCurrentPage(record.pageKey, 1);
-            coordinator.setPlaybackMode('always');
-            expect(coordinator.beginAutomatic(record.pageKey, 1)?.cursor).toBeNull();
-            coordinator.configure({ ...createEnvelope(applicantScope, false), records: [record] });
-            coordinator.refreshTerminalProgress();
-            expect(coordinator.activeForTour(record.pageKey)?.kind).toBe('automatic');
-            coordinator.finish(record.pageKey, 'skipped', 'first-step');
-            expect(coordinator.progress(record.pageKey, 1)?.disposition).toBe(disposition);
-            expect(coordinator.beginAutomatic(record.pageKey, 1)).toBeNull();
-
-            coordinator.setCurrentPage('another-page', 1);
-            coordinator.setCurrentPage(record.pageKey, 1);
-            expect(coordinator.beginAutomatic(record.pageKey, 1)?.cursor).toBeNull();
-            coordinator.setPlaybackMode('auto');
-            expect(coordinator.activeForTour(record.pageKey)).toBeNull();
+            expect(coordinator.getPlaybackMode()).toBe('on');
             expect(coordinator.beginAutomatic(record.pageKey, 1)).toBeNull();
             expect(coordinator.progress(record.pageKey, 1)?.disposition).toBe(disposition);
         },
@@ -322,19 +314,30 @@ describe('walkthrough coordinator', () => {
         const anotherTab = new WalkthroughCoordinator({ storage });
         anotherTab.configure(createEnvelope(applicantScope, false));
         expect(anotherTab.getPlaybackMode()).toBe('off');
-        anotherTab.setPlaybackMode('always');
+        anotherTab.setPlaybackMode('on');
         coordinator.refreshPlaybackMode();
-        expect(coordinator.getPlaybackMode()).toBe('always');
+        expect(coordinator.getPlaybackMode()).toBe('on');
 
         const otherScope = createScope('account-b', 'institution-a', 'workspace-b', 'staff', 'scope-other');
         coordinator.configure(createEnvelope(otherScope, false));
-        expect(coordinator.getPlaybackMode()).toBe('auto');
+        expect(coordinator.getPlaybackMode()).toBe('on');
         coordinator.setPlaybackMode('off');
         coordinator.configure(createEnvelope(applicantScope, false));
-        expect(coordinator.getPlaybackMode()).toBe('always');
+        expect(coordinator.getPlaybackMode()).toBe('on');
+        coordinator.configure(createEnvelope(otherScope, false));
+        expect(coordinator.getPlaybackMode()).toBe('off');
         storage.clear();
         coordinator.refreshPlaybackMode();
-        expect(coordinator.getPlaybackMode()).toBe('auto');
+        expect(coordinator.getPlaybackMode()).toBe('on');
+    });
+    it.each(['auto', 'always'])('normalizes legacy stored %s preference to On', (legacyMode) => {
+        const storage = new MemoryStorage();
+        storage.setItem(`${WALKTHROUGH_PLAYBACK_STORAGE_PREFIX}${applicantScope.key}`, legacyMode);
+        const coordinator = new WalkthroughCoordinator({ storage });
+        coordinator.configure(createEnvelope(applicantScope, false));
+
+        expect(coordinator.getPlaybackMode()).toBe('on');
+        expect(storage.getItem(`${WALKTHROUGH_PLAYBACK_STORAGE_PREFIX}${applicantScope.key}`)).toBe(legacyMode);
     });
 
     it('retains scoped choices in memory when browser storage cannot be written', () => {
@@ -346,8 +349,47 @@ describe('walkthrough coordinator', () => {
         coordinator.refreshPlaybackMode();
         expect(coordinator.getPlaybackMode()).toBe('off');
         coordinator.configure(null);
-        expect(coordinator.getPlaybackMode()).toBe('auto');
+        expect(coordinator.getPlaybackMode()).toBe('on');
         coordinator.configure(createEnvelope(applicantScope, false));
         expect(coordinator.getPlaybackMode()).toBe('off');
+    });
+    it('stores replay reminder state independently from tour progress and by actor/workspace', () => {
+        const storage = new MemoryStorage();
+        const coordinator = new WalkthroughCoordinator({ storage });
+        coordinator.configure(createEnvelope(applicantScope));
+        coordinator.setCurrentPage('applicant-schedule', 1);
+        coordinator.beginAutomatic('applicant-schedule', 1);
+        coordinator.updateCursor('applicant-schedule', 'status');
+        coordinator.markReplayReminderSeen();
+
+        const reopened = new WalkthroughCoordinator({ storage });
+        reopened.configure(createEnvelope(applicantScope));
+        expect(reopened.replayReminderSeen()).toBe(true);
+        expect(reopened.progress('applicant-schedule', 1)?.cursor).toBe('status');
+        expect(storage.getItem(`${WALKTHROUGH_REMINDER_STORAGE_PREFIX}${applicantScope.key}`)).toBe('seen');
+
+        const otherActor = createScope('account-b', 'institution-a', 'workspace-a', 'staff', 'scope-b');
+        reopened.configure(createEnvelope(otherActor));
+        expect(reopened.replayReminderSeen()).toBe(false);
+        reopened.markReplayReminderSeen();
+        reopened.configure(createEnvelope(applicantScope));
+        expect(reopened.replayReminderSeen()).toBe(true);
+
+        reopened.configure(createEnvelope(anonymousWalkthroughScope()));
+        expect(reopened.replayReminderSeen()).toBe(false);
+    });
+
+    it('remembers an eligible reminder in memory when storage writes fail', () => {
+        const storage = new MemoryStorage();
+        storage.throwOnWrite = true;
+        const coordinator = new WalkthroughCoordinator({ storage });
+        coordinator.configure(createEnvelope(applicantScope));
+
+        coordinator.markReplayReminderSeen();
+
+        expect(coordinator.replayReminderSeen()).toBe(true);
+        const otherActor = createScope('account-b', 'institution-a', null, 'applicant', 'scope-b');
+        coordinator.configure(createEnvelope(otherActor));
+        expect(coordinator.replayReminderSeen()).toBe(false);
     });
 });

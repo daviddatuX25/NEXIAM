@@ -4,6 +4,19 @@
  */
 import { animate, inView } from 'motion';
 
+let forceRevealedAll = false;
+
+function clearRevealStyles(el) {
+  el.style.transform = '';
+  el.style.opacity = '';
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('nexiam:reveal-all', () => {
+    forceRevealedAll = true;
+  });
+}
+
 /**
  * Svelte action: reveal element when it enters the viewport.
  * @param {HTMLElement} node
@@ -15,34 +28,48 @@ export function reveal(node, opts = {}) {
   const delay = opts.delay ?? 0;
   const amount = opts.amount ?? 0.25;
 
-  if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    node.style.opacity = '';
-    node.style.transform = '';
+  if (
+    forceRevealedAll ||
+    (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  ) {
+    clearRevealStyles(node);
     return {};
   }
 
   node.style.opacity = '0';
   node.style.transform = `translateY(${y}px)`;
 
+  let settled = false;
   const stop = inView(
     node,
     (element) => {
+      if (settled) return;
+      settled = true;
       const anim = animate(
         element,
         { opacity: 1, transform: 'translateY(0px)' },
         { duration, delay, easing: [0.22, 1, 0.36, 1] }
       );
-      anim.finished.then(() => {
-        element.style.transform = '';
-        element.style.opacity = '';
-      });
+      anim.finished.then(() => clearRevealStyles(element));
     },
     { amount }
   );
 
+  const onRevealAll = () => {
+    settled = true;
+    stop();
+    clearRevealStyles(node);
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('nexiam:reveal-all', onRevealAll, { once: true });
+  }
+
   return {
     destroy() {
       stop();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('nexiam:reveal-all', onRevealAll);
+      }
     },
   };
 }
@@ -58,7 +85,10 @@ export function revealChildren(node, opts = {}) {
   const duration = opts.duration ?? 0.5;
   const stagger = opts.stagger ?? 0.08;
 
-  if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (
+    forceRevealedAll ||
+    (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  ) {
     return {};
   }
 
@@ -68,27 +98,39 @@ export function revealChildren(node, opts = {}) {
     el.style.transform = `translateY(${y}px)`;
   });
 
+  let settled = false;
   const stop = inView(
     node,
     () => {
+      if (settled) return;
+      settled = true;
       kids.forEach((el, i) => {
         const anim = animate(
           el,
           { opacity: 1, transform: 'translateY(0px)' },
           { duration, delay: i * stagger, easing: [0.22, 1, 0.36, 1] }
         );
-        anim.finished.then(() => {
-          el.style.transform = '';
-          el.style.opacity = '';
-        });
+        anim.finished.then(() => clearRevealStyles(el));
       });
     },
     { amount: 0.2 }
   );
 
+  const onRevealAll = () => {
+    settled = true;
+    stop();
+    kids.forEach(clearRevealStyles);
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('nexiam:reveal-all', onRevealAll, { once: true });
+  }
+
   return {
     destroy() {
       stop();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('nexiam:reveal-all', onRevealAll);
+      }
     },
   };
 }

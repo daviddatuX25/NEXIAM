@@ -29,7 +29,8 @@ trait HasSetupCapabilities
         $user = $request->user();
         $setupInstitution = $authorizer->allows($user, CapabilityCatalog::SETUP_INSTITUTION_MANAGE);
         $setupCycles = $setupInstitution || $authorizer->allows($user, CapabilityCatalog::SETUP_CYCLES_MANAGE);
-        $setupRooms = $setupInstitution || $authorizer->allows($user, CapabilityCatalog::SETUP_ROOMS_MANAGE);
+        $setupRoomsManage = $setupInstitution || $authorizer->allows($user, CapabilityCatalog::SETUP_ROOMS_MANAGE);
+        $setupRooms = $setupRoomsManage || $authorizer->allows($user, CapabilityCatalog::SETUP_ROOMS_EDIT);
         $setupPrograms = $authorizer->allows($user, CapabilityCatalog::SETUP_PROGRAMS_MANAGE);
         $requirements = $setupInstitution || $authorizer->allows($user, CapabilityCatalog::REGISTRAR_REQUIREMENTS_MANAGE);
         $schedule = $authorizer->allows($user, CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE);
@@ -90,6 +91,18 @@ trait HasSetupCapabilities
     {
         abort_unless(
             $authorizer->allowsAny($request->user(), [
+                CapabilityCatalog::SETUP_ROOMS_MANAGE,
+                CapabilityCatalog::SETUP_INSTITUTION_MANAGE,
+            ]),
+            403,
+        );
+    }
+
+    private function requireRoomEdit(CapabilityAuthorizer $authorizer, Request $request): void
+    {
+        abort_unless(
+            $authorizer->allowsAny($request->user(), [
+                CapabilityCatalog::SETUP_ROOMS_EDIT,
                 CapabilityCatalog::SETUP_ROOMS_MANAGE,
                 CapabilityCatalog::SETUP_INSTITUTION_MANAGE,
             ]),

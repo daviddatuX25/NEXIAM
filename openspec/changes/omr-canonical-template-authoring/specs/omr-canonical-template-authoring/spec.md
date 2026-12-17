@@ -46,7 +46,7 @@ The pipeline SHALL require staff confirmation of every intermediate page before 
 
 ### Requirement: The system SHALL manage versioned marker profiles with qualified selection
 
-The system SHALL maintain versioned marker profiles (`omr_marker_profiles`) with unique `code+version`, family, asset path and SHA-256, physical size_mm and quiet_zone_mm, matching options/config JSON, status `candidate|qualified|retired`, qualification evidence hash, and created/qualified-by/at. The upstream OMRChecker sample marker SHALL start as a candidate and SHALL NOT be assumed to be the production marker; the current custom fiducial profile SHALL be a comparison candidate. Digital and physical qualification SHALL promote EXACTLY ONE profile to `qualified` (any other qualified profile becomes `retired`). A draft SHALL select its `marker_profile_id`; compile and activation SHALL require a qualified profile (`marker_profile_unqualified` otherwise). Staff SHALL adjust marker insets only and SHALL NOT edit a profile's physical size or quiet zone.
+The system SHALL maintain versioned marker profiles (`omr_marker_profiles`) with unique `code+version`, family, asset path and SHA-256, physical size_mm and quiet_zone_mm, matching options/config JSON, status `candidate|qualified|retired`, qualification evidence hash, and created/qualified-by/at. The upstream OMRChecker sample marker SHALL start as a candidate and SHALL NOT be assumed to be the production marker; the current custom fiducial profile SHALL be a comparison candidate. Template-independent calibration-artifact qualification SHALL promote EXACTLY ONE profile to `qualified` (any other qualified profile becomes `retired`); digital verification and template physical qualification SHALL NOT promote a marker profile. A draft SHALL select its `marker_profile_id`; compile and activation SHALL require a qualified profile (`marker_profile_unqualified` otherwise). Staff SHALL adjust marker insets only and SHALL NOT edit a profile's physical size or quiet zone.
 
 #### Scenario: Candidates require qualification
 - **WHEN** a draft selects a marker profile that is still `candidate`
@@ -342,7 +342,7 @@ Before Question Bubbles, the system SHALL normalize the editable draft into one 
 
 ### Requirement: Test capture SHALL provide the worker-produced aligned page and per-item evidence driven by the declared option set
 
-The Test capture diagnostic SHALL accept an uploaded photo/scan only against a compiled immutable version. It SHALL retain the upload as forensic input, default the proof UI to OMRChecker's returned clean aligned raster, provide the separate engine `draw_template_layout` overlay, and show interactive per-item/row evidence driven by the DECLARED OPTION SET (A–D for MCQ4, A–E for MCQ5, 0–9 for int): option circles and rectangles, crops, bubble means, threshold delta and status, field-block shifts, and marker matches. The result SHALL carry input, mapping, bundle, engine, patch, and aligned-image hashes. The diagnostic SHALL be read-only and SHALL provide a `Return to mapping and select row` path. Thresholds SHALL remain `Unqualified` until physical calibration; the uploaded source image SHALL never be presented as normalized proof.
+The grading Test capture diagnostic SHALL accept an uploaded photo/scan only against a compiled immutable version. Canonical Stage 3 method captures MAY run against a candidate draft for rehearsal or a compiled version for final qualification, but candidate results SHALL remain non-qualifying. Both paths SHALL retain the upload as forensic input, default the proof UI to OMRChecker's returned clean aligned raster, provide the separate engine `draw_template_layout` overlay, and show interactive per-item/row evidence driven by the DECLARED OPTION SET (A–D for MCQ4, A–E for MCQ5, 0–9 for int): option circles and rectangles, crops, bubble means, threshold delta and status, field-block shifts, and marker matches. The result SHALL carry input, mapping, bundle, engine, patch, and aligned-image hashes. The diagnostic SHALL be read-only and SHALL provide a `Return to mapping and select row` path. Thresholds SHALL remain `Unqualified` until physical calibration; the uploaded source image SHALL never be presented as normalized proof.
 
 #### Scenario: Per-item evidence matches the declared option set
 - **WHEN** staff runs Test capture on a photo of the printed sheet and selects a row with four options
@@ -358,11 +358,11 @@ The Test capture diagnostic SHALL accept an uploaded photo/scan only against a c
 
 ### Requirement: Activation SHALL require draft-scoped digital proof, a no-go matrix, and version-scoped physical qualification
 
-Digital verification SHALL run on the draft candidate artifact set and SHALL be required before compile. The digital proof SHALL start from the candidate's final composed exact-size PDF, programmatically shade a deterministic declared answer vector derived from mapped labels (a paired booklet SHALL NOT be required for template proof), add the signed instance QR and display code, and SHALL shade a deterministic identity ONLY when a mapped identity grid exists — no fabricated identity field otherwise. Booklet compatibility with an answer key SHALL be tested separately when a pairing exists. Every clean/perspective/rotation/light/blur/glare/low-resolution/partial/missing-marker/wrong-marker/wrong-instance/superseded/duplicate/multipage-order variant SHALL execute through the real pinned `/v1/layout-verification` worker seam; expected outcomes are assertions and SHALL NOT be copied into actual outcomes without execution. Compile SHALL byte-promote the passing candidate, then repeat a hash-parity smoke against the frozen PDF and bundle. Physical qualification SHALL run against that compiled version, bind evidence to the template version, canonical renderer version, and marker profile, and SHALL record printer identity, device, paper, measured output, and per-variant outcomes; it SHALL gate `physical_qualified` without claiming to enforce external printer settings. Activation SHALL NEVER occur without genuine physical evidence.
+Digital verification SHALL run on the draft candidate artifact set and SHALL be required before compile. The digital proof SHALL start from the candidate's final composed exact-size PDF, programmatically shade a deterministic declared answer vector derived from mapped labels (a paired booklet SHALL NOT be required for template proof), use a separate signed calibration-purpose QR and display code for verification, and SHALL shade a deterministic identity ONLY when a mapped identity grid exists — no fabricated identity field otherwise. The signed blank-instance QR SHALL be injected only by a real print job. Booklet compatibility with an answer key SHALL be tested separately when a pairing exists. Every clean/perspective/rotation/light/blur/glare/low-resolution/partial/missing-marker/wrong-marker/wrong-instance/superseded/duplicate/multipage-order variant SHALL execute through the real pinned `/v1/layout-verification` worker seam; expected outcomes are assertions and SHALL NOT be copied into actual outcomes without execution. Compile SHALL byte-promote the passing candidate, then repeat a hash-parity smoke against the frozen PDF and bundle. Physical qualification SHALL run against that compiled version, bind evidence to the template version, canonical renderer version, and marker profile, and SHALL record printer identity, device, paper, measured output, and per-variant outcomes; it SHALL gate `physical_qualified` without claiming to enforce external printer settings. Activation SHALL NEVER occur without genuine physical evidence.
 
 #### Scenario: Digital proof is draft-scoped and booklet-independent
 - **WHEN** staff runs digital verification on a draft with no paired booklet
-- **THEN** the proof raster derives from the draft's composed exact-size PDF with a deterministic declared answer vector from mapped labels and the signed instance QR
+- **THEN** the proof raster derives from the draft's composed exact-size PDF with a deterministic declared answer vector from mapped labels and a separate signed calibration-purpose QR; the blank-instance QR is not injected until a real print job
 
 #### Scenario: Identity shading requires a mapped identity grid
 - **WHEN** a template has no mapped identity grid
@@ -390,18 +390,22 @@ Digital verification SHALL run on the draft candidate artifact set and SHALL be 
 
 ### Requirement: Digital and physical verification SHALL consume one deterministic proof plan
 
-The system SHALL derive a versioned `OmrProofPlan` from target artifact/native hash, purpose, and plan version. The plan SHALL own the expected label→value vector, per-page instructions, challenge code/hash, and optional calibration digits only when an identity grid exists. Digital proof, quick rehearsal, and full qualification SHALL consume the same plan interface. Repeating the same inputs SHALL reproduce the same plan; requesting another challenge SHALL create a new auditable plan rather than silently randomizing. A paired booklet SHALL NOT be required for template verification and SHALL remain the separate score-key authority.
+The system SHALL derive a versioned `OmrProofPlan` from target artifact/native hash, purpose, method, and plan version. The plan SHALL own the method-bound expected label→value vector, per-page instructions, challenge code/hash, and optional calibration-number marks only when an identity grid exists. Digital proof and the required `pre_shaded` / `hand_shaded` methods SHALL consume the same plan interface. Historical/internal `quick_rehearsal` and `full_qualification` modes MAY remain as plan metadata but SHALL NOT be user-facing method choices. Repeating the same inputs SHALL reproduce the same plan; requesting another challenge SHALL create a new auditable plan rather than silently randomizing. A paired booklet SHALL NOT be required for template verification and SHALL remain the separate score-key authority.
 
-#### Scenario: Repeated plan is deterministic
-- **WHEN** the same target hash, purpose, and plan version are planned twice
+#### Scenario: Repeated method plan is deterministic
+- **WHEN** the same target hash, method, purpose, and plan version are planned twice
 - **THEN** expected vector, instructions, challenge code, and plan hash are identical
 
-#### Scenario: Full plan covers every mapped label
-- **WHEN** staff creates a full qualification plan
+#### Scenario: Pre-shaded plan covers every mapped label
+- **WHEN** staff creates a `pre_shaded` plan
 - **THEN** every expanded native field label has exactly one declared expected value, every declared option column is exercised, every page is represented, and no applicant identity is fabricated
 
-#### Scenario: Quick rehearsal cannot qualify
-- **WHEN** a candidate or compiled target passes a quick rehearsal
+#### Scenario: Hand-shaded plan covers its declared sample
+- **WHEN** staff creates a `hand_shaded` plan
+- **THEN** the plan contains the deterministic first/middle/last sample for each of six sections, option-balanced A/B/C/D values, deterministic calibration marks, every required page, and no fabricated applicant identity
+
+#### Scenario: Candidate physical rehearsal cannot qualify
+- **WHEN** a candidate or draft target passes either physical method, or both methods, during rehearsal
 - **THEN** the result is labeled rehearsal-only and cannot satisfy physical qualification or activation
 
 ### Requirement: Template verification SHALL expose durable truthful progress and retry
@@ -422,18 +426,20 @@ Digital and physical verification SHALL run through durable `omr_template_verifi
 
 ### Requirement: Physical challenge packs SHALL bind print, instructions, capture, and expected recovery
 
-The system SHALL create immutable quick/full challenge records bound to target hashes and proof-plan hash. A challenge SHALL provide the exact printable sheet with signed calibration-instance QR/display code, a separate human shading guide, expected vector, Actual Size instruction, and private evidence asset references. Camera and upload SHALL use one capture interface and the same diagnostic runner. Capture evidence SHALL retain forensic input, clean aligned raster, separate recognition overlay, gates, marker matches, shifts, declared-option item/ID crops, means/threshold state, detected vector, and exact comparison summary. Candidate challenges MAY rehearse but SHALL NOT qualify; qualification SHALL require the exact compiled version and full challenge.
+The system SHALL create immutable method-bound challenge records for `pre_shaded` and `hand_shaded`, bound to target hashes and proof-plan hash. A challenge SHALL persist its immutable method, method-bound plan/artifacts, exact printable sheet, signed calibration-instance QR/display code, and expected-vector hash; the `hand_shaded` method SHALL also provide separate concise **Shading instructions**. Camera and upload SHALL use one capture interface and the same diagnostic runner. Capture evidence SHALL retain forensic input, clean aligned raster, separate recognition overlay, gates, marker matches, shifts, declared-option item/ID crops, means/threshold state, detected vector, and exact comparison summary. Candidate challenges MAY rehearse but SHALL NOT qualify; final qualification SHALL require the exact compiled version with both required methods.
 
-#### Scenario: Staff prints and shades a challenge
-- **WHEN** staff opens a physical challenge
-- **THEN** the UI shows challenge id/mode/target hash, exact printable PDF, separate grouped shading instructions, signed calibration QR, and `Print at 100% / Actual Size — do not fit`
+Historical/internal `quick|full` challenge modes and `quick_rehearsal|full_qualification` run-purpose values MAY remain on compatibility rows, but SHALL NOT be user-facing method choices and SHALL NOT replace the method binding.
+
+#### Scenario: Staff prepares the two method challenges
+- **WHEN** staff opens the Physical tests stage
+- **THEN** the UI exposes exactly `Pre-shaded test` and `Hand-shaded test`; each has its method-bound printable artifact, the hand method has separate `Shading instructions`, and each print surface shows `Print at 100% / Actual Size — do not fit`; challenge ids, hashes, and internal modes remain under `Technical details`
 
 #### Scenario: Camera and upload share evidence
-- **WHEN** equivalent challenge captures arrive from device camera and uploaded image
-- **THEN** both produce the same normalized diagnostic-evidence shape and gates
+- **WHEN** equivalent challenge captures arrive from device camera and uploaded image for the same method and page
+- **THEN** both produce the same normalized diagnostic-evidence shape and gates without cross-method reassignment
 
-#### Scenario: Qualification is derived
-- **WHEN** a compiled full challenge has exact vector recovery, passing registration/dimension/shift gates, qualified profile, and recorded printer/device/paper/measurements
+#### Scenario: Qualification is derived from both methods
+- **WHEN** a compiled run has exact vector recovery, passing registration/dimension/shift gates for every required page of both methods, a qualified profile, and recorded printer/device/paper/measurements
 - **THEN** physical qualification may be recorded from stored evidence without a manual “matrix passed” checkbox
 
 ### Requirement: Canonical compile and grading review SHALL share one template-owned geometry projection
@@ -555,3 +561,382 @@ The current layout solver SHALL be retained as the preset adapter. The old templ
 #### Scenario: Down migrations are test/dev teardown only
 - **WHEN** a developer runs the additive migrations' `down()` in a clean test or development environment
 - **THEN** the tables drop with an explicit data-loss warning and no production data is affected
+
+
+## 36. Stage 3 dual physical assurance and evidence review (PENDING IMPLEMENTATION)
+
+The requirements in this section are new implementation work. They SHALL be implemented without changing the pinned recognition algorithm, `fieldBlocks` contract, marker-profile calibration workflow, scoring authority, or existing CSRF, idempotency, lock, and audit seams.
+
+### Requirement: 36.1 Stage 3 SHALL require two method-bound physical tests
+
+The Verification & Test Capture flow SHALL expose the five persisted checkpoints in this order: `Digital check → Physical tests → Capture → Evidence review → Qualification readiness`. Physical tests SHALL contain exactly two required method cards with method ids `pre_shaded` and `hand_shaded`, displayed as `Pre-shaded test` and `Hand-shaded test`. Both methods SHALL be completed for every required page before Qualification readiness can pass, and the methods MAY be completed in either order. Each method SHALL own its `method_state` and attempts; an operation on one method SHALL NOT advance, reset, overwrite, or select evidence for the other method. Each method state SHALL use only `not_started → challenge_ready → awaiting_capture → analyzing → needs_review|passed|failed`. A method SHALL be `passed` only when every required page has a selected passing attempt.
+
+The additive persistence shape is fixed: the existing `omr_template_verification_runs` row remains the overall durable authority and derives its summary from child rows; add `omr_template_verification_methods` with unique `(run_id, method)` and method state, plan/challenge/page summary, and version; add `omr_template_verification_method_pages` with unique `(method_id, page_no)`, required flag, `selected_attempt_id`, page state, and version; extend `omr_physical_challenges` with immutable `method` and method-bound plan/artifacts; extend `omr_template_verification_captures` with `method`, `attempt_no`, `attempt_state`, orientation, and measurement fields plus unique `(run_id, method, page_no, attempt_no)`; and add `omr_template_verification_item_evidence` with unique `(capture_id, item_label)` rows, inline option evidence, and private crop references. No alternate columns-only or `omr_physical_test_methods` shape is permitted. The UI summary labels `pending|printed|captured|passed|failed` are projections only and are not a second persisted progression authority.
+
+The two method cards SHALL render as two columns on desktop and SHALL stack vertically on narrow widths; each card SHALL keep its own capture status and attempts in both layouts.
+
+#### Scenario: Both physical methods complete in the displayed order
+- **GIVEN** a digitally verified candidate with two required physical methods and all required pages
+- **WHEN** staff completes the `Pre-shaded test`, then the `Hand-shaded test`, and selects a passing attempt for every page
+- **THEN** each method reaches `passed`, Qualification readiness becomes available, and the evidence shows the two method labels separately
+
+#### Scenario: Both physical methods complete in the reverse order
+- **GIVEN** a digitally verified target whose methods are `not_started`
+- **WHEN** staff completes the `Hand-shaded test` before the `Pre-shaded test`
+- **THEN** the hand-shaded method reaches its own `passed` state, the pre-shaded method remains independently addressable, and qualification remains blocked until the pre-shaded method also passes
+
+#### Scenario: One method cannot satisfy the two-method gate
+- **GIVEN** a target with a passing pre-shaded method and a hand-shaded method in `needs_review`
+- **WHEN** staff opens Qualification readiness
+- **THEN** readiness stays blocked, identifies `Hand-shaded test` as the next required action, and does not treat the pre-shaded result as both methods
+
+#### Scenario: Refresh resumes method-owned state
+- **GIVEN** a run with a persisted hand-shaded challenge and an analyzing pre-shaded attempt
+- **WHEN** staff refreshes the page or signs in again
+- **THEN** the server restores both method states, the active attempt and available evidence, without restarting, duplicating, or changing the other method
+
+#### Scenario: Method and page rows enforce the locked selection boundary
+- **GIVEN** a run has one `pre_shaded` method row and one `hand_shaded` method row with required page rows
+- **WHEN** a write duplicates a run+method, duplicates a method+page, or points `selected_attempt_id` to a different method/page or a non-`passed` attempt
+- **THEN** the database/action boundary rejects the write and the run summary remains derived from valid method rows
+
+#### Scenario: Capture and item evidence retain the method boundary
+- **GIVEN** a capture is submitted for one method and page
+- **WHEN** the capture and its item evidence are persisted
+- **THEN** the capture has a unique run+method+page+attempt identity and one item-evidence row per item with inline declared options and private crop references; no applicant or score foreign key is created
+
+### Requirement: 36.2 The two methods SHALL have distinct physical purposes and deterministic challenge guides
+
+The `Pre-shaded test` SHALL render a challenge in which the system fills every mapped answer in the declared option set; staff SHALL print it at actual size and capture it. Its evidence SHALL cover printer, paper, camera/scanner, four-marker `CropOnMarkers`, alignment, and full-position recognition. The `Hand-shaded test` SHALL render a blank challenge sheet carrying a signed calibration-purpose QR plus a separate concise `Shading instructions` guide; staff SHALL manually shade the guide's distributed sample. The default hand-shaded pattern SHALL select the first, middle, and last item of each of six sections (18 answer marks), SHALL balance A/B/C/D so option counts differ by no more than one, and SHALL include deterministic calibration marks (calibration-number marks only when a mapped calibration-number grid exists; never a fabricated identity field). The guide SHALL record the selected medium as `HB/#2 pencil` or `dark black pen`; an unrecorded or unsupported medium SHALL not be treated as a passing physical result. The sample, expected vector, guide copy, and calibration marks SHALL be deterministic and target-bound by the target identity/hash and plan version. If no calibration-number grid is mapped, the guide SHALL say so and SHALL NOT fabricate an identity field.
+
+#### Scenario: Pre-shaded test exercises the complete mapped sheet
+- **GIVEN** a target with mapped answer labels and a qualified marker profile
+- **WHEN** staff opens `Pre-shaded test`
+- **THEN** the printable sheet contains a system-filled answer for every mapped label, carries its signed challenge identity, shows `Print at 100% / actual size`, and does not use the hand-shaded guide as the expected vector
+
+#### Scenario: Hand-shaded guide selects the deterministic 18 marks
+- **GIVEN** a target with six ordered sections
+- **WHEN** staff opens `Hand-shaded test`
+- **THEN** `Shading instructions` lists the first, middle, and last item of each section exactly once, contains 18 answer marks plus deterministic calibration marks, balances A/B/C/D within one mark, includes calibration-number marks only when a mapped calibration-number grid exists, and requires recording `HB/#2 pencil` or `dark black pen`
+
+#### Scenario: Repeating a hand-shaded plan is deterministic
+- **GIVEN** the same target identity/hash and plan version
+- **WHEN** the hand-shaded challenge and guide are generated twice
+- **THEN** the selected labels, expected values, calibration marks, guide text, plan hash, and printable bytes are identical; the operator records the selected medium as `HB/#2 pencil` or `dark black pen`
+
+#### Scenario: A target change invalidates the prior guide
+- **GIVEN** a hand-shaded guide generated for one target hash
+- **WHEN** mapping, canonical artifact, marker profile, or plan version changes before capture
+- **THEN** the guide is stale, its evidence cannot be attached to the new target, and staff receives a new target-bound challenge instead of silently reusing the old sample
+
+### Requirement: 36.3 Qualification SHALL distinguish rehearsal, marker-profile readiness, and compiled-template qualification
+
+Candidate and draft runs SHALL be rehearsal-only even when both physical methods pass and SHALL never set `physical_qualified` or activate a version. Marker-profile qualification SHALL remain the separate template-independent calibration-artifact workflow and SHALL never be inferred from a template rehearsal. Compile SHALL still require a `qualified` marker profile, digital verification, and the existing mapping gates. Final template qualification SHALL be post-compile only: it SHALL rerun both physical methods against the immutable compiled version and frozen canonical PDF, require a selected passing attempt for every required page of both methods, require exact recovery and all registration/alignment/recognition gates, and require recorded printer, device, paper, and measured output. Qualification SHALL be derived from immutable evidence and SHALL NOT be set by a checkbox or a client-supplied boolean. The sequencing invariant SHALL remain `digital → marker profile readiness → compile → compiled dual physical tests → qualification → activation`.
+
+#### Scenario: Draft 1 remains rehearsal-only
+- **GIVEN** Draft1 is `digital_verified`, uncompiled, and selects a marker profile in `candidate` status
+- **WHEN** both physical method rehearsals appear to pass
+- **THEN** Draft1 remains uncompiled and cannot satisfy qualification or activation; compile still refuses until the marker profile is qualified
+
+#### Scenario: Candidate rehearsal cannot qualify
+- **GIVEN** a candidate/draft target with a passing pre-shaded and hand-shaded rehearsal
+- **WHEN** staff requests `physical_qualified` or activation
+- **THEN** the request fails with a typed qualification gate such as `candidate_not_qualification_capable` or `physical_evidence_missing`, records no qualification, and leaves the rehearsal evidence intact
+
+#### Scenario: Marker calibration is independent of template rehearsal
+- **GIVEN** a marker calibration artifact has not qualified the selected profile
+- **WHEN** a template rehearsal passes both methods
+- **THEN** the profile remains `candidate`, no template evidence promotes it, and compile refuses with `marker_profile_unqualified`
+
+#### Scenario: Compiled dual tests derive qualification
+- **GIVEN** an immutable compiled version uses an already-qualified marker profile and has a passing digital check
+- **WHEN** both physical methods are rerun against that exact compiled version and PDF, every required page has exact recovery and passing gates, and printer/device/paper/measurements are recorded
+- **THEN** the server derives `physical_qualified`, exposes activation as the next action, and records the version/profile/renderer and physical evidence binding without a qualification checkbox
+
+#### Scenario: Missing one compiled method blocks activation
+- **GIVEN** a compiled version with a passing pre-shaded rerun but no selected passing hand-shaded page attempt
+- **WHEN** staff requests qualification or activation
+- **THEN** the request fails with the missing-method gate, the version remains compiled and inactive, and no active-version swap occurs
+
+### Requirement: 36.4 Capture SHALL use the shared modular analysis pipeline, explicit method binding, and four-way orientation plus four-marker refusal
+
+The challenge, capture submission, attempt, evidence projection, and selected attempt pointer SHALL each carry method identity (`pre_shaded` or `hand_shaded`) and required page identity. The shared `OmrCaptureInput` SHALL be used for camera and upload; the selected method SHALL be explicit in the request and persisted on challenge/capture evidence. A capture for one method SHALL be rejected when its challenge, target, page, or expected vector belongs to the other method.
+
+Post-processing SHALL be composed from deep modules with constructors/dependency injection, typed immutable results/value objects, and typed failures: `OmrCapturePreflight` SHALL enforce only MIME, byte, pixel, and page-count limits; `OmrQuarterTurnNormalizer` SHALL try exactly `0`, `90`, `180`, and `270` degrees in that order and return ordered immutable candidates plus diagnostics without cropping, marker detection, or workflow-state writes; the existing `OmrLayoutVerificationPort` SHALL be the only layout seam and its `CropOnMarkers` adapter SHALL perform registration/alignment only, require all four markers in the required quadrants, and handle small skew or perspective after quarter-turn normalization; and `OmrCaptureAnalysisPipeline` SHALL orchestrate preflight → orientation candidates → layout port → the existing diagnostic/detection runner and return one typed immutable `OmrPreparedCaptureEvidence` without mutating workflow state. `CropOnMarkers` SHALL remain the only crop authority. No interface SHALL be introduced for hypothetical variation and no generic processing framework SHALL be added.
+
+`OmrPhysicalAssuranceCoordinator` SHALL own only method/run/page/attempt transitions, idempotency, locks, audit, and selected-attempt decisions; it SHALL call the analysis interface and SHALL contain no GD, OpenCV, threshold, crop, or marker-detection code. Contract tests SHALL cover the pipeline boundary and both canonical-authoring and grading-scanner callers, proving that both callers consume the same evidence contract while retaining their own workflow authority. The pipeline SHALL NOT use a three-marker fallback, Hough detection, arbitrary-angle search, manual crop, or a new external crop library.
+
+#### Scenario: Camera and upload produce equivalent method-bound evidence
+- **GIVEN** a hand-shaded challenge with method `hand_shaded` and a valid signed challenge identity
+- **WHEN** equivalent camera and uploaded-image submissions are analyzed for the same page
+- **THEN** both use `OmrCaptureInput` and the same injected analysis pipeline, produce the same normalized evidence shape, method binding, orientation attempts, marker gates, and expected/detected comparison semantics, and leave workflow transitions to `OmrPhysicalAssuranceCoordinator`
+
+#### Scenario: Shared pipeline contract holds for both callers
+- **GIVEN** canonical-authoring and grading-scanner adapters receive the same target-bound capture fixture
+- **WHEN** contract tests invoke the injected `OmrCaptureAnalysisPipeline` through each adapter
+- **THEN** both callers receive one typed immutable `OmrPreparedCaptureEvidence` shape and identical preflight/orientation/layout/detection semantics, while only the caller adapters may perform their own state, scoring, review, qualification, or activation actions
+
+#### Scenario: Preflight rejects bounded hostile input before analysis
+- **GIVEN** a submitted capture with an unsupported MIME, excessive bytes, excessive pixels, or excessive page count
+- **WHEN** `OmrCaptureAnalysisPipeline` invokes `OmrCapturePreflight`
+- **THEN** it returns the corresponding typed failure (`unsupported_mime`, `bytes_exceeded`, `pixels_exceeded`, or `pages_exceeded`), invokes no orientation/layout/detection step, and writes no workflow state
+
+#### Scenario: Quarter-turn normalization has one ordered candidate contract
+- **GIVEN** a valid capture whose usable page is portrait and requires a quarter-turn
+- **WHEN** `OmrQuarterTurnNormalizer` processes it
+- **THEN** it tries exactly `[0, 90, 180, 270]` in that order, returns every candidate and diagnostic in that order, and performs no crop, marker detection, or state mutation
+
+#### Scenario: Portrait recovery selects only an all-marker candidate
+- **GIVEN** a valid challenge image whose first usable orientation is `90` or `270` degrees and has small skew or perspective
+- **WHEN** the pipeline passes the ordered candidates to `CropOnMarkers`
+- **THEN** only the candidate with all four valid markers in the required quadrants is accepted, `CropOnMarkers` performs registration/alignment on that candidate, the chosen orientation is recorded by the coordinator, and no arbitrary-angle search is attempted
+
+#### Scenario: Three markers never produce a crop candidate
+- **GIVEN** a capture in which only three markers are detected, or a decorative/imported border resembles a marker
+- **WHEN** all four orientations are attempted
+- **THEN** the analysis returns `marker_missing` or `marker_mismatch`, no crop is accepted, and no Hough, manual, arbitrary-angle, or three-marker fallback is attempted
+
+#### Scenario: A cross-method capture is refused
+- **GIVEN** a pre-shaded challenge and an active hand-shaded attempt
+- **WHEN** staff submits the pre-shaded image against the hand-shaded challenge or page
+- **THEN** the coordinator rejects it with a typed method/target mismatch, stores no passing evidence, and leaves both method states unchanged
+
+#### Scenario: Concurrent method submissions remain isolated
+- **GIVEN** one run has independent pre-shaded and hand-shaded challenges
+- **WHEN** two staff devices submit captures at the same time
+- **THEN** each submission is attached only to its declared method/page, each method's lifecycle and attempt lock is evaluated independently, and neither submission can advance or overwrite the other method
+
+### Requirement: 36.5 Attempts SHALL be append-only, retryable, and selected per method/page
+
+Every submitted physical capture attempt SHALL be retained as a private immutable asset and evidence record, including failed, accidental, and unusable captures. Attempt state SHALL be exactly one of `active|passed|failed|superseded`; no other attempt state SHALL be persisted. A submitted capture that analysis cannot accept SHALL remain a `failed` attempt with a typed safe reason, and any input, aligned, overlay, or evidence assets that were stored SHALL remain retrievable under authorization. Each required method/page SHALL own a `selected_attempt_id` pointer that MAY reference only a retained `passed` attempt for the same method, target, plan, and page. A failed attempt SHALL never be selected and SHALL never block a later selected passing attempt. A newer valid pass MAY be selected explicitly; when it replaces a previously selected pass, the old attempt SHALL transition to `superseded` with an immutable reason, actor, and audit event. Superseded means only that this previously selected passing attempt was replaced by another explicit passing selection; it SHALL NOT be a generic ignore or discard state. After submission, no delete or discard action SHALL remove an attempt from history. Earlier attempts SHALL be shown under `Earlier attempts (N)` with a compact default summary; the default view SHALL not render five or more full attempt cards and SHALL NOT offer `Collapse all`.
+
+#### Scenario: Run31 failure history does not poison a later pass
+- **GIVEN** Live Run31 has a first landscape capture that ended `marker_mismatch` and a second portrait capture that passed
+- **WHEN** the portrait attempt is explicitly selected for its method/page
+- **THEN** Run31 is passed from the selected portrait evidence, the landscape failure remains visible under `Earlier attempts (N)`, and the earlier failure does not poison qualification progression
+
+#### Scenario: Accidental or unusable submission remains a typed failed attempt
+- **GIVEN** a submitted camera capture is accidental or cannot be accepted by analysis
+- **WHEN** the server completes the capture operation
+- **THEN** the attempt is retained as `failed` with a typed safe reason and immutable forensic assets, no action removes it from history, and staff is offered Retry rather than a history-removal control
+
+#### Scenario: Replacement supersedes only an explicitly selected passing attempt
+- **GIVEN** a selected passing attempt is replaced by a new `passed` capture for the same method/page
+- **WHEN** staff explicitly selects the new passing attempt and supplies the replacement reason
+- **THEN** the old attempt transitions to `superseded`, the new attempt becomes the only selected passing pointer, both immutable records remain in history, and the transition is locked and audited
+
+#### Scenario: Retry creates a new attempt without rewriting history
+- **GIVEN** a method/page attempt is `failed` because of a capture or worker error
+- **WHEN** staff chooses Retry for the same target-bound challenge
+- **THEN** the server creates the next attempt number with `active` state and the same plan/target hashes, preserves the prior failure and assets, and never rewrites or deletes the earlier evidence
+
+#### Scenario: Failed attempts never block a later selected pass
+- **GIVEN** a method/page has one retained `failed` attempt and a later valid `passed` attempt
+- **WHEN** staff selects the valid passing attempt
+- **THEN** `selected_attempt_id` points to the later `passed` attempt, the failed attempt remains in `Earlier attempts (N)`, and method progression uses only the selected pass
+
+#### Scenario: Concurrent selection cannot select a failed or stale attempt
+- **GIVEN** two staff devices try to select attempts for the same method/page concurrently
+- **WHEN** one operation commits first and the other uses a stale row/version or a failed/superseded target
+- **THEN** the second operation returns a typed concurrency or selection conflict, the selected pointer remains a passing attempt for the committed target, and no invalid attempt is selected
+
+### Requirement: 36.6 Evidence review SHALL use shared read-only diagnostic presentation and the planned responsive method modal
+
+Canonical authoring and grading scanner workflows SHALL reuse `OmrDiagnosticEvidencePanel` for shared normalized evidence presentation and the planned `OmrDiagnosticEvidenceModal` for detailed responsive presentation. These modules SHALL render only immutable evidence, navigation, and loading/error states; they SHALL not own grading sessions, applicant binding, answer keys, score writes, attempt/method state, qualification decisions, or activation commands. Canonical and grading caller adapters SHALL retain their own state, scoring, review, qualification, and activation authority. Evidence review SHALL preserve the tabs `Input`, `Aligned`, and `Recognition overlay`. The Stage 3 sidebar SHALL show only compact summaries for `Pre-shaded test` and `Hand-shaded test` plus `Open evidence`; detailed evidence SHALL open in the modal. Desktop SHALL use an image/evidence layout, tablet SHALL use tabbed evidence, and phone SHALL use a full-screen, read-only evidence view with no horizontal overflow.
+
+#### Scenario: Canonical and grading callers render one evidence shape
+- **GIVEN** canonical and grading callers receive equivalent normalized `OmrDiagnosticEvidence`
+- **WHEN** staff opens evidence in either workflow
+- **THEN** both shared presentation modules render `Input`, `Aligned`, and `Recognition overlay` with the same gate, marker, alignment, and item semantics, while each caller adapter keeps its own workflow actions
+
+#### Scenario: Shared evidence cannot mutate grading or qualification authority
+- **GIVEN** staff is viewing a canonical physical-test attempt
+- **WHEN** `OmrDiagnosticEvidencePanel` or `OmrDiagnosticEvidenceModal` renders a crop, mismatch, or means value
+- **THEN** it exposes no applicant, answer-key, score, attempt, qualification, or activation mutation and emits only presentation/navigation events such as opening a detail row
+
+#### Scenario: Modal layout follows desktop, tablet, and mobile viewports
+- **GIVEN** the same evidence has an image, overlay, and item detail
+- **WHEN** staff opens the planned `OmrDiagnosticEvidenceModal` at desktop, tablet, and mobile phone widths
+- **THEN** desktop shows image and evidence together, tablet provides tabbed views, and phone uses a full-screen read-only view with accessible close/back controls, keyboard focus management, reduced-motion-safe transitions, and no horizontal overflow
+
+#### Scenario: Sidebar stays compact until evidence is requested
+- **GIVEN** both methods have attempts and one has earlier history
+- **WHEN** staff views the Stage 3 overview without opening evidence
+- **THEN** the sidebar shows only each compact method summary and `Open evidence`, and it does not render full crops, all attempt rows, item rows, or duplicate long descriptions
+
+### Requirement: 36.7 Item evidence SHALL be complete, aptitude-grouped, paginated, lazy, responsive, and accessible
+
+`OmrEvidenceQuery` SHALL provide an authorized immutable evidence read and SHALL perform no method, attempt, selection, qualification, score, or workflow-state write. It SHALL accept the query parameters `method`, `capture_id`, `area`, `filter`, `page`, and `per_page`; `per_page` SHALL default to `25` and SHALL be bounded by a maximum of `50`. Pagination and filters SHALL be views only: every persisted item remains queryable, and no page or filter may delete, sample, or hide evidence permanently.
+
+When `area` is omitted, evidence SHALL be grouped by aptitude area in canonical order. For the current six-area, 150-item sheet, each aptitude area SHALL naturally expose 25 item rows. Identity/calibration items SHALL appear in a separate named `Identity / calibration` group and SHALL not be mixed into aptitude totals. The `All areas` navigation SHALL permit traversal across every item. Within every response, rows SHALL have stable order `area_position → question_no → item id`; the server SHALL return total item count, mismatch count, and page count for each area and for the all-areas view.
+
+The default `filter` SHALL be `mismatches` when mismatches exist and `all` when no mismatches exist; `all` SHALL always be an explicit view of every row. Each row SHALL represent exactly one item, with its declared options inline (A/B/C/D for the current sheet) and expected, detected, state, and means values. Activating a row SHALL request its detail/crop on demand. The normal status and sidebar responses SHALL contain summaries, counts, hashes, and authorized private asset references only: they SHALL contain zero item rows and zero base64 crop bytes. The first modal page SHALL contain at most `per_page` rows and one active image; the client SHALL not fetch inactive tab images, unrelated crops, or all crop bytes during initial status load. Loading, empty, error, retry, pagination, focus, keyboard, screen-reader, and reduced-motion states SHALL each have an explicit accessible representation.
+
+The query implementation SHALL use the required capture/method/area/order indexes and set-based loading so query count is bounded independently of item count; it SHALL not perform an item-row N+1 query pattern. Query count, payload bytes, and render time SHALL be measured for status, sidebar, first modal page, and active-image requests.
+
+#### Scenario: A 150-item result remains completely traversable
+- **GIVEN** a passing evidence result contains 150 aptitude items and identity/calibration evidence
+- **WHEN** staff traverses the six aptitude areas and then `All areas`
+- **THEN** each area exposes its total, mismatch total, and pages (25 rows naturally for each current area), identity/calibration is a separate named group, and traversal returns every persisted item exactly once without sampling or omission
+
+#### Scenario: Evidence endpoint honors its stable query contract
+- **GIVEN** a capture has both `pre_shaded` and `hand_shaded` evidence
+- **WHEN** an authorized request supplies `method`, `capture_id`, `area`, `filter`, `page`, and `per_page`
+- **THEN** the response is scoped to that method/capture/area/filter, uses default 25 or requested `per_page` up to 50, includes total/mismatch/page counts, and orders rows by `area_position → question_no → item id` across repeated requests
+
+#### Scenario: Problems default to mismatches while all rows remain queryable
+- **GIVEN** a result contains at least one mismatch
+- **WHEN** staff first opens Evidence review and then selects `all`
+- **THEN** the first view uses `filter=mismatches`, the second view returns every row across the same immutable evidence, and neither view changes stored evidence or selection
+
+#### Scenario: Identity and calibration evidence has its own group
+- **GIVEN** a capture contains mapped identity/calibration items and aptitude items
+- **WHEN** staff opens area navigation
+- **THEN** identity/calibration totals and pages are shown under `Identity / calibration`, aptitude totals count only aptitude items, and `All areas` still reaches both groups
+
+#### Scenario: Only the active evidence asset is lazy-loaded
+- **GIVEN** the modal has `Input`, `Aligned`, and `Recognition overlay` tabs
+- **WHEN** staff opens the modal on Input and then selects Recognition overlay
+- **THEN** only Input is loaded initially and the overlay asset is fetched when its tab becomes active; inactive tab assets and unrelated crops are not fetched
+
+#### Scenario: Status, sidebar, and modal stay within structural budgets without N+1
+- **GIVEN** a 150-item capture is displayed
+- **WHEN** status, sidebar, first modal page, and active-image requests are measured with query logging
+- **THEN** status and sidebar contain zero item rows and zero base64/image bytes, the first modal page contains at most 25 rows by default and one active image, and query count does not increase per item or produce N+1 queries; payload bytes and render time are recorded for each request
+
+#### Scenario: Evidence error offers a scoped retry
+- **GIVEN** a page request or crop URL returns a recoverable error
+- **WHEN** the error state is rendered
+- **THEN** the UI preserves the method/capture/area/filter/page/row context, announces the error accessibly, and offers Retry for only the failed request without discarding retained attempts or changing selection
+
+#### Scenario: Pagination is usable without a pointer device
+- **GIVEN** item evidence spans more than one 25-row page
+- **WHEN** a keyboard or screen-reader user navigates the list and pagination controls
+- **THEN** focus order, labels, current-page state, row expansion, next/previous controls, and loading announcements are exposed without requiring drag, hover, or color alone
+
+### Requirement: 36.8 Qualification readiness SHALL use concise terminology and one clear next action
+
+The Qualification readiness view SHALL replace ambiguous `Calibration status: Unqualified` messaging with a checklist containing exactly these gates: `Digital check passed`, `Marker profile approved`, `Final sheet compiled`, `Pre-shaded test passed`, `Hand-shaded test passed`, and `Measurements recorded`. Each unchecked gate SHALL identify one corrective next action; the view SHALL expose one clear primary next action and SHALL NOT present a disabled unexplained `Next`. New user-facing method choice SHALL use only `Pre-shaded test` and `Hand-shaded test`; `quick_rehearsal` and `full_qualification` MAY remain internal or historical plan modes but SHALL NOT be shown as a Quick/Full choice. Challenge ids, hashes, and renderer codes SHALL be hidden from normal UI under `Technical details`. Each step SHALL have one title, one short sentence, one primary action, and at most one secondary action; the UI SHALL remove `(N of 5 complete)`, `Collapse all`, redundant badges, repeated descriptions, and multi-line button copy. Buttons SHALL be compact one-line controls side-by-side on desktop and stacked on narrow screens.
+
+#### Scenario: Draft1 shows a useful blocked checklist
+- **GIVEN** Draft1 is `digital_verified`, uncompiled, and uses a candidate marker profile
+- **WHEN** staff opens Qualification readiness
+- **THEN** all six checklist gates are visible, only the digital gate is passed, the next action identifies marker-profile approval or compile prerequisites, and the UI does not show an unexplained disabled Next
+
+#### Scenario: A fully ready version exposes activation
+- **GIVEN** a compiled version has both selected method passes and recorded measurements
+- **WHEN** all six checklist gates pass
+- **THEN** the view shows one primary `Activate` action, keeps technical ids under `Technical details`, and does not offer a redundant qualification checkbox or duplicate activation action
+
+#### Scenario: Quick and Full are not user-facing method choices
+- **GIVEN** a staff member opens a new Stage 3 physical-test screen
+- **WHEN** the method choices render
+- **THEN** exactly the `Pre-shaded test` and `Hand-shaded test` cards are available, and `Quick`/`Full` labels appear only where required to preserve internal or historical data semantics
+
+#### Scenario: Responsive controls stay concise
+- **GIVEN** the same readiness and evidence actions at desktop and narrow widths
+- **WHEN** the viewport changes
+- **THEN** desktop buttons remain one-line and side-by-side, narrow buttons stack without horizontal overflow, and no step gains an extra title, repeated description, or redundant badge
+
+### Requirement: 36.9 Evidence and qualification SHALL be immutable, target-bound, hash-verifiable, and privately cacheable
+
+Every challenge, guide, capture attempt, method/page selection, and evidence projection SHALL persist the method id, target identity/hash, plan version/hash, expected-vector hash, challenge hash, renderer version/hash, qualified marker-profile identity/hash where applicable, page number, attempt number, orientation result, input SHA-256, aligned/overlay/evidence hashes, gate outcomes, and actor/timestamps needed to reproduce the result. Evidence rows and assets SHALL be immutable after capture. Final compiled qualification SHALL additionally bind the immutable compiled version/PDF, already-qualified marker profile, canonical renderer, printer, device, paper, measured output, and every required page's selected evidence. Evidence assets and attempt history SHALL be append-only and private; a client SHALL NOT alter a stored hash, expected vector, gate result, or qualification state. Any target, mapping, bundle, renderer, marker-profile, or plan drift SHALL invalidate dependent candidate evidence and block qualification until a new bound run completes.
+
+The server SHALL cache only immutable evidence JSON projections and hash-addressed private images. Every cache key SHALL include the institution, authorized resource scope, `capture_id` together with the capture/evidence hash or immutable version, and `area`, `filter`, `page`, and `per_page`; a numeric capture id alone SHALL never be a cache key. Immutable evidence JSON and hash-addressed private-image responses SHALL use `Cache-Control: private` and an `ETag` derived from their immutable evidence version/hash; they SHALL never use a public/shared cache. `If-None-Match` MAY yield `304 Not Modified` only after capability/resource authorization succeeds. Authorization SHALL execute before every cache lookup, `304` response, JSON body, or private image response. Qualification readiness, `selected_attempt_id`, attempt/method state, permissions, and current workflow status are mutable and SHALL bypass this cache or be invalidated by their own version.
+
+The client SHALL remember `method`, `capture_id`, `area`, `filter`, `page`, `per_page`, and open tab in URL query state or Inertia remembered state. A refresh SHALL restore that view, conditionally re-fetch immutable projections, and SHALL NOT replay capture, selection, qualification, or other writes. A cache miss or cache/storage error SHALL fall back to the authorized database or private storage; it SHALL not produce a false empty state. Cache invalidation SHALL follow immutable version/hash changes and SHALL not depend on fragile manual deletion.
+
+#### Scenario: Target drift fails closed
+- **GIVEN** a hand-shaded attempt was captured for a candidate target hash
+- **WHEN** the mapping or canonical artifact changes before evidence selection
+- **THEN** the server marks the attempt stale or rejects selection with `verification_run_stale`/`verification_invalidated`, retains the old evidence, invalidates dependent projections by version/hash, and requires a new target-bound challenge
+
+#### Scenario: Tampered evidence cannot qualify
+- **GIVEN** an evidence asset or expected-vector hash does not match its persisted bytes and plan
+- **WHEN** qualification or selection validates the evidence chain
+- **THEN** validation fails with a typed hash/evidence error, the attempt cannot become selected, and no qualification or activation occurs
+
+#### Scenario: Missing physical measurements keep readiness blocked
+- **GIVEN** both compiled method runs have passing recognition results but printer, device, paper, or measured output is absent
+- **WHEN** staff opens or submits Qualification readiness
+- **THEN** `Measurements recorded` remains unchecked, the server refuses `physical_qualified`, and the checklist presents the one action to record the missing measurements
+
+#### Scenario: Authorized immutable evidence supports ETag revalidation
+- **GIVEN** an authorized staff member has an immutable evidence JSON response and its `ETag`
+- **WHEN** the staff member requests the same projection with `If-None-Match`
+- **THEN** authorization runs before cache lookup and the server returns `304 Not Modified` with no evidence body only when the hash/version still matches; a different authorized scope gets a distinct key and an unauthorized caller receives the standard non-leaking denial instead of `304`
+
+#### Scenario: Mutable workflow status never comes from an immutable evidence cache
+- **GIVEN** the selected attempt, method state, permissions, or qualification readiness changes after an evidence projection is cached
+- **WHEN** staff refreshes the run
+- **THEN** the mutable status is read from its authoritative current source or version-invalidated response, while unchanged evidence may revalidate by its immutable hash/version and no stale status authorizes a transition
+
+#### Scenario: Refresh restores the view without replaying writes
+- **GIVEN** a method has a selected passing attempt, retained earlier failures, and URL or remembered state for an area, filter, page, and open tab
+- **WHEN** staff refreshes, re-authenticates, or opens the run from its status URL
+- **THEN** the same hashes, selected pointer, attempt history, page progress, and evidence summaries are restored from durable records, the requested projection is conditionally fetched, and recognition/capture/selection/qualification is not rerun
+
+#### Scenario: Cache miss or private-storage failure does not claim empty evidence
+- **GIVEN** an authorized evidence projection or hash-addressed image is absent from cache or its cache read fails
+- **WHEN** staff requests the page or active image
+- **THEN** the server reads the authorized database/private storage and returns the retained evidence, or returns a typed storage error with a retryable state; it never returns a successful false empty result and never mutates evidence
+
+### Requirement: 36.10 All Stage 3 routes and mutations SHALL preserve capability authorization, idempotency, audit, and concurrency contracts
+
+Every Stage 3 route and mutation, including challenge creation, capture submission, retry, supersession, selection, evidence reads, qualification derivation, and activation, SHALL use `CapabilityAuthorizer` with `guidance.scoring.omr` and existing resource/owner scope rules. `OmrEvidenceQuery` and private asset delivery SHALL authorize before database/storage reads, cache lookup, `304 Not Modified`, or response bytes. Unauthorized callers SHALL receive a non-leaking denial and SHALL cause no artifact, attempt, selection, qualification, or activation mutation or evidence disclosure. Every mutating request SHALL require the existing CSRF and idempotency seams. Replaying the same idempotency key with the same method, target, page, payload, and plan SHALL return the original outcome without a second attempt or audit mutation; reusing it with different input SHALL fail with `idempotency_conflict`. Every successful mutation, supersession, selection, qualification, and activation SHALL write an audit event containing actor, action, target/version, method, page, attempt, reason where applicable, before/after state, and relevant hashes. Method/page transitions, selected pointers, qualification derivation, and activation SHALL be row-locked or otherwise serialized so concurrent requests cannot select invalid evidence, create duplicate active attempts, or qualify a partial method set. Retry SHALL preserve completed evidence and create only the next immutable attempt.
+
+#### Scenario: Unauthorized evidence and private-asset access is denied without existence leakage
+- **GIVEN** a staff member lacks `guidance.scoring.omr` or the required resource scope
+- **WHEN** that staff member requests a challenge, capture, evidence, private image, selection, qualification, or activation route
+- **THEN** authorization fails before cache/storage lookup and the server returns the standard non-leaking denial, performs no state or asset mutation, never returns `304`, and does not reveal whether the target, attempt, challenge, or asset exists
+
+#### Scenario: Duplicate capture replay is idempotent
+- **GIVEN** a capture submission committed with an idempotency key
+- **WHEN** the same authorized request is retried with the same key and identical payload
+- **THEN** the original attempt/result is returned, no duplicate capture or audit event is created, and method/page progression is unchanged
+
+#### Scenario: Idempotency conflict is refused
+- **GIVEN** an idempotency key is already bound to one method/page payload
+- **WHEN** a second request reuses that key for another method, page, image, or plan
+- **THEN** the server returns `idempotency_conflict`, creates no attempt, and leaves the original operation and evidence intact
+
+#### Scenario: Concurrent qualification cannot use a partial pair
+- **GIVEN** two authorized requests concurrently try to select attempts or derive qualification for the same compiled version
+- **WHEN** one request commits before the other
+- **THEN** locking and revalidation make the second request observe the committed selected pointers, qualification is derived only when both methods and all required pages pass, and no duplicate `physical_qualified` transition or activation swap occurs
+
+#### Scenario: Concurrent selection rejects stale state
+- **GIVEN** two authorized requests select different passing attempts for the same method/page
+- **WHEN** the second request uses a stale row/version after the first commits
+- **THEN** the second request returns a typed concurrency conflict, the first selected pointer and supersession audit remain authoritative, and no invalid pointer or duplicate active attempt is written
+
+#### Scenario: Retry after a worker or device failure preserves evidence
+- **GIVEN** a capture worker times out after storing forensic input and before producing recognition evidence
+- **WHEN** staff chooses Retry
+- **THEN** the original attempt remains retained with a typed safe failure, completed assets remain available, one new attempt is created with a new idempotent operation, and no stale failure is reported as a pass
+
+### Requirement: 36.11 Migration SHALL preserve historical runs and existing scanner compatibility without fabricating qualification
+
+The migration SHALL be additive and idempotent. It SHALL retain existing `omr_template_verification_runs`, physical challenges, capture attempts, private assets, marker-calibration artifacts, and grading scanner routes. New method-scoped projections SHALL use `pre_shaded` and `hand_shaded`; new captures SHALL require a method, while historical rows that lack unambiguous method evidence SHALL remain immutable historical records rather than receiving an invented method. Existing `quick|full` challenge modes and `quick_rehearsal|full_qualification` run-purpose values MAY remain as internal or historical plan modes, but SHALL NOT be rendered as a new user choice and SHALL NOT satisfy final compiled dual-method qualification unless they are explicitly bound to both required methods under the new contract. Historical or unbound runs SHALL never set `physical_qualified`. The shared evidence panel SHALL remain presentation-only, and grading callers SHALL retain applicant, review, answer-key, and score authority. A parity-phase feature-flag rollback or forward-compatible deployment rollback SHALL preserve all new runs, attempts, assets, and hashes; destructive down migrations SHALL remain test/dev teardown only.
+
+#### Scenario: Historical quick/full rows survive migration
+- **GIVEN** existing runs contain `quick|full` challenge modes or `quick_rehearsal|full_qualification` run-purpose values and no method-bound rows
+- **WHEN** the additive migration runs one or more times
+- **THEN** original ids, modes, assets, hashes, and history remain readable, no method is fabricated, no row qualifies a version, and the migration makes no duplicate projections
+
+#### Scenario: Existing historical run can be viewed but not newly qualified
+- **GIVEN** staff opens a pre-migration physical run from the new workflow
+- **WHEN** the run is displayed or staff requests qualification from it
+- **THEN** the run is shown as historical/internal mode under the appropriate technical detail, the new UI offers method cards for a new run, and qualification is refused unless a new compiled dual-method run satisfies every gate
+
+#### Scenario: Scanner review keeps its authority after the shared-panel migration
+- **GIVEN** a grading capture uses existing applicant, batch, booklet, and score state
+- **WHEN** its normalized evidence is rendered through `OmrDiagnosticEvidencePanel`
+- **THEN** the scanner continues to use template-owned geometry and its existing review/score commands, while the shared panel performs no grading or qualification mutation
+
+#### Scenario: Rollback preserves new evidence
+- **GIVEN** the canonical feature flag is disabled or a previous compatible application release is deployed
+- **WHEN** the rollback completes
+- **THEN** existing canonical routes are restored according to the parity rollback contract, all new method rows, attempts, private assets, hashes, and audit events remain intact, and no down migration deletes physical-assurance history
+
+**Implementation status:** Section 36 is pending implementation. New method-scoped persistence, dual challenge/capture orchestration, immutable attempt selection, responsive evidence review, checklist terminology, migration, and their focused acceptance evidence SHALL be added before this section is marked complete.

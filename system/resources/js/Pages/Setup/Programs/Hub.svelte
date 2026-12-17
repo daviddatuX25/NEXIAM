@@ -20,7 +20,6 @@
         selected_cycle_id = null,
         quota = null,
         can_manage_quota = false,
-        quota_settings_url = null,
         announcements = [],
         policies = [],
         benchmarks = null,
@@ -165,7 +164,7 @@
         cycleError = '';
         router.get(
             `/setup/programs/${program.id}/hub`,
-            { cycle_id: nextCycleId, tab: activeTab },
+            { cycle_id: nextCycleId },
             {
                 preserveState: true,
                 preserveScroll: true,
@@ -216,11 +215,22 @@
 <svelte:head><title>{program.code} Hub · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="mx-auto grid w-full max-w-7xl gap-6 p-4 sm:p-6">
-        <PageHeaderBar
-            title={`${program.code} — ${program.name}`}
-            description={`Department of ${program.department?.name ?? '—'}. Program overview, admissions quota governance, announcements, policies, and benchmarks.`}
-        >
+        <div class="mx-auto grid w-full max-w-7xl gap-6 p-4 sm:p-6" data-xiam-surface="page:Setup/Programs/Hub">
+            <PageHeaderBar
+                tourKey="page:Setup/Programs/Hub"
+                description={`Department of ${program.department?.name ?? '—'}. Program overview, admissions quota governance, announcements, policies, and benchmarks.`}
+                context={{
+                    activeTab,
+                    selectedCycle: selectedCycle !== null,
+                    canManageQuota: can_manage_quota,
+                    announcementCount: announcementRows.length,
+                    policyCount: policyRows.length,
+                    benchmarkAvailable: Boolean(activeBenchmark),
+                }}
+            >
+                {#snippet title()}
+                    <h1 id="program-governance-heading" data-tour="program-governance-heading" data-tour-spotlight class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">{program.code} — {program.name}</h1>
+                {/snippet}
             {#snippet actions()}
                 <PrintDocumentsSlot
                     slotKey="program_workspace_show"
@@ -231,7 +241,7 @@
         </PageHeaderBar>
 
         <div class="min-w-0 space-y-5">
-            <div class="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            <div class="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" data-tour="program-governance-tabs" data-tour-spotlight>
                 <div class="inline-flex min-w-full gap-1 rounded-xl border border-border/70 bg-muted/30 p-1 sm:min-w-0" role="tablist" aria-label="Program hub sections">
                     {#each tabs as tab, index (tab.id)}
                         <button
@@ -258,6 +268,8 @@
                 aria-labelledby={`program-hub-tab-${activeTab}`}
                 tabindex="0"
                 class="min-w-0 space-y-5 outline-none"
+                data-tour="program-governance-panel"
+                data-tour-spotlight
             >
                 {#if activeTab === 'overview'}
                     <section class="rounded-xl border border-border bg-card p-5 sm:p-6" aria-labelledby="program-overview-heading">
@@ -325,12 +337,6 @@
                                     </div>
                                 {/if}
                             </div>
-                            {#if quota_settings_url && !cycleLoading}
-                                <Link href={quota_settings_url} class="inline-flex min-h-11 items-center gap-2 rounded-md border border-input px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                                    Open quota settings
-                                    <ArrowUpRight class="size-4" aria-hidden="true" />
-                                </Link>
-                            {/if}
                             {#if cycleError}<p role="alert" class="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{cycleError}</p>{/if}
 
                             {#if !selectedCycle}
@@ -384,7 +390,7 @@
                                             {#if form.recentlySuccessful}<p class="mt-2 text-sm font-medium text-emerald-700 dark:text-emerald-400" role="status">✓ Program quota saved.</p>{/if}
                                     </form>
                                 {:else}
-                                    <p class="rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground">Quota editing is not available for your current access.</p>
+                                    <p class="rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground">Quotas are governed by Guidance. Program Heads can submit quota adjustment requests via discussion.</p>
                                 {/if}
                             {/if}
                         </section>
@@ -511,7 +517,7 @@
                                 <h2 id="program-policies-heading" class="text-base font-semibold">Program policies</h2>
                                 <p class="mt-1 text-sm text-muted-foreground">Public policies scoped to {program.code}.</p>
                             </div>
-                            <Link href="/communications/policies/create"><Button class="min-h-11">Create policy</Button></Link>
+                            <Link href="/communications/policies/public/create"><Button class="min-h-11">Create policy</Button></Link>
                         </div>
                         {#if policyRows.length}
                             <ul class="divide-y divide-border">

@@ -1,0 +1,65 @@
+services:
+    communications-proof-postgres:
+        image: postgres:16-alpine
+        profiles: ['communications-proof']
+        environment:
+            POSTGRES_DB: nexiam_communications_proof
+            POSTGRES_USER: communications_proof
+            POSTGRES_PASSWORD: communications-proof-local-only
+        tmpfs:
+            - /var/lib/postgresql/data:size=512m
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U communications_proof -d nexiam_communications_proof']
+            interval: 2s
+            timeout: 2s
+            retries: 20
+        logging:
+            driver: json-file
+            options: { max-size: '5m', max-file: '1' }
+
+    communications-proof-app:
+        image: ${COMMS_PROOF_PHP_IMAGE:-nexiam-system-app:latest}
+        profiles: ['communications-proof']
+        working_dir: /var/www/html
+        env_file: [.env]
+        environment:
+            APP_ENV: local
+            APP_DEBUG: 'true'
+            APP_URL: http://127.0.0.1:18367
+            ASSET_URL: http://127.0.0.1:18367
+            APP_CONFIG_CACHE: /tmp/communications-proof-config.php
+            APP_ROUTES_CACHE: /tmp/communications-proof-routes.php
+            DB_CONNECTION: pgsql
+            DB_HOST: communications-proof-postgres
+            DB_PORT: 5432
+            DB_DATABASE: nexiam_communications_proof
+            DB_USERNAME: communications_proof
+            DB_PASSWORD: communications-proof-local-only
+            DB_URL: ''
+            SESSION_DRIVER: database
+            SESSION_COOKIE: nexiam_communications_proof
+            SESSION_DOMAIN: ''
+            SESSION_SECURE_COOKIE: 'false'
+            CACHE_STORE: database
+            QUEUE_CONNECTION: database
+            MAIL_MAILER: log
+            CIAM_MFA_ENABLED: 'false'
+            XIAM_AI_GATEWAY: fake
+            OMR_PROVIDER: fake
+            OMR_ALLOW_FAKE_PROVIDER: 'true'
+            INERTIA_DEVTOOLS_ENABLED: 'false'
+        command: ['sh', '-c', 'mkdir -p storage/app/public storage/app/private storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs && exec php artisan serve --host=0.0.0.0 --port=8000 --no-reload']
+        ports: ['127.0.0.1:18367:8000']
+        volumes:
+            - .:/var/www/html:ro
+            - communications_proof_storage:/var/www/html/storage
+            - ${COMMS_PROOF_BUILD_DIR:-/dev/shm/nexiam-communications-proof/build}:/var/www/html/public/build:ro
+        depends_on:
+            communications-proof-postgres:
+                condition: service_healthy
+        logging:
+            driver: json-file
+            options: { max-size: '5m', max-file: '1' }
+
+volumes:
+    communications_proof_storage:

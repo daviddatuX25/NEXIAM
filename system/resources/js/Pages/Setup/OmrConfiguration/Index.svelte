@@ -98,9 +98,11 @@
 </script>
 
 <StaffLayout {breadcrumbs}>
+    <div class="min-w-0" data-xiam-surface="page:Setup/OmrConfiguration/Index">
     <PageHeaderBar
         title="OMR Configuration"
         description="Answer-sheet designs, answer keys, and exam scanning pairings."
+        tourKey="page:Setup/OmrConfiguration/Index"
     >
         {#snippet actions()}
             <Button
@@ -512,4 +514,5 @@
             </div>
         </div>
     </section>
+    </div>
 </StaffLayout>

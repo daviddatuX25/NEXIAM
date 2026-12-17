@@ -569,6 +569,48 @@ class AiControlCenterController extends Controller
         return back()->with('success', 'Model tariff saved.');
     }
 
+    public function syncReferenceTariffs(
+        Request $request,
+        CapabilityAuthorizer $authorizer,
+        ModelDiscoveryService $discovery,
+        RecordAuditEvent $audit,
+    ): JsonResponse|RedirectResponse {
+        $actor = $request->user();
+        abort_unless($actor instanceof User && $authorizer->allows($actor, CapabilityCatalog::AI_GOVERNANCE_INSTITUTION_MANAGE), 403);
+
+        try {
+            $synced = $discovery->syncReferencePricing();
+        } catch (Throwable $exception) {
+            if ($request->wantsJson()) {
+                return response()->json(['message' => $exception->getMessage()], 422);
+            }
+
+            return back()->withErrors(['pricing_sync' => $exception->getMessage()]);
+        }
+
+        $audit->handle('ai.model_tariff.reference_synced', ['synced_count' => $synced], (string) $actor->id);
+
+        if ($request->wantsJson()) {
+            $tariffs = XiamModelTariff::query()
+                ->where('is_active', true)
+                ->orderBy('provider_driver')
+                ->orderBy('model_id')
+                ->get()
+                ->map(fn (XiamModelTariff $tariff): array => $tariff->only([
+                    'model_id', 'provider_driver', 'name', 'supports_tools', 'context_window', 'prompt_micro_per_token', 'completion_micro_per_token', 'cache_read_micro_per_token', 'cache_write_micro_per_token', 'reasoning_micro_per_token', 'pricing_source', 'is_active',
+                ]))
+                ->all();
+
+            return response()->json([
+                'synced_count' => $synced,
+                'tariffs' => $tariffs,
+                'message' => "Synced {$synced} official provider pricing entries.",
+            ]);
+        }
+
+        return back()->with('success', "Synced {$synced} official provider pricing entries.");
+    }
+
     private function inferGovernanceScope(string $toolId): string
     {
         if (str_starts_with($toolId, 'exams.slot.') || str_starts_with($toolId, 'exams.slots.') || str_starts_with($toolId, 'admission.office_inquiries.')) {

@@ -1,0 +1,20 @@
+direction: down
+vars: {
+  d2-config: {
+    theme-id: 0
+    pad: 24
+    sketch: false
+  }
+}
+
+event_n1: {
+  label: "AUDIT EVENT N-1\n• Sequence: 1041\n• Action: examination.attendance_marked\n• Actor: Test Administrator (User #4)\n• Payload: {\"attempt_id\": 892, \"status\": \"present\"}\n• Prev Hash: a3f8...9b12\n• Event Hash: e7c2...44d1"
+  shape: rectangle
+}
+
+event_n: {
+  label: "AUDIT EVENT N\n• Sequence: 1042\n• Action: assessment.scores_finalized\n• Actor: Guidance Counselor (User #2)\n• Payload: {\"session_id\": 14, \"examinee_count\": 30}\n• Prev Hash: e7c2...44d1\n• Event Hash: hash('sha256', payload + prev_hash)"
+  shape: rectangle
+}
+
+event_n1 -> event_n: "Event Hash = next Prev Hash"

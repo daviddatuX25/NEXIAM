@@ -53,7 +53,12 @@ describe('Kit exact composition controls', () => {
 
         await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
         expect(fetchMock.mock.calls[0][0]).toBe('/kits/7/preparation/composition');
-        const request = JSON.parse(fetchMock.mock.calls[0][1].body);
+        const requestBody = fetchMock.mock.calls[0]?.[1]?.body;
+        expect(typeof requestBody).toBe('string');
+        if (typeof requestBody !== 'string') {
+            throw new Error('Composition save must submit a JSON request body.');
+        }
+        const request = JSON.parse(requestBody);
         expect(request).toMatchObject({
             preparation_id: 22,
             expected_revision: 9,
@@ -73,6 +78,37 @@ describe('Kit exact composition controls', () => {
             revision: 10,
         })));
     });
+    it('shows saved scoring selections on reopen and retains a manually changed scoring item', async () => {
+        const saved = {
+            ...composition,
+            matched: 1,
+            groups: composition.groups.map(group => ({
+                ...group,
+                matched: 1,
+                formal_subtests: group.formal_subtests.map(subtest => ({
+                    ...subtest,
+                    items: [...subtest.items, { formal_item_id: 46, label: 'Alternative item', option_tokens: ['A-B', 'A-C'] }],
+                })),
+            })),
+            rows: [{
+                physical_item_uid: 'physical-location-uuid',
+                booklet_item_id: 34,
+                formal_subtest_id: 12,
+                formal_item_id: 45,
+                option_tokens: ['A-B', 'A-C'],
+                disposition: 'physical',
+            }],
+        };
+        const view = render(KitCompositionEditor, { props: { composition: saved } });
+        await fireEvent.click(view.getByRole('button', { name: 'Review' }));
+        const dialog = view.getByRole('dialog', { name: 'Match Vocabulary' });
+        const selects = within(dialog).getAllByRole('combobox') as HTMLSelectElement[];
+        expect(selects.map(select => select.value)).toEqual(['booklet-section-uuid', '12', '34', '45']);
+        await fireEvent.change(selects[3], { target: { value: '46' } });
+        expect(selects[3].value).toBe('46');
+        expect(selects[1].value).toBe('12');
+    });
+
     it('does not render a fabricated zero-of-zero count for non-applicable mapping', () => {
         const view = render(KitCompositionEditor, {
             props: { composition: { ...composition, matched: null, expected: null } },
@@ -169,7 +205,12 @@ describe('Kit exact composition controls', () => {
         await fireEvent.click(within(dialog).getByRole('button', { name: 'Add practice item' }));
         await fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
         await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-        expect(JSON.parse(fetchMock.mock.calls[0][1].body).rows).toContainEqual({
+        const requestBody = fetchMock.mock.calls[0]?.[1]?.body;
+        expect(typeof requestBody).toBe('string');
+        if (typeof requestBody !== 'string') {
+            throw new Error('Practice composition save must submit a JSON request body.');
+        }
+        expect(JSON.parse(requestBody).rows).toContainEqual({
             physical_item_uid: null,
             booklet_item_id: null,
             formal_subtest_id: 12,

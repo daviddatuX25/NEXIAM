@@ -16,12 +16,14 @@ vi.mock('@inertiajs/svelte', async (importOriginal) => ({
 }));
 
 import PersonnelIndex from '../../resources/js/Pages/Staff/Personnel/Index.svelte';
+import PersonnelPrepare from '../../resources/js/Pages/Staff/Personnel/Prepare.svelte';
+import PersonnelRollover from '../../resources/js/Pages/Staff/Personnel/Rollover.svelte';
 
 afterEach(() => cleanup());
 
-it('mounts the actual personnel directory, switches view modes, and opens then cancels its modals', async () => {
+it('mounts the actual personnel directory, switches view modes, exposes mobile sort/select controls, and opens then cancels its modals', async () => {
     render(PersonnelIndex, { props: {
-        users: { data: [{ id: 1, name: 'Active Staff', office: 'registrar', status: 'active', roles: [], program_codes: [], can_manage_user: true, is_self: false }], total: 1 },
+        users: { data: [{ id: 1, name: 'Active Staff', office: 'registrar', status: 'active', roles: [], program_codes: [], can_manage_user: true, can_issue_voucher: true, is_self: false }], total: 1 },
         roles: [
             { name: 'program_head', display_name: 'Program Head' },
             { name: 'registrar_clerk', display_name: 'Registrar Clerk' },
@@ -33,12 +35,15 @@ it('mounts the actual personnel directory, switches view modes, and opens then c
         offices: [{ value: 'admin', label: 'Admin Office' }],
         departments: [],
         programs: [{ value: 'BSIT', label: 'Information Technology', department_code: 'CCS' }],
-        filters: {}, errors: {}, setup_scope_options: {}, staff_readiness: {},
+        filters: {}, errors: {}, setup_scope_options: {},
         can_full_hr: true, can_manage_personnel: true, cycles: [{ code: 'AY27', name: '2027-2028', is_active: true }],
         actor_office: 'admin',
     } });
 
     expect(screen.getAllByText('Active Staff').length).toBeGreaterThan(0);
+    expect(screen.getByRole('checkbox', { name: 'Select all eligible staff in card view' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Sort' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sort ascending' })).toBeTruthy();
     await fireEvent.click(screen.getAllByRole('button', { name: 'Card view' })[0]);
     expect(screen.getAllByRole('button', { name: 'Card view' }).some((button) => button.getAttribute('data-state') === 'on')).toBe(true);
     await fireEvent.click(screen.getAllByRole('button', { name: 'Table view' })[0]);
@@ -51,4 +56,60 @@ it('mounts the actual personnel directory, switches view modes, and opens then c
     await fireEvent.click(screen.getByRole('button', { name: 'Cycle Rollover' }));
     expect(screen.getByRole('heading', { name: 'Academic Cycle Personnel Rollover' })).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+});
+
+it('renders switchable responsive table/card views on Prepare and Rollover personnel screens', async () => {
+    render(PersonnelPrepare, {
+        props: {
+            readiness: {
+                rows: [{
+                    key: 'staff:10',
+                    role: 'program_head',
+                    state: 'awaiting_setup',
+                    label: 'BSIT Program Head',
+                    office: 'program',
+                    scope_code: 'BSIT',
+                    program_codes: ['BSIT'],
+                    department_id: 1,
+                    user_id: 10,
+                    name: 'Pat Head',
+                    email: null,
+                    permitted_actions: ['reset'],
+                }],
+            },
+            can_create: true,
+            roles: [{ name: 'program_head', display_name: 'Program Head' }],
+            default_office: 'program',
+            can_full_hr: true,
+        },
+    });
+    expect(screen.getByRole('heading', { name: 'Prepare staff accounts' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Table view' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Card view' })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Table view' }));
+    expect(screen.getByRole('button', { name: 'Table view' }).getAttribute('data-state')).toBe('on');
+    cleanup();
+
+    render(PersonnelRollover, {
+        props: {
+            cycles: [{ code: 'AY27', name: '2027-2028', is_active: true }],
+            target_cycle_code: 'AY27',
+            personnel: [{
+                id: 10,
+                name: 'Pat Head',
+                email: 'pat@example.test',
+                office: 'program',
+                department: 'CCS',
+                roles: ['program_head'],
+                program_codes: ['BSIT'],
+                active_cycle_code: 'AY26',
+            }],
+            programs: [{ code: 'BSIT', name: 'BSIT' }],
+            can_full_hr: true,
+            actor_office: 'admin',
+        },
+    });
+    expect(screen.getByRole('button', { name: 'Table view' })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Table view' }));
+    expect(screen.getByRole('button', { name: 'Table view' }).getAttribute('data-state')).toBe('on');
 });

@@ -202,3 +202,28 @@ test('it discovers repeating row anchor from present table columns when first da
         @unlink($tempSource);
     }
 });
+
+test('it preserves the institutional result sheet across consecutive fills in one worker', function (): void {
+    $source = database_path('seed-assets/result-sheets/template_main_icat_test1.docx');
+    $sourceChecksum = hash_file('sha256', $source);
+
+    foreach (['First applicant', 'Second applicant'] as $name) {
+        $filledPath = $this->filler->fill($source, [
+            'first_name' => $name,
+            'family_name' => 'Dela Cruz',
+            'full_name_and_credentials' => 'Mara Santos, RGC',
+        ]);
+
+        try {
+            $text = $this->extractor->text($filledPath);
+            expect($text)->toContain($name)
+                ->and($text)->toContain('Dela Cruz')
+                ->and($text)->toContain('Mara Santos, RGC')
+                ->and($text)->toContain('Guidance Counselor');
+        } finally {
+            @unlink($filledPath);
+        }
+    }
+
+    expect(hash_file('sha256', $source))->toBe($sourceChecksum);
+});

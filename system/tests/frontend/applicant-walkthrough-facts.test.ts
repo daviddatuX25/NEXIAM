@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { getTour } from '../../resources/js/lib/walkthrough/tours';
+import { resolvePageGuide } from '../../resources/js/lib/walkthrough/page-guides';
+import { resolveTour } from '../../resources/js/lib/walkthrough/resolver';
+import { buildApplicantApplyTourContext } from '../../resources/js/lib/walkthrough/tours/applicant-apply-guide';
 
 const base = {
     entityKey: 'attempt-1', safetyKey: 'appointment', freshness: 'current' as const,
@@ -18,6 +22,14 @@ function text(context = {}) {
 }
 
 describe('Applicant walkthrough factual boundaries', () => {
+    it.each([true, false])('keeps a replayable Home guide when journey availability is %s', (hasJourney) => {
+        const tour = getTour('applicant-portal', { entityKey: 'applicant-portal', safetyKey: 'home', freshness: 'current', hasJourney });
+        expect(tour?.steps.map((step) => step.id)).toEqual(['welcome', 'milestones', 'action-cards', 'guidance']);
+        expect(tour?.steps[0].title).toMatch(/welcome/i);
+        expect(tour?.steps[1].advance).toMatchObject({ kind: 'next', destination: { kind: 'step', stepId: 'action-cards' } });
+        expect(tour?.steps.flatMap((step) => step.target?.dataTour ?? [])).toEqual(hasJourney ? ['applicant-stages-list', 'applicant-first-action'] : []);
+    });
+
     it.each([false, undefined])('omits physical-seat instructions when seating is %s', (enabled) => {
         expect(text({ seatingEnabled: enabled })).not.toMatch(/\bseat\b|seating|seat code|seat number/i);
     });
@@ -45,6 +57,24 @@ describe('Applicant walkthrough factual boundaries', () => {
         expect(tour.steps.find((step) => step.id === 'appointment-workflow')!.text).toMatch(/not yet published/i);
     });
 
+    it.each([
+        { state: 'calendar_open', slots: [{ remaining: 2 }], appointment: false, target: 'exam-schedule-slots' },
+        { state: 'calendar_open', slots: [{ remaining: 0 }], appointment: false, target: null },
+        { state: 'assigned_tentative', slots: [], appointment: true, target: 'exam-schedule-appointment' },
+        { state: 'assigned_published', slots: [], appointment: true, target: 'exam-schedule-appointment' },
+        { state: 'denied', slots: [], appointment: false, target: null },
+    ])('only targets the authorized Schedule branch in $state ($target)', ({ state, slots, appointment, target }) => {
+        const guide = resolvePageGuide('Applicant/Schedule', '/applicant/schedule', {
+            page_state: state,
+            calendar_days: [{ slots }],
+            assignment: appointment ? { session: { published: state === 'assigned_published' } } : null,
+            message: 'Synthetic private applicant details',
+        })!;
+        const steps = resolveTour(guide, {}).steps;
+        expect(steps.flatMap((step) => step.target?.dataTour ?? [])).toEqual(target ? [target] : []);
+        expect(steps.map((step) => step.text).join(' ')).not.toContain('Synthetic private applicant details');
+    });
+
     it('does not fabricate exam-day requirements', () => {
         expect(text()).not.toMatch(/Mongol|30 minutes|school ID|Exam QR Pass/i);
     });
@@ -54,11 +84,11 @@ describe('Applicant walkthrough factual boundaries', () => {
         expect(tour.steps.find((step) => step.id === 'guidance')!.text).not.toMatch(/pick your test slot|official Exam QR Pass/i);
     });
 
-    it('points document-check questions to the My Application checklist', () => {
+    it('explains the checklist without spotlighting document records when presence is unknown', () => {
         const tour = getTour('applicant-my-application')!;
         const documents = tour.steps.find((step) => step.id === 'review-concept')!;
 
-        expect(documents.target).toEqual({ dataTour: 'my-application-documents' });
+        expect(documents.target).toBeNull();
         expect(documents.text).toMatch(/document checklist/i);
     });
 
@@ -73,6 +103,108 @@ describe('Applicant walkthrough factual boundaries', () => {
         const content = tour.steps.map((step) => step.text).join(' ');
         expect(content).toMatch(/university staff/i);
         expect(content).not.toMatch(/school staff/i);
+    });
+
+    it('targets only safe QR pass guidance cards and never exposes pass canvas or print payload', () => {
+        const qrGuide = resolvePageGuide('Applicant/MyQr', '/applicant/qr', { page_state: 'ready', qr: 'synthetic' });
+        expect(qrGuide).toBeDefined();
+        expect(qrGuide?.steps.length).toBeGreaterThanOrEqual(3);
+        const targets = qrGuide?.steps.flatMap((step) => (step.target?.dataTour ? [step.target.dataTour] : []));
+        expect(targets).toEqual(['qr-pass-overview', 'qr-pass-instructions', 'qr-pass-security']);
+        expect(qrGuide?.steps.map((step) => `${step.title} ${step.text}`).join(' ')).toMatch(/keep it private/i);
+    });
+
+    it('resolves the guest sign-in guide with safe outer structural targets only (no credential inputs)', () => {
+        const loginGuide = resolvePageGuide('Applicant/Login', '/applicant/login', {});
+        expect(loginGuide).toBeDefined();
+        expect(loginGuide?.steps.length).toBeGreaterThanOrEqual(3);
+        expect(loginGuide?.steps.every((step) => Boolean(step.target?.dataTour && step.target.dataTour.startsWith('applicant-login-')))).toBe(true);
+    });
+
+    it('does not register a walkthrough trigger for the protected QR modal', () => {
+        const layout = readFileSync(new URL('../../resources/js/Pages/Applicant/ApplicantLayout.svelte', import.meta.url), 'utf8');
+        expect(layout).not.toMatch(/qrTourOpen|qrWalkthroughContext|tourKey="applicant-qr"/);
+        expect(layout).toMatch(/About this QR pass/);
+        expect(layout).toMatch(/href="\/applicant\/qr"/);
+    });
+
+    it('renders state-aware Apply guidance for open pathway, uploads, and two distinct choices', () => {
+        const openProps = {
+            page_state: 'ready',
+            cycle: { id: 1, name: 'AY 2026' },
+            window: { id: 1, name: 'Regular' },
+            programs: [{ code: 'BSIT' }, { code: 'BSCS' }],
+            opening_alerts_available: false,
+            document_uploads_enabled: false,
+            privacy_policy: { id: 1, revision_id: 1, digest: 'a'.repeat(64) },
+        };
+
+        const newGuide = resolveTour(resolvePageGuide('Admission/Apply', '/apply', openProps)!);
+        const newText = newGuide.steps.map((s) => `${s.title} ${s.text}`).join(' ');
+        expect(newText).toMatch(/First preference and a different Second preference/i);
+        expect(newText).not.toMatch(/3rd|three|upload section/i);
+
+        const alsCtx = buildApplicantApplyTourContext(openProps, { applicantType: 'als' });
+        const alsGuide = getTour('applicant-apply-guide', alsCtx)!;
+        const alsText = alsGuide.steps.map((s) => `${s.title} ${s.text}`).join(' ');
+        expect(alsText).toMatch(/ALS provider.*SHS strand is not required/i);
+
+        const docsCtx = buildApplicantApplyTourContext({ ...openProps, document_uploads_enabled: true });
+        const docsGuide = getTour('applicant-apply-guide', docsCtx)!;
+        expect(docsGuide.steps.at(-1)!.text).toMatch(/optional document copies in the upload section/i);
+    });
+
+    it('omits form steps and hidden targets on closed Apply states with and without opening alerts', () => {
+        const closedAlertsProps = {
+            page_state: 'empty',
+            window: null,
+            programs: [{ code: 'BSIT' }, { code: 'BSCS' }],
+            opening_alerts_available: true,
+        };
+        const closedAlerts = resolveTour(resolvePageGuide('Admission/Apply', '/apply', closedAlertsProps)!);
+        const alertsText = closedAlerts.steps.map((s) => `${s.title} ${s.text}`).join(' ');
+        expect(alertsText).toMatch(/not currently open/i);
+        expect(alertsText).toMatch(/opening-alert/i);
+        expect(alertsText).not.toMatch(/First preference|SHS|Transferee|ALS|opens on|opening date is/i);
+        expect(closedAlerts.steps.map((s) => s.target?.dataTour)).not.toContain('apply-personal-info');
+        expect(closedAlerts.steps.map((s) => s.target?.dataTour)).not.toContain('apply-program-preferences');
+        expect(closedAlerts.steps.map((s) => s.target?.dataTour)).toContain('apply-opening-alerts');
+
+        const closedNoAlertsProps = {
+            page_state: 'empty',
+            window: null,
+            programs: [],
+            opening_alerts_available: false,
+        };
+        const closedNoAlerts = resolveTour(resolvePageGuide('Admission/Apply', '/apply', closedNoAlertsProps)!);
+        const noAlertsText = closedNoAlerts.steps.map((s) => `${s.title} ${s.text}`).join(' ');
+        expect(noAlertsText).toMatch(/not currently open.*Registrar/i);
+        expect(noAlertsText).toMatch(/alerts are not available/i);
+        expect(noAlertsText).not.toMatch(/First preference|enter your email|opening-alert box/i);
+        expect(closedNoAlerts.steps.map((s) => s.target?.dataTour)).not.toContain('apply-opening-alerts');
+        expect(closedNoAlerts.steps.map((s) => s.target?.dataTour)).not.toContain('apply-program-preferences');
+    });
+
+    it('explains blocked submission when open window has fewer than two programs or missing policy', () => {
+        const oneProgram = resolveTour(resolvePageGuide('Admission/Apply', '/apply', {
+            page_state: 'ready',
+            cycle: { id: 1 },
+            window: { id: 2 },
+            programs: [{ code: 'BSIT' }],
+            privacy_policy: { id: 1, revision_id: 1, digest: 'a'.repeat(64) },
+        })!);
+        expect(oneProgram.variant).toBe('open-blocked-programs');
+        expect(oneProgram.steps.map((s) => s.text).join(' ')).toMatch(/two distinct.*only one/i);
+
+        const noPolicy = resolveTour(resolvePageGuide('Admission/Apply', '/apply', {
+            page_state: 'ready',
+            cycle: { id: 1 },
+            window: { id: 2 },
+            programs: [{ code: 'BSIT' }, { code: 'BSCS' }],
+            privacy_policy: null,
+        })!);
+        expect(noPolicy.variant).toBe('open-blocked-policy');
+        expect(noPolicy.steps.map((s) => s.text).join(' ')).toMatch(/no published Privacy Policy/i);
     });
 });
 

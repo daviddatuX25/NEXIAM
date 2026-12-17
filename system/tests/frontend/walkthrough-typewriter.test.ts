@@ -36,6 +36,7 @@ describe('Xiam NPC Dialog typewriter effect', () => {
         const sampleDefinition: TourDefinition = {
             id: 'test-tour',
             title: 'Test Tour',
+            start: 'step-1',
             revision: 1,
             steps: [
                 {
@@ -48,7 +49,7 @@ describe('Xiam NPC Dialog typewriter effect', () => {
             ],
         };
 
-        const { component, rerender } = render(XiamNpcDialog, {
+        const { rerender } = render(XiamNpcDialog, {
             props: {
                 tourKey: 'test-tour',
                 definition: sampleDefinition,
@@ -59,8 +60,8 @@ describe('Xiam NPC Dialog typewriter effect', () => {
         // Advance 100ms: at 25ms per char, ~4 characters should be typed
         await vi.advanceTimersByTimeAsync(100);
 
-        const dialog = screen.getByRole('dialog');
-        const textElement = dialog.querySelector('.text-foreground\\/90');
+        const panel = screen.getByRole('region', { name: /Xiam/i });
+        const textElement = panel.querySelector('.text-foreground\\/90');
         const textAt100ms = (textElement?.textContent?.trim() ?? '').replace(/▍$/, '').trim();
         expect(textAt100ms.length).toBeGreaterThan(0);
         expect(textAt100ms.length).toBeLessThan(sampleDefinition.steps[0].text.length);
@@ -83,6 +84,7 @@ describe('Xiam NPC Dialog typewriter effect', () => {
         const multiStepDefinition: TourDefinition = {
             id: 'multi-tour',
             title: 'Multi Tour',
+            start: 'step-1',
             revision: 1,
             steps: [
                 {
@@ -112,8 +114,8 @@ describe('Xiam NPC Dialog typewriter effect', () => {
 
         // Finish step 1
         await vi.advanceTimersByTimeAsync(2000);
-        const dialog = screen.getByRole('dialog');
-        const textElement = dialog.querySelector('.text-foreground\\/90');
+        const panel = screen.getByRole('region', { name: /Xiam/i });
+        const textElement = panel.querySelector('.text-foreground\\/90');
         expect((textElement?.textContent?.trim() ?? '').replace(/▍$/, '').trim()).toBe(multiStepDefinition.steps[0].text);
 
         // Click next button
@@ -135,6 +137,7 @@ describe('Xiam NPC Dialog typewriter effect', () => {
         const sampleDefinition: TourDefinition = {
             id: 'reveal-tour',
             title: 'Reveal Tour',
+            start: 'step-1',
             revision: 1,
             steps: [
                 {
@@ -156,13 +159,13 @@ describe('Xiam NPC Dialog typewriter effect', () => {
         });
 
         await vi.advanceTimersByTimeAsync(50);
-        const dialog = screen.getByRole('dialog');
-        const bubbleButton = dialog.querySelector('button[aria-label*="reveal all text"]') as HTMLButtonElement;
+        const panel = screen.getByRole('region', { name: /Xiam/i });
+        const bubbleButton = panel.querySelector('button[aria-label*="reveal all text"]') as HTMLButtonElement;
         expect(bubbleButton).not.toBeNull();
         await fireEvent.click(bubbleButton);
         await tick();
 
-        const textElement = dialog.querySelector('.text-foreground\\/90');
+        const textElement = panel.querySelector('.text-foreground\\/90');
         expect((textElement?.textContent?.trim() ?? '').replace(/▍$/, '').trim()).toBe(sampleDefinition.steps[0].text);
     });
 });

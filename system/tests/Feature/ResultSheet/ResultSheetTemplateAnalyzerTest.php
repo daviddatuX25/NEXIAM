@@ -5,6 +5,7 @@ use App\Models\ResultSheet\ResultSheetTemplate;
 use App\Models\User;
 use App\ResultSheet\Builder\ResultSheetBuilderSchema;
 use App\ResultSheet\Rendering\DocxFiller;
+use App\ResultSheet\Support\ResultSheetTemplateAnalyzer;
 use App\Support\SensitiveAssetStore;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -225,6 +226,30 @@ test('non-assessment staff cannot validate or preview templates', function (): v
             'content' => '<p>x</p>',
         ])
         ->assertForbidden();
+});
+
+test('GWA and existing education bindings remain valid in uploaded and builder templates', function (): void {
+    seedE2Foundation();
+
+    $bindings = '{{gwa}} {{gwa_original}} {{gwa_scale}} {{gwa_display}} {{strand_or_prev_course}} {{strand_or_prev_course_short}} {{applicant_type}}';
+    $analyzed = app(ResultSheetTemplateAnalyzer::class)->analyze([
+        'content' => '<p>{{applicant_reference}} '.$bindings.'</p>',
+    ]);
+    $document = ResultSheetBuilderSchema::defaultDocument();
+    $document['components'][] = ResultSheetBuilderSchema::component('text', 0, 150, 180, 8, [
+        'text' => $bindings,
+    ], 'education-and-gwa');
+    $builderDiagnostics = ResultSheetBuilderSchema::diagnostics($document);
+
+    expect($analyzed['valid'])->toBeTrue()
+        ->and($analyzed['extra'])->toBe([])
+        ->and(collect($builderDiagnostics)->where('code', 'binding_unknown'))->toBeEmpty();
+
+    $document['components'][] = ResultSheetBuilderSchema::component('field', 0, 160, 100, 8, [
+        'binding' => 'unknown_private_binding',
+    ], 'unknown-binding');
+    expect(collect(ResultSheetBuilderSchema::diagnostics($document))
+        ->where('code', 'binding_unknown')->pluck('component_id')->all())->toContain('unknown-binding');
 });
 
 test('official seeded ICAT word template validates with applicant_number alias as valid', function (): void {

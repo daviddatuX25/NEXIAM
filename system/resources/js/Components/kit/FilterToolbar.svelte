@@ -2,14 +2,15 @@
   /**
    * Responsive filter toolbar (legacy Applications / Users / Exam Scheduling).
    *
-   * - Search always visible (flex-1 on mobile, capped width on md+)
-   * - Extra filters: desktop inline (`hidden md:flex`); mobile via Filters details panel
-   * - Touch targets: min-h-[44px] mobile, ~40px desktop
+   * - Search remains visible; controls wrap within their actual workspace.
+   * - Extra filters: inline in a wide container, compact panel otherwise.
+   * - Touch targets retain a 44px minimum in both layouts.
    *
    * Presentational only — parent owns filter state and apply/debounce.
    */
   import { Search, Filter, ChevronDown } from 'lucide-svelte';
   import { Input } from '@/Components/ui/input';
+  import * as Popover from '@/Components/ui/popover';
   import SortDropdown from '@/Components/kit/SortDropdown.svelte';
 
   let {
@@ -49,63 +50,73 @@
   let filtersOpen = $state(false);
 </script>
 
-<div class="flex flex-col gap-3 {className}">
-  <div class="flex flex-wrap items-end gap-3">
-    <div class="relative min-w-0 w-full flex-1 basis-full md:basis-0 md:min-w-[280px]">
-      {#if searchLabel}
-        <label class="mb-1 block text-xs font-medium text-muted-foreground" for={resolvedId}>
-          {searchLabel}
-        </label>
-      {/if}
-      <div class="relative">
-        <Search
-          class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-        />
-        <Input
-          id={resolvedId}
-          type="search"
-          placeholder={searchPlaceholder}
-          bind:value={search}
-          {...comboboxProps}
-          oninput={(e) => {
-            onSearchInput?.(e.currentTarget.value);
-            if (!e.currentTarget.value) {
-              onSearchClear?.();
-            }
-          }}
-          onkeydown={(e) => {
-            onkeydown?.(e);
-            if (e.key === 'Enter') {
-              onSearchSubmit?.(search);
-            }
-          }}
-          class="h-11 w-full min-h-[44px] border border-input bg-background text-foreground shadow-xs pl-10 pr-10 dark:bg-input/30 md:min-h-[40px]"
-        />
-        {#if searchSuggestions}
-          {@render searchSuggestions()}
+<div class="@container/filter-toolbar min-w-0 flex flex-col gap-3 {className}">
+  <div class="flex min-w-0 flex-wrap items-end gap-2 sm:gap-3">
+    <div class="flex w-full basis-full flex-wrap items-end gap-2 @min-[56rem]/filter-toolbar:w-auto @min-[56rem]/filter-toolbar:basis-auto @min-[56rem]/filter-toolbar:contents">
+      <div class="relative min-w-[min(100%,12rem)] flex-[1_1_12rem] @min-[56rem]/filter-toolbar:min-w-[280px]">
+        {#if searchLabel}
+          <label class="mb-1 block text-xs font-medium text-muted-foreground" for={resolvedId}>
+            {searchLabel}
+          </label>
         {/if}
+        <div class="relative">
+          <Search
+            class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            id={resolvedId}
+            type="search"
+            placeholder={searchPlaceholder}
+            bind:value={search}
+            {...comboboxProps}
+            oninput={(e) => {
+              onSearchInput?.(e.currentTarget.value);
+              if (!e.currentTarget.value) {
+                onSearchClear?.();
+              }
+            }}
+            onkeydown={(e) => {
+              onkeydown?.(e);
+              if (e.key === 'Enter') {
+                onSearchSubmit?.(search);
+              }
+            }}
+            class="h-11 w-full min-h-[44px] border border-input bg-background text-foreground shadow-xs pl-10 pr-10 dark:bg-input/30"
+          />
+          {#if searchSuggestions}
+            {@render searchSuggestions()}
+          {/if}
+        </div>
       </div>
+
+      {#if mobileFilters}
+        <div class="relative shrink-0 @min-[56rem]/filter-toolbar:hidden">
+          <Popover.Root bind:open={filtersOpen}>
+            <Popover.Trigger
+              class="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-input bg-background px-2.5 py-2 text-sm font-semibold text-foreground shadow-xs hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-input/30"
+              aria-label={mobileFilterCount > 0 ? `Filters (${mobileFilterCount} active)` : 'Filters'}
+            >
+              <Filter class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span class="sr-only">Filters</span>
+              <span class="inline-flex items-center justify-center rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums {mobileFilterCount > 0 ? 'bg-primary/15 text-primary' : 'text-muted-foreground'}">
+                {mobileFilterCount}
+              </span>
+              <ChevronDown class="size-3.5 shrink-0 text-muted-foreground transition-transform {filtersOpen ? 'rotate-180' : ''}" aria-hidden="true" />
+            </Popover.Trigger>
+            <Popover.Content
+              portalProps={{ disabled: true }}
+              align="end"
+              class="z-50 max-h-[min(28rem,calc(100dvh-2rem))] w-[min(320px,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-xl"
+            >
+              {@render mobileFilters()}
+            </Popover.Content>
+          </Popover.Root>
+        </div>
+      {/if}
     </div>
 
-    {#if mobileFilters}
-      <details class="relative md:hidden" bind:open={filtersOpen}>
-        <summary
-          class="flex min-h-[44px] min-w-[44px] cursor-pointer list-none items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium hover:bg-muted/50"
-        >
-          <Filter class="h-4 w-4" />
-          <span>Filters ({mobileFilterCount})</span>
-          <ChevronDown class="h-4 w-4 transition-transform [details[open]_&]:rotate-180" />
-        </summary>
-        <div
-          class="absolute right-0 top-full z-20 mt-1 flex w-[min(320px,calc(100vw-2rem))] flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-lg"
-        >
-          {@render mobileFilters()}
-        </div>
-      </details>
-    {/if}
-
     {#if desktopFilters}
-      <div class="hidden md:flex md:flex-wrap md:items-end md:gap-3">
+      <div class="hidden min-w-0 max-w-full @min-[56rem]/filter-toolbar:flex @min-[56rem]/filter-toolbar:flex-wrap @min-[56rem]/filter-toolbar:items-end @min-[56rem]/filter-toolbar:gap-3">
         {@render desktopFilters()}
       </div>
     {/if}
@@ -128,7 +139,7 @@
     {/if}
 
     {#if actions}
-      <div class="ml-auto flex items-center gap-2">
+      <div class="ml-auto flex min-w-0 max-w-full flex-wrap items-center gap-2">
         {@render actions()}
       </div>
     {/if}

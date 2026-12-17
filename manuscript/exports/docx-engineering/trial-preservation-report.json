@@ -1,0 +1,22 @@
+{
+  "source_sha256": "92a02b56cc66573ff77fb7f703b707f229e00a11edf801cb6169e1933b44f3bc",
+  "trial_sha256": "d2fbac3c17755288d084f7ae912b2407fd5677d581b6b14f59d44d88f09fb6a8",
+  "changed_parts": [
+    "word/document.xml",
+    "word/_rels/document.xml.rels"
+  ],
+  "added_parts": [
+    "word/media/nexiam-engineering-trial.png"
+  ],
+  "preserved": [
+    "all pre-existing visible text; new trial content appended",
+    "all styles",
+    "all TOC cached paragraphs",
+    "both section properties",
+    "all headers and footers",
+    "project-plan Figure table",
+    "all original media",
+    "all original caption fields"
+  ],
+  "verification": "ZIP/XML structure and preservation checks passed; visual rendering is a separate gate"
+}

@@ -45,6 +45,7 @@
     selectedIds: providedSelectedIds = new Set(),
     primaryId = null,
     builderCatalog = {},
+    flowLayout = false,
     onSelect = () => {},
     onCommit = () => {},
     onReorder = null,
@@ -118,18 +119,16 @@
   const unlockedSelected = $derived(filterUnlocked(components, selectedArray));
   const hasUnlockedSelection = $derived(unlockedSelected.length > 0);
 
-  // Layers in visual top-to-bottom order (highest array index at top)
-  const visualLayers = $derived(
-    components
-      .map((component, index) => ({
-        component,
-        index,
-        isSelected: selectedIds.has(component.id),
-        isPrimary: primaryId === component.id,
-        isLocked: isLocked(component),
-      }))
-      .reverse()
-  );
+  const visualLayers = $derived.by(() => {
+    const layers = components.map((component, index) => ({
+      component,
+      index,
+      isSelected: selectedIds.has(component.id),
+      isPrimary: primaryId === component.id,
+      isLocked: isLocked(component),
+    }));
+    return flowLayout ? layers : layers.reverse();
+  });
 
   function commitChanges(updated, message) {
     if (legacyMode && typeof onReorder === 'function') {
@@ -251,6 +250,7 @@
 
   // HTML5 Drag and Drop for stable layer reordering
   function handleDragStart(event, originalIndex) {
+    if (flowLayout) { event.preventDefault(); return; }
     const component = components[originalIndex];
     if (!component || component.locked) {
       event.preventDefault();
@@ -264,6 +264,7 @@
   }
 
   function handleDragOver(event, targetIndex) {
+    if (flowLayout) return;
     event.preventDefault();
     if (event.dataTransfer) {
       event.dataTransfer.dropEffect = 'move';
@@ -285,6 +286,7 @@
 
   function handleDrop(event, targetIndex) {
     event.preventDefault();
+    if (flowLayout) return;
     if (draggedIndex === null || draggedIndex === targetIndex) {
       draggedIndex = null;
       dragOverIndex = null;
@@ -407,6 +409,7 @@
 
     <!-- Stacking Actions -->
     <div class="flex items-center gap-0.5">
+      {#if !flowLayout}
       <button
         type="button"
         class="rounded p-1 text-studio-panel-muted-foreground hover:bg-studio-panel-muted hover:text-studio-panel-foreground disabled:opacity-30 disabled:pointer-events-none"
@@ -447,6 +450,7 @@
       >
         <ChevronsDown class="size-3.5" />
       </button>
+      {/if}
       <button
         type="button"
         class="rounded p-1 text-studio-panel-muted-foreground hover:bg-studio-panel-muted hover:text-studio-panel-foreground disabled:opacity-30 disabled:pointer-events-none"
@@ -499,7 +503,7 @@
           } ${item.isPrimary ? 'ring-1 ring-studio-focus' : ''} ${
             isDropTarget ? 'border-t-2 border-t-studio-focus bg-studio-selection/60' : ''
           } ${item.isLocked ? 'opacity-80' : ''}`}
-          draggable={!item.isLocked}
+          draggable={!flowLayout && !item.isLocked}
           ondragstart={(event) => handleDragStart(event, item.index)}
           ondragover={(event) => handleDragOver(event, item.index)}
           ondragleave={handleDragLeave}
@@ -511,11 +515,13 @@
           ontouchmove={handleTouchMove}
           ontouchend={handleTouchEnd}
         >
+          {#if !flowLayout}
           <GripVertical
             class={`size-3 shrink-0 text-studio-panel-muted-foreground group-hover:text-studio-panel-foreground ${
               item.isLocked ? 'cursor-not-allowed opacity-30' : 'cursor-grab'
             }`}
           />
+          {/if}
           <Icon
             class={`size-3.5 shrink-0 ${
               item.isSelected ? 'text-studio-selection-foreground' : 'text-studio-panel-muted-foreground group-hover:text-studio-panel-foreground'

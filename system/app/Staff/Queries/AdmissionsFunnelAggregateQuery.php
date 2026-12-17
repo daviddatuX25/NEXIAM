@@ -13,6 +13,11 @@ final class AdmissionsFunnelAggregateQuery
 {
     public function for(?int $cycleId, ?int $institutionId): array
     {
+        $cycle = $cycleId !== null
+            ? AcademicCycle::query()->find($cycleId)
+            : AcademicCycle::active();
+        $requiresAcceptance = $cycle?->primaryWindow()?->requiresAcceptanceForExamScheduling() ?? true;
+
         $base = AdmissionAttempt::query()->forWorkspace()
             ->when($cycleId !== null, fn ($query) => $query->where('academic_cycle_id', $cycleId))
             ->when($institutionId !== null, fn ($query) => $query->where('institution_id', $institutionId));
@@ -34,7 +39,10 @@ final class AdmissionsFunnelAggregateQuery
         $colors = ['pending' => '#94a3b8', 'needs_correction' => '#f59e0b', 'accepted' => '#3b82f6', 'dismissed' => '#ef4444', 'archived' => '#64748b'];
         $pipeline = [];
         foreach ($counts as $status => $count) {
-            $pipeline[] = ['label' => ucfirst(str_replace('_', ' ', (string) $status)), 'value' => (int) $count, 'color' => $colors[$status] ?? '#94a3b8'];
+            $label = $status === 'pending' && ! $requiresAcceptance
+                ? 'Direct-to-Exam (Unverified Docs)'
+                : ucfirst(str_replace('_', ' ', (string) $status));
+            $pipeline[] = ['label' => $label, 'value' => (int) $count, 'color' => $colors[$status] ?? '#94a3b8'];
         }
         $top = (clone $base)->whereNotNull('preferred_program_code')->select('preferred_program_code', DB::raw('COUNT(*) as total'))
             ->groupBy('preferred_program_code')->orderByDesc('total')->limit(5)->get();
@@ -52,7 +60,26 @@ final class AdmissionsFunnelAggregateQuery
         $quotaPercentage = $target > 0 ? round($total / $target * 100, 1) : 0.0;
 
         return [
-            'kpis' => ['total' => $total, 'in_pipeline' => ($counts['pending'] ?? 0) + ($counts['needs_correction'] ?? 0) + ($counts['accepted'] ?? 0), 'completed' => $clearances, 'dismissed' => (int) ($counts['dismissed'] ?? 0), 'admission_clearances_confirmed' => $clearances, 'legacy_enrolled_records' => $enrolled, 'yoy_delta' => ($delta >= 0 ? "+{$delta}" : (string) $delta).' YoY', 'yoy_comparison' => 'vs '.($previous?->code ?? 'AY 2025–26'), 'yoy_growth' => ($delta >= 0 ? "+{$delta}" : (string) $delta).' YoY (vs '.($previous?->code ?? 'AY 2025–26').')', 'quota_target' => $target, 'quota_percentage' => $quotaPercentage],
+            'cycle_policy' => [
+                'exam_scheduling_requires_acceptance' => $requiresAcceptance,
+                'direct_to_exam_enabled' => ! $requiresAcceptance,
+            ],
+            'kpis' => [
+                'total' => $total,
+                'pending_count' => (int) ($counts['pending'] ?? 0),
+                'needs_correction_count' => (int) ($counts['needs_correction'] ?? 0),
+                'accepted_count' => (int) ($counts['accepted'] ?? 0),
+                'in_pipeline' => ($counts['pending'] ?? 0) + ($counts['needs_correction'] ?? 0) + ($counts['accepted'] ?? 0),
+                'completed' => $clearances,
+                'dismissed' => (int) ($counts['dismissed'] ?? 0),
+                'admission_clearances_confirmed' => $clearances,
+                'legacy_enrolled_records' => $enrolled,
+                'yoy_delta' => ($delta >= 0 ? "+{$delta}" : (string) $delta).' YoY',
+                'yoy_comparison' => 'vs '.($previous?->code ?? 'AY 2025–26'),
+                'yoy_growth' => ($delta >= 0 ? "+{$delta}" : (string) $delta).' YoY (vs '.($previous?->code ?? 'AY 2025–26').')',
+                'quota_target' => $target,
+                'quota_percentage' => $quotaPercentage,
+            ],
             'growth_trend' => ['labels' => $labels, 'values' => $values],
             'pipeline_distribution' => $pipeline,
             'top_courses' => $top->values()->map(fn ($row, $index) => ['label' => (string) $row->preferred_program_code, 'value' => (int) $row->total, 'color' => $courseColors[$index % count($courseColors)]])->all(),

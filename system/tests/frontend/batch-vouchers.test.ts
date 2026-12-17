@@ -168,11 +168,33 @@ it('retries rows with the same operation and retains already revealed credential
     expect(fetchRequest.mock.calls[2][0]).toBe(
         '/staff/personnel/vouchers/batch/print',
     );
+    expect(printPayload.layout).toBe('grouped');
     expect(printPayload.cards).toHaveLength(2);
     expect(
         printPayload.cards.map((card: { token: string }) => card.token),
     ).toEqual([firstReveal.token, secondReveal.token]);
     expect(await screen.findByRole('alert')).toBeTruthy();
+
+    await fireEvent.click(
+        screen.getByRole('button', { name: 'Combine all offices' }),
+    );
+    fetchRequest.mockResolvedValueOnce({
+        ok: true,
+        blob: async () => new Blob(['<html></html>'], { type: 'text/html' }),
+    });
+    vi.stubGlobal('URL', {
+        createObjectURL: vi.fn(() => 'blob:batch-combined'),
+        revokeObjectURL: vi.fn(),
+    });
+    vi.stubGlobal('open', vi.fn());
+    await fireEvent.click(
+        screen.getByRole('button', { name: 'Print combined slips' }),
+    );
+    await waitFor(() => expect(fetchRequest).toHaveBeenCalledTimes(4));
+    expect(JSON.parse(fetchRequest.mock.calls[3][1].body).layout).toBe(
+        'combined',
+    );
+    vi.unstubAllGlobals();
 });
 
 it('requires a separate confirmed replacement operation after a safe receipt', async () => {
@@ -223,26 +245,45 @@ it('allows proactive replacement and preserves replace state on retry', async ()
     fetchRequest
         .mockResolvedValueOnce(
             response([
-                { user_id: 11, status: 'failed', message: 'Temporary network failure.' },
+                {
+                    user_id: 11,
+                    status: 'failed',
+                    message: 'Temporary network failure.',
+                },
             ]),
         )
         .mockResolvedValueOnce(
             response([
-                issued(11, 'ABCDEFGH23', '0123456789abcdef0123456789abcdef', 'ABCD-EFGH'),
+                issued(
+                    11,
+                    'ABCDEFGH23',
+                    '0123456789abcdef0123456789abcdef',
+                    'ABCD-EFGH',
+                ),
             ]),
         );
     render(BatchVouchers, { targets, canIssueNonExpiring: false });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Issue grouped vouchers' }));
-    await fireEvent.click(screen.getByRole('checkbox', { name: /Registrar Recipient/ }));
-    await fireEvent.click(screen.getByRole('checkbox', { name: /Replace existing vouchers/ }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Issue 1 voucher' }));
+    await fireEvent.click(
+        screen.getByRole('button', { name: 'Issue grouped vouchers' }),
+    );
+    await fireEvent.click(
+        screen.getByRole('checkbox', { name: /Registrar Recipient/ }),
+    );
+    await fireEvent.click(
+        screen.getByRole('checkbox', { name: /Replace existing vouchers/ }),
+    );
+    await fireEvent.click(
+        screen.getByRole('button', { name: 'Issue 1 voucher' }),
+    );
 
     await waitFor(() => expect(fetchRequest).toHaveBeenCalledTimes(1));
     const firstBody = JSON.parse(fetchRequest.mock.calls[0][1].body);
     expect(firstBody.replace).toBe(true);
 
-    await fireEvent.click(await screen.findByRole('button', { name: 'Retry failed rows safely' }));
+    await fireEvent.click(
+        await screen.findByRole('button', { name: 'Retry failed rows safely' }),
+    );
     await waitFor(() => expect(fetchRequest).toHaveBeenCalledTimes(2));
     const retryBody = JSON.parse(fetchRequest.mock.calls[1][1].body);
     expect(retryBody.operation_id).toBe(firstBody.operation_id);

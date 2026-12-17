@@ -136,6 +136,9 @@ final readonly class OmrDetectedItem
             || ! is_array($data['region'] ?? null)) {
             throw new OmrInvalidDetectionOutput('Detected item identity or region is malformed.');
         }
+        if (! self::isRawNormalizedRegion($data['region'])) {
+            throw new OmrInvalidDetectionOutput('Detected item region coordinates are malformed.');
+        }
 
         $selectedOption = $data['selected_option'] ?? null;
         if ($selectedOption !== null && (! is_string($selectedOption) || $selectedOption === '')) {
@@ -290,6 +293,23 @@ final readonly class OmrDetectedItem
         ];
     }
 
+    /** @param array<string, mixed> $region */
+    private static function isRawNormalizedRegion(array $region): bool
+    {
+        foreach (['x', 'y', 'w', 'h'] as $key) {
+            if ((! is_int($region[$key] ?? null) && ! is_float($region[$key] ?? null))
+                || ! is_finite((float) $region[$key])) {
+                return false;
+            }
+        }
+
+        return $region['x'] >= 0.0
+            && $region['y'] >= 0.0
+            && $region['w'] > 0.0
+            && $region['h'] > 0.0
+            && $region['x'] + $region['w'] <= 1.0000001
+            && $region['y'] + $region['h'] <= 1.0000001;
+    }
     /**
      * @return list<string>
      *

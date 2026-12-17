@@ -11,6 +11,7 @@ use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamSession;
+use App\Models\Foundation\ApplicationWindow;
 use App\Models\User;
 use App\Scheduling\AssignmentInvariant;
 use App\Scheduling\AssignmentPlanningMutex;
@@ -100,8 +101,18 @@ class AssignApplicantToExamSession
                     return new ActionExecutionResult($claim->safeResult, replayed: true);
                 }
 
+                $lockedWindow = $attempt->application_window_id !== null
+                    ? ApplicationWindow::query()
+                        ->whereKey($attempt->application_window_id)
+                        ->lockForUpdate()
+                        ->first()
+                    : null;
+
                 $session = ExamSession::query()->lockForUpdate()->findOrFail($session->id);
                 $attempt = AdmissionAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
+                if ($lockedWindow !== null && (int) $attempt->application_window_id === (int) $lockedWindow->id) {
+                    $attempt->setRelation('applicationWindow', $lockedWindow);
+                }
 
                 ExamAssignment::releaseTerminalMissedAssignmentsForAttempt(
                     (int) $attempt->id,
@@ -123,6 +134,7 @@ class AssignApplicantToExamSession
                     'exam_session_id' => $session->id,
                     'admission_attempt_id' => $attempt->id,
                     'status' => ExamAssignment::STATUS_ASSIGNED,
+                    ...ExamAssignment::optInAuthorizationAttributes($attempt),
                     'source' => ExamAssignment::SOURCE_STAFF_ASSIGNED,
                     'origin' => ExamAssignment::ORIGIN_MANUAL,
                 ]);

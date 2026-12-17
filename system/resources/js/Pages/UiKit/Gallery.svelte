@@ -426,8 +426,8 @@
 </svelte:head>
 
 <AuthenticatedLayout {breadcrumbs}>
-    <div class="mx-auto max-w-6xl space-y-10">
-        <div>
+    <div class="mx-auto max-w-6xl space-y-10" data-xiam-surface="page:UiKit/Gallery">
+        <div data-tour="uikit-header" data-tour-spotlight>
             <div class="flex flex-wrap items-center gap-3">
                 <h1
                     class="text-foreground text-3xl font-semibold tracking-tight"
@@ -457,6 +457,8 @@
         <!-- table of contents -->
         <nav
             aria-label="Gallery sections"
+            data-tour="uikit-toc"
+            data-tour-spotlight
             class="border-border bg-card rounded-lg border p-4"
         >
             <ul class="flex flex-wrap gap-2 text-sm">
@@ -490,6 +492,8 @@
         </section>
         <section
             id="public-foundation"
+            data-tour="uikit-public-foundation"
+            data-tour-spotlight
             class="space-y-6"
             use:reveal={{ y: 10 }}
         >

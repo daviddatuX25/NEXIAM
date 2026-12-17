@@ -9,6 +9,51 @@ vi.mock('@/Components/kit/Walkthrough/TourTriggerGlyph.svelte', () => ({ default
 vi.mock('@/Components/kit/Walkthrough/XiamNpcDialog.svelte', () => ({ default: () => null }));
 import ProgramChoice from '../../resources/js/Pages/Applicant/ProgramChoice.svelte';
 afterEach(cleanup);
+import { buildApplicantProgramChoiceTour } from '../../resources/js/lib/walkthrough/tours/applicant-program-choice';
+import { resolveTour } from '../../resources/js/lib/walkthrough/resolver';
+
+const guideContext = {
+  pageState: 'ready',
+  isResultReleased: true,
+  isAdvised: true,
+  selectedProgramCode: 'BEEd',
+  isAcknowledged: false,
+  selectionSource: 'guidance_default' as const,
+  isEnrollingOrEnrolled: false,
+  hasDefaultProgram: true,
+  defaultProgramName: 'Bachelor of Elementary Education',
+  alternativeOptionsCount: 1,
+  canStillChoose: true,
+};
+
+it('targets full visible Program Choice sections and describes permitted actions accurately', () => {
+  const guide = resolveTour(buildApplicantProgramChoiceTour(), guideContext);
+
+  expect(guide.steps.map(({ target }) => target?.dataTour).filter(Boolean)).toEqual([
+    'program-choice-heading',
+    'program-choice-status',
+    'program-choice-plans',
+  ]);
+  expect(guide.steps[1].text).toContain('BEEd');
+  expect(guide.steps[2].text).toContain('If “Still my plan” is shown');
+  expect(guide.steps[2].text).toContain('opens a confirmation');
+  expect(guide.steps[2].text).toContain('optional and not required for clearance');
+  expect(guide.steps.at(-1)?.text).toContain('will not acknowledge');
+});
+
+it('uses the no-alternative guidance for a confirmed selection fixture', () => {
+  const guide = resolveTour(buildApplicantProgramChoiceTour(), {
+    ...guideContext,
+    isAcknowledged: true,
+    selectionSource: 'student_self',
+    alternativeOptionsCount: 0,
+    canStillChoose: false,
+  });
+
+  expect(guide.steps[2].text).toContain('No selectable alternative is currently offered');
+  expect(guide.steps[2].text).not.toContain('Still my plan');
+});
+
 
 const primary = { program_code: 'BEEd', program_name: 'Bachelor of Elementary Education' };
 const alternate = { program_code: 'BSIT', program_name: 'Bachelor of Science in Information Technology', basis: 'guidance_option' };
@@ -20,6 +65,13 @@ const base = {
 };
 
 describe('applicant program plans', () => {
+  it('provides a full-section heading anchor for the introduction', () => {
+    const { container } = render(ProgramChoice, { support: base });
+    const headingWrap = container.querySelector('[data-tour="program-choice-heading"][data-tour-spotlight]');
+    expect(headingWrap).not.toBeNull();
+    expect(headingWrap?.querySelector('h1')?.textContent).toBe('Your program plans');
+  });
+
   it('allows optional acknowledgement without inventing alternative programs and exposes a separate reporting path', async () => {
     const { container } = render(ProgramChoice, { support: base });
     expect(screen.getByRole('button', { name: 'Still my plan' })).toBeTruthy();

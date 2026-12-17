@@ -16,6 +16,7 @@
         ShieldCheck,
     } from 'lucide-svelte';
     import { markApplicantSubmitted } from '@/lib/applicant-status.js';
+    import { displayApplicationNumber } from '@/lib/application-number';
 
     const STORAGE_KEY = 'nexiam.applicant_access_key';
 
@@ -170,12 +171,12 @@
                             <p
                                 class="text-muted-foreground text-[10px] font-medium tracking-wider uppercase"
                             >
-                                Reference Code
+                                Application Number
                             </p>
                             <p
                                 class="font-mono text-sm font-bold tracking-wider"
                             >
-                                {resolvedReferenceCode}
+                                {displayApplicationNumber(resolvedReferenceCode)}
                             </p>
                         </div>
                     {/if}

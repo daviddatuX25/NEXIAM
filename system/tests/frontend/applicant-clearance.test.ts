@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/Pages/Applicant/ApplicantLayout.svelte', () => ({
@@ -8,8 +8,13 @@ vi.mock('@/Pages/Applicant/ApplicantLayout.svelte', () => ({
 }));
 
 import AdmissionClearance from '../../resources/js/Pages/Applicant/AdmissionClearance.svelte';
+import { unsubscribeFromPush } from '../../resources/js/lib/push-notifications';
+import { error } from '../../resources/js/lib/toast';
 
-afterEach(() => cleanup());
+vi.mock('@/lib/push-notifications', () => ({ unsubscribeFromPush: vi.fn(), subscribeToPush: vi.fn() }));
+vi.mock('@/lib/toast', () => ({ error: vi.fn() }));
+
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
 function linkPathAndQuery(href: string | null): string | null {
   if (href === null) return null;
   const destination = new URL(href, 'http://localhost');
@@ -36,6 +41,7 @@ const revokedWithHistoricalSheet = {
   },
   correction_requests: [],
   latest_receipt: {
+    receipt_number: 'ESH-CURRENT',
     status: 'revoked',
     confirmed_at: null,
     revoked_at: '2026-04-05T10:20:00Z',
@@ -48,6 +54,44 @@ const revokedWithHistoricalSheet = {
 };
 
 describe('admission clearance page', () => {
+  it('does not claim offboarding succeeded when device revocation fails', async () => {
+    vi.mocked(unsubscribeFromPush).mockResolvedValue({ success: false, error: 'Server revocation failed.' });
+    render(AdmissionClearance, {
+      props: { page_state: 'ready', clearance: { ...revokedWithHistoricalSheet, status: 'confirmed' } },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Turn off alerts on this device' }));
+    expect(screen.queryByText(/Alerts have been disabled/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Turn off alerts on this device' })).toBeTruthy();
+    expect(error).toHaveBeenCalledWith('Server revocation failed.');
+  });
+  it('turns off alerts only after checked success and keeps removal as a separate current-confirmation action', async () => {
+    vi.mocked(unsubscribeFromPush).mockResolvedValue({ success: true });
+    const view = render(AdmissionClearance, {
+      props: {
+        page_state: 'ready',
+        clearance: {
+          ...revokedWithHistoricalSheet,
+          status: 'confirmed',
+          latest_receipt: { ...revokedWithHistoricalSheet.latest_receipt, status: 'confirmed', revoked_at: null },
+        },
+      },
+    });
+
+    expect(screen.getByRole('button', { name: 'Turn off alerts on this device' })).toBeTruthy();
+    expect(screen.getByText('How to remove NEXIAM from this device')).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Turn off alerts on this device' }));
+
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Turn off alerts on this device' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Enable' })).toBeTruthy();
+
+    await view.rerender({ page_state: 'ready', clearance: revokedWithHistoricalSheet });
+    expect(screen.queryByText('How to remove NEXIAM from this device')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Enable' })).toBeNull();
+  });
+
+
   it('keeps a historical sheet issue separate from the latest revoked clearance', () => {
     render(AdmissionClearance, {
       props: { page_state: 'ready', clearance: revokedWithHistoricalSheet },
@@ -96,6 +140,8 @@ describe('admission clearance page', () => {
     expect(screen.queryByRole('heading', { name: 'Admission clearance confirmed' })).toBeNull();
     expect(screen.queryByText(/Thank you for completing your application/)).toBeNull();
     expect(screen.getByText('ESH-OLD')).toBeTruthy();
+    expect(screen.queryByText('How to remove NEXIAM from this device')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Turn off alerts on this device' })).toBeNull();
   });
   it('shows only explicit current correction items and applicant instructions', () => {
     render(AdmissionClearance, {

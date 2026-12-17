@@ -281,7 +281,7 @@ class MessagingAcceptanceDemoSeeder extends Seeder
             ['registrar.admin@nexiam.test', 'Synthetic Registrar Admin', 'registrar_admin', 'registrar', ['BSIT']],
             ['guidance.clerk@nexiam.test', 'Synthetic Guidance Clerk', 'guidance_clerk', 'guidance', ['BSIT']],
             ['guidance.support@nexiam.test', 'Synthetic Guidance Support', 'guidance_support_staff', 'guidance', ['BSIT']],
-            ['guidance.counselor@nexiam.test', 'Synthetic Guidance Counselor', 'guidance_counselor', 'guidance', ['BSIT']],
+            ['guidance.counselor@nexiam.test', 'Raveena Galope', 'guidance_counselor', 'guidance', ['BSIT']],
             ['program.head.bsit@nexiam.test', 'Synthetic Program Head BSIT', 'program_head_bsit', 'program', ['BSIT']],
             ['dean.ccit@nexiam.test', 'Dean of Computing & IT (CCIT)', 'program_head', 'program', ['BSIT']],
             ['dean.cas@nexiam.test', 'Dean of Arts & Sciences (CAS)', 'program_head', 'program', ['BA-EL', 'BA-Psych']],
@@ -301,9 +301,15 @@ class MessagingAcceptanceDemoSeeder extends Seeder
             $user = User::query()->where('email', $email)->first();
             $profile = $user?->staffProfile;
             $authentication = $user === null ? null : StaffAuthenticationState::query()->where('user_id', $user->id)->first();
+            $identityIsOwned = $email !== 'guidance.counselor@nexiam.test'
+                || ($profile?->first_name === 'Raveena'
+                    && $profile->middle_name === null
+                    && $profile->last_name === 'Galope'
+                    && $profile->suffix === null
+                    && $profile->credentials === 'RGC, RPm');
 
             if ($user === null || $user->name !== $name || ! $user->hasRole($role)
-                || $profile === null || (int) $profile->institution_id !== (int) $institution->id
+                || $profile === null || ! $identityIsOwned || (int) $profile->institution_id !== (int) $institution->id
                 || $profile->office !== $office || $profile->active_cycle_code !== $cycle->code
                 || $profile->program_codes !== $programCodes || ! $profile->isActive()
                 || $profile->deactivated_at !== null || $authentication === null

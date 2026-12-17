@@ -5,6 +5,10 @@
     import { Badge } from '@/Components/ui/badge';
     import { Video, Mic, UserCheck, UserMinus, PhoneOff, ArrowLeft, AlertCircle } from 'lucide-svelte';
     import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.svelte';
+    import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+    import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+    import { buildConsultationOnlineEncounterGuide } from '@/lib/walkthrough/tours/operations-lifecycle-guides';
+    import { displayApplicationNumber } from '@/lib/application-number';
 
     let {
         encounter,
@@ -24,6 +28,15 @@
     let admittedParticipant = $state(null);
     let participantId = $state('');
     let participantOptions = $state([]);
+    let tourOpen = $state(false);
+    const guideDefinition = $derived(
+        buildConsultationOnlineEncounterGuide({
+            pageState: 'ready',
+            canControl: Boolean(can_control),
+            hasScoreSummary: Boolean(score_summary?.series?.length),
+            isConnected: Boolean(api) && !loading,
+        }),
+    );
 
     function csrfToken() {
         return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
@@ -170,7 +183,11 @@
     <title>Online consultation · NEXIAM</title>
 </svelte:head>
 
-<main class="min-h-screen bg-background p-3 sm:p-6">
+<main
+    class="min-h-screen bg-background p-3 sm:p-6"
+    data-xiam-surface="page:Consultation/OnlineEncounter"
+    data-walkthrough-blocker={Boolean(api) && !closing ? 'true' : undefined}
+>
     <div class="mx-auto flex max-w-[1600px] flex-col gap-4">
         <header class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
@@ -178,7 +195,17 @@
                     <Button variant="ghost" size="icon" class="size-10"><ArrowLeft class="size-4" /></Button>
                 </Link>
                 <div>
-                    <h1 class="text-xl font-semibold">Online consultation</h1>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-xl font-semibold">Online consultation</h1>
+                        <TourTriggerGlyph
+                            tourKey={guideDefinition.id}
+                            pageKey="page:Consultation/OnlineEncounter"
+                            revision={guideDefinition.revision}
+                            label={guideDefinition.title}
+                            location="beside the page heading"
+                            onclick={() => (tourOpen = true)}
+                        />
+                    </div>
                     <p class="text-sm text-muted-foreground">{applicant.name} · {encounter.status_label ?? 'Online appointment'}</p>
                 </div>
             </div>
@@ -211,7 +238,7 @@
                     <h2 class="text-base font-semibold">Applicant overview</h2>
                     <p class="text-sm text-muted-foreground">{applicant.name}</p>
                     {#if applicant.reference_code}
-                        <p class="text-xs text-muted-foreground">Reference: {applicant.reference_code}</p>
+                        <p class="text-xs text-muted-foreground">Application No.: {displayApplicationNumber(applicant.reference_code)}</p>
                     {/if}
                 </section>
 
@@ -262,4 +289,11 @@
             </aside>
         </div>
     </div>
+    <XiamNpcDialog
+        tourKey={guideDefinition.id}
+        pageKey="page:Consultation/OnlineEncounter"
+        definition={guideDefinition}
+        canAskAi={false}
+        bind:open={tourOpen}
+    />
 </main>

@@ -4,6 +4,9 @@
     let {
         institution = {},
         className = '',
+        homeHref = null,
+        onHomeBefore = undefined,
+        onHomeClick = undefined,
     } = $props();
 
     let container = $state(null);
@@ -75,7 +78,38 @@
         class="brand-title-container min-w-0 overflow-hidden relative {overflowing ? '[mask-image:linear-gradient(to_right,black_85%,transparent_100%)]' : ''}"
         title={titleText}
     >
-        {#if overflowing}
+        {#if homeHref}
+            <a
+                href={homeHref}
+                class="block min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+                onclick={(event) => {
+                    if (typeof onHomeBefore === 'function' && onHomeBefore(event) === false) {
+                        event.preventDefault();
+                        return;
+                    }
+                    onHomeClick?.(event);
+                }}
+            >
+                {#if overflowing}
+                    <div
+                        class="brand-marquee-track inline-flex items-center gap-6 whitespace-nowrap"
+                        tabindex="-1"
+                        aria-label={titleText}
+                    >
+                        <span class="text-foreground text-xs sm:text-sm font-bold tracking-tight leading-tight shrink-0">{titleText}</span>
+                        <span class="text-muted-foreground/60 text-xs shrink-0" aria-hidden="true">&bull;</span>
+                        <span class="text-foreground text-xs sm:text-sm font-bold tracking-tight leading-tight shrink-0" aria-hidden="true">{titleText}</span>
+                        <span class="text-muted-foreground/60 text-xs shrink-0" aria-hidden="true">&bull;</span>
+                    </div>
+                {:else}
+                    <span
+                        class="text-foreground block truncate text-xs sm:text-sm font-bold tracking-tight leading-tight"
+                    >
+                        {titleText}
+                    </span>
+                {/if}
+            </a>
+        {:else if overflowing}
             <div
                 class="brand-marquee-track inline-flex items-center gap-6 whitespace-nowrap"
                 tabindex="-1"
@@ -98,10 +132,14 @@
         class="text-muted-foreground/80 flex items-center gap-1.5 text-[10px] sm:text-[11px] font-medium leading-none mt-0.5"
     >
         <span>powered by</span>
-        <span class="inline-flex items-center gap-1 font-bold text-foreground/85">
+        <a
+            href="/nexiam"
+            class="inline-flex items-center gap-1 font-bold text-foreground/85 hover:text-primary hover:underline underline-offset-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+            title="About NEXIAM — Capstone Research & Team"
+        >
             <NexiamLogo variant="mark" size="xs" class="size-3.5 inline-block" />
             NEXIAM
-        </span>
+        </a>
     </span>
 </div>
 

@@ -115,12 +115,20 @@
 <svelte:head><title>{instrument.code} · Test Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="mx-auto min-w-0 max-w-7xl space-y-6 p-4 sm:p-6">
+    <div
+        class="mx-auto min-w-0 max-w-7xl space-y-6 p-4 sm:p-6"
+        data-xiam-surface="page:Setup/TestInstruments/Show"
+        data-walkthrough-dirty={approvalForm.isDirty || approvalForm.processing || successorForm.processing || retirementForm.isDirty || retirementForm.processing ? 'true' : 'false'}
+    >
+        <div data-tour="setup-test-instruments-show-header" data-tour-spotlight>
         <PageHeaderBar
             title={`Test Setup: ${activeVersion?.display_name ?? draft?.display_name ?? approved?.display_name ?? instrument.code}`}
             description={activeFinalOnly ? 'Six required aptitude constructs with externally supplied percentile ranks; raw formulas and local norm tables are not applicable.' : 'Subtest inventory, raw scoring formulas, and percentile conversion tables.'}
+            tourKey="page:Setup/TestInstruments/Show"
+            context={{ page: 'show', hasDraft: Boolean(draft), hasApprovedVersion: Boolean(approved), dirty: approvalForm.isDirty || retirementForm.isDirty }}
         >
             {#snippet actions()}
+                <div class="flex flex-wrap items-center gap-2" data-tour="setup-test-instruments-actions" data-tour-spotlight>
                 {#if fromKit}
                     <a
                         href={`/setup/exam-materials/test-kits/${fromKit}${fromVersion ? `/${fromVersion}` : ''}`}
@@ -152,8 +160,10 @@
                         </Button>
                     </form>
                 {/if}
+                </div>
             {/snippet}
         </PageHeaderBar>
+        </div>
 
         {#if instrument.is_synthetic}
             <div
@@ -164,7 +174,7 @@
             </div>
         {/if}
 
-        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card p-3.5 text-sm shadow-xs">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card p-3.5 text-sm shadow-xs" data-tour="setup-test-instruments-viewing" data-tour-spotlight>
             <div class="flex flex-wrap items-center gap-2">
                 <span class="font-medium">Viewing:</span>
                 {#if activeVersion}

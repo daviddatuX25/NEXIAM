@@ -1,0 +1,265 @@
+erDiagram
+    %% ========================================================
+    %% 1. CONFIGURATION & STAKEHOLDER IDENTITIES
+    %% ========================================================
+    INSTITUTION {
+        bigint id PK
+        string code
+        string name
+        string status
+    }
+
+    ACADEMIC_CYCLE {
+        bigint id PK
+        bigint institution_id FK
+        string code
+        string school_year
+        string semester
+        boolean is_active
+    }
+
+    USER {
+        bigint id PK
+        string name
+        string email
+        string password
+        datetime email_verified_at
+    }
+
+    STAFF_PROFILE {
+        bigint id PK
+        bigint user_id FK
+        string employee_number
+        string role_rank
+        string department
+        string status
+    }
+
+    ROOM {
+        bigint id PK
+        string code
+        string building
+        int capacity
+        string space_kind
+    }
+
+    PROGRAM {
+        bigint id PK
+        string code
+        string name
+        string department
+        string status
+    }
+
+    APTITUDE_AREA {
+        bigint id PK
+        string code
+        string name
+        decimal weight_percentage
+        int max_raw_score
+    }
+
+    %% ========================================================
+    %% 2. APPLICANT IDENTITIES & ADMISSION INTAKE
+    %% ========================================================
+    APPLICANT_IDENTITY {
+        bigint id PK
+        bigint institution_id FK
+        string normalized_key
+        string first_name
+        string last_name
+        date birthdate
+        string email
+        string phone
+    }
+
+    APPLICANT_ACCOUNT {
+        bigint id PK
+        bigint applicant_identity_id FK
+        bigint user_id FK
+        datetime setup_completed_at
+    }
+
+    ADMISSION_ATTEMPT {
+        bigint id PK
+        bigint applicant_identity_id FK
+        bigint academic_cycle_id FK
+        string reference_code
+        string status
+        string preferred_program_code
+        int version
+    }
+
+    PROGRAM_PREFERENCE {
+        bigint id PK
+        bigint admission_attempt_id FK
+        bigint program_id FK
+        int rank_order
+    }
+
+    %% ========================================================
+    %% 3. EXAMINATION SCHEDULING & OPERATIONS
+    %% ========================================================
+    EXAM_SESSION {
+        bigint id PK
+        bigint academic_cycle_id FK
+        bigint room_id FK
+        string code
+        string status
+        datetime starts_at
+        datetime effective_end_at
+    }
+
+    EXAM_ASSIGNMENT {
+        bigint id PK
+        bigint exam_session_id FK
+        bigint admission_attempt_id FK
+        string seat_label
+        string status
+    }
+
+    PROCTOR_DUTY {
+        bigint id PK
+        bigint exam_session_id FK
+        bigint user_id FK
+        string status
+        datetime assigned_at
+    }
+
+    EXAM_ATTENDANCE_RECORD {
+        bigint id PK
+        bigint exam_assignment_id FK
+        bigint recorded_by_user_id FK
+        string outcome
+        datetime recorded_at
+    }
+
+    EXAM_SUBMISSION_RECORD {
+        bigint id PK
+        bigint exam_assignment_id FK
+        bigint recorded_by_user_id FK
+        datetime submitted_at
+    }
+
+    %% ========================================================
+    %% 4. SCORING, RESULTS & DOCUMENTATION
+    %% ========================================================
+    GRADING_SESSION {
+        bigint id PK
+        bigint exam_session_id FK
+        string status
+        datetime opened_at
+        datetime finalized_at
+    }
+
+    SCORE_RECORD {
+        bigint id PK
+        bigint grading_session_id FK
+        bigint admission_attempt_id FK
+        bigint aptitude_area_id FK
+        decimal raw_score
+        decimal converted_score
+    }
+
+    RESULT_DOCUMENT {
+        bigint id PK
+        bigint admission_attempt_id FK
+        string template_version
+        string checksum
+        string status
+        string storage_path
+    }
+
+    RESULT_RELEASE {
+        bigint id PK
+        bigint admission_attempt_id FK
+        bigint result_document_id FK
+        bigint released_by_user_id FK
+        int release_version
+        boolean is_current
+        datetime released_at
+    }
+
+    %% ========================================================
+    %% 5. CONSULTATION, ENDORSEMENT & PRE-ENROLLMENT
+    %% ========================================================
+    CONSULTATION_DECISION {
+        bigint id PK
+        bigint admission_attempt_id FK
+        bigint counselor_user_id FK
+        string decision_type
+        text notes
+        datetime created_at
+    }
+
+    PROGRAM_QUOTA {
+        bigint id PK
+        bigint academic_cycle_id FK
+        bigint program_id FK
+        int capacity
+        int reserved_slots
+    }
+
+    PROGRAM_SELECTION {
+        bigint id PK
+        bigint admission_attempt_id FK
+        bigint program_id FK
+        bigint enrollment_stamp_id FK
+        string status
+        datetime selected_at
+    }
+
+    ENROLLMENT_STAMP {
+        bigint id PK
+        bigint admission_attempt_id FK
+        bigint verified_by_user_id FK
+        string final_program_code
+        string stamp_status
+        datetime stamped_at
+    }
+
+    %% ========================================================
+    %% RELATIONSHIPS & CARDINALITY (Crow's Foot Notation)
+    %% ========================================================
+    %% Institutional Setup & Stakeholders
+    INSTITUTION ||--o{ ACADEMIC_CYCLE : "governs"
+    INSTITUTION ||--o{ APPLICANT_IDENTITY : "registers"
+    USER ||--o| STAFF_PROFILE : "profiles"
+    USER ||--o| APPLICANT_ACCOUNT : "authenticates"
+    APPLICANT_IDENTITY ||--o| APPLICANT_ACCOUNT : "owns"
+
+    %% Admissions & Program Choices
+    ACADEMIC_CYCLE ||--o{ ADMISSION_ATTEMPT : "scopes"
+    ACADEMIC_CYCLE ||--o{ PROGRAM_QUOTA : "allocates"
+    PROGRAM ||--o{ PROGRAM_QUOTA : "limits"
+    APPLICANT_IDENTITY ||--o{ ADMISSION_ATTEMPT : "submits"
+    ADMISSION_ATTEMPT ||--o{ PROGRAM_PREFERENCE : "ranks"
+    PROGRAM ||--o{ PROGRAM_PREFERENCE : "targets"
+
+    %% Examination Logistics
+    ACADEMIC_CYCLE ||--o{ EXAM_SESSION : "schedules"
+    ROOM ||--o{ EXAM_SESSION : "accommodates"
+    EXAM_SESSION ||--o{ EXAM_ASSIGNMENT : "allocates"
+    ADMISSION_ATTEMPT ||--o{ EXAM_ASSIGNMENT : "receives"
+    EXAM_SESSION ||--o{ PROCTOR_DUTY : "assigns"
+    USER ||--o{ PROCTOR_DUTY : "executes"
+    EXAM_ASSIGNMENT ||--o| EXAM_ATTENDANCE_RECORD : "verifies"
+    EXAM_ASSIGNMENT ||--o| EXAM_SUBMISSION_RECORD : "confirms"
+
+    %% Scoring & Official Release
+    EXAM_SESSION ||--o| GRADING_SESSION : "initiates"
+    GRADING_SESSION ||--o{ SCORE_RECORD : "aggregates"
+    ADMISSION_ATTEMPT ||--o{ SCORE_RECORD : "earns"
+    APTITUDE_AREA ||--o{ SCORE_RECORD : "measures"
+    ADMISSION_ATTEMPT ||--o{ RESULT_DOCUMENT : "generates"
+    ADMISSION_ATTEMPT ||--o{ RESULT_RELEASE : "releases"
+    RESULT_DOCUMENT ||--o{ RESULT_RELEASE : "certifies"
+    USER ||--o{ RESULT_RELEASE : "authorizes"
+
+    %% Guidance Consultation & Pre-Enrollment Clearance
+    ADMISSION_ATTEMPT ||--o{ CONSULTATION_DECISION : "evaluates"
+    USER ||--o{ CONSULTATION_DECISION : "counsels"
+    ADMISSION_ATTEMPT ||--o{ PROGRAM_SELECTION : "decides"
+    PROGRAM ||--o{ PROGRAM_SELECTION : "enrolls_in"
+    ADMISSION_ATTEMPT ||--o{ ENROLLMENT_STAMP : "stamps"
+    USER ||--o{ ENROLLMENT_STAMP : "verifies"

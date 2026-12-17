@@ -107,7 +107,7 @@ test('legacy point-only saves and preference-only or one-band authoring preserve
         ->and($oneBandRevision['content']['tiers']['3']['values']['gwa'])->toBe(82);
 });
 
-test('positive and negative half-cent midpoints retain canonical values after revision hydration', function (): void {
+test('half-cent midpoint authoring stays within the accepted GWA range', function (): void {
     [, $cycle, $set, $guidance] = seedBenchmarkRangeAuthoringFixture();
     $program = Program::query()->where('institution_id', $set->institution_id)->where('code', 'BSIT')->firstOrFail();
     $set->load('features');
@@ -115,9 +115,9 @@ test('positive and negative half-cent midpoints retain canonical values after re
     $content['authoring'] = [
         'version' => 1,
         'ranges' => [
-            'honors' => ['gwa' => [0, 0.01]],
-            'regular' => ['gwa' => [0, 0.01]],
-            'cutoff' => ['gwa' => [0, 0.01]],
+            'honors' => ['gwa' => [80, 80.01]],
+            'regular' => ['gwa' => [80, 80.01]],
+            'cutoff' => ['gwa' => [80, 80.01]],
         ],
         'preferred_strands' => null,
         'interests' => null,
@@ -127,7 +127,7 @@ test('positive and negative half-cent midpoints retain canonical values after re
     $types = $set->features->pluck('logical_type', 'feature_key')->all();
 
     BenchmarkRangeAuthoring::assertConsumable($revision->content, $types);
-    expect($revision->content['tiers']['2']['values']['gwa'])->toEqual(0.01);
+    expect($revision->content['tiers']['2']['values']['gwa'])->toEqual(80.01);
 });
 
 test('HTTP range save derives canonical numeric cells, persists authored metadata, binds replay, and restores losslessly', function (): void {

@@ -1,0 +1,13 @@
+direction: down
+style.font-size: 20
+applicant: {label: "APPLICANT\nPresent hard-copy credentials + Result Sheet"; shape: rectangle}
+registrar: {label: "REGISTRAR COUNTER\nInspect physical documents; verify NOA number"; shape: rectangle}
+platform: {label: "NEXIAM PLATFORM\nVerify completed testing, scores + advising status"; shape: rectangle}
+checks: {label: "NEXIAM PLATFORM\nDisplay clearance checks + eligibility status"; shape: rectangle}
+confirm: {label: "REGISTRAR COUNTER\nConfirm Admission Clearance at counter"; shape: rectangle}
+update: {label: "NEXIAM PLATFORM\nUpdate attempt status to cleared; emit audit log"; shape: rectangle}
+receipt: {label: "NEXIAM PLATFORM\nGenerate clearance receipt payload"; shape: rectangle}
+receive: {label: "APPLICANT\nReceive official digital clearance receipt slip"; shape: rectangle}
+applicant -> registrar -> platform -> checks -> confirm -> update -> receipt -> receive
+checks -> registrar: Display clearance checks + eligibility
+receipt -> registrar: Clearance receipt payload

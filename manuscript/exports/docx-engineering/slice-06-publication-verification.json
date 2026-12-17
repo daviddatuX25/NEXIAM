@@ -1,0 +1,51 @@
+{
+  "generation": "slice-06-conceptual-framework-one-page",
+  "working_docx": "NEXIAM-slice-06-conceptual-framework-one-page.docx",
+  "preview_pdf": "preview/NEXIAM-slice-06-conceptual-framework-one-page.pdf",
+  "published_at": "2026-10-23T00:19:25.378Z",
+  "reader": "https://nexiam.dxtechph.online/manuscript-review/85733ec6bc596d730a1f49c07529efa40e5dc86980120222/index.html?document=chapter-1-2",
+  "drive_upload_for_slice06": false,
+  "generation_manifest_has_drive_link": false,
+  "artifacts": {
+    "docx": {"bytes": 3246689, "sha256": "38bf2253a2ac03a2db344aa1f78d3146b307261b4af0fe4e39ee6a94816d7e36", "public_http_hash_matches": true},
+    "pdf": {"bytes": 900399, "sha256": "fb3078799ae20d443170aae40888e46aba3085775e518f38b1dbe0d19488056c", "public_http_hash_matches": true}
+  },
+  "content": {
+    "1.1_background_paragraphs": 9,
+    "1.2_conceptual_summary_words": 57,
+    "1.3_onward": "Template text retained; not migrated."
+  },
+  "one_page_framework": {
+    "pdf_page_number": 17,
+    "summary_caption_and_ipo_same_page": true,
+    "caption_above_figure": true,
+    "boxes": 3,
+    "arrows": 2,
+    "source_aspect_ratio_preserved": true,
+    "objectives_heading_and_opening_paragraph_next_page": true,
+    "ipo_internal_labels_reconciled": false
+  },
+  "preservation": {
+    "slice02_source_sha256": "ff065492c123a75261813dc4f2fdbe75e2d5e73bc5be78e0747a5534dcb2656a",
+    "changed_docx_package_part": "word/document.xml",
+    "other_package_parts_byte_identical": true,
+    "google_original_modified": false,
+    "other_sections_preserved": true
+  },
+  "verification": {
+    "focused_python_insertion_tests": 5,
+    "focused_reader_tests": 24,
+    "strict_manuscript_openspec": true,
+    "renderer": "LibreOffice 26.2.6.3",
+    "pdf_pages": 35,
+    "actual_section_pdf_page_visual_inspection": true,
+    "public_reader_generation_and_pdf_preview_verified": true,
+    "D2_png_asset_dimensions": 27
+  },
+  "limits": [
+    "LibreOffice output; not Microsoft Word or Google Docs layout verification.",
+    "Edwardian Script ITC is absent locally; DOCX footer definition remains preserved and PDF fallback is disclosed.",
+    "IPO internal labels remain legacy and are left for researcher manual review.",
+    "Prior Google Drive review copies remain historical; no new upload/update/deletion was performed for this slice."
+  ]
+}

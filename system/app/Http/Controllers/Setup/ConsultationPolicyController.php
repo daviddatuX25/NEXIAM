@@ -21,6 +21,7 @@ final class ConsultationPolicyController extends Controller
 {
     public function index(Request $request, ConsultationMediaReadiness $readiness): Response
     {
+        abort_unless(config('jitsi.online_consultation_enabled', false), 404);
         $returnTo = $request->query('return_to') === route('consultation.index')
             ? route('consultation.index')
             : null;
@@ -41,6 +42,7 @@ final class ConsultationPolicyController extends Controller
                 'selected_cycle_id' => null,
                 'policy' => null,
                 'return_to' => $returnTo,
+                'online_consultation_enabled' => true,
             ]);
         }
 
@@ -65,12 +67,13 @@ final class ConsultationPolicyController extends Controller
                 'media_unavailable_reason' => $media['reason'],
             ],
             'return_to' => $returnTo,
+            'online_consultation_enabled' => true,
         ]);
     }
 
     public function updatePolicy(UpdateConsultationPolicyRequest $request, ManageConsultationPolicyAction $action): RedirectResponse
     {
-        $validated = $request->validated();
+        abort_unless(config('jitsi.online_consultation_enabled', false), 404);
         $institution = Institution::current();
         abort_if($institution === null, 403);
         $cycle = AcademicCycle::query()

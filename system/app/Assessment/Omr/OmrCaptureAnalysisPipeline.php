@@ -252,7 +252,6 @@ final class OmrCaptureAnalysisPipeline implements OmrCaptureAnalysisPort
             );
         } catch (Throwable $exception) {
             report($exception);
-
             return OmrPreparedCaptureEvidence::failed(
                 target: $target,
                 pageNo: $pageNo,

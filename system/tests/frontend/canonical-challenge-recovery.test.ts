@@ -9,11 +9,18 @@ function jsonResponse(payload: Record<string, unknown> = {}, status = 200) {
   return { ok: status >= 200 && status < 300, status, json: async () => payload };
 }
 
+type StubResponse = {
+  ok: boolean;
+  status: number;
+  json: () => Promise<Record<string, unknown>>;
+};
+
 describe('Canonical Challenge Recovery in StudioExportVerifyPanel', () => {
-  let fetchMock: Mock;
+  let fetchMock: Mock<(url: string, init?: RequestInit) => Promise<StubResponse>>;
 
   beforeEach(() => {
-    fetchMock = vi.fn().mockImplementation(async () => jsonResponse({ status: 'ok' }));
+    fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<StubResponse>>()
+      .mockImplementation(async () => jsonResponse({ status: 'ok' }));
     vi.stubGlobal('fetch', fetchMock);
   });
 
@@ -125,9 +132,15 @@ describe('Canonical Challenge Recovery in StudioExportVerifyPanel', () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalled();
-      const regenerateCall = fetchMock.mock.calls.find(([url]: [string]) => url.includes('/challenge/regenerate'));
+      const regenerateCall = fetchMock.mock.calls.find(([url]) => url.includes('/challenge/regenerate'));
       expect(regenerateCall).toBeDefined();
-      const [, opts] = regenerateCall as [string, RequestInit];
+      if (regenerateCall === undefined) {
+        throw new Error('Challenge regeneration request was not sent.');
+      }
+      const opts = regenerateCall[1];
+      if (opts === undefined) {
+        throw new Error('Challenge regeneration request has no options.');
+      }
       expect(opts.method).toBe('POST');
       const body = JSON.parse(opts.body as string);
       expect(body.idempotency_key).toBeDefined();
@@ -247,11 +260,19 @@ describe('Canonical Challenge Recovery in StudioExportVerifyPanel', () => {
     await fireEvent.click(restartBtn);
 
     await waitFor(() => {
-      const restartCall = fetchMock.mock.calls.find(([url]: [string]) => url.includes('/challenge/restart'));
+      const restartCall = fetchMock.mock.calls.find(([url]) => url.includes('/challenge/restart'));
       expect(restartCall).toBeDefined();
-      const [, opts] = restartCall as [string, RequestInit];
-      expect(opts.method).toBe('POST');
-      const headers = opts.headers as Record<string, string>;
+      if (restartCall === undefined) {
+        throw new Error('Challenge restart request was not sent.');
+      }
+      const opts = restartCall[1];
+      if (opts === undefined) {
+        throw new Error('Challenge restart request has no options.');
+      }
+      const headers = opts.headers;
+      if (headers === undefined || headers instanceof Headers || Array.isArray(headers)) {
+        throw new Error('Challenge restart request headers are not an object.');
+      }
       expect(headers['X-XSRF-TOKEN']).toBe('encrypted+token==');
       expect(headers['X-CSRF-TOKEN']).toBeUndefined();
       expect(opts.credentials).toBe('same-origin');
@@ -434,7 +455,7 @@ describe('Digital start target isolation in StudioExportVerifyPanel', () => {
 
     await fireEvent.click(getByRole('button', { name: /Run digital verification/i }));
     await waitFor(() => {
-      expect(fetchMock.mock.calls.some(([url]: [string]) => url === '/runs/203/status')).toBe(true);
+      expect(fetchMock.mock.calls.some(([url]) => url === '/runs/203/status')).toBe(true);
       expect(container.textContent).toContain('Digital engine check');
       expect(container.textContent).toContain('0 of 5 complete');
       expect(container.textContent).not.toContain('1 of 5 complete');

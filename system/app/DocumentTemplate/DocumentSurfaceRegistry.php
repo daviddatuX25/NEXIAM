@@ -12,6 +12,7 @@ use App\Reports\Surfaces\ClearanceSlipSurface;
 use App\Reports\Surfaces\CollegeProgramQuotaSummarySurface;
 use App\Reports\Surfaces\CourseQuotaQualifiersSurface;
 use App\Reports\Surfaces\CustomDocumentSurface;
+use App\Reports\Surfaces\IcatApplicationFormSurface;
 use App\Reports\Surfaces\DailyAdmissionsLogbookSurface;
 use App\Reports\Surfaces\ExamAttendanceSurface;
 use App\Reports\Surfaces\ExamSessionAttendanceSurface;
@@ -71,6 +72,13 @@ final class DocumentSurfaceRegistry
                 'office' => 'registrar',
                 'office_label' => 'Registrar Office',
                 'class' => AdmissionSlipSurface::class,
+            ],
+            'icat_application_form' => [
+                'surface_key' => 'icat_application_form',
+                'report_type' => 'icat-application-form',
+                'office' => 'registrar',
+                'office_label' => 'Registrar Office',
+                'class' => IcatApplicationFormSurface::class,
             ],
             'clearance_slip' => [
                 'surface_key' => 'clearance_slip',
@@ -215,6 +223,10 @@ final class DocumentSurfaceRegistry
             return false;
         }
 
+        if ($surfaceKey === 'staff_voucher_slip') {
+            return self::canManageStaffVouchers($authorizer, $user);
+        }
+
         $office = $definition['office'] === 'custom' ? $user->actorScope()->office : $definition['office'];
         if (! in_array($office, ['registrar', 'guidance', 'admin', 'program'], true)
             || ($definition['office'] !== 'custom' && $user->actorScope()->office !== $office && ! $authorizer->allows($user, CapabilityCatalog::EXECUTIVE_DASHBOARD_VIEW))) {
@@ -223,11 +235,13 @@ final class DocumentSurfaceRegistry
 
         return match ($office) {
             'registrar' => $authorizer->allows($user, CapabilityCatalog::REGISTRAR_REPORTS_VIEW)
-                || (in_array($surfaceKey, ['admission_slip', 'clearance_slip'], true)
+                || (in_array($surfaceKey, ['admission_slip', 'clearance_slip', 'icat_application_form'], true)
                     && $authorizer->allows($user, CapabilityCatalog::REGISTRAR_APPLICATIONS_VIEW))
                 || $authorizer->allows($user, CapabilityCatalog::EXECUTIVE_DASHBOARD_VIEW),
             'guidance' => $authorizer->allows($user, CapabilityCatalog::GUIDANCE_REPORTS_VIEW)
                 || $authorizer->allows($user, CapabilityCatalog::GUIDANCE_ASSESSMENT_CATALOG)
+                || (in_array($surfaceKey, ['exam_attendance', 'session_attendance_sheet'], true)
+                    && $authorizer->allows($user, CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE))
                 || $authorizer->allows($user, CapabilityCatalog::EXECUTIVE_DASHBOARD_VIEW),
             'admin' => $authorizer->allowsAny($user, [
                 CapabilityCatalog::SETUP_INSTITUTION_MANAGE,
@@ -247,12 +261,14 @@ final class DocumentSurfaceRegistry
         if ($user === null) {
             return false;
         }
-
         $definition = self::definition($surfaceKey);
         if ($definition === null) {
             return false;
         }
 
+        if ($surfaceKey === 'staff_voucher_slip') {
+            return self::canManageStaffVouchers($authorizer, $user);
+        }
         $office = $definition['office'] === 'custom' ? $user->actorScope()->office : $definition['office'];
         if (! in_array($office, ['registrar', 'guidance', 'admin', 'program'], true)
             || ($definition['office'] !== 'custom' && $user->actorScope()->office !== $office && ! $authorizer->allows($user, CapabilityCatalog::SETUP_INSTITUTION_MANAGE))) {
@@ -279,5 +295,19 @@ final class DocumentSurfaceRegistry
             ]),
             default => false,
         };
+    }
+
+    private static function canManageStaffVouchers(CapabilityAuthorizer $authorizer, User $user): bool
+    {
+        $institutionId = $user->actorScope()->institutionId;
+        if ($institutionId === null) {
+            return false;
+        }
+
+        return $authorizer->decideFresh(
+            $user,
+            CapabilityCatalog::HR_STAFF_MANAGE,
+            ['institution_id' => $institutionId],
+        )->allowed;
     }
 }

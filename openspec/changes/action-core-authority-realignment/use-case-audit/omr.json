@@ -1,0 +1,2234 @@
+{
+  "domain": "omr",
+  "prefix": "OMR",
+  "use_cases": [
+    {
+      "id": "UC-OMR-001",
+      "title": "Booklet, sets and private key metadata",
+      "route_ids": [
+        "R0272",
+        "R0282",
+        "R0283",
+        "R0284",
+        "R0285",
+        "R0286",
+        "R0287",
+        "R0288",
+        "R0289",
+        "R0290",
+        "R0291",
+        "R0292",
+        "R0293",
+        "R0294",
+        "R0295"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/ExamMaterialsController.php:68-95,131-255,257-418",
+        "system/app/Assessment/Omr/Queries/ExamMaterialsQuery.php:24-155",
+        "system/app/Assessment/Omr/Queries/BookletWorkspaceQuery.php:26-207,254-307",
+        "system/app/Assessment/Actions/Omr/CreateBookletDraft.php:29-126",
+        "system/app/Assessment/Actions/Omr/SelectBookletAnswerSheet.php:22-104",
+        "system/app/Assessment/Actions/Omr/SaveAuthoredBookletVersion.php:22-323",
+        "system/app/Assessment/Actions/Omr/SaveBookletSetKeys.php:28-105",
+        "system/app/Assessment/Actions/Omr/GenerateBookletSets.php:25-127",
+        "system/app/Assessment/Actions/Omr/SetBookletSetsMode.php:23-103",
+        "system/app/Assessment/Actions/Omr/FinalizeBookletVersion.php:23-74",
+        "system/app/Assessment/Actions/Omr/CopyBookletVersionToDraft.php:27-107",
+        "system/app/Assessment/Actions/Omr/DiscardBookletDraft.php:27-87",
+        "system/app/Assessment/Actions/Omr/ArchiveBookletVersion.php:19-52",
+        "system/app/Assessment/Actions/Omr/RestoreBookletVersion.php:19-49",
+        "system/app/Http/Controllers/Setup/BookletAnswerSheetRasterController.php:29-136"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/ExamMaterialsTest.php:40-269",
+        "system/tests/Feature/Setup/SecureBookletAuthoringTest.php:95-218",
+        "system/tests/Feature/Setup/BookletLifecycleTest.php:49-163",
+        "system/tests/Feature/Setup/BookletOptionVarianceTest.php:85-139",
+        "system/tests/Feature/Setup/BookletAnswerSheetPreviewTest.php:185-320"
+      ],
+      "runtime_evidence": [
+        "Parent read-only observation 2026-10-05T01:41:42.440Z, existing synthetic Guidance Counselor browser session, GET http://127.0.0.1:18000/setup/exam-materials returned HTTP 200 with an Inertia root but document title Laravel and no headings; no form, command or workflow was exercised. openspec/changes/action-core-authority-realignment/use-case-audit/runtime-observations.json:1-5,82-90. Entry response only, not a successful page/workflow claim."
+      ],
+      "gaps": [
+        "Complete handler and delegated-owner branch trace remains incomplete for parts of this route group.",
+        "No genuine printed institutional corpus or trusted printer/device provenance; synthetic tests do not establish qualification or answer-key correctness.",
+        "Exact booklet scenario assertions were not inspected; source evidence files identified only."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-002",
+      "title": "Answer-sheet source authoring and page pipeline",
+      "route_ids": [
+        "R0340",
+        "R0341",
+        "R0342",
+        "R0345",
+        "R0346",
+        "R0347",
+        "R0371",
+        "R0395",
+        "R0396",
+        "R0397"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrConfigurationController.php:47-849",
+        "system/app/Assessment/Actions/Omr/RegisterNativeBundle.php:41-188",
+        "system/app/Assessment/Actions/Omr/SaveAuthoredTemplateDraft.php:49-283",
+        "system/app/Assessment/Actions/Omr/SolveOmrTemplateLayout.php:19-57",
+        "system/app/Assessment/Omr/NativeBundle.php:44-166,342-548",
+        "system/app/Http/Requests/Setup/StoreOmrBundleRequest.php:7-28",
+        "system/app/Http/Controllers/Setup/Concerns/HasSetupCapabilities.php:44-47"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/OmrConfigurationTest.php:18-53,182-239",
+        "system/tests/Feature/Assessment/OmrMarkerBundleTest.php:55-128"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Complete handler and delegated-owner branch trace remains incomplete for parts of this route group.",
+        "No genuine printed institutional corpus or trusted printer/device provenance; synthetic tests do not establish qualification or answer-key correctness.",
+        "Full ingest/rectification Action branch bodies and job graph not inspected."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-009",
+      "title": "Public static OMR preview files",
+      "route_ids": [
+        "R0197",
+        "R0198"
+      ],
+      "source_evidence": [
+        "system/routes/web.php:120-125"
+      ],
+      "test_evidence": [],
+      "runtime_evidence": [],
+      "gaps": [
+        "Static preview file contents and current callers were not inspected; these endpoints do not establish a supported OMR workflow."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-010",
+      "title": "Draft discovery, ownership and private assets",
+      "route_ids": [
+        "R0273",
+        "R0274",
+        "R0280",
+        "R0344",
+        "R0350",
+        "R0351",
+        "R0352"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:118-175",
+        "system/app/Assessment/Omr/Canonical/Queries/OmrCanonicalWorkflowProjection.php",
+        "system/app/Models/Assessment/OmrTemplateAsset.php"
+      ],
+      "test_evidence": [],
+      "runtime_evidence": [],
+      "gaps": [
+        "Workflow projection presentation details and storage backend deployment policy not runtime checked."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-011",
+      "title": "Create, import/export and discard draft",
+      "route_ids": [
+        "R0275",
+        "R0276",
+        "R0277",
+        "R0279",
+        "R0281"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:192-236,253-264,285-305",
+        "system/app/Assessment/Actions/Omr/Canonical/CreateOmrAuthoringDraft.php:13-63",
+        "system/app/Assessment/Actions/Omr/Canonical/DiscardOmrSandboxDraft.php",
+        "system/app/Assessment/Actions/Omr/ImportAnswerSheetBundle.php",
+        "system/app/Assessment/Actions/Omr/ExportAnswerSheetBundle.php"
+      ],
+      "test_evidence": [],
+      "runtime_evidence": [],
+      "gaps": [
+        "Bundle codec internals and complete request limits not exhaustively traced."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-012",
+      "title": "Source ingestion, cancellation and page decisions",
+      "route_ids": [
+        "R0362",
+        "R0363",
+        "R0364",
+        "R0365"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:307-333,402-427,430-441",
+        "system/app/Assessment/Actions/Omr/Canonical/IngestOmrSourceDocument.php:17-92",
+        "system/app/Assessment/Actions/Omr/Canonical/ConfirmOmrSourcePages.php:12-75",
+        "system/app/Jobs/Assessment/RenderOmrSourcePagesJob.php",
+        "system/app/Assessment/Omr/Canonical/OmrAuthoringDraftService.php"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/OmrCanonicalAuthoringTest.php:462-490"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Converter/parser internals and actual worker cancellation race behavior are not runtime exercised."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-013",
+      "title": "Rectify photographed pages and manage page order",
+      "route_ids": [
+        "R0360",
+        "R0366"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:335-400,443-468",
+        "system/app/Assessment/Actions/Omr/Canonical/RectifyOmrSourcePage.php",
+        "system/app/Assessment/Actions/Omr/Canonical/UpdateOmrDraftPages.php:12-172",
+        "system/docker/inference/rectify.py:18-94"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/OmrCanonicalAuthoringTest.php:492-554,556-672"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Worker process implementation beyond the authoring crop boundary is not exhaustively reviewed."
+      ],
+      "manual_disposition": "operator_only"
+    },
+    {
+      "id": "UC-OMR-014",
+      "title": "Studio, overlays, mapping and identity constraints",
+      "route_ids": [
+        "R0278",
+        "R0356",
+        "R0357",
+        "R0359",
+        "R0367"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:470-593,710-722",
+        "system/app/Assessment/Actions/Omr/Canonical/SaveOmrCanonicalStudioState.php:25-396",
+        "system/app/Assessment/Actions/Omr/Canonical/SaveOmrCanonicalOverlay.php",
+        "system/app/Assessment/Actions/Omr/Canonical/SaveOmrCanonicalMapping.php",
+        "system/app/Assessment/Actions/Omr/Canonical/SelectOmrMarkerProfile.php",
+        "system/app/Assessment/Omr/Canonical/OmrMappingValidator.php",
+        "system/app/Assessment/Omr/Canonical/OmrOverlaySpec.php"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/OmrCanonicalAuthoringTest.php:38-99,101-131"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Validator's exhaustive geometry/token combinations are not enumerated in this audit."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-015",
+      "title": "Compose, materialize and preview candidate",
+      "route_ids": [
+        "R0355",
+        "R0358",
+        "R0361"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:470-508,595-708",
+        "system/app/Assessment/Actions/Omr/Canonical/ComposeOmrCanonicalPages.php",
+        "system/app/Assessment/Actions/Omr/Canonical/MaterializeOmrCanonicalDraft.php",
+        "system/app/Assessment/Actions/Omr/Canonical/PreviewOmrCanonicalDraft.php",
+        "system/app/Assessment/Omr/Canonical/CanonicalArtifactMaterializer.php"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/OmrCanonicalAuthoringTest.php:556-672"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Layout-worker algorithm and live worker availability are not verified."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-016",
+      "title": "Digital verification, current proof and recovery",
+      "route_ids": [
+        "R0368"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:724-834,837-886",
+        "system/app/Assessment/Actions/Omr/Verification/StartOmrTemplateVerification.php",
+        "system/app/Assessment/Omr/Verification/CurrentOmrDigitalVerification.php",
+        "system/app/Jobs/Assessment/RunOmrTemplateVerificationJob.php",
+        "system/app/Jobs/Assessment/RunOmrTemplateVerificationVariantJob.php",
+        "system/app/Jobs/Assessment/GenerateOmrDigitalProofJob.php"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/OmrDigitalProofTest.php:433-924"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Detector algorithm and OMRChecker internals are external/deeper boundaries; no live worker proof."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-017",
+      "title": "Compile immutable candidate version",
+      "route_ids": [
+        "R0354",
+        "R0394"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:1017-1055,177-190",
+        "system/app/Assessment/Actions/Omr/Canonical/CompileOmrCanonicalDraft.php:30-303",
+        "system/app/Assessment/Omr/Canonical/OmrCanonicalNativeBundleCompiler.php",
+        "system/app/Assessment/Omr/Canonical/CanonicalArtifactMaterializer.php"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/OmrDigitalProofTest.php:433-924"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Native bundle codec and storage engine behavior not runtime exercised."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-018",
+      "title": "Activation gate and current blocking condition",
+      "route_ids": [
+        "R0389"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:1884-1898",
+        "system/app/Http/Requests/Omr/Canonical/ActivateOmrCanonicalTemplateRequest.php",
+        "system/app/Assessment/Actions/Omr/Canonical/ActivateOmrCanonicalTemplate.php:18-107",
+        "system/app/Assessment/Omr/Diagnostics/CompiledVersionDiagnosticTarget.php"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/OmrCanonicalActivationTest.php:27-254"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Successful activation is blocked by physical_provenance_unavailable; trusted printer/device provenance dependency is not available."
+      ],
+      "manual_disposition": "blocked"
+    },
+    {
+      "id": "UC-OMR-019",
+      "title": "Diagnostics and configuration metadata",
+      "route_ids": [
+        "R0349"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:266-283"
+      ],
+      "test_evidence": [],
+      "runtime_evidence": [],
+      "gaps": [
+        "No runtime configuration observation."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-020",
+      "title": "Create physical challenge assets",
+      "route_ids": [
+        "R0353"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:1075-1187",
+        "system/app/Assessment/Actions/Omr/Verification/CreateOmrPhysicalChallenge.php:45-61,61-905",
+        "openspec/changes/omr-dual-mode-and-flexible-paper-lifecycle/design.md:18-27,78-82"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/OmrPhysicalChallengeFlowTest.php:87-179,181-228,247-282",
+        "system/tests/Feature/Setup/OmrPhysicalQualificationTest.php:300-407"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Rendered challenge assets and candidate quick rehearsal do not prove genuine printing or physical capture.",
+        "All route/action behavior is source/test evidence only; no genuine printer/device provenance was observed."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-021",
+      "title": "Prepare and acknowledge method-specific print",
+      "route_ids": [
+        "R0384",
+        "R0385"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:1189-1269,1434-1482",
+        "system/app/Assessment/Actions/Omr/Verification/PrepareOmrPhysicalChallengePrint.php:26-221",
+        "system/app/Assessment/Actions/Omr/Verification/MarkOmrChallengePrinted.php:18-117",
+        "system/app/Assessment/Omr/Verification/OmrPhysicalAssuranceCoordinator.php:410-539"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/OmrPhysicalChallengeFlowTest.php:101-179",
+        "system/tests/Feature/Setup/OmrPhysicalAttemptSelectionTest.php:43-54"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Print acknowledgement is a staff-recorded transition, not trusted printer attestation.",
+        "Uploaded-original print/reproduction remains prohibited by source policy."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-022",
+      "title": "Submit and analyze physical capture page",
+      "route_ids": [
+        "R0375"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:1484-1541",
+        "system/app/Assessment/Actions/Omr/Verification/SubmitOmrPhysicalCapture.php:41-207,209-302,308-402",
+        "system/app/Assessment/Omr/Verification/OmrPhysicalAssuranceCoordinator.php:541-723,791-1010,1012-1128,2079-2249",
+        "system/app/Assessment/Omr/OmrDocumentRectification.php:14-68",
+        "openspec/changes/omr-dual-mode-and-flexible-paper-lifecycle/HANDOFF.md:9,71-76"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/OmrPhysicalQualificationTest.php:127-298,485-570,573-725,748-835",
+        "system/tests/Feature/Setup/OmrPhysicalChallengeFlowTest.php:284-343"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Tests use synthetic bytes/fake detection or mocked worker geometry and do not establish genuine paper, printer, capture device, or marks.",
+        "Capture analysis job internals, queue retry policy, and failed callback invocation are not inspected.",
+        "Genuine physical corpus and trusted device provenance remain absent."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-023",
+      "title": "Review capture disposition and selected-page item evidence",
+      "route_ids": [
+        "R0376",
+        "R0388"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:1543-1577",
+        "system/app/Http/Controllers/Setup/OmrVerificationItemReviewController.php:25-173",
+        "system/app/Assessment/Actions/Omr/Verification/ReviewOmrPhysicalCapture.php:12-76",
+        "system/app/Assessment/Actions/Omr/RecordOmrItemReviewDecision.php:26-506"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/OmrPhysicalChallengeFlowTest.php:1348-1421",
+        "system/tests/Feature/Assessment/OmrItemReviewEndpointTest.php:723-983"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Human review preserves raw analyzer outcome and only makes the retained attempt available for explicit selection; it cannot satisfy physical qualification."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-024",
+      "title": "Select passing method and page attempt",
+      "route_ids": [
+        "R0377"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:1620-1669",
+        "system/app/Assessment/Actions/Omr/Verification/SelectOmrPhysicalAttempt.php:10-42",
+        "system/app/Assessment/Omr/Verification/OmrPhysicalAssuranceCoordinator.php:1585-1764"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/OmrPhysicalAttemptSelectionTest.php:43-130,132-171"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Selection applies only to current passing target/method/page attempts; it is not evidence of physical authenticity."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-025",
+      "title": "Regenerate challenge reference or restart after target drift",
+      "route_ids": [
+        "R0378",
+        "R0379"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:1271-1432",
+        "system/app/Assessment/Actions/Omr/Verification/RegenerateOmrPhysicalChallenge.php:77-403",
+        "system/app/Assessment/Actions/Omr/Verification/RestartOmrPhysicalChallenge.php:16-128"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/OmrPhysicalChallengeHardeningTest.php:268-378,379-432",
+        "system/tests/Feature/Setup/OmrPhysicalChallengeFlowTest.php:230-245"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Restart starts fresh digital reverification; no physical evidence is reused. No live worker/job scenario was exercised."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-026",
+      "title": "Retake a page or retry verification run",
+      "route_ids": [
+        "R0383",
+        "R0387"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:872-885,1579-1618",
+        "system/app/Assessment/Actions/Omr/Verification/RetakeOmrPhysicalPage.php:10-31",
+        "system/app/Assessment/Actions/Omr/Verification/RetryOmrTemplateVerification.php:14-91",
+        "system/app/Assessment/Omr/Verification/OmrPhysicalAssuranceCoordinator.php:1284-1583"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/OmrPhysicalAttemptSelectionTest.php:91-129"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Worker/queue execution was not observed; retry and retake preserve old attempts as evidence while changing current cursors/pointers."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-027",
+      "title": "Read status, assets, evidence, and diagnostic reports",
+      "route_ids": [
+        "R0373",
+        "R0374",
+        "R0380",
+        "R0381",
+        "R0382"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:784-835,837-870,887-969",
+        "system/app/Assessment/Omr/Verification/OmrTemplateVerificationStatus.php:412-420,703-720,754-760,815-869",
+        "system/app/Assessment/Omr/Diagnostics/OmrDiagnosticReportService.php:57-64,144-149,168-171,484-527",
+        "system/app/Assessment/Omr/Queries/OmrEvidenceQuery.php:67-179,1958-2005"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/OmrDiagnosticReportServiceTest.php:172-264,267-281"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Full run-status projection and report internals are not wholly inspected. Reports are diagnostic projections and cannot attest physical qualification."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-028",
+      "title": "Generate marker calibration artifact and qualify profile",
+      "route_ids": [
+        "R0369",
+        "R0370"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:2070-2127",
+        "system/app/Assessment/Actions/Omr/Canonical/GenerateOmrMarkerCalibrationArtifact.php:1-35",
+        "system/app/Jobs/Assessment/RenderOmrMarkerCalibrationArtifactJob.php:15-54",
+        "system/app/Assessment/Actions/Omr/Canonical/QualifyOmrMarkerProfile.php:10-35",
+        "system/app/Assessment/Omr/Canonical/OmrMarkerProfileService.php:88-145"
+      ],
+      "test_evidence": [
+        "system/tests/Unit/Assessment/OmrMarkerProfileTest.php:10-42",
+        "system/tests/Unit/Assessment/OmrMarkerCalibrationTest.php:11-30"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Caller-provided printer/device/paper evidence is not an independent attestation of genuine calibration provenance.",
+        "The calibration artifact job's queue execution was not observed."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-029",
+      "title": "Attempt full physical qualification for compiled version",
+      "route_ids": [
+        "R0386"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:1057-1073",
+        "system/app/Http/Requests/Omr/Canonical/RunOmrPhysicalQualificationRequest.php:18-42",
+        "system/app/Assessment/Actions/Omr/Canonical/RunOmrPhysicalQualification.php:46-258",
+        "system/app/Assessment/Omr/Verification/OmrPhysicalAssuranceCoordinator.php:2079-2249",
+        "openspec/changes/omr-dual-mode-and-flexible-paper-lifecycle/HANDOFF.md:73-76"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/OmrPhysicalQualificationTest.php:408-483,573-835,837-887,1081-1095"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Full physical qualification deliberately refuses with physical_provenance_unavailable and writes no success manifest/audit.",
+        "Genuine printer/device provenance and physical corpus remain unavailable; review and synthetic fixtures cannot qualify a physical template.",
+        "The action always refuses success with physical_provenance_unavailable. Test-created page/mode gates are synthetic and do not prove physical qualification."
+      ],
+      "manual_disposition": "blocked"
+    },
+    {
+      "id": "UC-OMR-030",
+      "title": "Register and govern blank instance sets",
+      "route_ids": [
+        "R0128",
+        "R0129",
+        "R0390",
+        "R0391",
+        "R0392"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Assessment/OmrBlankInstanceController.php:18-59",
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:1953-2023,2026-2068",
+        "system/app/Assessment/Actions/Omr/Canonical/RegisterOmrBlankInstanceCapture.php:15-75",
+        "system/app/Assessment/Actions/Omr/Canonical/ResolveOmrBlankInstanceManually.php:10-63",
+        "system/app/Assessment/Actions/Omr/Canonical/SupersedeOmrBlankInstanceSet.php:15-57",
+        "system/app/Assessment/Actions/Omr/Canonical/VoidOmrBlankInstanceSet.php:14-48",
+        "system/app/Assessment/Omr/Canonical/OmrBlankInstanceService.php:194-315,353-383"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/OmrBlankInstanceLifecycleTest.php:50-122",
+        "system/tests/Feature/Assessment/OmrGradingBlankInstanceWiringTest.php:276-360,463-511"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Manual resolution remains pending confirmation and does not establish readable physical identity."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-031",
+      "title": "Queue and retrieve blank-sheet print jobs",
+      "route_ids": [
+        "R0393"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:1900-1950",
+        "system/app/Assessment/Actions/Omr/Canonical/PrintOmrBlankInstances.php:27-190",
+        "system/app/Jobs/Assessment/RenderOmrBlankInstanceBatchJob.php:37-318,416-683,685-763"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/OmrBlankPrintChunkTest.php:177-342"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "No real printer, output custody, or paper receipt was observed."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-032",
+      "title": "Start, inspect and retrieve diagnostic evidence",
+      "route_ids": [
+        "R0296",
+        "R0297",
+        "R0298",
+        "R0299",
+        "R0372",
+        "R0398"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Assessment/OmrDiagnosticWorkbenchController.php:49-103,321-389",
+        "system/app/Assessment/Omr/Operational/DiagnosticOmrAuthorityAdapter.php:45-141,321-455",
+        "system/app/Assessment/Actions/Omr/Operational/StartOmrDiagnosticRun.php:37-181",
+        "system/app/Assessment/Actions/Omr/Operational/OmrDiagnosticEvidenceQuery.php"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/OmrOperationalWorkbenchTest.php:66-105,107-144,195-240"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Diagnostic start test asserts production aggregate isolation; asset delivery and physical scan were not runtime observed."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-033",
+      "title": "Capture, retry, review and compare or complete a diagnostic run",
+      "route_ids": [
+        "R0300",
+        "R0301",
+        "R0302",
+        "R0303",
+        "R0304"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Assessment/OmrDiagnosticWorkbenchController.php:187-319,409-430",
+        "system/app/Assessment/Omr/Operational/DiagnosticOmrAuthorityAdapter.php:70-285,287-455",
+        "system/app/Assessment/Actions/Omr/Operational/CaptureOmrDiagnosticRun.php:68-210,414-528,766-813",
+        "system/app/Assessment/Actions/Omr/Operational/RetryOmrDiagnosticCapture.php:16-42",
+        "system/app/Assessment/Actions/Omr/Operational/RecordOmrDiagnosticItemReview.php:63-180,309-405",
+        "system/app/Assessment/Actions/Omr/Operational/CompareOmrDiagnosticRun.php:59-163,261-315",
+        "system/app/Assessment/Actions/Omr/Operational/CompleteOmrDiagnosticRun.php:54-180,264-318"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/OmrOperationalWorkbenchTest.php:107-192,388-555"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Inference internals and physical diagnostic qualification are outside inspected authority adapter/action boundary."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-034",
+      "title": "Capture diagnostic pending pages and confirm identity",
+      "route_ids": [
+        "R0305",
+        "R0306"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Assessment/OmrDiagnosticWorkbenchController.php:105-185",
+        "system/app/Assessment/Actions/Omr/StartOmrPendingCaptureSet.php:25-270",
+        "system/app/Assessment/Actions/Omr/CaptureOmrPendingPage.php:27-230",
+        "system/app/Assessment/Actions/Omr/ConfirmOmrPendingCaptureIdentity.php:23-263",
+        "system/app/Assessment/Omr/Operational/OmrPendingCaptureTarget.php:13-125"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/OmrPendingCapturePairingTest.php:40-294",
+        "system/tests/Feature/Assessment/OmrOperationalWorkbenchTest.php:195-240"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "No production state is created by diagnostic pending capture; physical diagnostic observations remain unexercised."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-035",
+      "title": "Open production workbench and allocate or start a capture source",
+      "route_ids": [
+        "R0147",
+        "R0148",
+        "R0157"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Assessment/OmrProductionWorkbenchController.php:49-120,208-251",
+        "system/app/Assessment/Omr/Operational/ProductionOmrAuthorityAdapter.php:44-285",
+        "system/app/Assessment/Actions/Omr/StartOmrPendingCaptureSet.php:35-143",
+        "system/app/Assessment/Actions/Omr/AllocateOmrSupplierStockToBatch.php:26-138"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/OmrOperationalWorkbenchTest.php:242-325"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Physical stock possession cannot be attested from code."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-036",
+      "title": "Capture production pending pages, adopt and resolve identity",
+      "route_ids": [
+        "R0150",
+        "R0151",
+        "R0152"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Assessment/OmrProductionWorkbenchController.php:68-206",
+        "system/app/Assessment/Actions/Omr/StartOmrPendingCaptureSet.php:35-270",
+        "system/app/Assessment/Actions/Omr/CaptureOmrPendingPage.php:27-230",
+        "system/app/Assessment/Actions/Omr/ConfirmOmrPendingCaptureIdentity.php:23-263",
+        "system/app/Assessment/Actions/Omr/AdoptOmrPendingCaptureSet.php:30-404",
+        "system/app/Assessment/Omr/Operational/OmrPendingCaptureTarget.php:13-125"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/OmrPendingCapturePairingTest.php:40-294"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Physical source identity/custody and pending-set action runtime behavior are unverified; analysis implementation details not reviewed."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-037",
+      "title": "Capture production sheets and resolve sheet exceptions",
+      "route_ids": [
+        "R0153",
+        "R0154",
+        "R0155",
+        "R0156"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Assessment/OmrProductionWorkbenchController.php:253-335,351-453",
+        "system/app/Assessment/Omr/Operational/ProductionOmrAuthorityAdapter.php:72-125,287-397,399-582",
+        "system/app/Assessment/Actions/Omr/UploadOmrCaptureSheet.php:46-323",
+        "system/app/Assessment/Actions/Omr/RetryOmrCaptureSheet.php:33-151",
+        "system/app/Assessment/Actions/Omr/ReviewOmrCaptureSheet.php:30-151",
+        "system/app/Assessment/Actions/Omr/ResolveOmrApplicantException.php:23-98",
+        "system/app/Assessment/Actions/Omr/ResolveOmrDuplicateDisposition.php:21-126"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/OmrOperationalWorkbenchTest.php:287-325"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Detailed scanner, capture, batch recovery assertion bodies belong to the AuditGrading route slice and are not duplicated here."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-038",
+      "title": "Record a grading item review decision",
+      "route_ids": [
+        "R0163"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Assessment/OmrGradingItemReviewController.php:21-119",
+        "system/app/Assessment/Actions/Omr/RecordOmrItemReviewDecision.php:26-506",
+        "system/app/Assessment/Omr/Review/GradingOmrReviewContextResolver.php",
+        "system/app/Authorization/CapabilityAuthorizer.php"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/OmrItemReviewEndpointTest.php:255-720"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Manual review behavior is code/test evidence only, not stakeholder or runtime observation."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-OMR-039",
+      "title": "Confirm production batch and commit eligible scores",
+      "route_ids": [
+        "R0149"
+      ],
+      "source_evidence": [
+        "system/app/Http/Controllers/Assessment/OmrProductionWorkbenchController.php:336-349,351-400",
+        "system/app/Assessment/Omr/Operational/ProductionOmrAuthorityAdapter.php:72-125,557-560",
+        "system/app/Assessment/Actions/Omr/ConfirmOmrCaptureBatch.php:21-281",
+        "system/app/Assessment/Omr/Queries/OmrRunStatusSnapshot.php"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/OmrOperationalWorkbenchTest.php:287-385"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Full batch-confirmation test assertions are owned by AuditGrading; downstream grading-session finalization and release are separate workflows."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    }
+  ],
+  "route_coverage": [
+    {
+      "route_id": "R0128",
+      "use_case_ids": [
+        "UC-OMR-030"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Manual blank-instance resolution records pending confirmation and keeps recognition blocked until confirmed."
+    },
+    {
+      "route_id": "R0129",
+      "use_case_ids": [
+        "UC-OMR-030"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Signed blank-instance capture registration uses actor-scoped idempotency and registration Action."
+    },
+    {
+      "route_id": "R0147",
+      "use_case_ids": [
+        "UC-OMR-035"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Projects exact nested session/batch production workbench after scope authorization."
+    },
+    {
+      "route_id": "R0148",
+      "use_case_ids": [
+        "UC-OMR-035"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Starts production pending capture against printed QR-disabled issuance or stock allocation."
+    },
+    {
+      "route_id": "R0149",
+      "use_case_ids": [
+        "UC-OMR-039"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Explicit production-complete command delegates to score-commit action with expected revision."
+    },
+    {
+      "route_id": "R0150",
+      "use_case_ids": [
+        "UC-OMR-036"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Starts actor-owned pending production capture set."
+    },
+    {
+      "route_id": "R0151",
+      "use_case_ids": [
+        "UC-OMR-036"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Adopts current actor-owned pending set at expected set revision."
+    },
+    {
+      "route_id": "R0152",
+      "use_case_ids": [
+        "UC-OMR-036"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Confirms manual page identity for actor-owned pending production set."
+    },
+    {
+      "route_id": "R0153",
+      "use_case_ids": [
+        "UC-OMR-037"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Resolves production sheet applicant via route-bound sheet and projected command."
+    },
+    {
+      "route_id": "R0154",
+      "use_case_ids": [
+        "UC-OMR-037"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Resolves duplicate disposition with route-bound survivor sheet and rejected sheet in batch."
+    },
+    {
+      "route_id": "R0155",
+      "use_case_ids": [
+        "UC-OMR-037"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Retries capture only when sheet exposes retry recovery action."
+    },
+    {
+      "route_id": "R0156",
+      "use_case_ids": [
+        "UC-OMR-037"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Saves sheet-level review with explicit confirm/abstain and required abstention reason."
+    },
+    {
+      "route_id": "R0157",
+      "use_case_ids": [
+        "UC-OMR-035"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Allocates supplier stock to exact nested production session/batch with idempotency."
+    },
+    {
+      "route_id": "R0163",
+      "use_case_ids": [
+        "UC-OMR-038"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Records immutable grading item review after context, scope, evidence and concurrency checks."
+    },
+    {
+      "route_id": "R0197",
+      "use_case_ids": [
+        "UC-OMR-009"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0198",
+      "use_case_ids": [
+        "UC-OMR-009"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0272",
+      "use_case_ids": [
+        "UC-OMR-001"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0273",
+      "use_case_ids": [
+        "UC-OMR-010"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Index adapter and capability-gated projection inspected."
+    },
+    {
+      "route_id": "R0274",
+      "use_case_ids": [
+        "UC-OMR-010"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Alias index route uses same inspected handler."
+    },
+    {
+      "route_id": "R0275",
+      "use_case_ids": [
+        "UC-OMR-011"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Validated create adapter and transaction/audit Action inspected."
+    },
+    {
+      "route_id": "R0276",
+      "use_case_ids": [
+        "UC-OMR-011"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Import adapter, request and bundle Action inspected."
+    },
+    {
+      "route_id": "R0277",
+      "use_case_ids": [
+        "UC-OMR-011"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Version export adapter and export Action inspected."
+    },
+    {
+      "route_id": "R0278",
+      "use_case_ids": [
+        "UC-OMR-014"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Studio state adapter and atomic state Action inspected."
+    },
+    {
+      "route_id": "R0279",
+      "use_case_ids": [
+        "UC-OMR-011"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Discard adapter delegates to inspected named Action owner."
+    },
+    {
+      "route_id": "R0280",
+      "use_case_ids": [
+        "UC-OMR-010"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Edit projection owner scope guard inspected."
+    },
+    {
+      "route_id": "R0281",
+      "use_case_ids": [
+        "UC-OMR-011"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Draft export adapter and export Action inspected."
+    },
+    {
+      "route_id": "R0282",
+      "use_case_ids": [
+        "UC-OMR-001"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0283",
+      "use_case_ids": [
+        "UC-OMR-001"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0284",
+      "use_case_ids": [
+        "UC-OMR-001"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0285",
+      "use_case_ids": [
+        "UC-OMR-001"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0286",
+      "use_case_ids": [
+        "UC-OMR-001"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0287",
+      "use_case_ids": [
+        "UC-OMR-001"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0288",
+      "use_case_ids": [
+        "UC-OMR-001"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0289",
+      "use_case_ids": [
+        "UC-OMR-001"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0290",
+      "use_case_ids": [
+        "UC-OMR-001"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0291",
+      "use_case_ids": [
+        "UC-OMR-001"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0292",
+      "use_case_ids": [
+        "UC-OMR-001"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0293",
+      "use_case_ids": [
+        "UC-OMR-001"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0294",
+      "use_case_ids": [
+        "UC-OMR-001"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0295",
+      "use_case_ids": [
+        "UC-OMR-001"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0296",
+      "use_case_ids": [
+        "UC-OMR-032"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Setup OMR Test page derives material readiness and approved compatible template/booklet choices."
+    },
+    {
+      "route_id": "R0297",
+      "use_case_ids": [
+        "UC-OMR-032"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Starts server-owned diagnostic run for selected template/booklet/set."
+    },
+    {
+      "route_id": "R0298",
+      "use_case_ids": [
+        "UC-OMR-032"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Projects safe status for diagnostic-only run identity."
+    },
+    {
+      "route_id": "R0299",
+      "use_case_ids": [
+        "UC-OMR-032"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Returns only projected sensitive diagnostic evidence with HMAC and content-hash checks."
+    },
+    {
+      "route_id": "R0300",
+      "use_case_ids": [
+        "UC-OMR-033"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Starts validated diagnostic capture through diagnostic-only authority."
+    },
+    {
+      "route_id": "R0301",
+      "use_case_ids": [
+        "UC-OMR-033"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Retries capture only when route capture ID matches body and belongs to diagnostic run."
+    },
+    {
+      "route_id": "R0302",
+      "use_case_ids": [
+        "UC-OMR-033"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Runs separately revision/idempotency-bound diagnostic comparison."
+    },
+    {
+      "route_id": "R0303",
+      "use_case_ids": [
+        "UC-OMR-033"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Completes diagnostic run only, not production batch or score commit."
+    },
+    {
+      "route_id": "R0304",
+      "use_case_ids": [
+        "UC-OMR-033"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Reviews route-bound diagnostic item using capture/evidence/revision hashes."
+    },
+    {
+      "route_id": "R0305",
+      "use_case_ids": [
+        "UC-OMR-034"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Starts diagnostic-only QR-disabled pending capture set with both catalog and scoring capabilities."
+    },
+    {
+      "route_id": "R0306",
+      "use_case_ids": [
+        "UC-OMR-034"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Confirms identity for diagnostic-only pending set after run authority check."
+    },
+    {
+      "route_id": "R0340",
+      "use_case_ids": [
+        "UC-OMR-002"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0341",
+      "use_case_ids": [
+        "UC-OMR-002"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0342",
+      "use_case_ids": [
+        "UC-OMR-002"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0344",
+      "use_case_ids": [
+        "UC-OMR-010"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Direct studio redirect and draft owner guard inspected."
+    },
+    {
+      "route_id": "R0345",
+      "use_case_ids": [
+        "UC-OMR-002"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0346",
+      "use_case_ids": [
+        "UC-OMR-002"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0347",
+      "use_case_ids": [
+        "UC-OMR-002"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0349",
+      "use_case_ids": [
+        "UC-OMR-019"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Read-only diagnostics handler branches inspected."
+    },
+    {
+      "route_id": "R0350",
+      "use_case_ids": [
+        "UC-OMR-010"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Direct draft studio owner guard inspected."
+    },
+    {
+      "route_id": "R0351",
+      "use_case_ids": [
+        "UC-OMR-010"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Private asset owner/compiled association and uploaded print-proof denial inspected."
+    },
+    {
+      "route_id": "R0352",
+      "use_case_ids": [
+        "UC-OMR-010"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Owner guard and metadata-only projection inspected."
+    },
+    {
+      "route_id": "R0353",
+      "use_case_ids": [
+        "UC-OMR-020"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Owner-scoped challenge creation pins source/mode/method/page/plan and requires current digital verification."
+    },
+    {
+      "route_id": "R0354",
+      "use_case_ids": [
+        "UC-OMR-017"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Compile adapter and final compile guard/transaction inspected."
+    },
+    {
+      "route_id": "R0355",
+      "use_case_ids": [
+        "UC-OMR-015"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Compose adapter, error handling and composition Action inspected."
+    },
+    {
+      "route_id": "R0356",
+      "use_case_ids": [
+        "UC-OMR-014"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Mapping adapter and validation Action inspected."
+    },
+    {
+      "route_id": "R0357",
+      "use_case_ids": [
+        "UC-OMR-014"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Marker selection adapter and profile Action inspected."
+    },
+    {
+      "route_id": "R0358",
+      "use_case_ids": [
+        "UC-OMR-015"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Materialization adapter and artifact Action inspected."
+    },
+    {
+      "route_id": "R0359",
+      "use_case_ids": [
+        "UC-OMR-014"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Overlay adapter and validation Action inspected."
+    },
+    {
+      "route_id": "R0360",
+      "use_case_ids": [
+        "UC-OMR-013"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Page structure adapter and lock/invalidation Action inspected."
+    },
+    {
+      "route_id": "R0361",
+      "use_case_ids": [
+        "UC-OMR-015"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Preview adapter and worker/materializer Action inspected."
+    },
+    {
+      "route_id": "R0362",
+      "use_case_ids": [
+        "UC-OMR-012"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Upload adapter, request, idempotent ingest Action and queue job inspected."
+    },
+    {
+      "route_id": "R0363",
+      "use_case_ids": [
+        "UC-OMR-012"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Cancel adapter owner/status guard and audit behavior inspected."
+    },
+    {
+      "route_id": "R0364",
+      "use_case_ids": [
+        "UC-OMR-012"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Run status adapter owner guard inspected."
+    },
+    {
+      "route_id": "R0365",
+      "use_case_ids": [
+        "UC-OMR-012"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Page confirmation adapter and locked final Action inspected."
+    },
+    {
+      "route_id": "R0366",
+      "use_case_ids": [
+        "UC-OMR-013"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Rectification adapter, error mapping and crop Action inspected."
+    },
+    {
+      "route_id": "R0367",
+      "use_case_ids": [
+        "UC-OMR-014"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Studio adapter and final atomic validation owner inspected."
+    },
+    {
+      "route_id": "R0368",
+      "use_case_ids": [
+        "UC-OMR-016"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Verification adapter replay/current-target logic and status/evidence guards inspected."
+    },
+    {
+      "route_id": "R0369",
+      "use_case_ids": [
+        "UC-OMR-028"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Queues marker calibration artifact rendering for the profile and audits request."
+    },
+    {
+      "route_id": "R0370",
+      "use_case_ids": [
+        "UC-OMR-028"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Validates evidence and marker asset hash before transactional profile qualification."
+    },
+    {
+      "route_id": "R0371",
+      "use_case_ids": [
+        "UC-OMR-002"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0372",
+      "use_case_ids": [
+        "UC-OMR-032"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Capability-gated legacy diagnostic raster endpoint restricts file name and serves stored private no-store raster."
+    },
+    {
+      "route_id": "R0373",
+      "use_case_ids": [
+        "UC-OMR-027"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Read-only derived run-status projection after run-access check."
+    },
+    {
+      "route_id": "R0374",
+      "use_case_ids": [
+        "UC-OMR-027"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Private run-scoped asset response validates reference, source policy and hashes."
+    },
+    {
+      "route_id": "R0375",
+      "use_case_ids": [
+        "UC-OMR-022"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Submits idempotent method/challenge/page-bound capture for asynchronous analysis."
+    },
+    {
+      "route_id": "R0376",
+      "use_case_ids": [
+        "UC-OMR-023"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Per-item review resource chain, selected method/page and evidence revision/hash checks inspected; review cannot create qualification."
+    },
+    {
+      "route_id": "R0377",
+      "use_case_ids": [
+        "UC-OMR-024"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Explicitly selects a passing attempt within method/page and target version boundary."
+    },
+    {
+      "route_id": "R0378",
+      "use_case_ids": [
+        "UC-OMR-025"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Repairs stale challenge assets only before capture and while target remains pinned."
+    },
+    {
+      "route_id": "R0379",
+      "use_case_ids": [
+        "UC-OMR-025"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Supersedes drifted candidate quick rehearsal and starts fresh digital reverification only before capture."
+    },
+    {
+      "route_id": "R0380",
+      "use_case_ids": [
+        "UC-OMR-027"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Read-only diagnostic report projection; not qualification evidence by itself."
+    },
+    {
+      "route_id": "R0381",
+      "use_case_ids": [
+        "UC-OMR-027"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Returns redacted diagnostic report as a private no-store attachment."
+    },
+    {
+      "route_id": "R0382",
+      "use_case_ids": [
+        "UC-OMR-027"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Validates/paginates run evidence and supports private ETag response."
+    },
+    {
+      "route_id": "R0383",
+      "use_case_ids": [
+        "UC-OMR-026"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Retakes one method/page with expected page version and idempotency key."
+    },
+    {
+      "route_id": "R0384",
+      "use_case_ids": [
+        "UC-OMR-021"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Prepares/reuses method-specific actual-size physical challenge PDF."
+    },
+    {
+      "route_id": "R0385",
+      "use_case_ids": [
+        "UC-OMR-021"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Records method/challenge-specific print acknowledgement after current binding checks."
+    },
+    {
+      "route_id": "R0386",
+      "use_case_ids": [
+        "UC-OMR-029"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Checks full compiled methods/pages/exact recovery but refuses qualification absent genuine printer/device provenance."
+    },
+    {
+      "route_id": "R0387",
+      "use_case_ids": [
+        "UC-OMR-026"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Retries/resumes physical run at print/capture boundary while preserving prior evidence."
+    },
+    {
+      "route_id": "R0388",
+      "use_case_ids": [
+        "UC-OMR-023"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Human capture review cannot manufacture exact vector recovery or qualification."
+    },
+    {
+      "route_id": "R0389",
+      "use_case_ids": [
+        "UC-OMR-018"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Complete route adapter, request and transaction inspected; successful activation currently blocked by explicit provenance guard."
+    },
+    {
+      "route_id": "R0390",
+      "use_case_ids": [
+        "UC-OMR-030"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Returns template version scope-filtered blank instances and QR-disabled issuance projection."
+    },
+    {
+      "route_id": "R0391",
+      "use_case_ids": [
+        "UC-OMR-030"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Supersedes scoped instance through idempotent transition Action."
+    },
+    {
+      "route_id": "R0392",
+      "use_case_ids": [
+        "UC-OMR-030"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Voids scoped instance through idempotent transition Action."
+    },
+    {
+      "route_id": "R0393",
+      "use_case_ids": [
+        "UC-OMR-031"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Queues blank print operation and returns actor/template-bound job outcome, not physical print proof."
+    },
+    {
+      "route_id": "R0394",
+      "use_case_ids": [
+        "UC-OMR-017"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Authenticated native JSON download handler and compiled bundle fallback inspected."
+    },
+    {
+      "route_id": "R0395",
+      "use_case_ids": [
+        "UC-OMR-002"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0396",
+      "use_case_ids": [
+        "UC-OMR-002"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0397",
+      "use_case_ids": [
+        "UC-OMR-002"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Assigned material route handler, immediate owner/guard and relevant scenario evidence inspected; source/test, not runtime proof."
+    },
+    {
+      "route_id": "R0398",
+      "use_case_ids": [
+        "UC-OMR-032"
+      ],
+      "classification": "source_reviewed",
+      "reason": "Diagnostic test-capture upload gates against marker-bearing target and remains read-only/unqualified."
+    }
+  ],
+  "non_http_entrypoints": [
+    {
+      "id": "JOB-OMR-CAPTURE-ANALYSIS",
+      "source": "system/app/Jobs/Assessment/AnalyzeOmrCaptureSheetJob.php:16-69",
+      "use_case_ids": [
+        "UC-OMR-037",
+        "UC-OMR-022"
+      ],
+      "evidence": "source_reviewed",
+      "scope_limit": "Retry policy and failure callback identified; called RunOmrSheetAnalysis body not fully traced. Analysis runs after capture reservation commit; target drift or worker exceptions fail the retained attempt and operation. Job retry schedule, job failed callback and queue execution are unverified. Analysis runs after capture reservation commit; target drift or worker exceptions fail the retained attempt and operation. Job retry schedule, job failed callback and queue execution are unverified."
+    },
+    {
+      "id": "JOB-OMR-PHYSICAL-ATTEMPT",
+      "source": "system/app/Jobs/Assessment/AnalyzeOmrTemplateVerificationCaptureJob.php:13-30",
+      "use_case_ids": [
+        "UC-OMR-020"
+      ],
+      "evidence": "source_reviewed",
+      "scope_limit": "Delegates immutable capture analysis; owner internals not fully reviewed."
+    },
+    {
+      "id": "JOB-OMR-VERIFY-MATRIX",
+      "source": "system/app/Jobs/Assessment/RunOmrTemplateVerificationJob.php:46-62; system/app/Jobs/Assessment/RunOmrTemplateVerificationVariantJob.php:42-80",
+      "use_case_ids": [
+        "UC-OMR-016"
+      ],
+      "evidence": "unverified",
+      "scope_limit": "Coordinator pins candidate mapping/artifact/proof plan and queues variant jobs after commit; variant work preserves evidence, fails on unsuccessful exact clean recovery or no-go variant, and records pass only if target remains current. Worker algorithms and actions beyond orchestration not fully reviewed."
+    },
+    {
+      "id": "JOB-OMR-DIGITAL-PROOF",
+      "source": "system/app/Jobs/Assessment/GenerateOmrDigitalProofJob.php:13-33",
+      "use_case_ids": [
+        "UC-OMR-016"
+      ],
+      "evidence": "source_reviewed",
+      "scope_limit": "Delegates generator; worker/dependency details not fully reviewed. Synthetic/source proof only; no live worker execution. Synthetic/source proof only; no live worker execution."
+    },
+    {
+      "id": "JOB-OMR-SOURCE-PAGES",
+      "source": "system/app/Jobs/Assessment/RenderOmrSourcePagesJob.php:26-55,127-170",
+      "use_case_ids": [
+        "UC-OMR-002"
+      ],
+      "evidence": "unverified",
+      "scope_limit": "Source-run binding and locking observed; complete conversion/failure behavior not reviewed."
+    },
+    {
+      "id": "JOB-OMR-BLANK-PRINT",
+      "source": "system/app/Jobs/Assessment/RenderOmrBlankInstanceBatchJob.php:27-82",
+      "use_case_ids": [
+        "UC-OMR-031"
+      ],
+      "evidence": "unverified",
+      "scope_limit": "Entrypoint, pinned asset and QR-disabled dispatch identified; full render/rollback branches not read."
+    },
+    {
+      "id": "JOB-OMR-MARKER-CALIBRATION",
+      "source": "system/app/Jobs/Assessment/RenderOmrMarkerCalibrationArtifactJob.php:15-50",
+      "use_case_ids": [
+        "UC-OMR-020",
+        "UC-OMR-028"
+      ],
+      "evidence": "unverified",
+      "scope_limit": "Entry point only. One try and 300 second timeout; generation and failure audit bodies inspected. No queue execution observed. One try and 300 second timeout; generation and failure audit bodies inspected. No queue execution observed."
+    },
+    {
+      "id": "JOB-OMR-TEMP-ASSET-GC",
+      "source": "system/app/Jobs/Assessment/GcOmrCanonicalTempAssetsJob.php:15-58",
+      "use_case_ids": [
+        "UC-OMR-002"
+      ],
+      "evidence": "unverified",
+      "scope_limit": "Scheduled daily; deletion safety branches not fully reviewed."
+    },
+    {
+      "id": "CMD-OMR-RECOVER-STALE",
+      "source": "system/app/Console/Commands/Assessment/RecoverStaleOmrRunsCommand.php:18-108; system/routes/console.php:8",
+      "use_case_ids": [
+        "UC-OMR-037"
+      ],
+      "evidence": "unverified",
+      "scope_limit": "Scheduled each minute; command recovery transaction/failure behavior only partially reviewed."
+    },
+    {
+      "id": "CMD-OMR-PRUNE-STAGED",
+      "source": "system/app/Console/Commands/PruneStagedBundles.php:19-38",
+      "use_case_ids": [
+        "UC-OMR-002"
+      ],
+      "evidence": "unverified",
+      "scope_limit": "Optional dry-run command; full deletion boundary not reviewed."
+    },
+    {
+      "id": "CMD-OMR-RECONCILE-PHYSICAL",
+      "source": "system/app/Console/Commands/ReconcileOmrPhysicalRuns.php:11-28",
+      "use_case_ids": [
+        "UC-OMR-020"
+      ],
+      "evidence": "unverified",
+      "scope_limit": "Explicit command; coordinator transition body not reviewed."
+    },
+    {
+      "id": "CMD-OMR-CANONICAL-PARITY",
+      "source": "system/app/Console/Commands/Assessment/OmrCanonicalParityCommand.php:38-108",
+      "use_case_ids": [
+        "UC-OMR-002",
+        "UC-OMR-016"
+      ],
+      "evidence": "unverified",
+      "scope_limit": "CLI parity verifier identified; full semantic checks not reviewed."
+    },
+    {
+      "id": "CMD-OMR-PHYSICAL-CORPUS",
+      "source": "system/app/Console/Commands/Assessment/RunOmrPhysicalCorpusCommand.php:14-56",
+      "use_case_ids": [
+        "UC-OMR-020"
+      ],
+      "evidence": "unverified",
+      "scope_limit": "Reads manifest and baseline, runs corpus; command not executed and runner not fully reviewed."
+    },
+    {
+      "id": "CMD-OMR-DEMO-SEED",
+      "source": "system/app/Console/Commands/Demo/SeedPipelineCommand.php:38-49",
+      "use_case_ids": [
+        "UC-OMR-001",
+        "UC-OMR-035"
+      ],
+      "evidence": "unverified",
+      "scope_limit": "Local/testing pipeline precondition only; no seeder execution or exhaustive caller trace."
+    },
+    {
+      "id": "SCHEDULE-OMR",
+      "source": "system/routes/console.php:8-10",
+      "use_case_ids": [
+        "UC-OMR-002",
+        "UC-OMR-037"
+      ],
+      "evidence": "source_reviewed",
+      "scope_limit": "Stale analysis recovery runs every minute; temp asset GC daily; result-sheet:prune also scheduled but downstream OMR artifact deletion not traced."
+    },
+    {
+      "id": "CMD-RESULT-SHEET-PRUNE-OMR-ASSETS",
+      "source": "system/app/Console/Commands/PruneResultSheetPrintJobs.php:91-94; system/routes/console.php:9",
+      "use_case_ids": [
+        "UC-OMR-031"
+      ],
+      "evidence": "unverified",
+      "scope_limit": "Daily result-sheet prune contains a QR-disabled OMR artifact path; full cleanup conditions not reviewed."
+    },
+    {
+      "id": "JOB-OMR-SOURCE-RENDER",
+      "source": "system/app/Jobs/Assessment/RenderOmrSourcePagesJob.php",
+      "use_case_ids": [
+        "UC-OMR-012"
+      ],
+      "evidence": "source_reviewed",
+      "scope_limit": "Queued after commit; document converter/parser internals and runtime cancellation timing not verified. Queued after commit; document converter/parser internals and runtime cancellation timing not verified."
+    },
+    {
+      "id": "JOB-OMR-DIGITAL-RUN",
+      "source": "system/app/Jobs/Assessment/RunOmrTemplateVerificationJob.php",
+      "use_case_ids": [
+        "UC-OMR-016",
+        "UC-OMR-017"
+      ],
+      "evidence": "source_reviewed",
+      "scope_limit": "Run target pinning and worker failure status reviewed at entry; inference algorithm/OMRChecker internals not reviewed. Run target pinning and worker failure status reviewed at entry; inference algorithm/OMRChecker internals not reviewed."
+    },
+    {
+      "id": "JOB-OMR-DIGITAL-VARIANT",
+      "source": "system/app/Jobs/Assessment/RunOmrTemplateVerificationVariantJob.php",
+      "use_case_ids": [
+        "UC-OMR-016"
+      ],
+      "evidence": "source_reviewed",
+      "scope_limit": "Variant continuation is asynchronous; provider/detector internals not independently verified. Variant continuation is asynchronous; provider/detector internals not independently verified."
+    },
+    {
+      "id": "JOB-OMR-CANONICAL-GC",
+      "source": "system/app/Jobs/Assessment/GcOmrCanonicalTempAssetsJob.php",
+      "use_case_ids": [
+        "UC-OMR-015",
+        "UC-OMR-016"
+      ],
+      "evidence": "source_reviewed",
+      "scope_limit": "Cleanup path only; no scheduled invocation or storage runtime inspected. Cleanup path only; no scheduled invocation or storage runtime inspected."
+    },
+    {
+      "id": "JOB-OMR-BLANK-RENDER",
+      "source": "system/app/Jobs/Assessment/RenderOmrBlankInstanceBatchJob.php",
+      "use_case_ids": [
+        "UC-OMR-031"
+      ],
+      "evidence": "source_reviewed",
+      "scope_limit": "Job identified as queued print renderer; its body and physical printer integration were not reviewed. Job identified as queued print renderer; its body and physical printer integration were not reviewed."
+    },
+    {
+      "id": "ACTION-OMR-PENDING-PAGE-ANALYSIS",
+      "source": "system/app/Assessment/Actions/Omr/CaptureOmrPendingPage.php:192",
+      "use_case_ids": [
+        "UC-OMR-034",
+        "UC-OMR-036"
+      ],
+      "evidence": "source_reviewed",
+      "scope_limit": "Analysis is invoked after persisted page evidence; analyzer and external inference internals are not reviewed or exercised. Analysis is invoked after persisted page evidence; analyzer and external inference internals are not reviewed or exercised."
+    },
+    {
+      "id": "JOB-OMR-DIGITAL-RETRY",
+      "source": "system/app/Assessment/Actions/Omr/Verification/RetryOmrTemplateVerification.php:74-88",
+      "use_case_ids": [
+        "UC-OMR-026"
+      ],
+      "evidence": "source_reviewed",
+      "scope_limit": "Digital retry job dispatches after commit; physical retries explicitly do not dispatch this digital job. Digital job internals are outside slice. Digital retry job dispatches after commit; physical retries explicitly do not dispatch this digital job. Digital job internals are outside slice."
+    }
+  ],
+  "handoffs": [
+    {
+      "from": "UC-OMR-001",
+      "to_domain": "examination",
+      "condition": "Finalized booklet selected as exam session material.",
+      "contract": "openspec/changes/omr-operational-scanner-completion/HANDOFF.md:70-75",
+      "gap": "Exam-session binding Action and caller tests not traced."
+    },
+    {
+      "from": "UC-OMR-035/037/039",
+      "to_domain": "grading",
+      "condition": "Separate routes R0127, R0130-R0135, R0141-R0146, R0158-R0162, R0164-R0169 own scanner capture/identity/review/adoption/batch-confirm adapters.",
+      "contract": "system/app/Assessment/Actions/Omr/AdoptOmrPendingCaptureSet.php:30-; system/app/Assessment/Actions/Omr/ConfirmOmrCaptureBatch.php:21-280; system/tests/Feature/Assessment/OmrEffectiveAnswerProjectionTest.php:181-1095",
+      "gap": "These route IDs are excluded from OMR snapshot and assigned to grading. Batch confirmation atomically commits score_records; grading-session finalization is a separate action/workflow."
+    },
+    {
+      "from": "UC-OMR-017",
+      "to_domain": "omr_qualification",
+      "condition": "Compiled candidate requires current physical qualification and trusted provenance before normal activation.",
+      "contract": "system/app/Assessment/Actions/Omr/Canonical/ActivateOmrCanonicalTemplate.php:30-80",
+      "gap": "Trusted printer/device provenance is unavailable; action fails closed."
+    },
+    {
+      "from": "UC-OMR-016",
+      "to_domain": "inference",
+      "condition": "Digital run evaluates current artifact, mapping and source hashes.",
+      "contract": "system/app/Assessment/Actions/Omr/Canonical/CompileOmrCanonicalDraft.php:72-96",
+      "gap": "Detector algorithm and production worker health are not live verified."
+    },
+    {
+      "from": "UC-OMR-012",
+      "to_domain": "private_media",
+      "condition": "Uploaded source and rectified pages require private asset retrieval.",
+      "contract": "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:153-175",
+      "gap": "Deployment storage policy not runtime checked."
+    },
+    {
+      "from": "UC-OMR-030",
+      "to_domain": "assessment-materials",
+      "condition": "Blank instance registration, status list or transition binds to a selected compiled template version.",
+      "contract": "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php:1953-2068",
+      "gap": "Physical blank custody and non-OMR institutional issuance processes are not established by these routes."
+    },
+    {
+      "from": "UC-OMR-031",
+      "to_domain": "printing",
+      "condition": "Print request creates/reuses print job and asynchronous renderer processes it.",
+      "contract": "system/app/Assessment/Actions/Omr/Canonical/PrintOmrBlankInstances.php:27-155",
+      "gap": "Queued/ready print status is not verified physical output or printer/device provenance."
+    },
+    {
+      "from": "UC-OMR-032",
+      "to_domain": "assessment-materials",
+      "condition": "Diagnostic start pins template version, booklet version and declared set.",
+      "contract": "system/app/Assessment/Actions/Omr/Operational/StartOmrDiagnosticRun.php:30-",
+      "gap": "Diagnostic exercise is not physical qualification or activation evidence."
+    },
+    {
+      "from": "UC-OMR-036",
+      "to_domain": "examination",
+      "condition": "Production set start checks the current exam material snapshot and roster-backed session.",
+      "contract": "system/app/Assessment/Actions/Omr/StartOmrPendingCaptureSet.php:35-143",
+      "gap": "Physical page provenance and custody require real operator/device evidence."
+    },
+    {
+      "from": "UC-OMR-038",
+      "to_domain": "grading",
+      "condition": "Item review stores human decision revision separately from sheet-level batch confirmation.",
+      "contract": "system/app/Assessment/Actions/Omr/RecordOmrItemReviewDecision.php:26-506",
+      "gap": "Downstream grading finalization/release remains outside this item decision."
+    },
+    {
+      "from": "UC-OMR-039",
+      "to_domain": "grading",
+      "condition": "Production batch confirmation derives and commits eligible score records.",
+      "contract": "system/app/Assessment/Actions/Omr/ConfirmOmrCaptureBatch.php:21-281",
+      "gap": "Session finalization and result release are distinct downstream actions."
+    },
+    {
+      "from": "UC-OMR-022",
+      "to_domain": "omr-inference",
+      "condition": "A reserved physical attempt reaches asynchronous analysis using pinned target and page bindings.",
+      "contract": "openspec/changes/omr-dual-mode-and-flexible-paper-lifecycle/HANDOFF.md:9,71-76",
+      "gap": "Worker contract evidence is recorded in HANDOFF and test doubles, not independently audited worker internals or genuine hardware provenance."
+    },
+    {
+      "from": "UC-OMR-023",
+      "to_domain": "omr-review",
+      "condition": "A current selected method/page capture has item-level machine evidence requiring human disposition.",
+      "contract": "system/app/Http/Controllers/Setup/OmrVerificationItemReviewController.php:39-85; system/app/Assessment/Actions/Omr/RecordOmrItemReviewDecision.php:96-240",
+      "gap": "Verification context resolver and remaining action validators need full source inspection for complete review decision branch evidence."
+    },
+    {
+      "from": "UC-OMR-028",
+      "to_domain": "omr-marker-profile",
+      "condition": "Fiducial target requires a qualified profile bound to current marker asset.",
+      "contract": "system/app/Assessment/Omr/Canonical/OmrMarkerProfileService.php:88-145; system/app/Assessment/Actions/Omr/Canonical/RunOmrPhysicalQualification.php:93-101",
+      "gap": "Submitted printer/device/paper fields are not independently trusted attestation."
+    },
+    {
+      "from": "UC-OMR-029",
+      "to_domain": "omr-template-activation",
+      "condition": "Physical qualification would gate production activation after full exact method/page recovery.",
+      "contract": "system/app/Assessment/Actions/Omr/Canonical/RunOmrPhysicalQualification.php:103-183; openspec/changes/omr-dual-mode-and-flexible-paper-lifecycle/design.md:78-82,177-179",
+      "gap": "Handler always refuses with physical_provenance_unavailable; physical corpus, trusted printer/device provenance, and supplier capture remain unverified."
+    },
+    {
+      "from": "UC-OMR-025",
+      "to_domain": "omr-digital-verification",
+      "condition": "Candidate quick challenge restart is requested after target drift with no captures.",
+      "contract": "system/app/Assessment/Actions/Omr/Verification/RestartOmrPhysicalChallenge.php:90-125",
+      "gap": "New digital worker dispatch and callback internals were not read."
+    }
+  ],
+  "inspected_files": [
+    "openspec/changes/action-core-authority-realignment/use-case-audit/AUDIT-PROTOCOL.md",
+    "openspec/changes/action-core-authority-realignment/use-case-audit/omr-routes.json",
+    "openspec/changes/omr-dual-mode-and-flexible-paper-lifecycle/HANDOFF.md",
+    "openspec/changes/omr-operational-scanner-completion/HANDOFF.md",
+    "docs/GREENFIELD-MASTER-REFERENCE.md",
+    "docs/project-context.md",
+    "docs/legacy-reference/03-legacy-to-greenfield-crosswalk.md",
+    "system/app/Http/Controllers/Setup/OmrCanonicalTemplateController.php",
+    "system/app/Http/Controllers/Assessment/OmrProductionWorkbenchController.php",
+    "system/app/Http/Controllers/Assessment/OmrDiagnosticWorkbenchController.php",
+    "system/app/Assessment/Actions/Omr/Canonical/CompileOmrCanonicalDraft.php",
+    "system/app/Assessment/Actions/Omr/AnalyzeOmrPendingPage.php",
+    "system/docker/inference/server.py",
+    "system/docker/inference/detect.py",
+    "system/docker/inference/rectify.py",
+    "system/tests/Feature/Setup/OmrPhysicalChallengeFlowTest.php",
+    "system/tests/Feature/Setup/OmrPhysicalQualificationTest.php",
+    "system/tests/Feature/Assessment/OmrPendingCapturePairingTest.php",
+    "system/tests/Feature/Assessment/OmrBlankPrintChunkTest.php",
+    "system/app/Assessment/Omr/Operational/ProductionOmrAuthorityAdapter.php",
+    "system/app/Console/Commands/Assessment/RecoverStaleOmrRunsCommand.php",
+    "system/app/Console/Commands/PruneStagedBundles.php",
+    "system/app/Console/Commands/ReconcileOmrPhysicalRuns.php",
+    "system/app/Console/Commands/Assessment/RunOmrPhysicalCorpusCommand.php",
+    "system/app/Console/Commands/Assessment/OmrCanonicalParityCommand.php",
+    "system/routes/console.php",
+    "system/tests/Feature/Setup/BookletLifecycleTest.php",
+    "system/tests/Feature/Setup/OmrCanonicalAuthoringTest.php",
+    "system/tests/Feature/Setup/OmrCanonicalActivationTest.php",
+    "system/tests/Feature/Setup/OmrDigitalProofTest.php",
+    "system/tests/Feature/Assessment/OmrOperationalWorkbenchTest.php",
+    "system/tests/Feature/Assessment/OmrDiagnosticContractTest.php",
+    "system/app/Jobs/Assessment/AnalyzeOmrCaptureSheetJob.php",
+    "system/app/Jobs/Assessment/AnalyzeOmrTemplateVerificationCaptureJob.php",
+    "system/app/Jobs/Assessment/RunOmrTemplateVerificationJob.php",
+    "system/app/Jobs/Assessment/RunOmrTemplateVerificationVariantJob.php",
+    "system/app/Jobs/Assessment/GenerateOmrDigitalProofJob.php",
+    "system/app/Jobs/Assessment/RenderOmrSourcePagesJob.php",
+    "system/app/Jobs/Assessment/RenderOmrBlankInstanceBatchJob.php",
+    "system/app/Jobs/Assessment/RenderOmrMarkerCalibrationArtifactJob.php",
+    "system/app/Jobs/Assessment/GcOmrCanonicalTempAssetsJob.php",
+    "system/app/Http/Controllers/Setup/ExamMaterialsController.php",
+    "system/app/Assessment/Actions/Omr/FinalizeBookletVersion.php",
+    "system/app/Http/Controllers/Assessment/OmrBlankInstanceController.php",
+    "system/app/Assessment/Actions/Omr/AdoptOmrPendingCaptureSet.php",
+    "system/app/Assessment/Actions/Omr/ConfirmOmrCaptureBatch.php",
+    "system/tests/Feature/Assessment/OmrEffectiveAnswerProjectionTest.php",
+    "system/app/Http/Controllers/Assessment/GradingController.php",
+    "system/app/Assessment/Omr/Operational/DiagnosticOmrAuthorityAdapter.php",
+    "openspec/changes/action-core-authority-realignment/use-case-audit/omr-materials-routes.json",
+    "system/app/Http/Controllers/Setup/OmrConfigurationController.php",
+    "system/app/Http/Controllers/Setup/BookletAnswerSheetRasterController.php",
+    "system/app/Http/Controllers/Setup/Concerns/HasSetupCapabilities.php",
+    "system/app/Assessment/Omr/Queries/ExamMaterialsQuery.php",
+    "system/app/Assessment/Omr/Queries/BookletWorkspaceQuery.php",
+    "system/app/Assessment/Omr/Queries/BookletContractQuery.php",
+    "system/app/Assessment/Omr/Queries/BookletAnswerSheetPreviewQuery.php",
+    "system/app/Assessment/Omr/BookletAuthorization.php",
+    "system/app/Assessment/Actions/Omr/CreateBookletDraft.php",
+    "system/app/Assessment/Actions/Omr/SelectBookletAnswerSheet.php",
+    "system/app/Assessment/Actions/Omr/SaveAuthoredBookletVersion.php",
+    "system/app/Assessment/Actions/Omr/SaveBookletSetKeys.php",
+    "system/app/Assessment/Actions/Omr/GenerateBookletSets.php",
+    "system/app/Assessment/Actions/Omr/SetBookletSetsMode.php",
+    "system/app/Assessment/Actions/Omr/CopyBookletVersionToDraft.php",
+    "system/app/Assessment/Actions/Omr/DiscardBookletDraft.php",
+    "system/app/Assessment/Actions/Omr/ArchiveBookletVersion.php",
+    "system/app/Assessment/Actions/Omr/RestoreBookletVersion.php",
+    "system/app/Assessment/Actions/Omr/RegisterNativeBundle.php",
+    "system/app/Assessment/Actions/Omr/SaveAuthoredTemplateDraft.php",
+    "system/app/Assessment/Actions/Omr/SolveOmrTemplateLayout.php",
+    "system/app/Assessment/Actions/Omr/TestCaptureOmrTemplate.php",
+    "system/app/Assessment/Omr/NativeBundle.php",
+    "system/app/Http/Requests/Setup/StoreOmrBundleRequest.php",
+    "system/app/Http/Requests/Setup/StoreBookletRequest.php",
+    "system/app/Http/Requests/Setup/SaveBookletItemsRequest.php",
+    "system/app/Http/Requests/Setup/SaveBookletSetKeysRequest.php",
+    "system/app/Http/Requests/Setup/SetBookletSetsModeRequest.php",
+    "system/app/Http/Requests/Setup/FinalizeBookletRequest.php",
+    "system/app/Http/Requests/Setup/GenerateBookletSetsRequest.php",
+    "system/app/Http/Requests/Setup/SelectBookletAnswerSheetRequest.php",
+    "system/routes/web.php",
+    "system/tests/Feature/Setup/OmrConfigurationTest.php",
+    "system/tests/Feature/Setup/ExamMaterialsTest.php",
+    "system/tests/Feature/Setup/OmrTestCaptureTest.php",
+    "system/tests/Feature/Setup/SecureBookletAuthoringTest.php",
+    "system/tests/Feature/Setup/BookletOptionVarianceTest.php",
+    "system/tests/Feature/Setup/BookletAnswerSheetPreviewTest.php",
+    "system/tests/Feature/Assessment/OmrMarkerBundleTest.php",
+    "openspec/changes/action-core-authority-realignment/use-case-audit/omr-authoring-routes.json",
+    "system/app/Assessment/Actions/Omr/Canonical/CreateOmrAuthoringDraft.php",
+    "system/app/Assessment/Actions/Omr/Canonical/IngestOmrSourceDocument.php",
+    "system/app/Assessment/Actions/Omr/Canonical/ConfirmOmrSourcePages.php",
+    "system/app/Assessment/Actions/Omr/Canonical/UpdateOmrDraftPages.php",
+    "system/app/Assessment/Actions/Omr/Canonical/SaveOmrCanonicalStudioState.php",
+    "system/app/Assessment/Actions/Omr/Canonical/CompileOmrCanonicalDraft.php",
+    "system/app/Assessment/Actions/Omr/Canonical/ActivateOmrCanonicalTemplate.php",
+    "system/app/Assessment/Omr/Canonical/OmrMappingValidator.php",
+    "system/app/Assessment/Omr/Canonical/OmrOverlaySpec.php",
+    "system/app/Assessment/Omr/Canonical/OmrAuthoringDraftService.php",
+    "system/app/Assessment/Omr/Canonical/CanonicalArtifactMaterializer.php",
+    "system/app/Assessment/Omr/Canonical/OmrCanonicalNativeBundleCompiler.php",
+    "system/app/Assessment/Omr/Verification/CurrentOmrDigitalVerification.php",
+    "system/app/Assessment/Omr/Canonical/Queries/OmrCanonicalWorkflowProjection.php",
+    "system/app/Http/Requests/Omr/Canonical/ActivateOmrCanonicalTemplateRequest.php",
+    "openspec/changes/action-core-authority-realignment/use-case-audit/omr-operational-routes.json",
+    "system/app/Http/Controllers/Assessment/OmrGradingItemReviewController.php",
+    "system/app/Assessment/Omr/Operational/OmrWorkbenchCommand.php",
+    "system/app/Assessment/Omr/Operational/OmrPendingCaptureTarget.php",
+    "system/app/Assessment/Actions/Omr/StartOmrPendingCaptureSet.php",
+    "system/app/Assessment/Actions/Omr/CaptureOmrPendingPage.php",
+    "system/app/Assessment/Actions/Omr/ConfirmOmrPendingCaptureIdentity.php",
+    "system/app/Assessment/Actions/Omr/RecordOmrItemReviewDecision.php",
+    "system/app/Assessment/Actions/Omr/Canonical/PrintOmrBlankInstances.php",
+    "system/tests/Feature/Assessment/OmrBlankInstanceLifecycleTest.php",
+    "system/tests/Feature/Assessment/OmrItemReviewEndpointTest.php",
+    "openspec/changes/action-core-authority-realignment/use-case-audit/omr-qualification-routes.json",
+    "openspec/changes/omr-dual-mode-and-flexible-paper-lifecycle/design.md",
+    "system/app/Http/Controllers/Setup/OmrVerificationItemReviewController.php",
+    "system/app/Assessment/Actions/Omr/Canonical/RunOmrPhysicalQualification.php",
+    "system/app/Assessment/Actions/Omr/Canonical/GenerateOmrMarkerCalibrationArtifact.php",
+    "system/app/Assessment/Actions/Omr/Canonical/QualifyOmrMarkerProfile.php",
+    "system/app/Assessment/Omr/Canonical/OmrMarkerProfileService.php",
+    "system/app/Assessment/Actions/Omr/Verification/CreateOmrPhysicalChallenge.php",
+    "system/app/Assessment/Actions/Omr/Verification/PrepareOmrPhysicalChallengePrint.php",
+    "system/app/Assessment/Actions/Omr/Verification/MarkOmrChallengePrinted.php",
+    "system/app/Assessment/Actions/Omr/Verification/SubmitOmrPhysicalCapture.php",
+    "system/app/Assessment/Actions/Omr/Verification/SelectOmrPhysicalAttempt.php",
+    "system/app/Assessment/Actions/Omr/Verification/ReviewOmrPhysicalCapture.php",
+    "system/app/Assessment/Actions/Omr/Verification/RegenerateOmrPhysicalChallenge.php",
+    "system/app/Assessment/Actions/Omr/Verification/RestartOmrPhysicalChallenge.php",
+    "system/app/Assessment/Actions/Omr/Verification/RetakeOmrPhysicalPage.php",
+    "system/app/Assessment/Actions/Omr/Verification/RetryOmrTemplateVerification.php",
+    "system/app/Assessment/Omr/Verification/OmrPhysicalAssuranceCoordinator.php",
+    "system/app/Assessment/Omr/Verification/OmrTemplateVerificationStatus.php",
+    "system/app/Assessment/Omr/Diagnostics/OmrTemplateDiagnosticRunner.php",
+    "system/tests/Feature/Setup/OmrPhysicalAttemptSelectionTest.php",
+    "system/tests/Feature/Setup/OmrPhysicalChallengeHardeningTest.php",
+    "system/tests/Feature/Assessment/OmrDiagnosticReportServiceTest.php",
+    "system/app/Assessment/Actions/Omr/AllocateOmrSupplierStockToBatch.php",
+    "system/app/Assessment/Actions/Omr/UploadOmrCaptureSheet.php",
+    "system/app/Assessment/Actions/Omr/RetryOmrCaptureSheet.php",
+    "system/app/Assessment/Actions/Omr/ReviewOmrCaptureSheet.php",
+    "system/app/Assessment/Actions/Omr/ResolveOmrApplicantException.php",
+    "system/app/Assessment/Actions/Omr/ResolveOmrDuplicateDisposition.php",
+    "system/app/Assessment/Actions/Omr/Operational/StartOmrDiagnosticRun.php",
+    "system/app/Assessment/Actions/Omr/Operational/CaptureOmrDiagnosticRun.php",
+    "system/app/Assessment/Actions/Omr/Operational/RetryOmrDiagnosticCapture.php",
+    "system/app/Assessment/Actions/Omr/Operational/RecordOmrDiagnosticItemReview.php",
+    "system/app/Assessment/Actions/Omr/Operational/CompareOmrDiagnosticRun.php",
+    "system/app/Assessment/Actions/Omr/Operational/CompleteOmrDiagnosticRun.php",
+    "system/app/Assessment/Actions/Omr/Canonical/RegisterOmrBlankInstanceCapture.php",
+    "system/app/Assessment/Actions/Omr/Canonical/ResolveOmrBlankInstanceManually.php",
+    "system/app/Assessment/Actions/Omr/Canonical/SupersedeOmrBlankInstanceSet.php",
+    "system/app/Assessment/Actions/Omr/Canonical/VoidOmrBlankInstanceSet.php",
+    "system/app/Assessment/Omr/Canonical/OmrBlankInstanceService.php",
+    "system/tests/Feature/Assessment/OmrGradingBlankInstanceWiringTest.php",
+    "system/app/Http/Requests/Omr/Canonical/SubmitOmrPhysicalCaptureRequest.php",
+    "system/app/Http/Requests/Omr/Canonical/RunOmrPhysicalQualificationRequest.php",
+    "system/app/Http/Requests/Omr/Canonical/SelectOmrPhysicalAttemptRequest.php",
+    "system/app/Http/Requests/Omr/Canonical/RecordOmrVerificationItemReviewRequest.php",
+    "system/app/Assessment/Omr/OmrDocumentRectification.php",
+    "system/app/Assessment/Omr/Queries/OmrEvidenceQuery.php",
+    "system/app/Assessment/Omr/Review/VerificationOmrReviewContextResolver.php",
+    "system/tests/Unit/Assessment/OmrMarkerProfileTest.php",
+    "system/tests/Unit/Assessment/OmrMarkerCalibrationTest.php",
+    "openspec/changes/action-core-authority-realignment/use-case-audit/runtime-observations.json"
+  ],
+  "uninspected_dependencies": [
+    "Full handlers and delegated requests, policies, Actions/Queries/models for all route entries are not completely reviewed.",
+    "Source ingest job/callback graph, Python worker internals and OMRChecker dependency are not fully reviewed.",
+    "Genuine printer/device, institutional marked corpus and ground truth unavailable.",
+    "Most discovered OMR queue job bodies, scheduled cleanup effects and CLI command owners have only been identified, not fully traced.",
+    "Static assets and conditional production-only OMR routes are outside the local runtime route denominator.",
+    "Booklet, authoring, activation, digital proof and diagnostic tests were searched for exact scenario names, but not all assertion bodies were inspected.",
+    "Python request/dispatch, signature/hash gate and crop/detection entrypoints reviewed; complete detector algorithms, auxiliary child workers and OMRChecker internals remain unreviewed.",
+    "Public demo file contents/callers at public/omr-split-preview.html and public/original-preview.html were not inspected.",
+    "Document/PDF/DOCX parser and rasterizer library internals",
+    "Full OMR detector and OMRChecker algorithm internals",
+    "Production Compose worker health and storage deployment configuration",
+    "Trusted printer/device provenance provider or institutional evidence source",
+    "Exhaustive mapping-validator geometry/token test matrix",
+    "24 GradingController scanner/batch routes and detailed feature assertions; owned by AuditGrading",
+    "system/app/Assessment/Actions/Omr/AnalyzeOmrPendingPage.php and external inference/provider/hardware internals",
+    "system/app/Jobs/Assessment/RenderOmrBlankInstanceBatchJob.php body and physical printer integration",
+    "Exact assertions in OmrBlankPrintChunkTest.php, OmrIssuanceScopeTest.php and registration-integrity tests",
+    "Complete production capture/retry/duplicate action bodies and corresponding batch finalization assertions owned by AuditGrading",
+    "Physical printed stock/blank custody, device provenance, live providers, real OCR evidence and stakeholder acceptance",
+    "system/app/Jobs/Assessment/AnalyzeOmrTemplateVerificationCaptureJob.php (discovered as dispatched entry; job body not opened)",
+    "system/app/Assessment/Omr/Review/VerificationOmrReviewContextResolver.php (item review context resolution implementation not opened)",
+    "remaining validation and decision methods in system/app/Assessment/Actions/Omr/RecordOmrItemReviewDecision.php beyond line 261",
+    "complete coordinator reviewCapture, selectAttempt, retakePage, retryRun/reconcileRetriedRun methods outside cited ranges",
+    "system/app/Assessment/Omr/Queries/OmrEvidenceQuery.php and full status/report projection internals",
+    "physical capture worker/provider and trusted printer/device provenance implementation; genuine hardware not available as source-level attestation",
+    "system/app/Jobs/Assessment/RenderOmrBlankInstanceBatchJob.php physical printer integration",
+    "Exact assertions in OmrIssuanceScopeTest.php and blank registration-integrity tests",
+    "Remaining scanner/batch action details and corresponding feature assertions owned by AuditGrading",
+    "full status projection and complete diagnostic report rendering branches outside cited ranges"
+  ],
+  "limitations": [
+    "Finite route-snapshot coverage only; not exhaustive proof of all conceivable behavior.",
+    "Handoff test reports are historical context, not independently rerun results.",
+    "No answer key content copied; no synthetic qualification claim.",
+    "Source-reviewed means entry adapter and relevant final owners were inspected, not exercised.",
+    "Existing test source assertions are evidence only and were not run.",
+    "No uploaded content, answer keys, credentials, or personal data are included.",
+    "Activation's successful branch is unreachable while trusted physical provenance is unavailable.",
+    "Source and test-file assertion review is not runtime observation, a passing test claim, physical qualification, or production readiness.",
+    "Unknown/current physical proof must not be conflated with server-denied, invalid, stale, replayed, or not-found outcomes.",
+    "Diagnostic workbench is a separate execution kind and is not evidence of production completion, score commit, or template activation.",
+    "Blank print job status does not prove printer output, custody, or applicant receipt.",
+    "All inspection is source and test-code review. No tests, commands, providers, workers, seeders, mutations, or runtime scenarios were executed.",
+    "No source-derived method can prove a printed page was produced by the intended printer or a capture came from a trusted device; the physical qualification Action explicitly fails closed.",
+    "Synthetic/fake-worker geometry and exact vector fixtures are not genuine physical qualification evidence.",
+    "Current physical corpus readiness, genuine supplier/institution paper and human-marked captures, full supported page/mode coverage, and 48-positive/12-adversarial evidence remain open per owning OMR HANDOFF.",
+    "One parent-supplied GET entry-page response is recorded for UC-OMR-001 only; it establishes neither page usability nor an OMR workflow transition."
+  ],
+  "diagram_count": 8
+}

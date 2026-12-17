@@ -4,6 +4,7 @@ namespace App\Examination\Actions;
 
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
+use App\Examination\Support\PublishedExamInterval;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Examination\ExamSession;
 use App\Models\User;
@@ -63,6 +64,7 @@ class StartExamSession
             }
 
             $startedAt = now();
+            $legacyInterval = PublishedExamInterval::captureBeforeConduct($session, $startedAt);
             $effectiveEndAt = $durationMinutes !== null
                 ? $startedAt->copy()->addMinutes(max(15, $durationMinutes))
                 : $session->effective_end_at;
@@ -72,6 +74,7 @@ class StartExamSession
                 'started_at' => $startedAt,
                 'effective_end_at' => $effectiveEndAt,
                 'version' => $session->version + 1,
+                ...($legacyInterval === null ? [] : ['published_schedule_snapshot' => $legacyInterval]),
             ]);
 
             $this->recordAuditEvent->handle('exam.session_started', [

@@ -1,0 +1,35 @@
+# Tasks: Shared Document Preview and Consumer Recovery
+
+Execution status: **OPEN**. Current bounded evidence and gate status are in `HANDOFF.md`. No acceptance task is complete by this disposition. The user authorized the independent 1C operational-report PDF consumer slice to proceed once its corrected isolation/fixture/source-identity prerequisites are met; this does not close or waive 1A, 1B, or any 1C matrix obligation. Current 1A paint is not established. Canonical 1B.2–1B.5 remain **BLOCKED** on genuine domain prerequisites; preserve each named acceptance task below and do not substitute manual QA, fabricated data, or direct readiness mutation.
+
+The 1A/1B/1C sections below remain the full acceptance contract, not a serial execution prohibition. Any independently authorized work remains subject to the owning isolated-run safety contract and leaves the overall change OPEN until every required gate has evidence.
+## 1A — Reproduce and repair the smallest Stage 3 failure
+
+- [ ] 1A.1 Parent verifies the corrected network-none Compose/relay/browser contract (two idle preflights, one initialize, supervised `serve`, explicit bounded drain, manifest v2, run-owned build with exact source hash) and actual fixture manifest before any further run. Earlier `serve` auto-initialization/missing-run-argument command proposal is superseded; do not execute or reconstruct it.
+- [ ] 1A.2 Capture the four minimum real-transport journeys serially from the existing index/Edit pages through Stage 1 → Stage 2 → Stage 3: result saved Word/DOCX without reselection, result builder, `passing_report` Word/DOCX, and `course_quota_qualifiers` builder. Include acknowledged final draft flush, every preview request/input identity, source/asset manifest, and all current UI states.
+- [ ] 1A.3 Prove the actual current PDF path for each journey: queued result Word job and authorized PDF download plus iframe response/paint; synchronous result/report payload strict decode and same-byte viewer load/paint. Capture PDF signature, MIME, non-zero length, digest, relevant status timeline, and safe worker/HTTP/browser errors. Mark queue status `NOT APPLICABLE` for synchronous paths.
+- [ ] 1A.4 Capture one delayed-old-response/new-input boundary and prove stale output cannot replace current output or enable Save. Record failures and continue the remaining cases; classify source-manifest drift as `SOURCE_CHANGED`.
+- [ ] 1A.5 From the first reproduced failing boundary, identify the smallest responsible source/consumer fix only; do not infer the cause from historical artifacts, thumbnails, an iframe element/load event, or the `PrintingController` hypothesis. If the four cases pass without reproducing the reported failure, record current scoped success and leave causality unresolved.
+- [ ] 1A.6 Add focused regression coverage at the observed boundary and rerun all four current-source journeys; close 1A only with real current bytes and actual paint for each case, safe failure states, and fresh authorization/denial evidence.
+
+## 1B — Result save/reopen, PNG, and canonical frozen-document path
+
+- [ ] 1B.1 For both result Word and result builder templates, save while inactive, return through the existing list, reopen the existing Edit page, and verify the persisted source/blueprint digest. Retrieve and checksum the current versioned first-page PNG produced by the existing thumbnail pipeline; do not treat it as PDF readiness proof.
+- [ ] 1B.2 Prepare a separate isolated, domain-valid synthetic attempt through current authoritative grading/finalization and preparation predicates. Use existing scoring/profile/norm contracts and factories/actions only; do not fabricate scores, profile/norm data, finalization state, `READY`, or `release.store` calls. If prerequisites cannot be met, record the exact blocker and keep this acceptance blocked.
+- [ ] 1B.3 Exercise the current `PrepareResultDocument` and `RequestResultSheetPrint` path on that valid attempt; prove current document-pointer/source pins, frozen applicant-safe values, private PDF bytes, checksum, and fresh authorized status/download. Verify later live input/source changes do not silently rewrite the prepared artifact.
+- [ ] 1B.4 Assert that preparing/manufacturing/downloading creates zero physical-print/handover receipts, release/delivery records, or notification sends. Keep physical confirmation, result release, and delivery unchanged and out of the test path.
+- [ ] 1B.5 Cover wrong-office/foreign-resource, missing or revoked capability, stale pin, failed render/checksum, and required-audit failure at the owning controller/action boundary; preserve user-safe pending/failed/conflict/denied states.
+
+## 1C — Both registered report surfaces, both source layouts, actual operational PDF
+
+**Independent execution boundary:** the selected-source report PDF consumer path is independent of canonical result preparation/manufacturing and Stage 3 paint. It may proceed after corrected isolated-run prerequisites; it must continue to use the two existing providers, preserve existing export/template authorization distinctions, and leave Word DOCX, CSV/Excel, filters, and provider semantics unchanged. The actual selected cycle is `academic_cycle_id` when explicitly present, otherwise the Reports hub's `cycle_id`; normalize before invoking the existing provider and pass through the exact existing cycle/program filters. This input adapter adds no provider or scoring/policy change.
+
+- [ ] 1C.1 Implement the smallest selected-source integration in the existing operational report PDF export so a selected builder uses the existing builder compiler/print renderer and actual surface provider. Do not change Word source/DOCX rendering, CSV/Excel columns or formula defenses, provider queries, data formulas, filters, or authorization.
+- [ ] 1C.2 Exercise the complete saved Word and builder paths for `passing_report` and `course_quota_qualifiers`: preview → save → reopen → actual operational PDF export → current PNG. Each of the four surface/source pairs must contain a distinctive layout marker from the selected saved source.
+- [ ] 1C.3 Use contrasting synthetic cycle/program rows to prove each existing provider is called and only its current authorized scope/filter appears; retain export actor/query/source-version/checksum audit evidence. Confirm synchronous preview is not mistaken for an operational download.
+- [ ] 1C.4 Cover current surface-specific template-authoring, template-view, and operational export grants independently, including wrong office, revoked/insufficient grants, foreign surface/template/cycle, and safe denial without broader rows or fallback layout.
+- [ ] 1C.5 Confirm the existing Word DOCX and CSV/Excel behavior is unchanged. Do not implement or claim builder-to-editable-DOCX layout compilation.
+
+## Closure evidence
+
+- [ ] 4.1 Parent records the 1A/1B/1C evidence and any `FAIL`, `BLOCKED`, `SOURCE_CHANGED`, `NOT APPLICABLE`, or `UNRESOLVED` outcome in the owning HANDOFF, including synthetic login/recreate details from the actual fixture manifest. No gate is called passed without observed parent-run evidence.

@@ -40,6 +40,6 @@ it.each([
     render(OpeningAlert, { props: { state: purpose, purpose, token: 'synthetic-token' } });
     expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
-    await fireEvent.click(screen.getByRole('button', { name: action, exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: action }));
     expect(post).toHaveBeenCalledOnce();
 });

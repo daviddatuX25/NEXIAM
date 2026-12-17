@@ -64,9 +64,6 @@ class AuthenticateApplicantWithAccessKey
                 if ($existingUser !== null && ! $existingUser->staffProfile()->exists() && ! $existingUser->applicantAccount()->exists()) {
                     $user = $existingUser;
                 } else {
-                    if ($existingUser !== null && $existingUser->staffProfile()->exists()) {
-                        throw new RuntimeException('This email cannot be used for applicant portal access.');
-                    }
                     if ($existingUser !== null) {
                         $email = sprintf('applicant.%d.%s@internal.nexiam.local', (int) $identity->id, Str::lower(Str::random(8)));
                     }

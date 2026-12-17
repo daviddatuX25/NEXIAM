@@ -1,11 +1,13 @@
 <?php
 
 use App\Admission\Actions\BulkVerifyAdmissionAttemptDocuments;
+use App\Admission\Actions\ConfirmAdmissionClearance;
 use App\Admission\Actions\InitializeAttemptRequirementSet;
 use App\Admission\Actions\VerifyAdmissionAttemptDocument;
-use App\Auth\Actions\EstablishStaffSessionLease;
+use App\Authorization\CapabilityCatalog;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\AdmissionAttemptDocumentVerification;
+use App\Models\Admission\AdmissionAttemptRequirementSet;
 use App\Models\Auth\StaffAuthenticationState;
 use App\Models\User;
 use Illuminate\Support\Str;
@@ -57,7 +59,7 @@ function authenticateStaffForBulkVerify(User $user): void
     test()->actingAs($user);
     $sessionId = (string) Str::random(40);
     session()->setId($sessionId);
-    $lease = app(EstablishStaffSessionLease::class)->handle($user, $sessionId, now());
+    $lease = app(\App\Auth\Actions\EstablishStaffSessionLease::class)->handle($user, $sessionId, now());
 
     test()->withSession([
         'auth.surface' => 'staff',

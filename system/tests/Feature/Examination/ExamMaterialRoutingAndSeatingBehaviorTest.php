@@ -25,6 +25,7 @@ use App\Models\Foundation\Room;
 use App\Models\Foundation\SeatingArrangement;
 use App\Models\StaffProfile;
 use App\Models\User;
+use App\Reports\Queries\ExamSessionAttendanceDataQuery;
 use App\Setup\Actions\UpdateInstitutionExamFeaturePolicy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use RuntimeException;
@@ -133,6 +134,10 @@ test('publishes advanced seating from exact logistics identity without paper or 
         ->where('exam_assignment_id', $assignment->id)
         ->whereNull('effective_to')
         ->firstOrFail();
+    $attendanceRow = app(ExamSessionAttendanceDataQuery::class)->handle([
+        'academic_cycle_id' => $published->academic_cycle_id,
+        'session_id' => $published->id,
+    ])['examinees'][0] ?? null;
 
     expect($published->status)->toBe(ExamSession::STATUS_PUBLISHED)
         ->and($plan->seating_mode)->toBe(ExamSession::SEATING_MODE_ASSIGNED_SEATING)
@@ -142,6 +147,8 @@ test('publishes advanced seating from exact logistics identity without paper or 
         ->and($seats->first()->seat_label)->toBe('A1')
         ->and($allocation->logistics_plan_id)->toBe($plan->id)
         ->and($allocation->logistics_seat_id)->toBe($seats->first()->id)
+        ->and($attendanceRow['seat_label'])->toBe($seats->first()->seat_label)
+        ->and($attendanceRow['seat_number'])->toBe($seats->first()->seat_label)
         ->and($assignment->fresh()->booklet_set_id)->toBeNull()
         ->and(ExamSessionMaterialSnapshot::query()->where('exam_session_id', $published->id)->exists())->toBeFalse();
 });

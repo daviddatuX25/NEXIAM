@@ -1,0 +1,190 @@
+# Include only through docker/production-preflight.sh cmi-up after its exact input checks.
+name: nexiam-icat-production
+
+services:
+    php-fpm:
+        environment:
+            CMI_PREPARATION_ENABLED: 'true'
+            TABPFN_REGRESSION_EXECUTION_ENABLED: 'true'
+        command:
+            - sh
+            - -ec
+            - >-
+              TABPFN_REGRESSION_SIGNING_SECRET="$$(cat /run/secrets/tabfm_regression_signing)";
+              export TABPFN_REGRESSION_SIGNING_SECRET;
+              test -n "$$APP_KEY" && test "$$DB_CONNECTION" = pgsql &&
+              test -n "$$DB_HOST" && test -n "$$DB_DATABASE" &&
+              test -n "$$DB_USERNAME" && test -n "$$DB_PASSWORD" &&
+              test "$$APP_ENV" = production && test "$$APP_DEBUG" = false &&
+              test "$$APP_URL" = https://icat.ispsctagudin.online &&
+              test "$$TRUSTED_PROXIES" = 172.31.240.4 &&
+              test "$$CMI_PREPARATION_ENABLED" = true &&
+              test "$$TABPFN_REGRESSION_EXECUTION_ENABLED" = true &&
+              test -n "$$TABPFN_REGRESSION_ENDPOINT" &&
+              test -n "$$TABPFN_REGRESSION_SIGNING_SECRET" &&
+              php artisan optimize >/dev/null &&
+              exec php-fpm --fpm-config /usr/local/etc/php-fpm-production.conf -F
+        secrets:
+            - source: tabfm_regression_signing
+              target: tabfm_regression_signing
+        networks:
+            cmi-private: {}
+
+    cmi-preparation-worker:
+        image: ${NEXIAM_PHP_IMAGE:?Set NEXIAM_PHP_IMAGE to the reviewed immutable PHP image digest}
+        restart: unless-stopped
+        env_file:
+            - path: ${NEXIAM_PRODUCTION_ENV_FILE:?Set NEXIAM_PRODUCTION_ENV_FILE to an owner-protected env file outside the source tree}
+              format: raw
+        environment:
+            APP_ENV: production
+            APP_DEBUG: 'false'
+            APP_URL: https://icat.ispsctagudin.online
+            DB_URL: ''
+            DB_CONNECTION: pgsql
+            DB_HOST: production-postgres
+            DB_PORT: 5432
+            DB_SSLMODE: verify-full
+            PGSSLMODE: verify-full
+            PGSSLROOTCERT: /run/secrets/postgres_ca.crt
+            SESSION_DRIVER: database
+            CACHE_STORE: database
+            QUEUE_CONNECTION: database
+            CMI_PREPARATION_ENABLED: 'true'
+            CMI_PREPARATION_CONSUMERS: '1'
+            CMI_PREPARATION_JOB_TIMEOUT_SECONDS: '210'
+            CMI_PREPARATION_WORKER_TIMEOUT_SECONDS: '240'
+            CMI_PREPARATION_PROVIDER_TIMEOUT_SECONDS: '120'
+            CMI_PREPARATION_COMMAND_DEADLINE_SECONDS: '180'
+            TABPFN_REGRESSION_ENDPOINT: http://tabfm-regression:8102
+            TABPFN_REGRESSION_EXECUTION_ENABLED: 'true'
+            TABPFN_REGRESSION_SIGNING_SECRET: ''
+            TABPFN_REGRESSION_CONNECT_TIMEOUT: '2'
+            TABPFN_REGRESSION_TIMEOUT: '120'
+            TRUSTED_PROXIES: 172.31.240.4
+            LOG_CHANNEL: stderr
+            LOG_LEVEL: warning
+            FILESYSTEM_DISK: local
+            OMR_WORKER_ENABLED: 'false'
+        command:
+            - sh
+            - -ec
+            - >-
+              TABPFN_REGRESSION_SIGNING_SECRET="$$(cat /run/secrets/tabfm_regression_signing)";
+              export TABPFN_REGRESSION_SIGNING_SECRET;
+              test -n "$$APP_KEY" && test "$$DB_CONNECTION" = pgsql &&
+              test -n "$$DB_HOST" && test -n "$$DB_DATABASE" &&
+              test -n "$$DB_USERNAME" && test -n "$$DB_PASSWORD" &&
+              test "$$CMI_PREPARATION_ENABLED" = true &&
+              test "$$TABPFN_REGRESSION_EXECUTION_ENABLED" = true &&
+              test -n "$$TABPFN_REGRESSION_ENDPOINT" &&
+              test -n "$$TABPFN_REGRESSION_SIGNING_SECRET" &&
+              php artisan config:cache >/dev/null &&
+              php artisan route:cache >/dev/null &&
+              php artisan event:cache >/dev/null &&
+              exec php artisan queue:work cmi-preparation --sleep=1 --tries=1 --timeout=240
+        stop_grace_period: 270s
+        read_only: true
+        security_opt:
+            - no-new-privileges:true
+        cap_drop: [ALL]
+        tmpfs:
+            - /tmp:size=128m,mode=1777
+            - /var/www/html/bootstrap/cache:size=32m,uid=1000,gid=1000,mode=0770
+        volumes:
+            - production_storage:/var/www/html/storage
+        secrets:
+            - source: postgres_ca
+              target: postgres_ca.crt
+            - source: tabfm_regression_signing
+              target: tabfm_regression_signing
+        networks:
+            db-private: {}
+            cmi-private: {}
+        depends_on:
+            php-fpm:
+                condition: service_healthy
+            tabfm-regression:
+                condition: service_started
+        healthcheck:
+            test: ['CMD-SHELL', "pgrep -f '[q]ueue:work cmi-preparation' >/dev/null"]
+            interval: 10s
+            timeout: 3s
+            retries: 5
+        logging:
+            driver: json-file
+            options:
+                max-size: 20m
+                max-file: '5'
+
+    tabfm-regression:
+        image: sha256:0fb9668454e0f0c15a5d931ef7a5f256a9ceddda78cad006d495f007c8d38857
+        restart: unless-stopped
+        user: '1000:1000'
+        read_only: true
+        security_opt:
+            - no-new-privileges:true
+        cap_drop: [ALL]
+        tmpfs:
+            - /tmp:size=2g,mode=1777,uid=1000,gid=1000
+        env_file:
+            - path: ${NEXIAM_TABPFN_REGRESSION_ENV_FILE:?Set the separate protected regression configuration env file}
+              format: raw
+        environment:
+            PYTHONUNBUFFERED: '1'
+            PYTHONDONTWRITEBYTECODE: '1'
+            HOME: /tmp/nexiam-tabfm-regression
+            XDG_CACHE_HOME: /tmp/nexiam-tabfm-regression/.cache
+            XDG_CONFIG_HOME: /tmp/nexiam-tabfm-regression/.config
+            SKB_DATA_DIRECTORY: /tmp/nexiam-tabfm-regression/skrub_data
+            MPLCONFIGDIR: /tmp/nexiam-tabfm-regression/.config/matplotlib
+            TABPFN_MODEL_CACHE_DIR: /tmp/nexiam-tabfm-regression/.cache/tabpfn
+            TRANSFORMERS_OFFLINE: '1'
+            HF_HUB_OFFLINE: '1'
+            TABPFN_DISABLE_TELEMETRY: '1'
+            TABPFN_REGRESSION_EXECUTION_ENABLED: 'true'
+            TABPFN_REGRESSION_HOST: 0.0.0.0
+            TABPFN_REGRESSION_PORT: '8102'
+            TABPFN_REGRESSION_CHECKPOINT_PATH: /run/models/tabpfn-regression.ckpt
+            TABPFN_REGRESSION_CHECKPOINT_ID: Prior-Labs/tabpfn_3/tabpfn-v3-regressor-v3_default.ckpt
+            TABPFN_REGRESSION_CHECKPOINT_SHA256: 311ce18d97e9533d8585eaadafe040fbdd8070533209ed8696641dadc97a7301
+            TABPFN_REGRESSION_DEVICE: cpu
+        command:
+            - sh
+            - -ec
+            - >-
+              TABPFN_REGRESSION_SIGNING_SECRET="$$(cat /run/secrets/tabfm_regression_signing)";
+              export TABPFN_REGRESSION_SIGNING_SECRET;
+              exec python regression_worker.py
+        volumes:
+            - type: bind
+              source: ${NEXIAM_TABPFN_REGRESSION_MODEL_FILE:?Set the owner-protected exact regression checkpoint file path}
+              target: /run/models/tabpfn-regression.ckpt
+              read_only: true
+              bind:
+                  create_host_path: false
+        secrets:
+            - source: tabfm_regression_signing
+              target: tabfm_regression_signing
+        networks:
+            cmi-private: {}
+        healthcheck:
+            test: ['CMD', 'python', '-c', 'import socket; s=socket.create_connection(("127.0.0.1",8102),timeout=2); s.close()']
+            interval: 10s
+            timeout: 3s
+            retries: 5
+        stop_grace_period: 150s
+        logging:
+            driver: json-file
+            options:
+                max-size: 20m
+                max-file: '5'
+
+networks:
+    cmi-private:
+        driver: bridge
+        internal: true
+
+secrets:
+    tabfm_regression_signing:
+        file: ${NEXIAM_TABPFN_REGRESSION_SIGNING_SECRET_FILE:?Set the protected regression signing secret file path}

@@ -9,12 +9,12 @@ use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\AdmissionClearanceReceipt;
 use App\Models\Admission\ApplicantIdentity;
-use App\Models\User;
 use App\Notifications\NotificationDelivery;
 use App\Notifications\Templates\AdmissionClearanceNotificationTemplate;
-use App\Scheduling\AssignmentPlanningMutex;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use App\Scheduling\AssignmentPlanningMutex;
 use RuntimeException;
 
 class RevokeAdmissionClearance

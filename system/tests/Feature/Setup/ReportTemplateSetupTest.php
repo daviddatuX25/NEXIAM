@@ -346,7 +346,7 @@ test('course quota qualifiers export supports CSV and DOCX for Registrar only', 
     $registrar = User::query()->where('email', 'registrar.admin@nexiam.test')->firstOrFail();
     $csv = actingAsAdmissionSupportStaff($this, $registrar)->get('/reports/export/course-quota-qualifiers?format=csv')->assertOk();
     expect($csv->headers->get('content-type'))->toContain('text/csv')
-        ->and($csv->streamedContent())->toContain('Reference Code');
+        ->and($csv->streamedContent())->toContain('Application Number');
 
     $docx = $this->get('/reports/export/course-quota-qualifiers?format=docx')->assertOk();
     expect($docx->headers->get('content-type'))->toContain('application/vnd.openxmlformats-officedocument.wordprocessingml.document')

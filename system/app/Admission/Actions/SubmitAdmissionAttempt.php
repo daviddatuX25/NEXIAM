@@ -3,7 +3,11 @@
 namespace App\Admission\Actions;
 
 use App\Admission\Data\AdmissionIntakeData;
+use App\Admission\Enums\ApplicantStatusDeclarationResponse;
 use App\Admission\Exceptions\DuplicateAdmissionAttemptException;
+use App\Admission\Queries\EducationCatalogIntake;
+use App\Admission\Support\AdmissionDocumentWorkflow;
+use App\Admission\Support\AdmissionEducationFields;
 use App\Admission\Support\ApplicantAccessKey;
 use App\Admission\Support\GwaScaleNormalizer;
 use App\Admission\Support\NormalizedIdentityKey;
@@ -11,12 +15,14 @@ use App\Admission\Support\ReferenceCodeGenerator;
 use App\Authorization\CapabilityAuthorizer;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Admission\AdmissionAttempt;
+use App\Models\Admission\AdmissionDocumentDraft;
 use App\Models\Admission\ApplicantIdentity;
 use App\Models\Communications\PublicPolicy;
 use App\Models\Communications\PublicPolicyRevision;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\ApplicationWindow;
 use App\Models\Foundation\Institution;
+use App\Models\Foundation\Operation;
 use App\Models\Foundation\Program;
 use App\Notifications\NotificationDelivery;
 use App\Notifications\NotificationIntent;
@@ -24,8 +30,12 @@ use App\Notifications\NotificationIntentDispatcher;
 use App\Notifications\NotificationRecipients;
 use App\Notifications\Policies\AdmissionNotificationPolicy;
 use App\Notifications\Templates\AdmissionExaminationNoticeContext;
+use App\Scheduling\Jobs\AutoAssignSubmittedAttemptJob;
+use App\Support\Media\DocumentStorageMode;
 use App\Testing\PracticeWorkspace;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class SubmitAdmissionAttempt
@@ -36,10 +46,11 @@ class SubmitAdmissionAttempt
         private readonly IssueApplicantAccessChallenge $issueChallenge,
         private readonly CapabilityAuthorizer $authorizer,
         private readonly NotificationIntentDispatcher $notificationDispatcher,
+        private readonly EducationCatalogIntake $educationCatalogIntake,
     ) {}
 
     /**
-     * @return array{attempt: AdmissionAttempt, access_token: string, credential_handoff: array<string, mixed>}
+     * @return array{attempt: AdmissionAttempt, access_token: ?string, credential_handoff: ?array<string, mixed>, replayed?: bool, file_outcomes?: list<array{requirement_id:int,status:string}>}
      */
     public function handle(
         Institution $institution,
@@ -47,9 +58,53 @@ class SubmitAdmissionAttempt
         ApplicationWindow $window,
         AdmissionIntakeData $intake,
         string $actor = 'public',
+        ?Request $documentRequest = null,
+        ?AdmissionDocumentDraft $documentDraft = null,
     ): array {
+        $education = AdmissionEducationFields::fromIntake($intake);
+        AdmissionEducationFields::validateNew($education);
+        if ($intake->gwa !== null) {
+            $gwaScale = $intake->gwaScale ?? GwaScaleNormalizer::inferScale($intake->gwa);
+            if (! in_array($gwaScale, GwaScaleNormalizer::allowedScales(), true)
+                || ! GwaScaleNormalizer::isValidValueForScale($intake->gwa, $gwaScale)) {
+                throw ValidationException::withMessages(['gwa' => 'Enter a valid GWA for the selected grading scale.']);
+            }
+            GwaScaleNormalizer::normalize($intake->gwa, $gwaScale);
+        }
+        if ($actor === 'public' && $intake->applicantType === 'new'
+            && ! $this->educationCatalogIntake->enabled()
+            && ! in_array($intake->strand, AdmissionEducationFields::newApplicantShsValues(), true)) {
+            throw ValidationException::withMessages([
+                'strand' => 'Select a listed SHS track or strand.',
+            ]);
+        }
         if (! $intake->termsAccepted) {
             throw new \InvalidArgumentException('Terms must be accepted before submission.');
+        }
+
+        if (
+            $intake->indigenousPeoplesStatus === null
+            || $intake->pwdStatus === null
+            || $intake->soloParentStatus === null
+            || $intake->fourPsStatus === null
+        ) {
+            throw ValidationException::withMessages([
+                'declarations' => 'An explicit response (Yes, No, or Prefer not to disclose) is required for each status question.',
+            ]);
+        }
+        $programPreferences = $intake->programPreferenceCodes;
+        if (count($programPreferences) !== 2
+            || count(array_unique($programPreferences)) !== 2
+            || ($intake->applicantType !== 'als' && ! filled($intake->strand))
+            || in_array('', array_map('trim', $programPreferences), true)) {
+            throw ValidationException::withMessages([
+                'program_preference_2' => 'Two distinct program preferences are required, and a strand is required except for ALS applicants.',
+            ]);
+        }
+        if ($intake->lrn !== null && (! is_string($intake->lrn) || ! preg_match('/\A[0-9]{12}\z/', $intake->lrn))) {
+            throw ValidationException::withMessages([
+                'lrn' => 'LRN must be supplied as a 12-digit string.',
+            ]);
         }
 
         $normalizedKey = NormalizedIdentityKey::make(
@@ -69,10 +124,51 @@ class SubmitAdmissionAttempt
             $cycle,
             $window,
             $intake,
+            $education,
             $normalizedKey,
             $actor,
             &$createdDeliveries,
+            $documentRequest,
+            $documentDraft,
         ): array {
+            $documentReceipt = null;
+            $documentWorkflow = null;
+            if ($documentRequest !== null && DocumentStorageMode::enabled()) {
+                $documentWorkflow = app(AdmissionDocumentWorkflow::class);
+                $claim = $documentWorkflow->claimApplicationReceiptInTransaction(
+                    $documentRequest,
+                    $documentDraft,
+                    $documentRequest->input('app_operation_id'),
+                    [
+                        'institution_id' => (int) $institution->getKey(),
+                        'academic_cycle_id' => (int) $cycle->getKey(),
+                        'application_window_id' => (int) $window->getKey(),
+                        'intake' => get_object_vars($intake),
+                        'documents' => $documentRequest->input('documents', []),
+                    ],
+                    $institution,
+                    $cycle,
+                );
+                $documentReceipt = $claim['receipt'];
+                if ($claim['replayed']) {
+                    $replayedAttempt = AdmissionAttempt::query()
+                        ->where('institution_id', $institution->getKey())
+                        ->findOrFail($documentReceipt->admission_attempt_id);
+                    $pendingAutoAssign = Operation::query()
+                        ->where('idempotency_key', AutoAssignSubmittedAttemptJob::idempotencyKey((int) $replayedAttempt->id))
+                        ->whereIn('status', [Operation::STATUS_PENDING, Operation::STATUS_FAILED])
+                        ->first();
+
+                    return [
+                        'attempt' => $replayedAttempt,
+                        'access_token' => null,
+                        'credential_handoff' => null,
+                        'replayed' => true,
+                        'file_outcomes' => $documentReceipt->file_outcomes ?? [],
+                        'auto_assign_operation' => $pendingAutoAssign,
+                    ];
+                }
+            }
             $currentInstitution = Institution::query()
                 ->where('code', 'SYN-INST-001')
                 ->lockForUpdate()
@@ -81,6 +177,14 @@ class SubmitAdmissionAttempt
             if ($institution->id !== $currentInstitution->id) {
                 throw ValidationException::withMessages(['academic_cycle_id' => 'This admission period is not available.']);
             }
+            $catalogIdentity = $this->educationCatalogIntake->resolve(
+                (int) $currentInstitution->getKey(),
+                $intake->applicantType,
+                $intake->educationCatalogEntryId,
+                $intake->educationCatalogEntryVersion,
+                $intake->educationCatalogChoice,
+                $intake->strand,
+            );
 
             $cycle = AcademicCycle::query()->lockForUpdate()->find($cycle->id);
             $today = now()->toDateString();
@@ -151,15 +255,31 @@ class SubmitAdmissionAttempt
                     'suffix' => $intake->suffix,
                     'birthdate' => $intake->birthdate,
                     'sex' => $intake->sex,
-                    'email' => $intake->contactEmail,
+                    'email' => $intake->contactEmail !== '' ? $intake->contactEmail : null,
                     'phone' => $intake->contactPhone,
+                    'lrn' => $intake->lrn,
+                    'place_of_birth' => $intake->placeOfBirth,
+                    'citizenship' => $intake->citizenship,
+                    'religion' => $intake->religion,
+                    'campus_preference_1' => 'Tagudin',
+                    'campus_preference_2' => $intake->campusPreference2,
                 ],
             );
 
-            $identity->fill([
+            $identity = ApplicantIdentity::query()->whereKey($identity->id)->lockForUpdate()->firstOrFail();
+            $identityUpdates = array_filter([
                 'suffix' => $intake->suffix,
                 'email' => $intake->contactEmail,
                 'phone' => $intake->contactPhone,
+                'lrn' => $intake->lrn,
+                'place_of_birth' => $intake->placeOfBirth,
+                'citizenship' => $intake->citizenship,
+                'religion' => $intake->religion,
+                'campus_preference_2' => $intake->campusPreference2,
+            ], fn (mixed $value): bool => filled($value));
+            $identity->fill([
+                ...$identityUpdates,
+                'campus_preference_1' => 'Tagudin',
             ])->save();
 
             $existing = AdmissionAttempt::query()
@@ -174,10 +294,10 @@ class SubmitAdmissionAttempt
 
             $reference = $this->referenceCodeGenerator->next($cycle);
             $prefs = $intake->programPreferenceCodes;
+
             $gwaMeta = $intake->gwa !== null
                 ? GwaScaleNormalizer::normalize($intake->gwa, $intake->gwaScale)
                 : null;
-
             $attempt = AdmissionAttempt::query()->create([
                 'applicant_identity_id' => $identity->id,
                 'institution_id' => $institution->id,
@@ -188,19 +308,33 @@ class SubmitAdmissionAttempt
                 'preferred_program_code' => $intake->primaryProgramCode(),
                 'program_preference_1_code' => $prefs[0] ?? null,
                 'program_preference_2_code' => $prefs[1] ?? null,
-                'program_preference_3_code' => $prefs[2] ?? null,
                 'applicant_type' => $intake->applicantType,
                 'last_school_enrolled' => $intake->lastSchoolEnrolled,
                 'strand' => $intake->strand,
+                ...AdmissionEducationFields::snapshot($education),
+                ...($this->educationCatalogIntake->enabled() ? $catalogIdentity : []),
+                'lrn' => filled($intake->lrn) ? $intake->lrn : null,
+                'place_of_birth' => filled($intake->placeOfBirth) ? $intake->placeOfBirth : null,
+                'citizenship' => filled($intake->citizenship) ? $intake->citizenship : null,
+                'religion' => filled($intake->religion) ? $intake->religion : null,
+                'campus_preference_1' => 'Tagudin',
+                'campus_preference_2' => filled($intake->campusPreference2) ? $intake->campusPreference2 : null,
                 'gwa' => $gwaMeta['normalized'] ?? null,
                 'privacy_policy_id' => null,
                 'public_policy_id' => $policyId,
-                'contact_email' => $intake->contactEmail,
-                'contact_phone' => $intake->contactPhone,
-                'address_line' => $intake->addressLine,
+                'contact_email' => filled($intake->contactEmail) ? $intake->contactEmail : null,
+                'contact_phone' => filled($intake->contactPhone) ? $intake->contactPhone : null,
                 'city' => $intake->city,
                 'province' => $intake->province,
                 'zip_code' => $intake->zipCode,
+                'indigenous_peoples_status' => $intake->indigenousPeoplesStatus,
+                'cultural_minority_group' => ApplicantStatusDeclarationResponse::normalizeCulturalMinorityGroup(
+                    $intake->indigenousPeoplesStatus,
+                    $intake->culturalMinorityGroup,
+                ),
+                'pwd_status' => $intake->pwdStatus,
+                'solo_parent_status' => $intake->soloParentStatus,
+                'four_ps_status' => $intake->fourPsStatus,
                 'payload' => array_filter([
                     'terms_accepted' => true,
                     'intake_version' => 'e2-apply-v3',
@@ -212,9 +346,29 @@ class SubmitAdmissionAttempt
                         'revision' => $policyRevisionNumber,
                         'digest' => $policyDigest,
                     ],
-                ], static fn ($v) => $v !== null),
+                ], static fn ($value): bool => $value !== null),
             ]);
-            app(EnsureAttemptRequirementChecklist::class)->handle($attempt);
+            $requirementSet = app(EnsureAttemptRequirementChecklist::class)->handle($attempt);
+            if ($documentWorkflow !== null && $documentDraft !== null) {
+                $documentWorkflow->bindApplyPhotoPurposeInTransaction($documentDraft, $attempt);
+            }
+            $fileOutcomes = [];
+            if ($documentWorkflow !== null && $documentReceipt !== null) {
+                $fileOutcomes = $documentWorkflow->bindApplicationDocumentsInTransaction(
+                    $documentRequest,
+                    $documentReceipt,
+                    $attempt,
+                    $requirementSet,
+                    $requirementSet?->items->keyBy('intake_requirement_id')->all() ?? [],
+                    [
+                        'applicant_type' => $intake->applicantType,
+                        'indigenous_peoples_status' => $intake->indigenousPeoplesStatus,
+                        'pwd_status' => $intake->pwdStatus,
+                        'solo_parent_status' => $intake->soloParentStatus,
+                        'four_ps_status' => $intake->fourPsStatus,
+                    ],
+                );
+            }
             app(ClaimPreApplicationInquiries::class)->claimForAttempt($attempt);
 
             $this->recordAuditEvent->handle('admission.attempt_submitted', [
@@ -287,13 +441,48 @@ class SubmitAdmissionAttempt
                 }
             }
 
+            $autoAssignOperation = null;
+            if ($attempt->status === AdmissionAttempt::STATUS_PENDING && ! $window->requiresAcceptanceForExamScheduling()) {
+                $autoAssignOperation = Operation::query()->firstOrCreate(
+                    ['idempotency_key' => AutoAssignSubmittedAttemptJob::idempotencyKey((int) $attempt->id)],
+                    [
+                        'type' => AutoAssignSubmittedAttemptJob::OPERATION_TYPE,
+                        'status' => Operation::STATUS_PENDING,
+                        'attempts' => 0,
+                        'payload' => [
+                            'admission_attempt_id' => (int) $attempt->id,
+                            'academic_cycle_id' => (int) $cycle->id,
+                            'application_window_id' => (int) $window->id,
+                        ],
+                    ],
+                );
+            }
+
             return [
                 'attempt' => $attempt->fresh(),
                 'access_token' => $token,
                 'credential_handoff' => $handoff,
+                'replayed' => false,
+                'file_outcomes' => $fileOutcomes,
+                'auto_assign_operation' => $autoAssignOperation,
             ];
         });
         NotificationIntentDispatcher::enqueueAfterCommit($createdDeliveries);
+
+        $autoAssignOperation = $result['auto_assign_operation'] ?? null;
+        unset($result['auto_assign_operation']);
+
+        if ($autoAssignOperation instanceof Operation) {
+            try {
+                AutoAssignSubmittedAttemptJob::enqueuePendingForOperation($autoAssignOperation);
+            } catch (\Throwable $exception) {
+                Log::warning('Post-commit exam auto-assignment enqueue failed; recovery sweep will retry.', [
+                    'operation_id' => $autoAssignOperation->id,
+                    'attempt_id' => $autoAssignOperation->payload['admission_attempt_id'] ?? null,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
 
         return $result;
     }

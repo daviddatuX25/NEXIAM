@@ -15,6 +15,7 @@
 
 <section
     class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+    data-walkthrough-blocker={busy ? 'true' : 'false'}
     aria-labelledby="blank-print-title"
 >
     <h2 id="blank-print-title" class="font-semibold text-slate-950">

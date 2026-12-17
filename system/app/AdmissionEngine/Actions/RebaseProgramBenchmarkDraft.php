@@ -3,6 +3,7 @@
 namespace App\AdmissionEngine\Actions;
 
 use App\Admission\Support\CommandIdempotency;
+use App\AdmissionEngine\Exceptions\BenchmarkDraftConflict;
 use App\AdmissionEngine\Support\BenchmarkInputSchema;
 use App\AdmissionEngine\Support\KnownHistoricalBenchmarkRecovery;
 use App\Authorization\CapabilityCatalog;
@@ -16,6 +17,8 @@ use App\Models\Admission\AdmissionBenchmarkSet;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Program;
 use App\Models\User;
+use App\Staffing\Support\StaffAuthorityFence;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
@@ -28,6 +31,7 @@ final readonly class RebaseProgramBenchmarkDraft
         private RecordAuditEvent $audit,
         private SaveProgramBenchmarkDraft $save,
         private KnownHistoricalBenchmarkRecovery $recovery,
+        private StaffAuthorityFence $authorityFence,
     ) {}
 
     public function handle(User $actor, Program $program, AcademicCycle $cycle, int $expectedVersion, int $baseSetId, string $expectedBaseDigest, string $reason, string $idempotencyKey): AdmissionBenchmarkRevision
@@ -41,8 +45,17 @@ final readonly class RebaseProgramBenchmarkDraft
         }
 
         return DB::transaction(function () use ($actor, $program, $cycle, $expectedVersion, $baseSetId, $expectedBaseDigest, $reason, $idempotencyKey): AdmissionBenchmarkRevision {
+            $fenced = $this->authorityFence->lock($actor);
+            $actor = $fenced['actor'];
+            $institutionId = $fenced['institution_id'];
+            if ((int) $program->institution_id !== $institutionId || (int) $cycle->institution_id !== $institutionId) {
+                throw new AuthorizationException('Benchmark program or cycle is outside the actor institution.');
+            }
             $lockedCycle = AcademicCycle::query()->whereKey($cycle->id)->lockForUpdate()->firstOrFail();
             $lockedProgram = Program::query()->whereKey($program->id)->lockForUpdate()->firstOrFail();
+            if ((int) $lockedCycle->institution_id !== $institutionId || (int) $lockedProgram->institution_id !== $institutionId) {
+                throw new AuthorizationException('Benchmark program or cycle institution changed.');
+            }
             $this->authorization->authorize($actor, CapabilityCatalog::ADMISSION_BENCHMARK_DRAFT_EDIT, $lockedProgram, $lockedCycle, true);
             $draft = AdmissionBenchmarkDraft::query()
                 ->where('institution_id', $lockedProgram->institution_id)
@@ -50,6 +63,9 @@ final readonly class RebaseProgramBenchmarkDraft
                 ->where('academic_cycle_id', $lockedCycle->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+            if (($draft->draft_protocol ?? 'legacy') !== 'legacy') {
+                throw new RuntimeException('This benchmark draft uses a different version protocol; rebase is unavailable here.');
+            }
             $payload = [
                 'expected_version' => $expectedVersion,
                 'base_set_id' => $baseSetId,
@@ -64,12 +80,18 @@ final readonly class RebaseProgramBenchmarkDraft
                     ->firstOrFail();
             }
             if ((int) $draft->current_version !== $expectedVersion) {
-                throw new RuntimeException('Benchmark draft version conflict.');
+                throw new BenchmarkDraftConflict(
+                    'draft_version_changed',
+                    'Benchmark draft version conflict: a newer revision was saved; review that version before rebasing.',
+                );
             }
             $activation = AdmissionBenchmarkActivation::currentForCycle((int) $lockedCycle->id);
             if ($activation === null || (int) $activation->institution_id !== (int) $lockedProgram->institution_id
                 || (int) $activation->benchmark_set_id !== $baseSetId) {
-                throw new RuntimeException('Current benchmark activation changed; refresh before rebasing the draft.');
+                throw new BenchmarkDraftConflict(
+                    'published_base_changed',
+                    'The active benchmark set changed. Refresh the current set before rebasing.',
+                );
             }
             $base = AdmissionBenchmarkSet::query()
                 ->with('features')
@@ -80,7 +102,10 @@ final readonly class RebaseProgramBenchmarkDraft
             if (! hash_equals((string) $base->content_sha256, $expectedBaseDigest)
                 || ! hash_equals((string) $base->content_sha256, $base->computedContentDigest())
                 || ! hash_equals((string) $base->schema_sha256, $base->computedSchemaDigest())) {
-                throw new RuntimeException('Published benchmark base conflict: content or schema digest does not match its immutable stored content.');
+                throw new BenchmarkDraftConflict(
+                    'source_integrity_failure',
+                    'The selected published benchmark failed its integrity check; ordinary rebase is unavailable.',
+                );
             }
             $recovered = $draft->recovery_id === null
                 ? null
@@ -96,24 +121,36 @@ final readonly class RebaseProgramBenchmarkDraft
                 && ! hash_equals((string) $current->feature_schema_digest, (string) $draft->feature_schema_digest))
                 || ($current->base_benchmark_set_id !== null
                     && (int) $current->base_benchmark_set_id !== (int) $draft->base_benchmark_set_id)) {
-                throw new RuntimeException('The current draft revision has a pinned base or feature schema conflict.');
+                throw new BenchmarkDraftConflict(
+                    'feature_schema_changed',
+                    'The current draft revision has a pinned base or feature schema conflict.',
+                );
             }
             $oldSchema = BenchmarkInputSchema::schemaForDraft($draft, $current);
             $newSchema = BenchmarkInputSchema::schemaForSet($base);
-            if (count($newSchema) < count($oldSchema)
-                || ! hash_equals((string) $draft->feature_schema_digest, BenchmarkInputSchema::digest($oldSchema))
-                || ! hash_equals((string) $base->schema_sha256, BenchmarkInputSchema::digest(array_slice($newSchema, 0, count($oldSchema))))) {
-                throw new RuntimeException('The published successor schema must preserve the exact current draft schema before rebase.');
+            if (! hash_equals((string) $draft->feature_schema_digest, BenchmarkInputSchema::digest($oldSchema))
+                || ! BenchmarkInputSchema::isRebaseCompatibleSuccessor($oldSchema, $newSchema)
+                || ! hash_equals((string) $base->schema_sha256, BenchmarkInputSchema::digest($newSchema))) {
+                throw new BenchmarkDraftConflict(
+                    'feature_schema_changed',
+                    'The saved draft schema is not an exact compatible prefix of the selected benchmark schema.',
+                );
             }
             if ($recovered !== null && ! hash_equals((string) $draft->feature_schema_digest, (string) $base->schema_sha256)) {
-                throw new RuntimeException('Historical recovery schema cannot be widened by the ordinary schema successor rebase.');
+                throw new BenchmarkDraftConflict(
+                    'feature_schema_changed',
+                    'Historical recovery schema cannot be widened by the ordinary schema successor rebase.',
+                );
             }
             $rebasedContent = $current->content;
             $schemaKeys = array_column($newSchema, 'feature_key');
             foreach (range(1, 5) as $tier) {
                 $values = $rebasedContent['tiers'][(string) $tier]['values'];
                 if (array_diff(array_keys($values), $schemaKeys) !== []) {
-                    throw new RuntimeException('The current draft contains cells outside the selected published successor schema.');
+                    throw new BenchmarkDraftConflict(
+                        'feature_schema_changed',
+                        'The saved draft contains values outside the selected benchmark schema.',
+                    );
                 }
                 foreach ($schemaKeys as $featureKey) {
                     $values[$featureKey] ??= null;

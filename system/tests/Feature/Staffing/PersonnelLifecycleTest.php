@@ -5,6 +5,7 @@ use App\Models\Foundation\Program;
 use App\Models\StaffProfile;
 use App\Models\User;
 use App\Staffing\Actions\CreateStaffAccount;
+use App\Staffing\Data\StaffIdentityData;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -319,7 +320,8 @@ test('hr can create staff within ceiling', function (): void {
 
     $this->actingAs($hr)
         ->post(route('staff.personnel.store'), [
-            'name' => 'New Clerk',
+            'first_name' => 'New',
+            'last_name' => 'Clerk',
             'email' => 'new.clerk@nexiam.test',
             'roles' => ['registrar_clerk'],
             'office' => 'registrar',
@@ -341,7 +343,8 @@ test('hr cannot assign forbidden role helpers via api', function (): void {
 
     $this->actingAs($hr)
         ->post(route('staff.personnel.store'), [
-            'name' => 'Bad Role',
+            'first_name' => 'Bad',
+            'last_name' => 'Role',
             'email' => 'bad.role@nexiam.test',
             'roles' => ['proctor'],
             'office' => 'guidance',
@@ -357,7 +360,8 @@ test('hr cannot pick support staff role from permanent checklist', function (): 
 
     $this->actingAs($hr)
         ->post(route('staff.personnel.store'), [
-            'name' => 'Bad Support Pick',
+            'first_name' => 'Bad',
+            'last_name' => 'Support Pick',
             'email' => 'bad.support@nexiam.test',
             'account_type' => 'permanent',
             'roles' => ['guidance_support_staff'],
@@ -374,7 +378,8 @@ test('hr can create support staff via office-derived account type', function ():
 
     $this->actingAs($hr)
         ->post(route('staff.personnel.store'), [
-            'name' => 'Hr Support',
+            'first_name' => 'Hr',
+            'last_name' => 'Support',
             'email' => 'hr.support@nexiam.test',
             'account_type' => 'support',
             'office' => 'guidance',
@@ -394,7 +399,8 @@ test('registrar admin creates registrar support with office-derived role and coe
 
     $this->actingAs($admin)
         ->post(route('staff.personnel.store'), [
-            'name' => 'Reg Support',
+            'first_name' => 'Reg',
+            'last_name' => 'Support',
             'email' => 'reg.support@nexiam.test',
             'office' => 'registrar',
         ])
@@ -409,7 +415,8 @@ test('registrar admin creates registrar support with office-derived role and coe
     // Office actors cannot target another office — the office is coerced server-side.
     $this->actingAs($admin)
         ->post(route('staff.personnel.store'), [
-            'name' => 'Cross Office',
+            'first_name' => 'Cross',
+            'last_name' => 'Office',
             'email' => 'cross.office@nexiam.test',
             'office' => 'guidance',
         ])
@@ -437,7 +444,8 @@ test('registrar clerk can create registrar support staff', function (): void {
 
     $this->actingAs($clerk)
         ->post(route('staff.personnel.store'), [
-            'name' => 'Clerk Support',
+            'first_name' => 'Clerk',
+            'last_name' => 'Support',
             'email' => 'clerk.support@nexiam.test',
         ])
         ->assertRedirect(route('staff.personnel.index'));
@@ -455,7 +463,8 @@ test('guidance clerk can create guidance support staff', function (): void {
 
     $this->actingAs($clerk)
         ->post(route('staff.personnel.store'), [
-            'name' => 'Guide Support',
+            'first_name' => 'Guide',
+            'last_name' => 'Support',
             'email' => 'guide.support@nexiam.test',
         ])
         ->assertRedirect(route('staff.personnel.index'));
@@ -474,7 +483,8 @@ test('office actor cannot reassign roles via update', function (): void {
 
     $this->actingAs($clerk)
         ->put(route('staff.personnel.update', $support), [
-            'name' => 'Renamed Support',
+            'first_name' => 'Renamed',
+            'last_name' => 'Support',
             'email' => 'guidance.support@nexiam.test',
             'roles' => ['guidance_clerk'],
         ])
@@ -555,7 +565,7 @@ test('create staff account command enforces ceiling', function (): void {
 
     expect(fn () => app(CreateStaffAccount::class)->handle(
         $admin,
-        'Nope',
+        new StaffIdentityData('Nope', null, 'User', null, null),
         'nope@nexiam.test',
         ['hr_administrator'],
         'admin',
@@ -569,7 +579,8 @@ test('staff creation prohibits a caller-supplied password', function (): void {
 
     $this->actingAs($hr)
         ->post(route('staff.personnel.store'), [
-            'name' => 'Password Injection Attempt',
+            'first_name' => 'Password',
+            'last_name' => 'Injection Attempt',
             'email' => 'noconfirm@nexiam.test',
             'password' => 'Password1',
             'password_confirmation' => 'Password1',
@@ -628,7 +639,8 @@ test('HR support edit derives the office role when the roles field is omitted', 
 
     $this->actingAs($hr)
         ->put(route('staff.personnel.update', $support), [
-            'name' => $support->name,
+            'first_name' => $support->staffProfile->first_name ?? 'Guidance',
+            'last_name' => $support->staffProfile->last_name ?? 'Support',
             'email' => $support->email,
             'office' => 'registrar',
         ])
@@ -663,7 +675,8 @@ test('directory updates prohibit password injection even for authorized managers
 
     $this->actingAs($counselor)
         ->put(route('staff.personnel.update', $support), [
-            'name' => 'Renamed Support',
+            'first_name' => 'Renamed',
+            'last_name' => 'Support',
             'email' => 'guidance.support@nexiam.test',
             'password' => 'NewPass123',
             'password_confirmation' => 'NewPass123',

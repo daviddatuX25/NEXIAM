@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, waitFor, type RenderResult } from '@testing-library/svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const visit = vi.hoisted(() => vi.fn());
 vi.mock('@inertiajs/svelte', async (importOriginal) => {
@@ -47,14 +47,14 @@ function imageWorkspace(): DocumentWorkspaceProps {
     return { ...props, workspace: { ...props.workspace, guards: { base_version: 2, document_revision: 4, lock_version: 1 }, draft: readyDraft(state), render_sha256: 'render-current', verified_images: [{ id: 'existing-image', sha256: 'old-sha', mime: 'image/png', filename: 'old.png', url: '/document/images/existing-image' }] } };
 }
 const imageReceipt = () => ({ asset: { id: 'verified-image', filename: 'seal.png' }, preview_url: '/document/images/verified-image', document_revision: 5, lock_version: 2, operation_id: 'image-operation', replayed: false });
-async function uploadSelectedImage(view: ReturnType<typeof render>) {
+async function uploadSelectedImage(view: RenderResult<typeof PhysicalDocument>) {
     await fireEvent.keyDown(view.getByRole('button', { name: 'Image component (2 of 2)' }), { key: 'Enter' });
     const input = view.getByLabelText('Upload image for selected document component') as HTMLInputElement;
     await waitFor(() => expect(input.disabled).toBe(false));
     await fireEvent.change(input, { target: { files: [new File(['image'], 'seal.png', { type: 'image/png' })] } });
 }
-async function saveImageDesign(view: ReturnType<typeof render>) {
-    const save = view.getByRole('button', { name: 'Save draft', exact: true }) as HTMLButtonElement;
+async function saveImageDesign(view: RenderResult<typeof PhysicalDocument>) {
+    const save = view.getByRole('button', { name: 'Save draft' }) as HTMLButtonElement;
     await waitFor(() => expect(save.disabled).toBe(false));
     await fireEvent.click(save);
     await waitFor(() => expect(view.getByText('Document draft saved.')).toBeTruthy());
@@ -427,14 +427,14 @@ it('ignores a completed PDF check after a newer local document edit', async () =
 
 it('keeps message and document details out of a metadata-only family view', () => {
     const family = { id: 4, domain: 'Examination', slug: 'session-published', name: 'Examination permit', supports_pdf: true };
-    const metadata = render(Studio, { props: {
-        family, domain: 'examination', can_edit: false, read_only: false, back_url: '/family',
+    const metadataProps = {
+        family, domain: 'examination', can_edit: false, back_url: '/family',
         authoring_mode: 'email_pdf',
         endpoints: { edit: '/private/message/edit', document_edit: '/private/document/edit', thumbnail: '/private/thumbnail', pdf: '/private/pdf' },
-        document_summary: { has_ready_version: true, latest_ready_id: 99, latest_ready_version: 8, thumbnail_url: '/private/thumbnail', pdf_url: '/private/pdf' },
         message_composer: true,
         message_summary: { subject: 'PRIVATE SUBJECT', sample: 'PRIVATE MESSAGE' },
-    } });
+    };
+    const metadata = render(Studio, { props: metadataProps });
 
     expect(metadata.getByRole('heading', { name: 'Notice metadata' })).toBeTruthy();
     expect(metadata.queryByRole('heading', { name: 'PDF document' })).toBeNull();
@@ -641,9 +641,9 @@ it.each(['admissions', 'examination', 'results', 'Results'])('inserts only suppo
     }));
     const view = render(PhysicalDocument, { props: { ...props, family: { ...props.family, domain }, builderCatalog: { header: { label: 'Header' }, field: { label: 'Field' } } } });
     await fireEvent.click(view.getByRole('button', { name: 'Design a document' }));
-    await fireEvent.click(view.getByRole('button', { name: 'Header', exact: true }));
-    await fireEvent.click(view.getByRole('button', { name: 'Field', exact: true }));
-    await fireEvent.click(view.getByRole('button', { name: 'Save draft', exact: true }));
+    await fireEvent.click(view.getByRole('button', { name: 'Header' }));
+    await fireEvent.click(view.getByRole('button', { name: 'Field' }));
+    await fireEvent.click(view.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(view.getByText('Document draft saved.')).toBeTruthy());
     const components = saves[saves.length - 1].builder_json?.components as { type: string; props: Record<string, unknown> }[];
     expect(components.find((item) => item.type === 'header')?.props.subtitle).toBe(props.family.name);
@@ -661,12 +661,12 @@ it('defaults field binding to applicant_reference for lowercase results domain',
     }));
     const view = render(PhysicalDocument, { props: { ...props, family: { ...props.family, domain: 'results' }, builderCatalog: { field: { label: 'Field' } } } });
     await fireEvent.click(view.getByRole('button', { name: 'Design a document' }));
-    await fireEvent.click(view.getByRole('button', { name: 'Field', exact: true }));
-    await fireEvent.click(view.getByRole('button', { name: 'Save draft', exact: true }));
+    await fireEvent.click(view.getByRole('button', { name: 'Field' }));
+    await fireEvent.click(view.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(view.getByText('Document draft saved.')).toBeTruthy());
     const components = saves[saves.length - 1].builder_json?.components as { type: string; props: Record<string, unknown> }[];
     expect(components.find((item) => item.type === 'field')?.props.binding).toBe('applicant_reference');
-    expect(components.find((item) => item.type === 'field')?.props.label).toBe('Applicant number');
+    expect(components.find((item) => item.type === 'field')?.props.label).toBe('Application number');
 });
 
 it('saves an inserted blank image before uploading and attaching a verified same-family image', async () => {
@@ -685,10 +685,10 @@ it('saves an inserted blank image before uploading and attaching a verified same
     }));
     const view = render(PhysicalDocument, { props });
     await fireEvent.click(view.getByRole('button', { name: 'Design a document' }));
-    await fireEvent.click(view.getByRole('button', { name: 'Image', exact: true }));
-    expect((view.getByRole('button', { name: 'Check PDF', exact: true }) as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.click(view.getByRole('button', { name: 'Image' }));
+    expect((view.getByRole('button', { name: 'Check PDF' }) as HTMLButtonElement).disabled).toBe(true);
     expect((view.getByRole('button', { name: 'Save document version' }) as HTMLButtonElement).disabled).toBe(true);
-    await fireEvent.click(view.getByRole('button', { name: 'Save draft', exact: true }));
+    await fireEvent.click(view.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(view.getByText('Document draft saved.')).toBeTruthy());
     expect((saves[0].state as DocumentState).builder_json?.components).toEqual(expect.arrayContaining([expect.objectContaining({ props: expect.not.objectContaining({ asset_id: expect.anything() }) })]));
     const imageFile = new File(['image'], 'seal.png', { type: 'image/png' });
@@ -696,8 +696,8 @@ it('saves an inserted blank image before uploading and attaching a verified same
     await waitFor(() => expect(fileInput.disabled).toBe(false));
     Object.defineProperty(fileInput, 'files', { value: [imageFile], configurable: true });
     await fireEvent.change(fileInput, { target: { files: [imageFile] } });
-    await waitFor(() => expect((view.getByRole('button', { name: 'Check PDF', exact: true }) as HTMLButtonElement).disabled).toBe(false));
-    await fireEvent.click(view.getByRole('button', { name: 'Save draft', exact: true }));
+    await waitFor(() => expect((view.getByRole('button', { name: 'Check PDF' }) as HTMLButtonElement).disabled).toBe(false));
+    await fireEvent.click(view.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(saves.some((body) => JSON.stringify(body.state).includes('verified-image'))).toBe(true));
     expect(calls.indexOf('/document/images')).toBeGreaterThan(calls.indexOf('/document/drafts'));
     expect((view.getByRole('button', { name: 'Save document version' }) as HTMLButtonElement).disabled).toBe(true);
@@ -706,8 +706,8 @@ it('saves an inserted blank image before uploading and attaching a verified same
 it('preserves default report/result bindings when notice catalog overrides are absent', async () => {
     const changes: Record<string, unknown>[] = [];
     const view = render(ResultSheetStudio, { props: { builderDocument: { components: [] }, builderCatalog: { header: { label: 'Header' }, field: { label: 'Field' } }, onChange: (next: Record<string, unknown>) => changes.push(next) } });
-    await fireEvent.click(view.getByRole('button', { name: 'Header', exact: true }));
-    await fireEvent.click(view.getByRole('button', { name: 'Field', exact: true }));
+    await fireEvent.click(view.getByRole('button', { name: 'Header' }));
+    await fireEvent.click(view.getByRole('button', { name: 'Field' }));
     const components = changes[changes.length - 1].components as { type: string; props: Record<string, unknown> }[];
     expect(components.find((item) => item.type === 'header')?.props.subtitle).toBe('{{institution_exam_name}} ({{institution_exam_acronym}})');
     expect(components.find((item) => item.type === 'field')?.props.binding).toBe('applicant_reference');

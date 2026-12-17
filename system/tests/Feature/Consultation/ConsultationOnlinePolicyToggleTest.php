@@ -31,6 +31,7 @@ use App\Setup\Registry\SetupReadinessRegistry;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 beforeEach(function (): void {
     seedE2Foundation();
@@ -118,64 +119,6 @@ function saveToggleMode(string $normalMethod, bool $allowOnlineExceptions, int $
     ]);
 }
 
-test('setup consultation policy readiness uses the effective current-cycle policy only', function (): void {
-    $institution = Institution::current();
-    $cycle = $this->cycle->fresh();
-    ConsultationPolicy::query()->where('institution_id', $institution->id)->delete();
-    $definition = app(SetupReadinessRegistry::class)->get('consultation_policy');
-    expect($definition)->not->toBeNull();
-
-    $default = app(ConsultationPolicyResolver::class)->forCycle($cycle);
-    expect($default->exists)->toBeFalse()
-        ->and($definition->status($institution))->toBe('ready')
-        ->and($definition->checks($institution)[0]['passed'])->toBeTrue();
-
-    saveToggleMode(ConsultationPolicy::METHOD_F2F, false, 0);
-    expect($definition->status($institution))->toBe('ready');
-
-    saveToggleMode(ConsultationPolicy::METHOD_ONLINE, false, 1);
-    expect($definition->status($institution))->toBe('ready');
-
-    $otherInstitution = Institution::query()->create([
-        'code' => 'SETUP-CONSULTATION-OTHER',
-        'name' => 'Other institution',
-    ]);
-    $foreignCycle = AcademicCycle::query()->create([
-        'institution_id' => $otherInstitution->id,
-        'code' => 'READINESS-FOREIGN-CYCLE',
-        'name' => 'Foreign cycle',
-        'school_year' => '2026-2027',
-        'semester' => '1',
-        'opens_on' => now()->toDateString(),
-        'closes_on' => now()->addMonths(6)->toDateString(),
-        'is_active' => true,
-    ]);
-    ConsultationPolicy::query()->create([
-        'institution_id' => $otherInstitution->id,
-        'academic_cycle_id' => $foreignCycle->id,
-        'normal_method' => ConsultationPolicy::METHOD_ONLINE,
-        'allow_online_exceptions' => false,
-        'configured_by_user_id' => $this->guidance->id,
-        'version' => 1,
-    ]);
-    ConsultationPolicy::query()->where('academic_cycle_id', $cycle->id)->delete();
-    expect($definition->status($institution))->toBe('ready');
-    $cycle->update(['is_active' => false]);
-    expect($definition->status($institution))->toBe('critical');
-    $cycle->update(['is_active' => true]);
-    ConsultationPolicy::query()->create([
-        'institution_id' => $institution->id,
-        'academic_cycle_id' => $cycle->id,
-        'normal_method' => 'unsupported',
-        'allow_online_exceptions' => false,
-        'configured_by_user_id' => $this->guidance->id,
-        'version' => 1,
-    ]);
-    expect($definition->status($institution))->toBe('critical');
-
-    AcademicCycle::query()->where('institution_id', $institution->id)->update(['is_active' => false]);
-    expect($definition->status($institution))->toBe('critical');
-});
 test('an absent policy defaults to Online version zero and permits explicit ready starts without persisting policy', function (): void {
     $resolver = app(ConsultationPolicyResolver::class);
     expect(ConsultationPolicy::query()->where('academic_cycle_id', $this->cycle->id)->exists())->toBeFalse()
@@ -605,4 +548,63 @@ test('consultation policy return destination is restricted to the consultation i
         ->get(route('setup.consultation-policy.index', ['return_to' => 'https://outside.example/']))
         ->assertInertia(fn ($page) => $page
             ->where('return_to', null));
+});
+
+test('setup consultation policy readiness uses the effective current-cycle policy only', function (): void {
+    $institution = Institution::current();
+    $cycle = $this->cycle->fresh();
+    ConsultationPolicy::query()->where('institution_id', $institution->id)->delete();
+    $definition = app(SetupReadinessRegistry::class)->get('consultation_policy');
+    expect($definition)->not->toBeNull();
+
+    $default = app(ConsultationPolicyResolver::class)->forCycle($cycle);
+    expect($default->exists)->toBeFalse()
+        ->and($definition->status($institution))->toBe('ready')
+        ->and($definition->checks($institution)[0]['passed'])->toBeTrue();
+
+    saveToggleMode(ConsultationPolicy::METHOD_F2F, false, 0);
+    expect($definition->status($institution))->toBe('ready');
+
+    saveToggleMode(ConsultationPolicy::METHOD_ONLINE, false, 1);
+    expect($definition->status($institution))->toBe('ready');
+
+    $otherInstitution = Institution::query()->create([
+        'code' => 'SETUP-CONSULTATION-OTHER',
+        'name' => 'Other institution',
+    ]);
+    $foreignCycle = AcademicCycle::query()->create([
+        'institution_id' => $otherInstitution->id,
+        'code' => 'READINESS-FOREIGN-CYCLE',
+        'name' => 'Foreign cycle',
+        'school_year' => '2026-2027',
+        'semester' => '1',
+        'opens_on' => now()->toDateString(),
+        'closes_on' => now()->addMonths(6)->toDateString(),
+        'is_active' => true,
+    ]);
+    ConsultationPolicy::query()->create([
+        'institution_id' => $otherInstitution->id,
+        'academic_cycle_id' => $foreignCycle->id,
+        'normal_method' => ConsultationPolicy::METHOD_ONLINE,
+        'allow_online_exceptions' => false,
+        'configured_by_user_id' => $this->guidance->id,
+        'version' => 1,
+    ]);
+    ConsultationPolicy::query()->where('academic_cycle_id', $cycle->id)->delete();
+    expect($definition->status($institution))->toBe('ready');
+    $cycle->update(['is_active' => false]);
+    expect($definition->status($institution))->toBe('critical');
+    $cycle->update(['is_active' => true]);
+    ConsultationPolicy::query()->create([
+        'institution_id' => $institution->id,
+        'academic_cycle_id' => $cycle->id,
+        'normal_method' => 'unsupported',
+        'allow_online_exceptions' => false,
+        'configured_by_user_id' => $this->guidance->id,
+        'version' => 1,
+    ]);
+    expect($definition->status($institution))->toBe('critical');
+
+    AcademicCycle::query()->where('institution_id', $institution->id)->update(['is_active' => false]);
+    expect($definition->status($institution))->toBe('critical');
 });

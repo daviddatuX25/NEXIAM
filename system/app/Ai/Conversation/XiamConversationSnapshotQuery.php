@@ -6,6 +6,7 @@ use App\Ai\Adapters\LaravelAi\XiamProjectorRegistry;
 use App\Ai\Context\XiamNavigationTargets;
 use App\Ai\Policy\UsageBudgetService;
 use App\Ai\Privacy\PiiTokenVault;
+use App\Ai\Support\XiamMoodTag;
 use App\Models\Ai\XiamConversation;
 use App\Models\Ai\XiamProposal;
 use App\Models\Ai\XiamRunEvent;
@@ -38,7 +39,7 @@ final class XiamConversationSnapshotQuery
      *     usage: array{state: 'available'|'near_limit'|'exhausted', used: int, limit: int, remaining: int|null, credit_balance: int, unit: string, period: string, resets_at: string|null}
      * }|null
      */
-    public function handle(?Authenticatable $actor, string $conversationId, int $after = 0): ?array
+    public function handle(?Authenticatable $actor, string $conversationId, int $after = 0, ?string $browserSessionId = null): ?array
     {
         $model = $this->authorizedConversation($actor, $conversationId);
         if ($model === null) {
@@ -47,7 +48,7 @@ final class XiamConversationSnapshotQuery
 
         $after = max(0, $after);
 
-        return DB::transaction(function () use ($actor, $model, $after): ?array {
+        return DB::transaction(function () use ($actor, $model, $after, $browserSessionId): ?array {
             if (DB::getDriverName() === 'pgsql') {
                 DB::statement('set transaction isolation level repeatable read');
             }
@@ -64,7 +65,7 @@ final class XiamConversationSnapshotQuery
                 ->orderBy('seq')
                 ->limit(500)
                 ->get()
-                ->map(function (XiamRunEvent $event) use ($actor, $locked): array {
+                ->map(function (XiamRunEvent $event) use ($actor, $locked, $browserSessionId): array {
                     $payload = is_array($event->payload) ? $event->payload : [];
                     if ($event->type === 'assistant.message') {
                         $payload = $this->projectAssistantPayload($payload, $actor, (string) $locked->actor_type);
@@ -74,6 +75,10 @@ final class XiamConversationSnapshotQuery
                             is_array($payload['navigation'] ?? null) ? $payload['navigation'] : [],
                             (string) $locked->actor_type,
                         );
+                    } elseif ($event->type === 'assistant.collection') {
+                        $event->setRelation('conversation', $locked);
+                        $payload = ['collection' => ($this->projector ?? app(XiamProjectorRegistry::class))
+                            ->sessionCollectionEvent($event, $actor instanceof User ? $actor : null, $browserSessionId)];
                     }
 
                     return [
@@ -141,8 +146,17 @@ final class XiamConversationSnapshotQuery
             foreach ($locked->turns()->orderBy('seq')->with('run.events')->get() as $turn) {
                 $assistant = $turn->run?->events->firstWhere('type', 'assistant.message');
                 $refusal = $turn->run?->events->firstWhere('type', 'assistant.refusal');
+                $collections = [];
+                foreach ($turn->run?->events->where('type', 'assistant.collection') ?? [] as $collectionEvent) {
+                    $collectionEvent->setRelation('conversation', $locked);
+                    $collectionEvent->setRelation('run', $turn->run);
+                    $collection = $projector->sessionCollectionEvent($collectionEvent, $actor instanceof User ? $actor : null, $browserSessionId);
+                    if ($collection !== null) {
+                        $collections[] = $collection;
+                    }
+                }
 
-                if ($turn->run?->status === 'failed' && $assistant === null && $refusal === null) {
+                if ($turn->run?->status === 'failed' && $assistant === null && $refusal === null && $collections === []) {
                     continue;
                 }
 
@@ -190,6 +204,7 @@ final class XiamConversationSnapshotQuery
                                 $locked->id,
                                 $locked->context_epoch,
                             ),
+                            'mood' => $assistant->payload['mood'] ?? null,
                             'citations' => $assistant->payload['citations'] ?? [],
                             'navigation' => $assistant->payload['navigation'] ?? [],
                             'finish_reason' => $assistant->payload['finish_reason'] ?? null,
@@ -197,6 +212,7 @@ final class XiamConversationSnapshotQuery
                         'role' => 'assistant',
                         'run_id' => $runId,
                         'turn_id' => $turn->id,
+                        'collections' => $collections,
                     ];
                     if ($matchedProposal !== null) {
                         $assistantMsg['proposal_id'] = $matchedProposal['id'];
@@ -208,6 +224,15 @@ final class XiamConversationSnapshotQuery
                     }
                     $messages[] = $assistantMsg;
                 } else {
+                    if ($collections !== [] && $refusal === null) {
+                        $messages[] = [
+                            'role' => 'assistant',
+                            'content' => '',
+                            'run_id' => $runId,
+                            'turn_id' => $turn->id,
+                            'collections' => $collections,
+                        ];
+                    }
                     if ($refusal !== null) {
                         $refusalMsg = [
                             'role' => 'assistant',
@@ -216,6 +241,7 @@ final class XiamConversationSnapshotQuery
                             'turn_id' => $turn->id,
                             'citations' => [],
                             'finish_reason' => 'refuse',
+                            'collections' => $collections,
                         ];
                         if ($matchedProposal !== null) {
                             $refusalMsg['proposal_id'] = $matchedProposal['id'];
@@ -257,9 +283,16 @@ final class XiamConversationSnapshotQuery
      */
     private function projectAssistantPayload(array $payload, ?Authenticatable $actor, string $actorType): array
     {
+        $extracted = XiamMoodTag::extractAndStrip(
+            (string) ($payload['content'] ?? ''),
+            isset($payload['mood']) ? (string) $payload['mood'] : null,
+        );
+        if ($extracted['mood'] !== null) {
+            $payload['mood'] = $extracted['mood'];
+        }
         $navigation = $this->navigation ?? app(XiamNavigationTargets::class);
         $principal = $actor instanceof User ? $actor : null;
-        $projected = $navigation->projectResponse((string) ($payload['content'] ?? ''), $principal, $actorType);
+        $projected = $navigation->projectResponse($extracted['content'], $principal, $actorType);
         $payload['content'] = $projected['text'];
         $payload['navigation'] = $navigation->reproject(
             $principal,

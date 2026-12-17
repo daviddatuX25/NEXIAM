@@ -59,16 +59,30 @@ final class StaffNavigationBuilder
         $canManageSetup = $this->allows($user, CapabilityCatalog::SETUP_INSTITUTION_MANAGE)
             || $this->allows($user, CapabilityCatalog::SETUP_CYCLES_MANAGE)
             || $this->allows($user, CapabilityCatalog::SETUP_ROOMS_MANAGE)
+            || $this->allows($user, CapabilityCatalog::SETUP_ROOMS_EDIT)
             || $this->allows($user, CapabilityCatalog::SETUP_PROGRAMS_MANAGE)
             || $this->allows($user, CapabilityCatalog::REGISTRAR_REQUIREMENTS_MANAGE);
         $canAuthorDocumentTemplates = collect(DocumentSurfaceRegistry::definitions())->keys()->contains(fn (string $surfaceKey): bool => DocumentSurfaceRegistry::canAuthorSurface($this->authorizer, $user, $surfaceKey));
 
         if ($this->allows($user, CapabilityCatalog::PROGRAM_HEAD_VIEW)) {
             $scope = $user->actorScope();
-            $isDean = Department::query()->where('institution_id', $scope->institutionId)
+            $isSuperadmin = $user->isInstitutionalSuperadmin();
+            $isDean = ! $isSuperadmin && Department::query()->where('institution_id', $scope->institutionId)
                 ->where('dean_user_id', $user->id)->where('is_active', true)->exists();
 
-            if ($isDean) {
+            if ($isSuperadmin) {
+                $sections[] = [
+                    'label' => 'Academic Programs',
+                    'items' => [[
+                        'key' => 'my_programs',
+                        'badge_key' => 'my_programs',
+                        'href' => '/staff/programs',
+                        'label' => 'All Programs',
+                        'icon' => 'GraduationCap',
+                        'match' => 'prefix',
+                    ]],
+                ];
+            } elseif ($isDean) {
                 $sections[] = [
                     'label' => 'My Department',
                     'items' => [[
@@ -279,11 +293,21 @@ final class StaffNavigationBuilder
             && $staffProfile->isActive()
             && $staffProfile->deactivated_at === null
             && in_array($staffProfile->office, ['guidance', 'program'], true);
+        $hasCoordinationAccess = $this->allows($user, CapabilityCatalog::OFFICE_COORDINATION_VIEW)
+            && $staffProfile !== null && $staffProfile->isActive()
+            && $staffProfile->deactivated_at === null
+            && in_array($staffProfile->office, ['registrar', 'guidance'], true);
+        $hasGovernanceDiscussionAccess = $staffProfile !== null && $staffProfile->isActive()
+            && $staffProfile->deactivated_at === null
+            && ($this->allows($user, CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_BENCHMARK_READ)
+                || $this->allows($user, CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_QUOTA_READ)
+                || $this->allows($user, CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_ADVISING_READ));
+        $hasKnowledgeAccess = $this->knowledgeAccess->canViewCatalog($user);
         $communications = array_values(array_merge(
-            $this->when($hasOfficeInquiryAccess || $hasCaseThreadAccess, [
+            $this->when($hasOfficeInquiryAccess || $hasCaseThreadAccess || $hasCoordinationAccess || $hasGovernanceDiscussionAccess, [
                 'key' => 'messages',
                 'badge_key' => 'messaging',
-                'href' => route('staff.inquiries.index', absolute: false),
+                'href' => route('communications.messages.index', absolute: false),
                 'label' => 'Messages',
                 'icon' => 'MessagesSquare',
                 'match' => 'prefix',
@@ -295,16 +319,16 @@ final class StaffNavigationBuilder
                 'icon' => 'Megaphone',
                 'match' => 'prefix',
             ]),
-            $this->when($hasManagedPolicySource, [
-                'key' => 'public_policies',
-                'href' => route('communications.policies.index', absolute: false),
-                'label' => 'Public policies',
+            $this->when($hasManagedPolicySource || $hasKnowledgeAccess, [
+                'key' => 'policies_procedures',
+                'href' => route($hasManagedPolicySource ? 'communications.policies.public.index' : 'communications.policies.internal.index', absolute: false),
+                'label' => 'Policies & Procedures',
                 'icon' => 'Shield',
                 'match' => 'prefix',
             ]),
-            $this->when($this->knowledgeAccess->canViewCatalog($user), [
+            $this->when($hasKnowledgeAccess, [
                 'key' => 'knowledge_faqs',
-                'href' => route('knowledge.index', absolute: false),
+                'href' => route('communications.faqs.index', absolute: false),
                 'label' => 'FAQs',
                 'icon' => 'CircleHelp',
                 'match' => 'prefix',

@@ -30,6 +30,7 @@ final readonly class OmrDetectionIssue
     public const CODE_NO_GEOMETRY = 'no_geometry';
 
     public const CODE_SHEET_MISALIGNED = 'sheet_misaligned';
+    public const CODE_CANDIDATE_GEOMETRY_REVIEW_REQUIRED = 'candidate_geometry_review_required';
 
     public const KNOWN_CODES = [
         self::CODE_AMBIGUOUS_MARK,
@@ -40,6 +41,7 @@ final readonly class OmrDetectionIssue
         self::CODE_IDENTITY_CONFLICT,
         self::CODE_NO_GEOMETRY,
         self::CODE_SHEET_MISALIGNED,
+        self::CODE_CANDIDATE_GEOMETRY_REVIEW_REQUIRED,
     ];
 
     public function __construct(

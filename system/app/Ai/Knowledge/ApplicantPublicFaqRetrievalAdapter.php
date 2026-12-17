@@ -25,7 +25,10 @@ final class ApplicantPublicFaqRetrievalAdapter
             ->where('source_class', KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ)
             ->where('audience', KnowledgeSource::AUDIENCE_STAFF_AND_APPLICANT_INQUIRY)
             ->with(['versions' => static function ($query): void {
-                $query->orderByDesc('version')->with(['policyDependencies.policy', 'policyDependencies.revision']);
+                $query->where('status', KnowledgeSourceVersion::STATUS_ACTIVE)
+                    ->orderByDesc('version')
+                    ->with(['policyDependencies.policy', 'policyDependencies.revision'])
+                    ->limit(1);
             }])
             ->get();
 

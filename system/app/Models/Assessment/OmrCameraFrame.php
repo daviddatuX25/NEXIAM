@@ -33,7 +33,7 @@ final class OmrCameraFrame extends Model
 
     protected static function booted(): void
     {
-        self::saving(function (self $frame): void {
+        static::saving(function (self $frame): void {
             if (in_array($frame->state, [self::STATE_UPLOADING, self::STATE_STAGED], true)) {
                 if ($frame->asset_disk !== 'sensitive' || ! is_string($frame->asset_path)
                     || ! preg_match('#^omr/camera/[0-9a-f-]{36}/[0-9a-f-]{36}$#i', $frame->asset_path)

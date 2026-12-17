@@ -3,6 +3,7 @@
 namespace App\Assessment\Omr\Queries;
 
 use InvalidArgumentException;
+use App\Assessment\Omr\Review\OmrItemReviewReasonCatalog;
 
 use function array_map;
 use function array_slice;
@@ -109,8 +110,10 @@ final readonly class OmrEvidencePage
 
     public int $parentVersion;
 
-    /** @var list<array{code:string,label:string}> */
+    /** @var list<array{code:string,label:string,requires_note:bool}> */
     public array $reviewReasons;
+
+    public string $recommendedReviewReason;
 
     public int $reviewNoteMax;
 
@@ -149,6 +152,7 @@ final readonly class OmrEvidencePage
         bool $reviewable = false,
         int $parentVersion = 0,
         array $reviewReasons = [],
+        string $recommendedReviewReason = OmrItemReviewReasonCatalog::RECOMMENDED,
         int $reviewNoteMax = 2000,
         bool $includeReviewMetadata = false,
     ) {
@@ -229,9 +233,19 @@ final readonly class OmrEvidencePage
         $this->assetUrls = $this->lazyAssetUrls;
         $this->reviewable = $reviewable;
         $this->parentVersion = max(0, $parentVersion);
-        $this->reviewReasons = array_values(array_filter($reviewReasons, static fn (mixed $reason): bool => is_array($reason)
-            && is_string($reason['code'] ?? null)
-            && is_string($reason['label'] ?? null)));
+        $this->reviewReasons = array_values(array_map(
+            static fn (array $reason): array => [
+                'code' => $reason['code'],
+                'label' => $reason['label'],
+                'requires_note' => ($reason['requires_note'] ?? false) === true,
+            ],
+            array_filter($reviewReasons, static fn (mixed $reason): bool => is_array($reason)
+                && is_string($reason['code'] ?? null)
+                && is_string($reason['label'] ?? null)),
+        ));
+        $this->recommendedReviewReason = OmrItemReviewReasonCatalog::contains($recommendedReviewReason)
+            ? $recommendedReviewReason
+            : OmrItemReviewReasonCatalog::RECOMMENDED;
         $this->reviewNoteMax = max(0, $reviewNoteMax);
         $this->includeReviewMetadata = $includeReviewMetadata;
     }
@@ -308,6 +322,7 @@ final readonly class OmrEvidencePage
             'reviewable' => $this->reviewable,
             'parent_version' => $this->parentVersion,
             'review_reasons' => $this->reviewReasons,
+            'recommended_review_reason' => $this->recommendedReviewReason,
             'review_note_max' => $this->reviewNoteMax,
         ] : $payload;
     }

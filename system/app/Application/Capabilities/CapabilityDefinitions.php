@@ -187,7 +187,7 @@ final class CapabilityDefinitions
                 key: 'setup.rooms.update',
                 version: 1,
                 kind: CapabilityKind::Propose,
-                applicationCapabilities: [CapabilityCatalog::SETUP_ROOMS_MANAGE, CapabilityCatalog::SETUP_INSTITUTION_MANAGE],
+                applicationCapabilities: [CapabilityCatalog::SETUP_ROOMS_EDIT, CapabilityCatalog::SETUP_ROOMS_MANAGE, CapabilityCatalog::SETUP_INSTITUTION_MANAGE],
                 authorizationMode: 'any',
                 inputSchema: [
                     'type' => 'object',
@@ -535,7 +535,7 @@ final class CapabilityDefinitions
                 ruleSetRefs: ['knowledge.sources.catalog@1'],
                 publicationBinding: 'knowledge.sources.catalog@1',
                 description: 'Staff knowledge source catalog (latest version status).',
-                xiamExposure: ['human_path' => 'knowledge.index', 'privacy_projection' => 'KnowledgeSourcesListHandler:xiam_safe', 'confirmation' => 'none', 'idempotency' => 'read_only', 'owner' => 'Knowledge steward'],
+                xiamExposure: ['human_path' => 'communications.faqs.index', 'privacy_projection' => 'KnowledgeSourcesListHandler:xiam_safe', 'confirmation' => 'none', 'idempotency' => 'read_only', 'owner' => 'Knowledge steward'],
             ),
             new CapabilityDefinition(
                 key: 'knowledge.search',
@@ -571,7 +571,7 @@ final class CapabilityDefinitions
                 ruleSetRefs: ['knowledge.sources.catalog@1'],
                 publicationBinding: 'knowledge.sources.catalog@1',
                 description: 'Search approved staff policy and FAQ text on demand. Use institution_policy for rules and public_faq only for FAQ-style questions. Never use knowledge search for current database facts.',
-                xiamExposure: ['human_path' => 'knowledge.index', 'privacy_projection' => 'KnowledgeSearchReadHandler:xiam_safe', 'confirmation' => 'none', 'idempotency' => 'read_only', 'owner' => 'Knowledge steward'],
+                xiamExposure: ['human_path' => 'communications.policies.internal.index', 'privacy_projection' => 'KnowledgeSearchReadHandler:xiam_safe', 'confirmation' => 'none', 'idempotency' => 'read_only', 'owner' => 'Knowledge steward'],
             ),
             new CapabilityDefinition(
                 key: 'knowledge.source.publish',

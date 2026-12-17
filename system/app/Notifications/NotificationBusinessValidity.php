@@ -2,11 +2,11 @@
 
 namespace App\Notifications;
 
-use App\Admission\Queries\CurrentIntakeQuery;
 use App\Admission\Support\ApplicantOfficeInquiryNotice;
 use App\Admission\Support\AttemptProgramFacts;
 use App\Admission\Support\RecordThreadService;
 use App\Applicant\Support\ApplicantResultAccess;
+use App\Communications\OfficeCoordination\Support\OfficeCoordinationNotice;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\AdmissionDocumentCorrectionRequest;
 use App\Models\Admission\ApplicantIdentity;
@@ -70,6 +70,7 @@ final class NotificationBusinessValidity
             AcademicReferralNotice::EVENT => app(AcademicReferralNotice::class)->isCurrent($delivery),
             'admission.document_correction_requested.v1' => $this->isCurrentDocumentCorrectionRequest($delivery),
             'admission.office_inquiry_message.v1' => app(ApplicantOfficeInquiryNotice::class)->isCurrent($delivery),
+            'communications.office_coordination_message.v1' => app(OfficeCoordinationNotice::class)->isCurrent($delivery),
             'admission.clearance.confirmed.v1' => $this->isCurrentClearanceConfirmed($delivery),
             default => true,
         };
@@ -145,6 +146,10 @@ final class NotificationBusinessValidity
 
     private function isCurrentOnlineInvite(NotificationDelivery $delivery): bool
     {
+        if (! (bool) config('jitsi.online_consultation_enabled', false)) {
+            return false;
+        }
+
         $payload = $this->eventPayload($delivery);
         $required = [
             'consultation_encounter_id',

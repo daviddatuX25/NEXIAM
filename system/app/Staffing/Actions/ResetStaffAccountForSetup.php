@@ -9,9 +9,9 @@ use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Auth\StaffAuthenticationState;
-use App\Models\Foundation\Institution;
 use App\Models\Staffing\StaffAccountOperationReceipt;
 use App\Models\User;
+use App\Staffing\Support\StaffAuthorityFence;
 use App\Staffing\Support\StaffTargetManagementScope;
 use App\Staffing\Support\UsableHrAdministratorPool;
 use Illuminate\Http\Request;
@@ -31,6 +31,7 @@ final class ResetStaffAccountForSetup
         private readonly RecordAuditEvent $audit,
         private readonly StaffTargetManagementScope $targetScope,
         private readonly UsableHrAdministratorPool $hrAdministratorPool,
+        private readonly StaffAuthorityFence $authorityFence,
     ) {}
 
     /** @param list<User> $targets @param array<string, mixed> $input @return list<array{user_id:int,outcome:string,message:string}> */
@@ -97,9 +98,14 @@ final class ResetStaffAccountForSetup
     {
         $userId = (int) $target->id;
         try {
-            $result = DB::transaction(function () use ($operator, $userId, $input, $institutionId, $proof, $session, $batchBinding): array {
-                Institution::query()->whereKey($institutionId)->lockForUpdate()->firstOrFail();
-                $lockedOperator = User::query()->whereKey($operator->id)->lockForUpdate()->with(['roles', 'staffProfile'])->firstOrFail();
+            $result = DB::transaction(function () use ($operator, $target, $userId, $input, $institutionId, $proof, $session, $batchBinding): array {
+                $fenced = $this->authorityFence->lock($operator, [$target]);
+                $lockedOperator = $fenced['actor'];
+                $locked = $fenced['targets'][0];
+                if ($fenced['institution_id'] !== $institutionId) {
+                    return ['outcome' => 'conflicted', 'message' => 'Operator institution changed; verify again before continuing.'];
+                }
+                $profile = $locked->staffProfile;
                 $operatorState = StaffAuthenticationState::query()->where('user_id', $lockedOperator->id)->lockForUpdate()->firstOrFail();
                 $operatorProofIsCurrent = ($proof['actor_id'] ?? null) === $lockedOperator->id
                     && ($proof['session_id'] ?? null) === $session->getId()
@@ -121,8 +127,6 @@ final class ResetStaffAccountForSetup
                 if (! $operatorProofIsCurrent) {
                     return ['outcome' => 'conflicted', 'message' => 'Operator security or authority changed; verify again before continuing.'];
                 }
-                $locked = User::query()->whereKey($userId)->lockForUpdate()->with('staffProfile', 'authenticationState')->firstOrFail();
-                $profile = $locked->staffProfile;
                 $state = StaffAuthenticationState::query()->where('user_id', $locked->id)->lockForUpdate()->firstOrFail();
                 $operationId = (string) (($input['operation_ids'][(string) $userId] ?? null) ?: $input['operation_id'] ?? '');
                 $digest = hash('sha256', json_encode(['target' => $userId, 'generation' => $input['expected_generations'][(string) $userId] ?? null, 'reason' => $input['reason'] ?? ''], JSON_THROW_ON_ERROR));
@@ -139,7 +143,7 @@ final class ResetStaffAccountForSetup
                     return ['outcome' => $prior->outcome, 'message' => 'Previously completed operation; no changes repeated.'];
                 }
                 if (! $operationId || ! $profile || (int) $profile->institution_id !== $institutionId
-                    || ! $this->targetScope->allows($operator, $locked)) {
+                    || ! $this->targetScope->allows($lockedOperator, $locked)) {
                     return ['outcome' => 'failed', 'message' => 'Target is outside the permitted personnel scope.'];
                 }
                 if ($state->protected_from_reset) {

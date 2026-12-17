@@ -6,7 +6,10 @@ use App\Admission\Support\ApplicantReference;
 use App\Models\Foundation\AptitudeArea;
 use App\Models\Foundation\Institution;
 use App\Models\Foundation\Program;
+use App\Models\ResultSheetSignatoryAssignment;
 use App\ResultSheet\Data\TemplateFieldAliasCatalog;
+use App\ResultSheet\Enums\ResultSheetSignatoryPosition;
+use App\Staffing\Data\StaffIdentityData;
 use Illuminate\Support\Str;
 
 /**
@@ -64,6 +67,8 @@ final class ResultSheetPlaceholderService
         $replacements['reference_code'] = $replacements['applicant_reference'];
         $replacements['applicant_number'] = $replacements['applicant_reference'];
         $replacements['applicant_no'] = $replacements['applicant_reference'];
+        $replacements['application_number'] = $replacements['applicant_reference'];
+        $replacements['application_no'] = $replacements['applicant_reference'];
         $replacements['examinee_number'] = (string) ($data['examinee_number'] ?? (ApplicantReference::paddedDigits($replacements['applicant_reference']) ?? $replacements['applicant_reference']));
         $replacements['sequence_number'] = (string) ($data['sequence_number'] ?? (ApplicantReference::compactNumber($replacements['applicant_reference']) ?? $replacements['applicant_reference']));
         $replacements['applicant_photo_2x2'] = (string) ($data['photo_path'] ?? ($data['applicant_photo_2x2'] ?? ''));
@@ -354,10 +359,8 @@ final class ResultSheetPlaceholderService
         $institution = Institution::query()->where('code', 'SYN-INST-001')->first();
         $config = config('result-sheet.institution', []);
 
-        $institutionName = $institution?->name ?? '';
-
         $map = [
-            'institution_name' => $institutionName,
+            'institution_name' => $institution?->name ?? '',
             'institution_campus' => $config['campus'] ?? '',
             'institution_address' => $config['address'] ?? '',
             'institution_contact_number' => $config['contact_number'] ?? '',
@@ -372,10 +375,52 @@ final class ResultSheetPlaceholderService
         $map['examination_acronym'] = $map['institution_exam_acronym'];
 
         $personnel = config('result-sheet.personnel', []);
+        foreach (ResultSheetSignatoryPosition::cases() as $position) {
+            $role = $position->value;
+            $defaults = $personnel[$role] ?? [];
+            $map[$role.'_name'] = '';
+            $map[$role.'_title'] = (string) ($defaults['title'] ?? $position->label());
+            $map[$role.'_credentials'] = '';
+            $map[$role.'_full_name_and_credentials'] = '';
+        }
 
-        foreach ($personnel as $role => $defaults) {
-            foreach (['name', 'title', 'credentials'] as $field) {
-                $map[$role.'_'.$field] = (string) ($defaults[$field] ?? '');
+        if ($institution !== null) {
+            $assignments = ResultSheetSignatoryAssignment::query()
+                ->where('institution_id', $institution->id)
+                ->with('user.staffProfile')
+                ->get();
+
+            foreach ($assignments as $assignment) {
+                $profile = $assignment->user?->staffProfile;
+                if ($profile === null
+                    || (int) $profile->institution_id !== (int) $institution->id
+                    || ! $profile->isActive()
+                    || $profile->deactivated_at !== null) {
+                    continue;
+                }
+
+                $firstName = trim((string) $profile->first_name);
+                $lastName = trim((string) $profile->last_name);
+                if ($firstName === '' || $lastName === '') {
+                    continue;
+                }
+
+                $identity = new StaffIdentityData(
+                    firstName: $firstName,
+                    middleName: is_string($profile->middle_name) ? $profile->middle_name : null,
+                    lastName: $lastName,
+                    suffix: is_string($profile->suffix) ? $profile->suffix : null,
+                    credentials: is_string($profile->credentials) ? $profile->credentials : null,
+                );
+                $role = $assignment->role_key->value;
+                $fullName = $identity->fullName();
+                $credentials = trim((string) $identity->credentials);
+
+                $map[$role.'_name'] = $fullName;
+                $map[$role.'_credentials'] = $credentials;
+                $map[$role.'_full_name_and_credentials'] = $credentials === ''
+                    ? $fullName
+                    : "{$fullName}, {$credentials}";
             }
         }
 

@@ -2,6 +2,10 @@
 
 namespace App\Ai\Adapters\LaravelAi;
 
+use App\Ai\Context\InvocationContext;
+use App\Ai\Http\XiamSessionCollection;
+use App\Models\Ai\XiamRunEvent;
+use App\Models\User;
 use RuntimeException;
 
 /**
@@ -446,6 +450,59 @@ final class XiamProjectorRegistry
     public function has(string $capabilityId): bool
     {
         return isset(self::ALLOWLIST_SCHEMAS[$capabilityId]);
+    }
+
+    /**
+     * Reauthorize a first-party collection using its immutable originating event.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function sessionCollectionEvent(XiamRunEvent $event, ?User $actor, ?string $browserSessionId = null): ?array
+    {
+        if ($actor === null || $event->type !== 'assistant.collection') {
+            return null;
+        }
+
+        $conversation = $event->conversation;
+        $run = $event->run;
+        $payload = is_array($event->payload) ? $event->payload : [];
+        $collection = $payload['collection'] ?? null;
+        $epoch = $payload['context_epoch'] ?? null;
+        if (! is_array($collection) || ! is_string($epoch) || $epoch === ''
+            || $conversation === null || $run === null
+            || (string) $conversation->actor_id !== (string) $actor->getAuthIdentifier()
+            || $conversation->actor_type !== 'staff' || $conversation->status !== 'open'
+            || $epoch !== (string) $conversation->context_epoch
+            || (string) $run->conversation_id !== (string) $conversation->id
+            || ($collection['run_id'] ?? null) !== (string) $event->run_id
+            || ! is_string($payload['mode'] ?? null)
+            || ! in_array($payload['mode'], ['inquiry', 'assistant'], true)
+            || ! array_key_exists('grant_id', $payload)
+            || ($payload['grant_id'] !== null && ! is_string($payload['grant_id']))) {
+            return null;
+        }
+        if ($payload['grant_id'] !== null
+            && ($browserSessionId === null
+                || ! hash_equals((string) $conversation->browser_session_id, $browserSessionId))) {
+            return null;
+        }
+
+        $context = new InvocationContext(
+            actorId: (string) $actor->getAuthIdentifier(),
+            actorType: 'staff',
+            institutionId: $conversation->institution_id === null ? null : (int) $conversation->institution_id,
+            surfaceProfile: (string) ($conversation->surface_profile_id ?: $conversation->surface_key),
+            mode: $payload['mode'],
+            contextEpoch: $epoch,
+            purpose: 'session_collection_read',
+            correlationId: (string) $event->run_id,
+            browserSessionId: $browserSessionId ?? $conversation->browser_session_id,
+            routeName: $conversation->route_name,
+            grantId: $payload['grant_id'],
+            conversationId: (string) $conversation->id,
+        );
+
+        return app(XiamSessionCollection::class)->reproject($actor, $context, $collection);
     }
 
     /**

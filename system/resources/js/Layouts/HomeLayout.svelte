@@ -141,40 +141,47 @@
     class="public-home-shell flex min-h-dvh flex-col font-sans relative"
     style:--public-header-height={`${headerHeight}px`}
 >
-    <InstitutionalBackdrop fixed={true} opacity="opacity-[0.13] sm:opacity-[0.16] dark:opacity-[0.28]" />
+    <InstitutionalBackdrop fixed={true} />
     <ToastManager />
 
     <header
         bind:this={header}
-        class="sticky top-0 z-50 border-b border-border/70 bg-background/95 supports-[backdrop-filter]:bg-background/85 supports-[backdrop-filter]:backdrop-blur-xl pt-[env(safe-area-inset-top)]"
+        class="sticky top-0 z-50 border-b border-border bg-card-solid pt-[env(safe-area-inset-top)]"
     >
         <div
             class="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8"
         >
-            <Link
-                href="/"
-                class="group flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3 xl:flex-none"
-                aria-label={`${institution.name} home`}
-                onbefore={handleLogoBefore}
-                onclick={handleLogoClick}
-            >
-                {#if institution.logo_url && !logoLoadError}
-                    <img
-                        src={institution.logo_url}
-                        alt="Logo"
-                        class="size-9 shrink-0 rounded-xl object-contain shadow-sm transition group-hover:-rotate-3"
-                        onerror={() => (logoLoadError = true)}
-                    />
-                {:else}
-                    <span
-                        class="bg-primary text-primary-foreground flex size-9 shrink-0 items-center justify-center rounded-xl text-base font-bold shadow-sm transition group-hover:-rotate-3"
-                        aria-hidden="true"
-                    >
-                        {institution.short_name?.slice(0, 1) ?? 'I'}
-                    </span>
-                {/if}
-                <BrandTitle {institution} />
-            </Link>
+            <div class="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3 xl:flex-none">
+                <Link
+                    href="/"
+                    class="group flex shrink-0 items-center"
+                    aria-label={`${institution.name} home`}
+                    onbefore={handleLogoBefore}
+                    onclick={handleLogoClick}
+                >
+                    {#if institution.logo_url && !logoLoadError}
+                        <img
+                            src={institution.logo_url}
+                            alt="Logo"
+                            class="size-9 shrink-0 rounded-xl object-contain shadow-sm transition group-hover:-rotate-3"
+                            onerror={() => (logoLoadError = true)}
+                        />
+                    {:else}
+                        <span
+                            class="bg-primary text-primary-foreground flex size-9 shrink-0 items-center justify-center rounded-xl text-base font-bold shadow-sm transition group-hover:-rotate-3"
+                            aria-hidden="true"
+                        >
+                            {institution.short_name?.slice(0, 1) ?? 'I'}
+                        </span>
+                    {/if}
+                </Link>
+                <BrandTitle
+                    {institution}
+                    homeHref="/"
+                    onHomeBefore={handleLogoBefore}
+                    onHomeClick={handleLogoClick}
+                />
+            </div>
 
             <nav
                 class="hidden items-center gap-4 text-sm font-medium xl:flex"
@@ -330,7 +337,7 @@
         {@render children()}
     </main>
 
-    <footer id="contact" class="border-border/70 bg-card/60 backdrop-blur-md mt-auto border-t relative z-10">
+    <footer id="contact" class="border-border bg-card-solid mt-auto border-t relative z-10">
         <div
             class="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.15fr_0.85fr_0.85fr] lg:px-8"
         >
@@ -420,10 +427,14 @@
                 </p>
                 <p class="text-muted-foreground/70 inline-flex items-center gap-1.5">
                     <span>Admissions and testing powered by</span>
-                    <span class="inline-flex items-center gap-1 font-semibold text-foreground/80">
+                    <a
+                        href="/nexiam"
+                        class="inline-flex items-center gap-1 font-semibold text-foreground/80 hover:text-primary hover:underline underline-offset-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+                        title="About NEXIAM — Capstone Research & Team"
+                    >
                         <NexiamLogo variant="mark" size="xs" class="size-3.5 inline-block" />
                         NEXIAM
-                    </span>
+                    </a>
                 </p>
             </div>
         </div>

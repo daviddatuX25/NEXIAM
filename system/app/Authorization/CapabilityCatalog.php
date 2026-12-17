@@ -21,6 +21,18 @@ final class CapabilityCatalog
 
     public const COMMUNICATIONS_POLICIES_PUBLISH = 'communications.policies.publish';
 
+    public const OFFICE_COORDINATION_VIEW = 'communications.office-coordination.view';
+
+    public const OFFICE_COORDINATION_START = 'communications.office-coordination.start';
+
+    public const OFFICE_COORDINATION_SEND = 'communications.office-coordination.send';
+
+    public const OFFICE_COORDINATION_READ = 'communications.office-coordination.read';
+
+    public const OFFICE_COORDINATION_RESOLVE = 'communications.office-coordination.resolve';
+
+    public const OFFICE_COORDINATION_REOPEN = 'communications.office-coordination.reopen';
+
     public const FOUNDATION_PROBE = 'foundation.probe';
 
     public const REGISTRAR_APPLICATIONS_VIEW = 'registrar.applications.view';
@@ -45,6 +57,10 @@ final class CapabilityCatalog
     public const SETUP_CYCLES_MANAGE = 'setup.cycles.manage';
 
     public const SETUP_ROOMS_MANAGE = 'setup.rooms.manage';
+
+    public const SETUP_ROOMS_EDIT = 'setup.rooms.edit';
+
+    public const SETUP_EDUCATION_CATALOGS_MANAGE = 'setup.education_catalogs.manage';
 
     public const REGISTRAR_REQUIREMENTS_MANAGE = 'registrar.requirements.manage';
 
@@ -142,6 +158,16 @@ final class CapabilityCatalog
     public const REGISTRAR_ADMISSION_CLEARANCE_REOPEN = 'registrar.admission.clearance.reopen';
 
     public const REGISTRAR_DOCUMENTS_VERIFY = 'registrar.documents.verify';
+
+    public const REGISTRAR_DOCUMENTS_COPY_REVIEW = 'registrar.documents.copy.review';
+
+    public const REGISTRAR_REQUIREMENTS_SAMPLE_MANAGE = 'registrar.requirements.sample.manage';
+
+    public const APPLICANT_DOCUMENTS_UPLOAD = 'applicant.documents.upload';
+
+    public const APPLICANT_DOCUMENTS_REPLACE = 'applicant.documents.replace';
+
+    public const APPLICANT_DOCUMENTS_VIEW = 'applicant.documents.view';
 
     /**
      * D-089–D-093 admission-support capability set (GF-04/GF-21).
@@ -315,6 +341,20 @@ final class CapabilityCatalog
     }
 
     /**
+     * Sensitive / exam-security capabilities explicitly withheld from standing
+     * MIS / Institutional Superadmin grants to respect privacy & integrity bounds.
+     *
+     * @return list<string>
+     */
+    public static function institutionalSuperadminExceptions(): array
+    {
+        return [
+            self::GUIDANCE_BOOKLET_CONTENT,
+            self::BREAK_GLASS_SUPPORT,
+        ];
+    }
+
+    /**
      * Application capabilities that authorize exam-session management (page + Kernel/Xiam).
      *
      * @return list<string>
@@ -338,6 +378,7 @@ final class CapabilityCatalog
             self::PROGRAM_PUBLIC_PROFILE_PUBLISH,
             self::COMMUNICATIONS_POLICIES_MANAGE,
             self::COMMUNICATIONS_POLICIES_PUBLISH,
+            ...self::officeCoordinationCapabilities(),
             self::APPLICANT_OFFICE_INQUIRY_USE,
             self::OFFICE_INQUIRY_HANDLE,
             self::REGISTRAR_APPLICATIONS_VIEW,
@@ -360,6 +401,8 @@ final class CapabilityCatalog
             self::SETUP_INSTITUTION_MANAGE,
             self::SETUP_CYCLES_MANAGE,
             self::SETUP_ROOMS_MANAGE,
+            self::SETUP_ROOMS_EDIT,
+            self::SETUP_EDUCATION_CATALOGS_MANAGE,
             self::REGISTRAR_REQUIREMENTS_MANAGE,
             self::COMMUNICATIONS_HOMEPAGE_MANAGE,
             self::SETUP_PROGRAMS_MANAGE,
@@ -416,6 +459,11 @@ final class CapabilityCatalog
             self::REGISTRAR_ADMISSION_CLEARANCE_CONFIRM,
             self::REGISTRAR_ADMISSION_CLEARANCE_REOPEN,
             self::REGISTRAR_DOCUMENTS_VERIFY,
+            self::REGISTRAR_DOCUMENTS_COPY_REVIEW,
+            self::REGISTRAR_REQUIREMENTS_SAMPLE_MANAGE,
+            self::APPLICANT_DOCUMENTS_UPLOAD,
+            self::APPLICANT_DOCUMENTS_REPLACE,
+            self::APPLICANT_DOCUMENTS_VIEW,
         ];
     }
 
@@ -457,6 +505,19 @@ final class CapabilityCatalog
         ];
     }
 
+    /** @return list<string> */
+    public static function officeCoordinationCapabilities(): array
+    {
+        return [
+            self::OFFICE_COORDINATION_VIEW,
+            self::OFFICE_COORDINATION_START,
+            self::OFFICE_COORDINATION_SEND,
+            self::OFFICE_COORDINATION_READ,
+            self::OFFICE_COORDINATION_RESOLVE,
+            self::OFFICE_COORDINATION_REOPEN,
+        ];
+    }
+
     /**
      * Spatie role helpers → capability grants. Roles are assignment helpers only.
      *
@@ -464,6 +525,7 @@ final class CapabilityCatalog
      */
     public static function roleHelperGrants(): array
     {
+        $officeCoordination = self::officeCoordinationCapabilities();
         $registrarSupportCounterOps = [
             self::FOUNDATION_PROBE,
             self::REGISTRAR_APPLICATIONS_VIEW,
@@ -475,7 +537,9 @@ final class CapabilityCatalog
             self::NOTIFY_READ_OWN,
             self::REGISTRAR_ADMISSION_CLEARANCE_CONFIRM,
             self::REGISTRAR_DOCUMENTS_VERIFY,
+            self::REGISTRAR_DOCUMENTS_COPY_REVIEW,
             self::OFFICE_INQUIRY_HANDLE,
+            ...$officeCoordination,
         ];
 
         $registrarOps = [
@@ -524,6 +588,33 @@ final class CapabilityCatalog
             self::ADMISSION_ADVISING_NOTE_PUBLISH,
         ];
 
+        $applicantPortalOnly = [
+            self::APPLICANT_PROGRAM_SELECT,
+            self::APPLICANT_EXAM_SLOTS_VIEW,
+            self::APPLICANT_EXAM_SLOT_RESERVE,
+            self::APPLICANT_OFFICE_INQUIRY_USE,
+            self::APPLICANT_DOCUMENTS_UPLOAD,
+            self::APPLICANT_DOCUMENTS_REPLACE,
+            self::APPLICANT_DOCUMENTS_VIEW,
+        ];
+
+        $deprecatedLegacyKeys = [
+            self::REGISTRAR_SETUP_MANAGE,
+            self::REGISTRAR_ENROLLMENT_STAMP,
+        ];
+
+        // MIS / Institutional Administrator acts as Superadmin & HR umbrella while
+        // respecting privacy & exam-security boundaries (no plaintext exam booklet
+        // question content and no standing break-glass override).
+        $institutionalSuperadminGrants = array_values(array_diff(
+            self::all(),
+            [
+                ...$applicantPortalOnly,
+                ...$deprecatedLegacyKeys,
+                ...self::institutionalSuperadminExceptions(),
+            ],
+        ));
+
         return [
             'hr_administrator' => [
                 self::FOUNDATION_PROBE,
@@ -533,40 +624,14 @@ final class CapabilityCatalog
                 self::AUDIT_LOGS_VIEW,
                 self::AUDIT_LOGS_VIEW_OWN,
             ],
-            'institutional_admin' => [
-                self::FOUNDATION_PROBE,
-                self::NOTIFY_READ_OWN,
-                self::SETUP_INSTITUTION_MANAGE,
-                self::SETUP_CYCLES_MANAGE,
-                self::SETUP_ROOMS_MANAGE,
-                self::SETUP_PROGRAMS_MANAGE,
-                self::REGISTRAR_REQUIREMENTS_MANAGE,
-                self::COMMUNICATIONS_HOMEPAGE_MANAGE,
-                self::SETUP_INSTITUTION_DELEGATE,
-                self::EXECUTIVE_DASHBOARD_VIEW,
-                self::AI_GOVERNANCE_INSTITUTION_MANAGE,
-                self::AI_GOVERNANCE_OFFICE_MANAGE,
-                self::COMMUNICATIONS_ANNOUNCEMENTS_MANAGE,
-                self::COMMUNICATIONS_ANNOUNCEMENTS_PUBLISH,
-                self::COMMUNICATIONS_ANNOUNCEMENTS_CAMPUS,
-                self::COMMUNICATIONS_POLICIES_MANAGE,
-                self::COMMUNICATIONS_POLICIES_PUBLISH,
-                self::PROGRAM_QUOTA_READ,
-                self::ADMISSION_BENCHMARK_GOVERNANCE_VIEW,
-                self::KNOWLEDGE_SOURCES_MANAGE,
-                self::KNOWLEDGE_SOURCES_APPROVE,
-                self::KNOWLEDGE_GOVERNANCE,
-                self::AUDIT_LOGS_VIEW,
-                self::AUDIT_EXPORT,
-                self::DEMO_STAGE_CONTROL,
-                self::AUDIT_LOGS_VIEW_OWN,
-            ],
+            'institutional_admin' => $institutionalSuperadminGrants,
             'registrar_admin' => [
                 ...$registrarOps,
                 self::COMMUNICATIONS_ANNOUNCEMENTS_MANAGE,
                 self::COMMUNICATIONS_ANNOUNCEMENTS_PUBLISH,
                 self::COMMUNICATIONS_POLICIES_MANAGE,
                 self::REGISTRAR_REQUIREMENTS_MANAGE,
+                self::REGISTRAR_REQUIREMENTS_SAMPLE_MANAGE,
                 self::COMMUNICATIONS_POLICIES_PUBLISH,
                 self::AI_GOVERNANCE_OFFICE_MANAGE,
                 self::KNOWLEDGE_SOURCES_APPROVE,
@@ -598,7 +663,9 @@ final class CapabilityCatalog
             'guidance_counselor' => [
                 ...$inherentTestAdministrator,
                 ...$guidanceGovernance,
+                self::SETUP_ROOMS_EDIT,
                 self::OFFICE_INQUIRY_HANDLE,
+                ...$officeCoordination,
                 self::COMMUNICATIONS_ANNOUNCEMENTS_MANAGE,
                 self::COMMUNICATIONS_ANNOUNCEMENTS_PUBLISH,
                 self::COMMUNICATIONS_POLICIES_MANAGE,
@@ -615,7 +682,9 @@ final class CapabilityCatalog
             ],
             'guidance_clerk' => [
                 ...$guidanceOfficeOps,
+                self::SETUP_ROOMS_EDIT,
                 self::OFFICE_INQUIRY_HANDLE,
+                ...$officeCoordination,
                 self::COMMUNICATIONS_ANNOUNCEMENTS_MANAGE,
                 self::COMMUNICATIONS_ANNOUNCEMENTS_PUBLISH,
                 self::COMMUNICATIONS_POLICIES_MANAGE,
@@ -628,6 +697,7 @@ final class CapabilityCatalog
             'guidance_support_staff' => [
                 ...$guidanceOfficeOps,
                 self::OFFICE_INQUIRY_HANDLE,
+                ...$officeCoordination,
                 self::COMMUNICATIONS_ANNOUNCEMENTS_MANAGE,
                 self::KNOWLEDGE_SOURCES_MANAGE,
                 self::AUDIT_LOGS_VIEW_OWN,

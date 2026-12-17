@@ -73,7 +73,7 @@
 
 <section class="min-w-0 space-y-4" aria-labelledby={`families-${domain}`}>
     <div>
-        <h2 id={`families-${domain}`} class="text-lg font-semibold">Notice families</h2>
+        <h2 id={`families-${domain}`} data-tour={`${domain}-notice-families-heading`} data-tour-spotlight class="text-lg font-semibold">Notice families</h2>
         <p class="mt-1 text-sm text-muted-foreground">Open an actionable message directly, or inspect protected built-in configuration.</p>
     </div>
 

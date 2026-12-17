@@ -45,7 +45,7 @@ vi.mock('@inertiajs/svelte', async (importOriginal) => {
         usePage: () => ({ props: mockPageProps, url: '/notifications' }),
         router: {
             ...actualRouter,
-            reload: (...args: unknown[]) => mockRouterReload(...args),
+            reload: (options?: Record<string, unknown>) => mockRouterReload(options),
             post: (...args: unknown[]) => mockRouterPost(...args),
             visit: (...args: unknown[]) => mockRouterVisit(...args),
         },

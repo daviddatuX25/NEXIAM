@@ -1,6 +1,7 @@
 <script>
   import { newIdempotencyKey, formatDecimalValue } from '@/lib/utils';
   import { Button } from '@/Components/ui/button';
+  import { displayApplicationNumber } from '@/lib/application-number';
 
   let { rows = [], isFinalized = false, ondirtychange = () => {}, onsaved = () => {} } = $props();
   let records = $state([]);
@@ -345,7 +346,7 @@
           {#each records as row (row.applicant.attempt_id)}
             <tr class="border-t border-border align-top" onkeydown={(event) => handleRowKeydown(event, row)}>
               <th scope="row" class="sticky left-0 z-10 bg-card px-3 py-3 text-left">
-                <div class="font-medium">{row.applicant.name}</div><div class="text-xs text-muted-foreground">{row.applicant.reference_code}</div>
+                <div class="font-medium">{row.applicant.name}</div><div class="text-xs text-muted-foreground">{displayApplicationNumber(row.applicant.reference_code)}</div>
                 {#if row.frozen}<div class="mt-1 text-xs text-muted-foreground">Locked — read only</div>{/if}
               </th>
               {#each row.metrics as metric (key(metric))}

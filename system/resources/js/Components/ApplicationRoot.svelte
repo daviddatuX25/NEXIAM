@@ -39,7 +39,7 @@
     }
 
     const currentProgressPageKey = $derived(
-        currentGuide ? pageProgressKey(currentCoverage?.componentName ?? componentName) : null,
+        currentGuide ? currentCoverage?.progressKey ?? pageProgressKey(currentCoverage?.componentName ?? componentName) : null,
     );
     let fallbackDialogOpen = $state(false);
     let registryVersion = $state(0);
@@ -71,41 +71,63 @@
         pageKey: string,
         generation: number,
         scopeKey: string,
+        waitBeforeLaunch = true,
     ): Promise<void> {
-        await tick();
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 150));
-        if (generation !== pageGuideGeneration || scopeKey !== walkthroughCoordinator.getScope().key) {
+        if (
+            currentCoverage?.status === 'deferred'
+            || currentCoverage?.status === 'excluded'
+            || isPublicOrGuestPage
+        ) {
             return;
         }
-        if (!walkthroughCoordinator.canAutomaticallyStart(pageKey, guide.revision)) {
+        await tick();
+        if (waitBeforeLaunch) {
+            await new Promise<void>((resolve) => window.setTimeout(resolve, 2_000));
+        }
+        if (
+            generation !== pageGuideGeneration
+            || pageComponent !== componentName
+            || pageUrl !== currentUrl
+            || scopeKey !== walkthroughCoordinator.getScope().key
+            || !walkthroughCoordinator.canAutomaticallyStart(pageKey, guide.revision)
+        ) {
             return;
         }
         const safe = await waitUntilWalkthroughSafe(generation, scopeKey);
         if (!safe) {
             if (
                 generation === pageGuideGeneration
+                && pageComponent === componentName
+                && pageUrl === currentUrl
                 && scopeKey === walkthroughCoordinator.getScope().key
+                && walkthroughCoordinator.canAutomaticallyStart(pageKey, guide.revision)
                 && walkthroughLaunchBlocked()
             ) {
                 pendingGuideAfterSafety = { guide, pageComponent, pageUrl, pageKey, generation, scopeKey };
             }
             return;
         }
-        if (generation !== pageGuideGeneration) {
+        const latestGuide = currentGuide;
+        const latestCoverage = currentCoverage;
+        if (
+            generation !== pageGuideGeneration
+            || pageComponent !== componentName
+            || pageUrl !== currentUrl
+            || scopeKey !== walkthroughCoordinator.getScope().key
+            || !latestGuide
+            || latestGuide.variant === 'unknown'
+            || latestCoverage?.status === 'deferred'
+            || latestCoverage?.status === 'excluded'
+            || isPublicOrGuestPage
+            || !walkthroughCoordinator.canAutomaticallyStart(pageKey, latestGuide.revision)
+        ) {
             return;
         }
-        const session = walkthroughCoordinator.beginAutomatic(pageKey, guide.revision, guide.id);
+        const session = walkthroughCoordinator.beginAutomatic(pageKey, latestGuide.revision, latestGuide.id);
         if (!session) {
             return;
         }
-        if (isPublicOrGuestPage) {
-            return;
-        }
-        if (currentCoverage?.status === 'deferred') {
-            // Deferred status means no automatic pop-up; guide remains accessible via the trigger glyph
-            return;
-        }
-        const trigger = walkthroughCoordinator.matchingTrigger(guide.id, pageComponent, pageUrl);
+        const trigger = walkthroughCoordinator.matchingTrigger(latestGuide.id, pageComponent, pageUrl);
         if (trigger) {
             trigger.open();
             return;
@@ -203,6 +225,7 @@
             pendingGuide.pageKey,
             pendingGuide.generation,
             pendingGuide.scopeKey,
+            false,
         );
     }
 
@@ -222,12 +245,12 @@
         currentGuide = eligibleGuide;
         currentCoverage = coverage;
         walkthroughCoordinator.setCurrentPage(
-            eligibleGuide ? pageProgressKey(coverage?.componentName ?? pageComponent) : null,
+            eligibleGuide ? coverage?.progressKey ?? pageProgressKey(coverage?.componentName ?? pageComponent) : null,
             eligibleGuide?.revision ?? 1,
         );
 
         const scopeKey = envelope?.scope.key ?? anonymousWalkthroughScope().key;
-        const pageKey = eligibleGuide ? pageProgressKey(coverage?.componentName ?? pageComponent) : null;
+        const pageKey = eligibleGuide ? coverage?.progressKey ?? pageProgressKey(coverage?.componentName ?? pageComponent) : null;
         const identity = pageKey
             ? `${scopeKey}:${pageKey}:r${eligibleGuide?.revision ?? 1}:${playbackMode}`
             : `${scopeKey}:none:${pageComponent}:${playbackMode}`;
@@ -302,6 +325,9 @@
 
         return () => {
             disposed = true;
+            pageGuideGeneration += 1;
+            pendingGuideAfterSafety = null;
+            stopPendingWait?.();
             unsubscribeCoordinator();
             observer?.disconnect();
             document.removeEventListener('focusin', handleSafetyEvent, true);

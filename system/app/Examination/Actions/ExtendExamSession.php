@@ -2,6 +2,7 @@
 
 namespace App\Examination\Actions;
 
+use App\Examination\Support\PublishedExamInterval;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Examination\ExamSession;
 use App\Models\User;
@@ -49,9 +50,20 @@ class ExtendExamSession
                 throw new RuntimeException('New effective end must be after the current effective end.');
             }
 
+            $snapshot = $session->published_schedule_snapshot;
+            $revisePublishedInterval = $session->status === ExamSession::STATUS_PUBLISHED
+                && $session->started_at === null && $session->closed_at === null
+                && is_array($snapshot)
+                && PublishedExamInterval::resolve($session) !== null;
+            $session->effective_end_at = $effectiveEndAt;
+            if ($revisePublishedInterval) {
+                $snapshot['ends_at'] = $effectiveEndAt->toIso8601String();
+                $snapshot['schedule_version'] = $session->version + 1;
+            }
             $session->update([
                 'effective_end_at' => $effectiveEndAt,
                 'version' => $session->version + 1,
+                ...($revisePublishedInterval ? ['published_schedule_snapshot' => $snapshot] : []),
             ]);
 
             $this->recordAuditEvent->handle('exam.session_extended', [

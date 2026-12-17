@@ -1,0 +1,542 @@
+{
+  "domain": "grading",
+  "prefix": "GRD",
+  "title": "Manual scoring and grading lifecycle",
+  "routes": [
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "grading",
+      "name": "grading.index",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@index",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.manual"
+      ],
+      "path": null,
+      "route_id": "R0125",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading",
+      "name": "grading.store",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@store",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.manual"
+      ],
+      "path": null,
+      "route_id": "R0126",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "grading/omr",
+      "name": "grading.omr.scanner",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@omrScanner",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0127",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/omr/captures",
+      "name": "grading.omr.scanner.capture",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@storeOmrScannerCapture",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0130",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/omr/captures/{pending}/adopt",
+      "name": "grading.omr.scanner.capture.adopt",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@adoptOmrPendingCapture",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0131",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/omr/captures/{pending}/resolve-applicant",
+      "name": "grading.omr.scanner.capture.resolve-applicant",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@resolveOmrPendingApplicant",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0132",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/omr/captures/{pending}/resolve-display-code",
+      "name": "grading.omr.scanner.capture.resolve-display-code",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@resolveOmrPendingDisplayCode",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0133",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/omr/captures/{pending}/retry",
+      "name": "grading.omr.scanner.capture.retry",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@retryOmrScannerCapture",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0134",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/omr/captures/{pending}/select-session",
+      "name": "grading.omr.scanner.capture.select-session",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@selectOmrPendingSession",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0135",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "grading/sessions/{gradingSession}",
+      "name": "grading.sessions.show",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@show",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.manual"
+      ],
+      "path": null,
+      "route_id": "R0136",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "grading/sessions/{gradingSession}/attempts/{attempt}",
+      "name": "grading.sessions.attempts.scores",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingScoreController@show",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.manual"
+      ],
+      "path": null,
+      "route_id": "R0137",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "grading/sessions/{gradingSession}/attempts/{attempt}/scores",
+      "name": "grading.sessions.attempts.scores.update",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingScoreController@update",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.manual"
+      ],
+      "path": null,
+      "route_id": "R0138",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "grading/sessions/{gradingSession}/attempts/{attempt}/scores",
+      "name": "grading.sessions.attempts.scores.destroy",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingScoreController@destroy",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.manual"
+      ],
+      "path": null,
+      "route_id": "R0139",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/finalize",
+      "name": "grading.finalize",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@finalize",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.manual"
+      ],
+      "path": null,
+      "route_id": "R0140",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "grading/sessions/{gradingSession}/omr",
+      "name": "grading.sessions.omr",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@omr",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0141",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/batches",
+      "name": "grading.sessions.omr.batches.store",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@storeOmrBatch",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0142",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/batches/{batch}/confirm",
+      "name": "grading.sessions.omr.batches.confirm",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@confirmOmrBatch",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0143",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/batches/{batch}/preflight",
+      "name": "grading.sessions.omr.batches.preflight",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@preflightCapture",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0144",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/batches/{batch}/reject",
+      "name": "grading.sessions.omr.batches.reject",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@rejectOmrBatch",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0145",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "grading/sessions/{gradingSession}/omr/batches/{batch}/status",
+      "name": "grading.sessions.omr.batches.status",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@omrStatus",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0146",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/reproduction-authorizations",
+      "name": "grading.sessions.omr.reproduction-authorizations.store",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@authorizeOmrPaperReproduction",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0158",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/sheets",
+      "name": "grading.sessions.omr.sheets.store",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@storeOmrSheet",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0159",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "grading/sessions/{gradingSession}/omr/sheets/{sheet}/evidence",
+      "name": "grading.sessions.omr.sheets.evidence",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@omrEvidence",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0160",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "grading/sessions/{gradingSession}/omr/sheets/{sheet}/image/{sha256?}",
+      "name": "grading.sessions.omr.sheets.image",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@omrImage",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0161",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/sheets/{sheet}/issues/{issue}/resolve",
+      "name": "grading.sessions.omr.sheets.issues.resolve",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@resolveOmrIssue",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0162",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "grading/sessions/{gradingSession}/omr/sheets/{sheet}/pages/{page}/image/{sha256?}",
+      "name": "grading.sessions.omr.sheets.pages.image",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@omrPageImage",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0164",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/sheets/{sheet}/pages/{page}/replace",
+      "name": "grading.sessions.omr.sheets.pages.replace",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@replaceOmrSheetPage",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0165",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/sheets/{sheet}/resolve-applicant",
+      "name": "grading.sessions.omr.sheets.resolve-applicant",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@resolveOmrApplicant",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0166",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/sheets/{sheet}/resolve-duplicate",
+      "name": "grading.sessions.omr.sheets.resolve-duplicate",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@resolveOmrDuplicate",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0167",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/sheets/{sheet}/retry",
+      "name": "grading.sessions.omr.sheets.retry",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@retryOmrSheet",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0168",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "grading/sessions/{gradingSession}/omr/sheets/{sheet}/review",
+      "name": "grading.sessions.omr.sheets.review",
+      "action": "App\\Http\\Controllers\\Assessment\\GradingController@reviewOmrSheet",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0169",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/aptitude",
+      "name": "setup.aptitude",
+      "action": "App\\Http\\Controllers\\Setup\\AptitudeAreaController@aptitude",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0250",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/aptitude",
+      "name": "setup.aptitude.store",
+      "action": "App\\Http\\Controllers\\Setup\\AptitudeAreaController@storeAptitude",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0251",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/aptitude/{area}",
+      "name": "setup.aptitude.update",
+      "action": "App\\Http\\Controllers\\Setup\\AptitudeAreaController@updateAptitude",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0252",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/aptitude/{area}/scoring",
+      "name": "setup.aptitude.scoring",
+      "action": "App\\Http\\Controllers\\Setup\\AptitudeAreaController@scoring",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0253",
+      "audit_domain": "grading"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/aptitude/{area}/scoring",
+      "name": "setup.aptitude.scoring.update",
+      "action": "App\\Http\\Controllers\\Setup\\AptitudeAreaController@storeScoring",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0254",
+      "audit_domain": "grading"
+    }
+  ]
+}

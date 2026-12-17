@@ -269,4 +269,27 @@ describe('PhilippineAddressSelector Component', () => {
         expect(container.querySelector('#psgc-failed-region')).not.toBeNull();
         consoleError.mockRestore();
     });
+
+    it('renders an explicit visible section heading from label or default title', async () => {
+        const { getByRole, unmount } = render(PhilippineAddressSelector, {
+            provider: new MockAddressProvider(),
+            idPrefix: 'default-heading',
+        });
+
+        expect(
+            getByRole('heading', {
+                name: 'Address',
+            }),
+        ).not.toBeNull();
+        unmount();
+
+        const custom = render(PhilippineAddressSelector, {
+            provider: new MockAddressProvider(),
+            idPrefix: 'custom-heading',
+            label: 'School Location',
+        });
+        expect(
+            custom.getByRole('heading', { name: 'School Location' }),
+        ).not.toBeNull();
+    });
 });

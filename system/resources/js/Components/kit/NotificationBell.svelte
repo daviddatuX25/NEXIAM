@@ -15,6 +15,7 @@
   import { formatNotificationTimestamp } from '@/lib/date-utils.js';
   import { sound } from '@/lib/sound.js';
   import { isPushSupported, getNotificationPermission, subscribeToPush } from '@/lib/push-notifications.js';
+  import { error } from '@/lib/toast';
   let { notifications: propNotifications = undefined } = $props();
   const page = usePage();
   const notifications = $derived(propNotifications ?? page.props.notifications ?? null);
@@ -48,6 +49,8 @@
     const res = await subscribeToPush();
     if (res.success) {
       showPushPrompt = false;
+    } else {
+      error(res.error ?? 'Could not enable device alerts.');
     }
   }
   let isRefreshing = $state(false);

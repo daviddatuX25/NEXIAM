@@ -78,7 +78,7 @@ final class CandidatePoolQuery implements ContextualReadToolHandler
     {
         $eligibleAttempts = AdmissionAttempt::query()->forWorkspace()
             ->where('academic_cycle_id', $academicCycleId)
-            ->where('status', AdmissionAttempt::STATUS_ACCEPTED)
+            ->whereExamEligible()
             ->whereDoesntHave('examAssignments', function (Builder $query): void {
                 $query->blockingScheduling();
             })
@@ -140,7 +140,7 @@ final class CandidatePoolQuery implements ContextualReadToolHandler
     {
         $query = AdmissionAttempt::query()->forWorkspace()
             ->where('academic_cycle_id', $academicCycleId)
-            ->where('status', AdmissionAttempt::STATUS_ACCEPTED)
+            ->whereExamEligible()
             ->whereDoesntHave('examAssignments', function (Builder $query): void {
                 $query->blockingScheduling();
             })

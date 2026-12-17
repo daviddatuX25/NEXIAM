@@ -192,24 +192,30 @@
 
 <section id="programs" class="min-w-0 scroll-mt-24">
     <div
-        class="border-border/60 flex flex-col gap-5 border-b pb-7 md:flex-row md:items-end md:justify-between"
+        data-tour="home-programs"
+        data-tour-spotlight
+        class="-m-3 scroll-mt-28 rounded-2xl p-3"
     >
-        <div class="max-w-2xl">
-            <p
-                class="text-primary text-xs font-bold tracking-[0.22em] uppercase"
-            >
-                Find your direction
+        <div
+            class="border-border/60 flex flex-col gap-5 border-b pb-7 md:flex-row md:items-end md:justify-between"
+        >
+            <div class="max-w-2xl">
+                <p
+                    class="text-primary text-xs font-bold tracking-[0.22em] uppercase"
+                >
+                    Find your direction
+                </p>
+                <h2
+                    class="text-foreground mt-3 text-3xl leading-tight font-semibold tracking-[-0.035em] sm:text-4xl"
+                >
+                    Programs that make room for your questions.
+                </h2>
+            </div>
+            <p class="text-muted-foreground max-w-sm text-sm leading-6">
+                Start with an area that feels close to your interests, then ask the
+                people who can help you see what comes next.
             </p>
-            <h2
-                class="text-foreground mt-3 text-3xl leading-tight font-semibold tracking-[-0.035em] sm:text-4xl"
-            >
-                Programs that make room for your questions.
-            </h2>
         </div>
-        <p class="text-muted-foreground max-w-sm text-sm leading-6">
-            Start with an area that feels close to your interests, then ask the
-            people who can help you see what comes next.
-        </p>
     </div>
 
     {#if programs.length}

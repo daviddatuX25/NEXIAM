@@ -3,7 +3,6 @@
 namespace App\Http\Middleware;
 
 use App\Models\Admission\AdmissionAttempt;
-use App\Models\Consultation\ConsultationSession;
 use App\Models\Examination\ExamSession;
 use App\Models\Foundation\AcademicCycle;
 use App\Testing\PracticeFixtureSet;
@@ -112,7 +111,7 @@ final class SelectPracticeWorkspace
             }
         }
         $sessionClass = $request->is('consultation/*')
-            ? ConsultationSession::class
+            ? \App\Models\Consultation\ConsultationSession::class
             : ExamSession::class;
         foreach ((array) $request->input('session_ids', []) as $sessionId) {
             $this->assertResource($sessionClass::query()->findOrFail($sessionId), $setId);

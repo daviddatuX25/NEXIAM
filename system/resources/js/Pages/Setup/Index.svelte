@@ -1,6 +1,7 @@
 <script>
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
     import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
+    import CardCorner from '@/Components/kit/CardCorner.svelte';
     import FilterToolbar from '@/Components/kit/FilterToolbar.svelte';
     import {
         buildCardCorpus,
@@ -429,9 +430,9 @@
     }
 
     function statusVariant(status) {
-        if (status === 'critical') return 'destructive';
-        if (status === 'attention') return 'outline';
-        return 'secondary';
+        if (status === 'critical') return 'danger';
+        if (status === 'attention') return 'warning';
+        return 'success';
     }
 
     const allChecks = $derived(
@@ -480,7 +481,7 @@
 <svelte:window onkeydown={handleWindowKeydown} />
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="setup-readiness-hub">
         <PageHeaderBar
             tourKey="setup-readiness-hub"
             context={readinessContext}
@@ -489,8 +490,9 @@
         />
 
         <section
-            class="craft-card-depth border-border/70 bg-card rounded-2xl border p-4 sm:p-5"
             data-tour="setup-readiness-overview"
+            data-tour-spotlight
+            class="craft-card-depth border-border/70 bg-card rounded-2xl border p-4 sm:p-5"
             aria-labelledby="setup-readiness-heading"
         >
             <div
@@ -531,6 +533,7 @@
                         type="button"
                         variant="outline"
                         size="sm"
+                        class="min-h-[44px]"
                         aria-expanded={showDiagnostics}
                         aria-controls="setup-readiness-diagnostics"
                         onclick={() => (showDiagnostics = !showDiagnostics)}
@@ -620,8 +623,8 @@
                                                         <Button
                                                             href={check.action_href}
                                                             size="sm"
-                                                            variant="ghost"
-                                                            class="h-7 shrink-0 px-2 text-xs"
+                                                            variant="outline"
+                                                            class="min-h-[44px] shrink-0 px-2 text-xs"
                                                         >
                                                             {check.action_label ??
                                                                 'Configure'}
@@ -643,6 +646,8 @@
         </section>
 
         <div
+            data-tour="setup-readiness-toolbar"
+            data-tour-spotlight
             class="bg-background/80 sticky top-0 z-20 space-y-3 py-2 backdrop-blur-md"
         >
             <div class="flex items-center gap-2">
@@ -728,6 +733,7 @@
             </div>
         </div>
 
+        <div data-tour="setup-readiness-stages" data-tour-spotlight>
         {#if searchQuery.trim() && currentDeskMatchingCards.length === 0}
             <div
                 class="craft-card-depth border-border/70 bg-card space-y-4 rounded-2xl border p-8 text-center sm:p-12"
@@ -758,6 +764,7 @@
                             type="button"
                             variant="outline"
                             size="sm"
+                            class="min-h-[44px]"
                             onclick={() => (activeDesk = 'all')}
                         >
                             Search across all desks ({otherDeskMatchCount}
@@ -770,6 +777,7 @@
                             type="button"
                             variant="secondary"
                             size="sm"
+                            class="min-h-[44px]"
                             onclick={() => (searchQuery = '')}
                         >
                             Clear search query
@@ -818,8 +826,9 @@
                                 {@const allowed = cardCanOpen(card)}
                                 {@const status = cardStatus(card)}
                                 <li
-                                    class="craft-card-depth border-border/70 bg-card flex min-w-0 flex-col rounded-2xl border p-4 transition-shadow hover:shadow-md"
+                                    class="craft-card-depth relative isolate border-border/70 bg-card flex min-w-0 flex-col overflow-hidden rounded-2xl border p-4 transition-shadow hover:shadow-md before:absolute before:inset-x-0 before:top-0 before:z-10 before:h-[2.5px] before:bg-primary/80"
                                 >
+                                    <CardCorner icon={Icon} />
                                     <div
                                         class="flex items-start justify-between gap-3"
                                     >
@@ -835,13 +844,7 @@
                                             variant={card.navigation_context
                                                 ? 'secondary'
                                                 : statusVariant(status)}
-                                            class={card.navigation_context
-                                                ? ''
-                                                : status === 'attention'
-                                                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                                                  : status === 'ready'
-                                                    ? 'border-emerald-600/20 bg-emerald-600/10 text-emerald-700 dark:text-emerald-300'
-                                                    : ''}
+                                            appearance={card.navigation_context ? 'default' : 'status'}
                                         >
                                             {card.navigation_context ??
                                                 (status === 'ready'
@@ -913,7 +916,7 @@
                                                 ? 'outline'
                                                 : 'ghost'}
                                             size="sm"
-                                            class="shrink-0"
+                                            class="min-h-[44px] shrink-0"
                                             aria-label={`${allowed ? 'Open' : 'Locked'} ${card.label}`}
                                         >
                                             {#if allowed}Open <ArrowRight
@@ -929,5 +932,6 @@
                 {/each}
             </div>
         {/if}
+        </div>
     </div>
 </StaffLayout>

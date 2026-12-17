@@ -150,7 +150,7 @@ final class CourseQuotaQualifiersSurface implements DocumentSurfaceInterface
     {
         return [
             ['key' => 'row_no', 'label' => '#'],
-            ['key' => 'reference_code', 'label' => 'Reference'],
+            ['key' => 'reference_code', 'label' => 'Application No.'],
             ['key' => 'applicant_name', 'label' => 'Applicant'],
             ['key' => 'strand', 'label' => 'Strand'],
             ['key' => 'gwa', 'label' => 'GWA'],

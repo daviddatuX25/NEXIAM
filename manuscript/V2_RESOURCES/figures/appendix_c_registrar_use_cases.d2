@@ -1,0 +1,15 @@
+direction: right
+actor: "Registrar Personnel\n(Admin, Clerk, Counter)"
+system: {
+  label: "Registrar Office use cases"
+  uc1: "UC-REG-01\nReview Submitted Application Credentials"
+  uc2: "UC-REG-02\nIssue Deficiency & Correction Notices"
+  uc3: "UC-REG-03\nGenerate Authoritative NOA Number"
+  uc4: "UC-REG-04\nVerify Hard-Copy Academic Credentials"
+  uc5: "UC-REG-05\nConfirm Admission Clearance & Issue Receipt"
+}
+actor -> system.uc1
+actor -> system.uc2
+actor -> system.uc3
+actor -> system.uc4
+actor -> system.uc5

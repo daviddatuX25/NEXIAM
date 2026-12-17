@@ -10,6 +10,7 @@ import {
     receivePreview,
     reconcileGovernanceNoteEditor,
     reconcileStudioGovernance,
+    reapplyBenchmarkWorkingCopy,
     reusePendingGovernancePayload,
     type PreviewState,
 } from '../../resources/js/lib/governanceRequests';
@@ -109,6 +110,28 @@ describe('governance recovery and hydration', () => {
         expect(cleanRefresh.savedContent).toBe(incomingDraft.content);
     });
 
+    it('reapplies only unsaved benchmark edits over the compatible rebased revision', () => {
+        const baseline = {
+            tiers: { '1': { values: { gwa: 92, LOGIC: 84 } }, '2': { values: { gwa: 86, LOGIC: 80 } } },
+            authoring: { ranges: { honors: { gwa: [88, 96] } }, preferred_strands: ['STEM'] },
+        };
+        const working = {
+            tiers: { '1': { values: { gwa: 95, LOGIC: 84 } }, '2': { values: { gwa: 86, LOGIC: 80 } } },
+            authoring: { ranges: { honors: { gwa: [88, 96] } }, preferred_strands: ['STEM', 'ABM'] },
+        };
+        const rebased = {
+            tiers: { '1': { values: { gwa: 92, LOGIC: 84, LANGUAGE: null } }, '2': { values: { gwa: 86, LOGIC: 80, LANGUAGE: null } } },
+            authoring: { ranges: { honors: { gwa: [88, 96] } }, preferred_strands: ['STEM'] },
+        };
+
+        expect(reapplyBenchmarkWorkingCopy(baseline, working, rebased)).toEqual({
+            tiers: { '1': { values: { gwa: 95, LOGIC: 84, LANGUAGE: null } }, '2': { values: { gwa: 86, LOGIC: 80, LANGUAGE: null } } },
+            authoring: { ranges: { honors: { gwa: [88, 96] } }, preferred_strands: ['STEM', 'ABM'] },
+        });
+        expect(baseline.tiers['1'].values.gwa).toBe(92);
+        expect(rebased.tiers['1'].values.LANGUAGE).toBeNull();
+    });
+
     it('reuses an uncertain note write payload even after the displayed draft changes', () => {
         const originalPayload = { note_id: 4, expected_version: 1, content: 'Retry these exact bytes', reason: 'Review' };
         const pending = { action: 'advising-note.save', payload: originalPayload };
@@ -128,6 +151,18 @@ describe('governance recovery and hydration', () => {
         expect(isUncertainCommandOutcome(failure)).toBe(true);
         expect(isUncertainCommandOutcome(new GovernanceRequestError('Validation failed', 422))).toBe(false);
     });
+    it('retains the server conflict code for scoped benchmark recovery', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+            status: 'conflict',
+            conflict_code: 'published_base_changed',
+            message: 'A newer published benchmark set is in use.',
+        }), { status: 409, headers: { 'Content-Type': 'application/json' } })));
+        const failure = await governanceRequest('/governance/write', { reason: 'Review' }).catch((error: unknown) => error);
+
+        expect(failure).toBeInstanceOf(GovernanceRequestError);
+        expect(failure).toMatchObject({ status: 409, conflictCode: 'published_base_changed' });
+    });
+
 
     it('accepts a correctly scoped active standby reason without activation IDs but rejects mismatched requests and evaluated identities', () => {
         const expected = { requestId: 'request-one', source: 'active' as const, programId: 3, cycleId: 8, activationId: 14, setId: 6 };

@@ -1254,7 +1254,7 @@ describe('Integrated modal interaction and Step 3 transition in StudioExportVeri
                 pdf_ready: true,
             },
         };
-        const fetchMock = vi.fn(async () => jsonResponse(run));
+        const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => jsonResponse(run));
         vi.stubGlobal('fetch', fetchMock);
 
         const { container, getByRole } = render(StudioExportVerifyPanel, {
@@ -1288,10 +1288,7 @@ describe('Integrated modal interaction and Step 3 transition in StudioExportVeri
     });
 
     it('acknowledges print once with the complete persisted binding', async () => {
-        const fetchMock = vi.fn(async () =>
-            jsonResponse({ status: 'awaiting_capture' }),
-        );
-        vi.stubGlobal('fetch', fetchMock);
+        const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => jsonResponse({ status: 'awaiting_capture' }));
 
         const { getByRole } = render(StudioExportVerifyPanel, {
             draft: {

@@ -35,14 +35,19 @@ final class DocumentThumbnailService
 
     public function __construct(private readonly PdfThumbnailRasterizer $rasterizer) {}
 
-    public function fingerprint(string $sourceChecksum): string
+    public function fingerprint(string $sourceChecksum, ?string $sourceRendererVersion = null): string
     {
         $this->validateChecksum($sourceChecksum, 'source checksum');
 
-        return hash('sha256', json_encode([
+        $identity = [
             'renderer_transform_version' => self::VERSION,
             'source_checksum' => $sourceChecksum,
-        ], JSON_THROW_ON_ERROR));
+        ];
+        if ($sourceRendererVersion !== null) {
+            $identity['source_renderer_version'] = $sourceRendererVersion;
+        }
+
+        return hash('sha256', json_encode($identity, JSON_THROW_ON_ERROR));
     }
 
     public function read(string $surface, int $templateId, string $fingerprint): ?string
@@ -70,10 +75,10 @@ final class DocumentThumbnailService
         });
     }
 
-    public function store(string $surface, int $templateId, string $sourceChecksum, string $pdfBytes): string
+    public function store(string $surface, int $templateId, string $sourceChecksum, string $pdfBytes, ?string $sourceRendererVersion = null): string
     {
         $directory = $this->templateDirectory($surface, $templateId);
-        $fingerprint = $this->fingerprint($sourceChecksum);
+        $fingerprint = $this->fingerprint($sourceChecksum, $sourceRendererVersion);
         $path = $directory.'/'.$fingerprint.'.png';
 
         return $this->lock($surface, $templateId)->block(15, function () use ($directory, $fingerprint, $path, $pdfBytes): string {

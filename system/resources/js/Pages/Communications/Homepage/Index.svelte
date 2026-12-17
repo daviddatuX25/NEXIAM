@@ -23,6 +23,8 @@
     let isCompact = $state(false);
     let busy = $state(false);
     let notice = $state('');
+    let heroDirty = $state(false);
+    let storyDirty = $state(false);
     let heroForm = $state({});
     let storyForm = $state(null);
     let selectedStory = $state(null);
@@ -79,6 +81,7 @@
 
     function startStory(story = null) {
         selectedStory = story;
+        storyDirty = false;
         storyForm = story ? {
             id: story.id, eyebrow: story.eyebrow ?? '', title: story.title ?? '', body: story.body ?? '',
             image_id: story.image_id ?? story.image?.id ?? null, image: story.image ?? null,
@@ -98,6 +101,7 @@
             preserveScroll: true,
             onFinish: () => { busy = false; },
             onSuccess: () => {
+                heroDirty = false;
                 notice = 'Hero banner saved.';
                 toastSuccess('Hero banner saved.');
                 refreshLivePreview();
@@ -189,6 +193,7 @@
             onSuccess: () => {
                 storyForm = null;
                 selectedStory = null;
+                storyDirty = false;
                 notice = 'Campus story saved.';
                 toastSuccess('Campus story saved.');
                 refreshLivePreview();
@@ -233,23 +238,34 @@
     }
 
     const selectedPreview = $derived(storyForm ?? stories[0] ?? null);
+    const homepageGuideContext = $derived({
+        pageState: 'ready',
+        activeTab: tab,
+        previewMode,
+        storiesCount: stories.length,
+    });
 </script>
 
 <svelte:head><title>Homepage Studio</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-<div class="min-w-0 space-y-6 p-4 sm:p-6">
+<div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Communications/Homepage/Index">
     <PageHeaderBar
-        title="Homepage Studio"
         description="Edit the public hero banner and campus stories. Changes appear on the institutional homepage after saving."
-    />
+        tourKey="page:Communications/Homepage/Index"
+        context={homepageGuideContext}
+    >
+        {#snippet title()}
+            <h1 data-tour="communications-homepage-heading" data-tour-spotlight class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">Homepage Studio</h1>
+        {/snippet}
+    </PageHeaderBar>
     {#if isCompact}
         <div class="bg-muted flex rounded-lg p-1" aria-label="Studio view">
             <button class:active={viewport === 'editor'} class="flex-1 rounded-md px-3 py-2 text-sm font-medium" onclick={() => (viewport = 'editor')}>Editor</button>
             <button class:active={viewport === 'preview'} class="flex-1 rounded-md px-3 py-2 text-sm font-medium" onclick={() => (viewport = 'preview')}>Preview</button>
         </div>
     {/if}
-    <div class="border-border flex gap-2 border-b" role="tablist" aria-label="Homepage sections">
+    <div class="border-border flex gap-2 border-b" role="tablist" aria-label="Homepage sections" data-tour="communications-homepage-tabs" data-tour-spotlight>
         <button class="border-primary min-h-11 border-b-2 px-4 text-sm font-semibold" class:opacity-50={tab !== 'hero'} role="tab" aria-selected={tab === 'hero'} onclick={() => (tab = 'hero')}>Hero Banner</button>
         <button class="border-primary min-h-11 border-b-2 px-4 text-sm font-semibold" class:opacity-50={tab !== 'stories'} role="tab" aria-selected={tab === 'stories'} onclick={() => (tab = 'stories')}>Campus Stories</button>
     </div>
@@ -257,9 +273,9 @@
     {#if notice}<p class="bg-primary/8 text-primary rounded-lg px-4 py-3 text-sm" role="status">{notice}</p>{/if}
 
     <div class="grid gap-6 lg:grid-cols-2">
-        <section class="border-border bg-card min-w-0 rounded-xl border p-5 shadow-sm" class:hidden={isCompact && viewport === 'preview'} aria-label="Homepage editor">
+        <section class="border-border bg-card min-w-0 rounded-xl border p-5 shadow-sm" class:hidden={isCompact && viewport === 'preview'} aria-label="Homepage editor" data-tour="communications-homepage-editor" data-tour-spotlight>
             {#if tab === 'hero'}
-                <form class="space-y-4" onsubmit={submitHero}>
+                <form class="space-y-4" data-walkthrough-dirty={heroDirty ? 'true' : 'false'} oninput={() => (heroDirty = true)} onchange={() => (heroDirty = true)} onsubmit={submitHero}>
                     <div><h2 class="text-lg font-semibold">Hero banner</h2><p class="text-muted-foreground mt-1 text-sm">Set the opening message and photo shown to visitors.</p></div>
                     <label class="block space-y-1.5 text-sm font-medium">Eyebrow<input class="border-input bg-background w-full rounded-md border px-3 py-2.5" bind:value={heroForm.eyebrow} maxlength="255" /></label>
                     <label class="block space-y-1.5 text-sm font-medium">Headline<input class="border-input bg-background w-full rounded-md border px-3 py-2.5" bind:value={heroForm.title} required maxlength="255" /></label>
@@ -302,7 +318,7 @@
                         {:else}<li class="text-muted-foreground p-5 text-sm">No campus stories yet. Add a story to begin.</li>{/each}
                     </ol>
                     {#if storyForm}
-                        <form class="border-border space-y-4 rounded-lg border p-4" onsubmit={saveStory}>
+                        <form class="border-border space-y-4 rounded-lg border p-4" data-walkthrough-dirty={storyDirty ? 'true' : 'false'} oninput={() => (storyDirty = true)} onchange={() => (storyDirty = true)} onsubmit={saveStory}>
                             <div class="flex items-center justify-between"><h3 class="font-semibold">{selectedStory ? 'Edit story' : 'New story'}</h3><button type="button" class="text-muted-foreground min-h-10 px-2 text-sm" onclick={() => (storyForm = null)}>Cancel</button></div>
                             <label class="block space-y-1.5 text-sm font-medium">Eyebrow<input class="border-input bg-background w-full rounded-md border px-3 py-2.5" bind:value={storyForm.eyebrow} maxlength="255" /></label>
                             <label class="block space-y-1.5 text-sm font-medium">Title<input class="border-input bg-background w-full rounded-md border px-3 py-2.5" bind:value={storyForm.title} required maxlength="255" /></label>
@@ -335,7 +351,7 @@
                 </div>
             {/if}
         </section>
-        <section class="border-border bg-muted/30 min-w-0 space-y-4 rounded-xl border p-5" class:hidden={isCompact && viewport === 'editor'} aria-label="Live preview">
+        <section class="border-border bg-muted/30 min-w-0 space-y-4 rounded-xl border p-5" class:hidden={isCompact && viewport === 'editor'} aria-label="Live preview" data-tour="communications-homepage-preview" data-tour-spotlight>
             <div class="space-y-3">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>

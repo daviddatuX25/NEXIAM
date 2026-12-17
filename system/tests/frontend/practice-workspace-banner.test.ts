@@ -7,7 +7,7 @@ import DemoGuide from '../../resources/js/Pages/Foundation/DemoGuide.svelte';
 
 let component: Record<string, unknown>;
 function visit(url: string, workspace: Record<string, unknown> | null) {
-    setPage({ component: 'Foundation/DemoGuide', url, props: { auth: { user: { id: 1 } }, xiam: null, practice_workspace: workspace }, version: null, clearHistory: false, encryptHistory: false, rememberedState: {}, flash: {} });
+    setPage({ component: 'Foundation/DemoGuide', url, props: { auth: { user: { id: 1 } }, xiam: null, practice_workspace: workspace, errors: {} }, version: null, clearHistory: false, encryptHistory: false, rememberedState: {}, flash: {}, rescuedProps: [] });
 }
 afterEach(async () => { if (component) await unmount(component); document.body.innerHTML = ''; });
 

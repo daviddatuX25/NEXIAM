@@ -72,6 +72,9 @@ describe('Universal OMR Component Suite', () => {
         it('creates a labeled custom input with a separate response area contract', () => {
             const input = createComponent('custom_input');
             expect(input.type).toBe('custom_input');
+            if (input.type !== 'custom_input') {
+                throw new Error('Custom input creation must return an input component.');
+            }
             expect(input.label).toBe('Custom Response');
             expect(input.inputStyle).toBe('box');
             expect(input.inputKind).toBe('text');

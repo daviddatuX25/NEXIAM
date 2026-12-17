@@ -273,3 +273,52 @@ test('model discovery filters non-chat models and allows custom model configurat
     expect($saved->active_model_id)->toBe('ft:gpt-4o-mini:my-org:custom-checkpoint-v1')
         ->and($saved->is_on_premises)->toBeTrue();
 });
+
+test('reference pricing sync populates OpenRouter and direct vendor driver tariffs safely', function (): void {
+    seedE2Foundation();
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://*/api/v1/models' => Http::response(['data' => [
+            [
+                'id' => 'openai/gpt-4.1-mini',
+                'name' => 'OpenAI: GPT-4.1 Mini',
+                'context_length' => 1047576,
+                'supported_parameters' => ['tools'],
+                'pricing' => [
+                    'prompt' => '0.00000040',
+                    'completion' => '0.00000160',
+                ],
+            ],
+            [
+                'id' => 'google/gemini-2.5-flash',
+                'name' => 'Google: Gemini 2.5 Flash',
+                'context_length' => 1048576,
+                'supported_parameters' => ['tools'],
+                'pricing' => [
+                    'prompt' => '0.00000015',
+                    'completion' => '0.00000060',
+                ],
+            ],
+        ]], 200),
+    ]);
+
+    $admin = User::query()->where('email', 'admin.lead@nexiam.test')->firstOrFail();
+    $this->actingAs($admin)
+        ->postJson(route('setup.ai-center.tariffs.sync'))
+        ->assertOk()
+        ->assertJsonPath('synced_count', 4);
+
+    $openAiDirect = XiamModelTariff::query()
+        ->where('provider_driver', 'openai')
+        ->where('model_id', 'gpt-4.1-mini')
+        ->firstOrFail();
+    $geminiDirect = XiamModelTariff::query()
+        ->where('provider_driver', 'gemini')
+        ->where('model_id', 'gemini-2.5-flash')
+        ->firstOrFail();
+
+    expect($openAiDirect->prompt_micro_per_token)->toBe(0.4)
+        ->and($openAiDirect->completion_micro_per_token)->toBe(1.6)
+        ->and($geminiDirect->prompt_micro_per_token)->toBe(0.15)
+        ->and($geminiDirect->completion_micro_per_token)->toBe(0.6);
+});

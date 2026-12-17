@@ -1,6 +1,10 @@
 <?php
 
+use App\Admission\Actions\SelectApplicantProgram;
+use App\Admission\Actions\SetGuidanceProgramPool;
+use App\Admission\Actions\TransferApplicantProgramSelection;
 use App\Admission\Support\QuotaReservation;
+use App\Authorization\CapabilityCatalog;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\ProgramPool;
 use App\Models\Admission\ProgramSelection;
@@ -8,6 +12,7 @@ use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Program;
 use App\Models\Foundation\ProgramQuota;
 use App\Models\User;
+use App\Setup\Actions\QuotaCommandConflict;
 use App\Setup\Actions\UpsertProgramQuota;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -24,7 +29,7 @@ function assertPostgresQuotaTestDatabase(): void
 /**
  * Multi-process PostgreSQL worker running an authentic quota Action under an advisory lock barrier.
  *
- * @param  array{action:string,actor_id:int,program_id:int,cycle_id:int,slots:int,expected_version:int,key:string,barrier:int|null,application_name:string}  $input
+ * @param array{action:string,actor_id:int,program_id:int,cycle_id:int,slots:int,expected_version:int,key:string,barrier:int|null,application_name:string} $input
  */
 function startQuotaWorkerProcess(array $input): Process
 {

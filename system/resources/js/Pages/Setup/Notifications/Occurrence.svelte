@@ -243,10 +243,12 @@
 <svelte:head><title>Notification Occurrence · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-6 p-4 pb-40 sm:p-6 sm:pb-40">
+  <div data-xiam-surface="page:Setup/Notifications/Occurrence" class="min-w-0 space-y-6 p-4 pb-40 sm:p-6 sm:pb-40">
     <PageHeaderBar
       title="Notification Occurrence"
       description="Scoped read-only delivery details. Recipient addresses and raw provider payloads are not shown."
+      tourKey="page:Setup/Notifications/Occurrence"
+      context={{ pageState: 'ready', status: occurrence.status, deliveryCount: deliveryRows.length, canRetry: can_retry, hasRetryableFailure: deliveryRows.some((delivery) => ['failed', 'failed_terminal'].includes(delivery.status)), hasUnknownOutcome: deliveryRows.some((delivery) => delivery.status === 'outcome_unknown') }}
     >
       {#snippet actions()}
         <Link href="/setup/notifications" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border/80 bg-card/85 px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft class="size-4" />Back to notifications</Link>
@@ -258,7 +260,9 @@
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="space-y-1">
             <Card.Description>{domainLabel(occurrence.domain)} · {occurredAt(occurrence.occurred_at)}</Card.Description>
-            <Card.Title class="text-base">{occurrence.safe_summary ?? 'Notification details unavailable'}</Card.Title>
+            <div data-tour="notification-occurrence-summary" data-tour-spotlight>
+              <Card.Title class="text-base">{occurrence.safe_summary ?? 'Notification details unavailable'}</Card.Title>
+            </div>
           </div>
           <Badge variant={statusVariant(occurrence.status)} class="capitalize {statusClass(occurrence.status)}">{statusLabel(occurrence.status)}</Badge>
         </div>
@@ -283,7 +287,7 @@
 
     <section aria-labelledby="recipient-deliveries-heading" class="space-y-3">
       <div class="space-y-1">
-        <h2 id="recipient-deliveries-heading" class="text-base font-semibold text-foreground">Recipient deliveries</h2>
+        <h2 id="recipient-deliveries-heading" data-tour="notification-recipient-deliveries-heading" data-tour-spotlight class="text-base font-semibold text-foreground">Recipient deliveries</h2>
         <p class="text-sm text-muted-foreground">Delivery status and resend options for this notification.</p>
       </div>
       <Card.Root class="overflow-hidden border-border/70 shadow-xs">
@@ -346,7 +350,7 @@
     <section aria-labelledby="history-heading" class="space-y-3">
       <div class="flex items-center gap-2">
         <History class="size-4 text-primary" />
-        <h2 id="history-heading" class="text-base font-semibold text-foreground">Redacted operational history</h2>
+        <h2 id="history-heading" data-tour="notification-history-heading" data-tour-spotlight class="text-base font-semibold text-foreground">Redacted operational history</h2>
       </div>
       <Card.Root class="border-border/70 shadow-xs">
         {#if historyRows.length > 0}

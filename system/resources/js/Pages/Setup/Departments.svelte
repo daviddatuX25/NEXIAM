@@ -73,13 +73,16 @@
 <svelte:head><title>Colleges &amp; Departments · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-6 p-4 sm:p-6">
+  <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/Departments">
     <PageHeaderBar
-      title="Colleges &amp; Academic Departments"
+      tourKey="page:Setup/Departments"
       description="Manage institutional academic colleges, appoint college deans, and oversee department degree program jurisdictions."
     >
+      {#snippet title()}
+        <h1 id="departments-heading" data-tour="departments-heading" data-tour-spotlight class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">Colleges &amp; Academic Departments</h1>
+      {/snippet}
       {#snippet actions()}
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2" data-tour="departments-actions" data-tour-spotlight>
           <Link href="/setup/programs">
             <Button variant="outline" size="sm" class="gap-1.5 font-medium">
               <GraduationCap class="size-4" /> View Programs &amp; Courses
@@ -94,6 +97,9 @@
 
     <!-- Create Department Form -->
     <form
+      data-tour="departments-create-form"
+      data-tour-spotlight
+      data-walkthrough-dirty={form.isDirty || form.processing ? 'true' : 'false'}
       class="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-5"
       onsubmit={(e) => {
         e.preventDefault();
@@ -129,7 +135,7 @@
     </form>
 
     <!-- Departments Table -->
-    <div class="overflow-x-auto">
+    <div class="overflow-x-auto" data-tour="departments-list" data-tour-spotlight>
       <Table.Root class="w-full min-w-[680px] text-sm">
         <Table.Header class="bg-muted/40 border-b border-border">
           <Table.Row class="border-b border-border/40 hover:bg-muted/30 transition-colors">
@@ -219,6 +225,7 @@
         </Dialog.Description>
       </Dialog.Header>
       <form
+        data-walkthrough-dirty={editForm.isDirty || editForm.processing ? 'true' : 'false'}
         onsubmit={(e) => {
           e.preventDefault();
           submitEdit();

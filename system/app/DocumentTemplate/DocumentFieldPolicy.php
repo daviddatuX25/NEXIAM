@@ -2,6 +2,7 @@
 
 namespace App\DocumentTemplate;
 
+use App\DocumentTemplate\Contracts\DocumentSurfaceInterface;
 use App\Models\User;
 
 final class DocumentFieldPolicy
@@ -13,6 +14,8 @@ final class DocumentFieldPolicy
     public const DESK_TESTING = 'testing';
 
     public const DESK_ADMIN = 'admin';
+
+    public const DESK_PROGRAM = 'program';
 
     /** @var array<string, string> */
     private const REFERENCE_ALIASES = [
@@ -84,6 +87,8 @@ final class DocumentFieldPolicy
         'accomplishments' => 'qualifiers_or_clearance_roster',
         'programs' => 'qualifiers_or_clearance_roster',
         'examinees' => 'qualifiers_or_clearance_roster',
+        'release_appointments' => 'consultation_or_placement_roster',
+        'consultation_appointments' => 'consultation_or_placement_roster',
         'admissions_log' => 'qualifiers_or_clearance_roster',
         'total_assigned' => 'qualified_count',
         'present_count' => 'qualified_count',
@@ -134,6 +139,7 @@ final class DocumentFieldPolicy
         self::DESK_GUIDANCE => [MountSlotRegistry::GRAIN_STUDENT, MountSlotRegistry::GRAIN_SESSION, MountSlotRegistry::GRAIN_CYCLE_PROGRAM],
         self::DESK_TESTING => [MountSlotRegistry::GRAIN_STUDENT, MountSlotRegistry::GRAIN_SESSION, MountSlotRegistry::GRAIN_CYCLE_PROGRAM],
         self::DESK_ADMIN => [MountSlotRegistry::GRAIN_CYCLE_PROGRAM, MountSlotRegistry::GRAIN_STAFF],
+        self::DESK_PROGRAM => [MountSlotRegistry::GRAIN_CYCLE_PROGRAM],
     ];
 
     /** @var array<string, list<string>> */
@@ -161,6 +167,10 @@ final class DocumentFieldPolicy
             'institution_metadata',
             'academic_cycle_and_programs',
         ],
+        self::DESK_PROGRAM => [
+            'institution_metadata',
+            'academic_cycle_and_programs',
+        ],
     ];
 
     /** @var array<string, list<string>> */
@@ -171,6 +181,13 @@ final class DocumentFieldPolicy
             'exam_date',
             'exam_time_window',
             'building_name',
+            'release_session_code',
+            'release_date',
+            'release_time_window',
+            'release_room_name',
+            'release_appointment_status',
+            'result_issued_status',
+            'result_issued_at',
             'room_name',
         ],
         self::DESK_GUIDANCE => [],
@@ -181,6 +198,7 @@ final class DocumentFieldPolicy
             'applicant_name',
         ],
         self::DESK_ADMIN => [],
+        self::DESK_PROGRAM => [],
     ];
 
     /**
@@ -188,8 +206,12 @@ final class DocumentFieldPolicy
      *
      * @return list<string>
      */
-    public function allowedFor(User $actor, string $deskKey, string $grain): array
-    {
+    public function allowedFor(
+        User $actor,
+        string $deskKey,
+        string $grain,
+        int $fieldPolicyVersion = 1,
+    ): array {
         $customDocument = $deskKey === 'custom_document';
         $desk = $customDocument
             ? $this->deskForOffice($actor->actorScope()->office)
@@ -205,9 +227,12 @@ final class DocumentFieldPolicy
             return [];
         }
 
+        $branchIds = self::BRANCHES_BY_DESK[$desk];
+        if ($fieldPolicyVersion >= 2) {
+            $branchIds[] = 'surface_specific_data';
+        }
         $leafIds = [];
-
-        foreach (self::BRANCHES_BY_DESK[$desk] as $branchId) {
+        foreach ($branchIds as $branchId) {
             $leafIds = array_merge($leafIds, MasterDataFieldCatalog::leafIdsForBranch($branchId));
         }
         if ($grain !== MountSlotRegistry::GRAIN_STUDENT) {
@@ -219,7 +244,7 @@ final class DocumentFieldPolicy
             ]));
         }
 
-        return array_values(array_unique(array_merge(
+        $leafIds = array_values(array_unique(array_merge(
             $leafIds,
             self::ADDITIONAL_LEAVES_BY_DESK[$desk],
             $customDocument ? ['document_title'] : [],
@@ -227,6 +252,13 @@ final class DocumentFieldPolicy
                 ? ['last_school_enrolled', 'last_school_short', 'strand_or_prev_course', 'strand_or_prev_course_short']
                 : [],
         )));
+        $surfaceLeaves = array_filter($leafIds, static function (string $leafId) use ($deskKey): bool {
+            $surfaceKeys = MasterDataFieldCatalog::findLeaf($leafId)['surface_keys'] ?? [];
+
+            return $surfaceKeys === [] || in_array($deskKey, $surfaceKeys, true);
+        });
+
+        return array_values($surfaceLeaves);
     }
 
     /**
@@ -331,10 +363,16 @@ final class DocumentFieldPolicy
             self::DESK_REGISTRAR => 'registrar',
             self::DESK_GUIDANCE => 'guidance',
             self::DESK_ADMIN => 'admin',
+            self::DESK_PROGRAM => 'program',
             default => null,
         };
 
-        return $requiredOffice !== null && $scope->office === $requiredOffice;
+        if ($requiredOffice === null || $scope->office !== $requiredOffice) {
+            return false;
+        }
+
+        return $desk !== self::DESK_PROGRAM || $scope->programCodes !== [];
+
     }
 
     private function resolveDeskKey(string $deskKey): ?string
@@ -371,9 +409,10 @@ final class DocumentFieldPolicy
     private function deskForOffice(mixed $office): ?string
     {
         return match ($office) {
+            'admin' => self::DESK_ADMIN,
             'registrar' => self::DESK_REGISTRAR,
             'guidance' => self::DESK_GUIDANCE,
-            'admin' => self::DESK_ADMIN,
+            'program' => self::DESK_PROGRAM,
             'testing' => self::DESK_TESTING,
             default => null,
         };
@@ -387,6 +426,10 @@ final class DocumentFieldPolicy
             return self::REFERENCE_ALIASES[$reference];
         }
 
+        if (str_starts_with($reference, 'release_appointments.')
+            || str_starts_with($reference, 'consultation_or_placement_roster.')) {
+            return 'consultation_or_placement_roster';
+        }
         if (str_starts_with($reference, 'passers.')) {
             return 'passing_or_score_roster';
         }
@@ -423,5 +466,110 @@ final class DocumentFieldPolicy
         $repeater = MasterDataFieldCatalog::findLeaf($repeaterId);
 
         return ($repeater['kind'] ?? null) === 'repeater' ? $repeaterId : null;
+    }
+
+    public function canonicalReferenceLeafIdForSurface(
+        DocumentSurfaceInterface $surface,
+        string $reference,
+        int $fieldPolicyVersion,
+    ): ?string {
+        if ($fieldPolicyVersion < 2 || $surface->surfaceKey() === 'custom_document') {
+            return $this->canonicalReferenceLeafId($reference);
+        }
+
+        $reference = trim($reference, "{} \t\n\r\0\x0B");
+        if (! $this->surfaceSupportsReference($surface, $reference)) {
+            return null;
+        }
+
+        $surfaceKey = $surface->surfaceKey();
+        $catalog = $surface->placeholderCatalog();
+        $surfaceAliases = is_array($catalog['aliases'] ?? null)
+            ? $catalog['aliases']
+            : [];
+        $reference = is_string($surfaceAliases[$reference] ?? null)
+            ? $surfaceAliases[$reference]
+            : $reference;
+
+        $leaf = MasterDataFieldCatalog::findLeaf($reference);
+        if ($leaf !== null) {
+            $surfaceKeys = $leaf['surface_keys'] ?? [];
+
+            return $surfaceKeys === [] || in_array($surfaceKey, $surfaceKeys, true)
+                ? $reference
+                : null;
+        }
+
+        if ($this->isSurfaceImageBinding($surfaceKey, $reference)) {
+            return 'surface_report_image';
+        }
+        if ($surfaceKey === 'icat_application_form') {
+            return 'icat_application_form_data';
+        }
+
+        foreach ($surface->repeatingRegions() as $repeatKey) {
+            if ($reference === $repeatKey || str_starts_with($reference, $repeatKey.'.')) {
+                return 'surface_report_rows';
+            }
+        }
+
+        if ($surfaceKey === 'staff_voucher_slip') {
+            return 'staff_voucher_data';
+        }
+
+        if (str_contains($reference, '.')) {
+            return null;
+        }
+
+        $legacyPermissionLeaf = $this->canonicalReferenceLeafId($reference);
+        if ($legacyPermissionLeaf !== null) {
+            $legacyLeaf = MasterDataFieldCatalog::findLeaf($legacyPermissionLeaf);
+            $surfaceKeys = $legacyLeaf['surface_keys'] ?? [];
+            if ($legacyLeaf !== null && ($surfaceKeys === [] || in_array($surfaceKey, $surfaceKeys, true))) {
+                return $legacyPermissionLeaf;
+            }
+        }
+
+        return 'surface_report_metric';
+    }
+
+    private function surfaceSupportsReference(
+        DocumentSurfaceInterface $surface,
+        string $reference,
+    ): bool {
+        $catalog = $surface->placeholderCatalog();
+        $allReferences = is_array($catalog['all'] ?? null)
+            ? $catalog['all']
+            : [];
+        $aliases = is_array($catalog['aliases'] ?? null)
+            ? $catalog['aliases']
+            : [];
+        if (in_array($reference, ['page_i', 'page_all'], true)) {
+            return true;
+        }
+        if (array_key_exists($reference, $allReferences)
+            || in_array($reference, $allReferences, true)
+            || array_key_exists($reference, $aliases)) {
+            return true;
+        }
+
+        foreach ($surface->repeatingRegions() as $repeatKey) {
+            if ($reference === $repeatKey || str_starts_with($reference, $repeatKey.'.')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isSurfaceImageBinding(string $surfaceKey, string $reference): bool
+    {
+        return match ([$surfaceKey, $reference]) {
+            ['admission_slip', 'applicant_locator_qr'],
+            ['clearance_slip', 'verification_qr'],
+            ['institutional_executive_summary', 'verification_qr'],
+            ['staff_voucher_slip', 'voucher_qr'] => true,
+            default => false,
+        };
     }
 }

@@ -40,7 +40,9 @@ vi.mock('@/lib/exam-monitoring-offline.js', () => ({
 const mockRouterPost = vi.fn();
 const mockRouterVisit = vi.fn();
 const mockRouterReload = vi.fn();
-const mockRouterOn = vi.fn(() => () => {});
+const mockRouterOn = vi.fn(
+    (_eventName: string, _handler: (event: unknown) => void) => () => {},
+);
 
 vi.mock('@inertiajs/svelte', async (importOriginal) => {
     const actual = await importOriginal<Record<string, unknown>>();
@@ -58,7 +60,8 @@ vi.mock('@inertiajs/svelte', async (importOriginal) => {
         }),
         router: {
             ...actualRouter,
-            on: (...args: unknown[]) => mockRouterOn(...args),
+            on: (eventName: string, handler: (event: unknown) => void) =>
+                mockRouterOn(eventName, handler),
             post: (...args: unknown[]) => mockRouterPost(...args),
             visit: (...args: unknown[]) => mockRouterVisit(...args),
             reload: (...args: unknown[]) => mockRouterReload(...args),
@@ -68,6 +71,7 @@ vi.mock('@inertiajs/svelte', async (importOriginal) => {
 
 describe('Examination/Monitoring conduct page', () => {
     beforeEach(() => {
+        vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
         vi.clearAllMocks();
         mockOfflineStore.records = [];
         mockOfflineStore.available = true;
@@ -871,4 +875,57 @@ describe('Examination/Monitoring conduct page', () => {
         expect(container.textContent).toContain('1 attendance pending sync');
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
+    it('keeps ordinary attendance Set-free and offers distribution only for frozen multi-set sessions', async () => {
+        const singleSet = render(Monitoring, {
+            props: {
+                session: {
+                    ...mockSession,
+                    material: { required_set_codes: ['A'] },
+                },
+                roster: mockRoster,
+                can_manage: true,
+                can_record: false,
+                has_multiple_sets: false,
+            },
+        });
+
+        expect(singleSet.queryByRole('button', { name: /Booklet distribution list/i })).toBeNull();
+
+        cleanup();
+
+        const multiSet = render(Monitoring, {
+            props: {
+                session: {
+                    ...mockSession,
+                    material: { required_set_codes: ['A', 'B'] },
+                },
+                roster: mockRoster,
+                can_manage: true,
+                can_record: false,
+                has_multiple_sets: false,
+            },
+        });
+        await fireEvent.click(multiSet.getByLabelText('More session actions'));
+        await vi.waitFor(() => expect(multiSet.getByRole('button', { name: /Booklet distribution list/i })).toBeTruthy());
+
+        expect(multiSet.getByRole('button', { name: /Booklet distribution list/i })).toBeTruthy();
+    });
+
+    it('keeps the OMR return available but disables distribution while offline', async () => {
+        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+        const view = render(Monitoring, {
+            props: {
+                session: { ...mockSession, material: { required_set_codes: ['A', 'B'] } },
+                roster: mockRoster,
+                can_manage: true,
+                can_record: false,
+                return_to: '/grading/omr?pending_capture=1',
+            },
+        });
+        await fireEvent.click(view.getByLabelText('More session actions'));
+        await vi.waitFor(() => expect(view.getByRole('button', { name: /Booklet distribution list/i })).toBeTruthy());
+        expect((view.getByRole('button', { name: /Booklet distribution list/i }) as HTMLButtonElement).disabled).toBe(true);
+        expect((view.getByRole('button', { name: /Return to OMR scan/i }) as HTMLButtonElement).disabled).toBe(false);
+    });
 });
+

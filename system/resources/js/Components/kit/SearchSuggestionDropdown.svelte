@@ -3,6 +3,7 @@
     import { Building2, ClipboardList, Clock, MapPin, User } from 'lucide-svelte';
     import { onDestroy, untrack } from 'svelte';
     import { SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
+    import { displayApplicationNumber } from '@/lib/application-number';
 
     const ALLOWED_DOMAIN_CONTEXTS = new Set([
         'monitoring',
@@ -1193,7 +1194,7 @@
                                     <div class="text-foreground font-semibold truncate">
                                         <User class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                                         {item.name}
-                                        <span class="text-muted-foreground font-mono font-normal">({item.reference_code})</span>
+                                        <span class="text-muted-foreground font-mono font-normal">({displayApplicationNumber(item.reference_code)})</span>
                                     </div>
                                     {#if item.pipeline_badge_label}
                                         <span class="inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-[10px] font-medium {pipelineBadgeClass(item.pipeline_badge_tone)}">

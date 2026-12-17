@@ -23,9 +23,13 @@
         Archive,
         ArrowDown,
         ArrowUp,
+        Building2,
         Check,
+        Compass,
         Ellipsis,
+        FileCheck2,
         Filter,
+        GraduationCap,
         Plus,
         RefreshCw,
         Search,
@@ -563,25 +567,37 @@
 
     function scopeLabel(scope) {
         return (
-            { cycles: 'Cycles', rooms: 'Rooms', programs: 'Programs' }[scope] ??
+            { cycles: 'Cycles', rooms: 'Rooms', programs: 'Programs', education_catalogs: 'Education catalogs' }[scope] ??
             scope
         );
     }
+
+    const personnelIndexGuideContext = $derived({
+        totalCount: users?.total ?? rows.length,
+        canManage: Boolean(can_manage_personnel),
+        canFullHr: Boolean(can_full_hr),
+        canDelegateTa: Boolean(can_delegate_ta),
+        canDelegateSetup: Boolean(can_delegate_setup),
+        hasActiveFilters: Boolean(
+            filterSearch || filterOffice || filterDepartment || filterProgram || filterRole || filterStatus,
+        ),
+    });
 </script>
 
 <svelte:head><title>Staff Directory</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Staff/Personnel/Index">
         <PageHeaderBar
             title="Staff Directory"
             tourKey="page:Staff/Personnel/Index"
+            context={personnelIndexGuideContext}
         >
             {#snippet actions()}
                 {#if can_manage_personnel}
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2" data-tour="personnel-header-actions" data-tour-spotlight>
                         <Button
-                            class="min-h-10 gap-1.5 shadow-xs"
+                            class="min-h-[44px] gap-1.5 shadow-xs sm:min-h-10"
                             onclick={() => openFastOnboarding()}
                         >
                             <Plus class="size-4" />
@@ -589,7 +605,7 @@
                         </Button>
                         <Button
                             variant="outline"
-                            class="min-h-10 gap-1.5 shadow-xs"
+                            class="min-h-[44px] gap-1.5 shadow-xs sm:min-h-10"
                             onclick={() => openCycleRollover()}
                         >
                             <RefreshCw class="size-3.5" />
@@ -602,9 +618,11 @@
 
         <div
             class="bg-background/80 sticky top-0 z-20 space-y-2.5 py-2 backdrop-blur-md"
+            data-tour="personnel-filter-toolbar"
+            data-tour-spotlight
         >
-            <div class="flex items-center gap-2">
-                <div class="relative min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="relative min-w-[min(100%,14rem)] flex-1">
                     <Search
                         class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
                     />
@@ -625,7 +643,7 @@
                         }}
                         placeholder="Search staff by name or email…"
                         aria-label="Search personnel"
-                        class="border-input bg-background h-10 min-h-[40px] w-full rounded-lg border pr-9 pl-9 text-sm shadow-xs"
+                        class="border-input bg-background h-11 min-h-[44px] w-full rounded-lg border pr-9 pl-9 text-sm shadow-xs sm:h-10 sm:min-h-[40px]"
                     />
                     {#if filterSearch}
                         <Button
@@ -650,7 +668,7 @@
                 <Button
                     type="button"
                     variant="outline"
-                    class="h-10 min-h-[40px] shrink-0 gap-1.5 px-3 {activeFilterChips.length >
+                    class="h-11 min-h-[44px] shrink-0 gap-1.5 px-3 sm:h-10 sm:min-h-[40px] {activeFilterChips.length >
                     0
                         ? 'border-primary text-primary font-semibold'
                         : ''}"
@@ -659,7 +677,7 @@
                     aria-label="Toggle filters"
                 >
                     <Filter class="size-3.5" />
-                    <span class="xs:inline hidden">Filters</span>
+                    <span class="hidden sm:inline">Filters</span>
                     {#if activeFilterChips.length > 0}
                         <Badge
                             variant="secondary"
@@ -669,7 +687,7 @@
                     {/if}
                 </Button>
 
-                <div class="hidden shrink-0 sm:block">
+                <div class="shrink-0">
                     <SortDropdown
                         options={sortOptions}
                         sort={filterSort}
@@ -701,7 +719,7 @@
                                             : e.currentTarget.value;
                                     requestFilters();
                                 }}
-                                class="border-input bg-background h-9 rounded-md border px-2 text-xs"
+                                class="border-input bg-background min-h-[44px] sm:min-h-9 rounded-md border px-2 text-xs"
                             >
                                 <option value="all">All offices</option>
                                 {#each offices as office (office.value)}
@@ -721,7 +739,7 @@
                                     value={filterDepartment || 'all'}
                                     onchange={(e) =>
                                         changeDepartment(e.currentTarget.value)}
-                                    class="border-input bg-background h-9 rounded-md border px-2 text-xs"
+                                    class="border-input bg-background min-h-[44px] sm:min-h-9 rounded-md border px-2 text-xs"
                                 >
                                     <option value="all">All departments</option>
                                     {#each departments as dept (dept.value)}
@@ -745,7 +763,7 @@
                                                 : e.currentTarget.value;
                                         requestFilters();
                                     }}
-                                    class="border-input bg-background h-9 rounded-md border px-2 text-xs"
+                                    class="border-input bg-background min-h-[44px] sm:min-h-9 rounded-md border px-2 text-xs"
                                 >
                                     <option value="all">All programs</option>
                                     {#each filteredPrograms as prog (prog.value)}
@@ -770,7 +788,7 @@
                                             : e.currentTarget.value;
                                     requestFilters();
                                 }}
-                                class="border-input bg-background h-9 rounded-md border px-2 text-xs"
+                                class="border-input bg-background min-h-[44px] sm:min-h-9 rounded-md border px-2 text-xs"
                             >
                                 <option value="all">All roles</option>
                                 {#each roles as role (role.name)}
@@ -794,7 +812,7 @@
                                             : e.currentTarget.value;
                                     requestFilters();
                                 }}
-                                class="border-input bg-background h-9 rounded-md border px-2 text-xs"
+                                class="border-input bg-background min-h-[44px] sm:min-h-9 rounded-md border px-2 text-xs"
                             >
                                 <option value="all">All statuses</option>
                                 <option value="active">Active</option>
@@ -841,6 +859,7 @@
                 Updating directory…
             </p>{/if}
 
+        <div data-tour="personnel-directory-list" data-tour-spotlight>
         {#if rows.length === 0}
             <div
                 class="border-border bg-card rounded-xl border border-dashed px-6 py-14 text-center"
@@ -869,7 +888,23 @@
             </div>
         {:else}
             <SwitchableListView bind:viewMode cardsInset={false}>
+                {#snippet controls()}
+                    {#if can_manage_personnel && eligibleRows.length > 0}
+                        <label class="flex min-h-[44px] items-center gap-2 text-sm md:hidden">
+                            <input
+                                type="checkbox"
+                                checked={allEligibleSelected}
+                                indeterminate={!allEligibleSelected && someEligibleSelected}
+                                onchange={toggleAllEligible}
+                                aria-label="Select all eligible staff in card view"
+                                class="border-input size-4 rounded"
+                            />
+                            <span class="text-muted-foreground">Select all ({eligibleRows.length})</span>
+                        </label>
+                    {/if}
+                {/snippet}
                 {#snippet table()}
+                    <div class="border-border bg-card overflow-hidden rounded-xl border">
                     <Table.Root class="w-full min-w-[760px] text-sm">
                         <Table.Header
                             class="bg-muted/40 border-border border-b"
@@ -1178,6 +1213,7 @@
                             {/each}
                         </Table.Body>
                     </Table.Root>
+                    </div>
                 {/snippet}
                 {#snippet cards()}
                     <ul
@@ -1185,10 +1221,28 @@
                         role="list"
                     >
                         {#each rows as user (user.id)}
+                            {@const cardAccent =
+                                user.office === 'registrar'
+                                    ? 'primary'
+                                    : user.office === 'guidance'
+                                      ? 'info'
+                                      : user.office === 'program'
+                                        ? 'warning'
+                                        : 'neutral'}
+                            {@const cardIcon =
+                                user.office === 'registrar'
+                                    ? FileCheck2
+                                    : user.office === 'guidance'
+                                      ? Compass
+                                      : user.office === 'program'
+                                        ? GraduationCap
+                                        : Building2}
                             <OperationalCard
                                 id={`personnel-${user.id}`}
                                 title={user.name}
                                 subtitle={user.email}
+                                accent={cardAccent}
+                                icon={cardIcon}
                             >
                                 {#snippet leading()}<AvatarBadge
                                         avatar={user.avatar}
@@ -1227,116 +1281,120 @@
                                     >
                                 {/snippet}
                                 {#snippet summary()}
-                                    <div class="text-foreground space-y-2">
+                                    <div class="recessed-well text-foreground space-y-2.5 rounded-lg p-3">
                                         <div
-                                            class="flex flex-wrap items-center gap-1.5"
+                                            class="border-border/60 flex flex-wrap items-center justify-between gap-1.5 border-b pb-2"
                                         >
-                                            {#if user.onboarding_state}
-                                                <Badge
-                                                    variant={user.onboarding_state ===
-                                                    'Ready'
-                                                        ? 'outline'
-                                                        : 'warning'}
-                                                    class="min-h-5 px-1.5 py-0 text-[11px]"
-                                                >
-                                                    {user.onboarding_state}
-                                                </Badge>
-                                            {/if}
-                                            {#if user.mfa_status === 'enrolled'}
-                                                <Badge
-                                                    variant="success"
-                                                    class="min-h-5 px-1.5 py-0 text-[11px]"
-                                                    >2FA: Active</Badge
-                                                >
-                                            {:else if user.mfa_status === 'pending'}
-                                                <Badge
-                                                    variant="warning"
-                                                    class="min-h-5 px-1.5 py-0 text-[11px]"
-                                                    >2FA: Required</Badge
-                                                >
-                                            {:else if user.mfa_status === 'exempt'}
-                                                <Badge
-                                                    variant="muted"
-                                                    class="min-h-5 px-1.5 py-0 text-[11px]"
-                                                    >2FA: Off</Badge
-                                                >
-                                            {/if}
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                {#if user.onboarding_state}
+                                                    <Badge
+                                                        variant={user.onboarding_state ===
+                                                        'Ready'
+                                                            ? 'outline'
+                                                            : 'warning'}
+                                                        class="min-h-5 bg-card/80 px-1.5 py-0 text-[11px]"
+                                                    >
+                                                        {user.onboarding_state}
+                                                    </Badge>
+                                                {/if}
+                                                {#if user.mfa_status === 'enrolled'}
+                                                    <Badge
+                                                        variant="success"
+                                                        class="min-h-5 px-1.5 py-0 text-[11px]"
+                                                        >2FA: Active</Badge
+                                                    >
+                                                {:else if user.mfa_status === 'pending'}
+                                                    <Badge
+                                                        variant="warning"
+                                                        class="min-h-5 px-1.5 py-0 text-[11px]"
+                                                        >2FA: Required</Badge
+                                                    >
+                                                {:else if user.mfa_status === 'exempt'}
+                                                    <Badge
+                                                        variant="muted"
+                                                        class="min-h-5 px-1.5 py-0 text-[11px]"
+                                                        >2FA: Off</Badge
+                                                    >
+                                                {/if}
+                                            </div>
                                             {#if user.active_cycle_code}
                                                 <Badge
                                                     variant="outline"
-                                                    class="min-h-5 px-1.5 py-0 font-mono text-[11px]"
+                                                    class="min-h-5 bg-card/80 px-1.5 py-0 font-mono text-[11px]"
                                                 >
                                                     {user.active_cycle_code}
                                                 </Badge>
                                             {/if}
                                         </div>
-                                        <div>
-                                            <p
-                                                class="text-muted-foreground mb-1 text-xs font-medium"
-                                            >
-                                                Office / Jurisdiction
-                                            </p>
-                                            <div
-                                                class="flex flex-wrap items-center gap-1.5"
-                                            >
-                                                <Badge
-                                                    class="min-h-5 px-1.5 py-0 text-xs font-medium"
-                                                    variant="outline"
-                                                    >{user.office_label}</Badge
+                                        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                            <div>
+                                                <p
+                                                    class="text-muted-foreground mb-1 text-[11px] font-semibold tracking-tight"
                                                 >
-                                                {#if user.office === 'program' && user.department_code}<Badge
-                                                        class="min-h-5 px-1.5 py-0 text-xs font-medium"
+                                                    Office / Jurisdiction
+                                                </p>
+                                                <div
+                                                    class="flex flex-wrap items-center gap-1"
+                                                >
+                                                    <Badge
+                                                        class="min-h-5 bg-card px-1.5 py-0 text-xs font-medium shadow-2xs"
                                                         variant="outline"
-                                                        >{user.department_code}</Badge
-                                                    >{/if}
-                                                {#if user.office === 'program'}{#each user.program_codes ?? [] as programCode (programCode)}<Badge
-                                                            class="min-h-5 px-1.5 py-0 text-xs font-medium"
-                                                            variant="secondary"
-                                                            >{programCode}</Badge
-                                                        >{/each}{/if}
+                                                        >{user.office_label}</Badge
+                                                    >
+                                                    {#if user.office === 'program' && user.department_code}<Badge
+                                                            class="min-h-5 bg-card px-1.5 py-0 text-xs font-medium shadow-2xs"
+                                                            variant="outline"
+                                                            >{user.department_code}</Badge
+                                                        >{/if}
+                                                    {#if user.office === 'program'}{#each user.program_codes ?? [] as programCode (programCode)}<Badge
+                                                                class="min-h-5 px-1.5 py-0 text-xs font-medium"
+                                                                variant="secondary"
+                                                                >{programCode}</Badge
+                                                            >{/each}{/if}
+                                                </div>
                                             </div>
-                                        </div>
-                                        <div>
-                                            <p
-                                                class="text-muted-foreground mb-1 text-xs font-medium"
-                                            >
-                                                Roles &amp; designations
-                                            </p>
-                                            <div
-                                                class="flex flex-wrap items-center gap-1.5"
-                                            >
-                                                {#each user.roles ?? [] as role (role.name)}<Badge
-                                                        class="min-h-6 px-2 py-0.5 text-xs font-medium"
-                                                        variant="secondary"
-                                                        >{role.display_name}</Badge
-                                                    >{/each}
-                                                {#if user.ta_status === 'inherent'}<Badge
-                                                        class="min-h-6 px-2 py-0.5 text-xs font-medium"
-                                                        variant="outline"
-                                                        >Test Administrator</Badge
-                                                    >{:else if user.ta_status === 'delegated'}<Badge
-                                                        class="min-h-6 px-2 py-0.5 text-xs font-medium"
-                                                        variant="outline"
-                                                        >Test Administrator ·
-                                                        Delegated</Badge
-                                                    >{/if}
-                                                {#if user.setup_status === 'delegated'}<Badge
-                                                        class="min-h-6 px-2 py-0.5 text-xs font-medium"
-                                                        variant="outline"
-                                                        >{(
-                                                            user.setup_scopes ??
-                                                            []
-                                                        ).length
-                                                            ? `Setup: ${(user.setup_scopes ?? []).map(scopeLabel).join(', ')}`
-                                                            : 'Setup: Institutional'}</Badge
-                                                    >{/if}
+                                            <div>
+                                                <p
+                                                    class="text-muted-foreground mb-1 text-[11px] font-semibold tracking-tight"
+                                                >
+                                                    Roles &amp; designations
+                                                </p>
+                                                <div
+                                                    class="flex flex-wrap items-center gap-1"
+                                                >
+                                                    {#each user.roles ?? [] as role (role.name)}<Badge
+                                                            class="min-h-6 px-2 py-0.5 text-xs font-medium"
+                                                            variant="secondary"
+                                                            >{role.display_name}</Badge
+                                                        >{/each}
+                                                    {#if user.ta_status === 'inherent'}<Badge
+                                                            class="min-h-6 bg-card px-2 py-0.5 text-xs font-medium shadow-2xs"
+                                                            variant="outline"
+                                                            >Test Administrator</Badge
+                                                        >{:else if user.ta_status === 'delegated'}<Badge
+                                                            class="min-h-6 bg-card px-2 py-0.5 text-xs font-medium shadow-2xs"
+                                                            variant="outline"
+                                                            >Test Administrator ·
+                                                            Delegated</Badge
+                                                        >{/if}
+                                                    {#if user.setup_status === 'delegated'}<Badge
+                                                            class="min-h-6 bg-card px-2 py-0.5 text-xs font-medium shadow-2xs"
+                                                            variant="outline"
+                                                            >{(
+                                                                user.setup_scopes ??
+                                                                []
+                                                            ).length
+                                                                ? `Setup: ${(user.setup_scopes ?? []).map(scopeLabel).join(', ')}`
+                                                                : 'Setup: Institutional'}</Badge
+                                                        >{/if}
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
                                 {/snippet}
                                 {#snippet actions()}
                                     <div
-                                        class="flex w-full items-center justify-end gap-2 pt-1"
+                                        class="flex w-full items-center justify-end gap-2"
                                     >
                                         {#if primaryAction(user)}
                                             <Link
@@ -1416,6 +1474,7 @@
                 {/snippet}
             </SwitchableListView>
         {/if}
+        </div>
 
         {#if can_manage_personnel && selectedIds.length > 0}
             <BulkActionBar

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -49,12 +49,18 @@ import Login from '../../resources/js/Pages/Applicant/Login.svelte';
 
 beforeEach(() => {
     localStorage.clear();
+    vi.stubGlobal('matchMedia', vi.fn(() => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+    })));
     mocks.post.mockReset();
     mocks.transform.mockReset();
 });
 
 afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
 });
 
 describe('Applicant/Login', () => {
@@ -102,4 +108,29 @@ describe('Applicant/Login', () => {
         const birthdateInput = screen.getByLabelText(/Birthdate/i);
         expect(birthdateInput).toHaveProperty('value', '');
     });
+
+    it('opens the reviewed text-only guide without submitting or changing credentials', async () => {
+        render(Login, { props: { page_state: 'ready', demo: null, errors: {} } });
+        const accessKey = screen.getByLabelText(/Access key/i) as HTMLInputElement;
+        const birthdate = screen.getByLabelText(/Birthdate/i) as HTMLInputElement;
+        await fireEvent.input(accessKey, { target: { value: 'ABCD-EFGH' } });
+        await fireEvent.input(birthdate, { target: { value: '01-02-2000' } });
+        const help = screen.getByRole('button', { name: /Need help signing in/i });
+        expect(screen.queryByRole('region', { name: 'Xiam walkthrough' })).toBeNull();
+
+        help.focus();
+        await fireEvent.click(help);
+        expect(await screen.findByRole('region', { name: 'Xiam walkthrough' })).toBeTruthy();
+        expect(accessKey.value).toBe('ABCD-EFGH');
+        expect(birthdate.value).toBe('01-02-2000');
+        expect(mocks.post).not.toHaveBeenCalled();
+        expect(mocks.transform).not.toHaveBeenCalled();
+    });
+
+    it('keeps guest sign-in guide closed until the user activates its help control', () => {
+        render(Login, { props: { page_state: 'ready', demo: null, errors: {} } });
+        expect(screen.queryByRole('region', { name: 'Xiam walkthrough' })).toBeNull();
+        expect(mocks.post).not.toHaveBeenCalled();
+    });
+
 });

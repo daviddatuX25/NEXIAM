@@ -6,17 +6,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockRouterGet = vi.fn();
 const mockRouterVisit = vi.fn();
-const mockRouterListeners = new Map<string, (event: unknown) => void>();
-const mockRouterOn = vi.fn(
-    (eventName: string, handler: (event: unknown) => void) => {
-        mockRouterListeners.set(eventName, handler);
-        return () => {
-            if (mockRouterListeners.get(eventName) === handler) {
-                mockRouterListeners.delete(eventName);
-            }
-        };
-    },
-);
+const mockRouterListeners = new Map<string, Set<(event: unknown) => void>>();
+
+function registerMockRouterListener(eventName: string, handler: (event: unknown) => void) {
+    const listeners = mockRouterListeners.get(eventName) ?? new Set<(event: unknown) => void>();
+    listeners.add(handler);
+    mockRouterListeners.set(eventName, listeners);
+
+    return () => {
+        listeners.delete(handler);
+        if (listeners.size === 0) {
+            mockRouterListeners.delete(eventName);
+        }
+    };
+}
+
+const mockRouterOn = vi.fn(registerMockRouterListener);
 const mockPollStart = vi.fn();
 const mockPollStop = vi.fn();
 const mockPollCalls: Array<{ interval: number; requestOptions: unknown }> = [];
@@ -25,6 +30,7 @@ const mockUsePoll = vi.fn((interval: number, requestOptions: unknown = {}) => {
     return { start: mockPollStart, stop: mockPollStop };
 });
 const mockPage = {
+    component: 'Examination/MonitoringIndex',
     props: {
         auth: {
             user: {
@@ -54,7 +60,8 @@ vi.mock('@inertiajs/svelte', async (importOriginal) => {
             mockUsePoll(args[0], args[1]),
         router: {
             ...actualRouter,
-            on: (...args: unknown[]) => mockRouterOn(...args),
+            on: (eventName: string, handler: (event: unknown) => void) =>
+                mockRouterOn(eventName, handler),
             get: (...args: unknown[]) => mockRouterGet(...args),
             visit: (...args: unknown[]) => mockRouterVisit(...args),
         },
@@ -148,18 +155,7 @@ function pollRequestOptions(): Record<string, unknown> {
 beforeEach(() => {
     mockRouterGet.mockReset();
     mockRouterVisit.mockReset();
-    mockRouterOn
-        .mockReset()
-        .mockImplementation(
-            (eventName: string, handler: (event: unknown) => void) => {
-                mockRouterListeners.set(eventName, handler);
-                return () => {
-                    if (mockRouterListeners.get(eventName) === handler) {
-                        mockRouterListeners.delete(eventName);
-                    }
-                };
-            },
-        );
+    mockRouterOn.mockReset().mockImplementation(registerMockRouterListener);
     mockRouterListeners.clear();
     mockPollStart.mockReset();
     mockPollStop.mockReset();
@@ -565,23 +561,25 @@ describe('monitoring search draft and accepted filter', () => {
         await fireEvent.input(input, { target: { value: 'unsubmitted text' } });
 
         window.dispatchEvent(new PopStateEvent('popstate'));
-        const navigateListener = mockRouterListeners.get('navigate');
-        expect(navigateListener).toBeDefined();
-        navigateListener?.({
-            detail: {
-                page: {
-                    component: 'Examination/MonitoringIndex',
-                    props: {
-                        filters: {
-                            search: 'RESTORED-9',
-                            room_id: 22,
-                            date: '2026-10-01',
-                            tab: 'history',
+        const navigateListeners = mockRouterListeners.get('navigate');
+        expect(navigateListeners?.size).toBeGreaterThan(0);
+        for (const navigateListener of navigateListeners ?? []) {
+            navigateListener({
+                detail: {
+                    page: {
+                        component: 'Examination/MonitoringIndex',
+                        props: {
+                            filters: {
+                                search: 'RESTORED-9',
+                                room_id: 22,
+                                date: '2026-10-01',
+                                tab: 'history',
+                            },
                         },
                     },
                 },
-            },
-        });
+            });
+        }
         await tick();
         expect(input.value).toBe('RESTORED-9');
         expect(view.getByText('Filtered: “RESTORED-9”')).toBeTruthy();
@@ -799,6 +797,7 @@ describe('monitoring search draft and accepted filter', () => {
                 filters: { ...props.filters, tab },
             },
         });
+        await fireEvent.click(view.getByRole('button', { name: 'Table' }));
         const table = view.container.querySelector('table')!;
         const header = within(table).getByRole('button', { name: `Sort by ${label.toLowerCase()}` });
         await fireEvent.click(header);
@@ -845,5 +844,94 @@ describe('monitoring search draft and accepted filter', () => {
         expect(view.container.textContent).toContain('STALE — last seen live');
         expect(view.container.querySelector('[class*="motion-safe:animate-pulse"]')).toBeNull();
         expect(mockPollStop).toHaveBeenCalled();
+    });
+
+    it('defaults to the shared Calendar and opens the selected session monitor', async () => {
+        const props = monitoringProps('');
+        const secondSession = {
+            ...props.sessions[0],
+            id: 15,
+            code: 'SESSION-15',
+            status: 'in_progress',
+            date: '2026-10-09',
+        };
+        const sessions = [...props.active_sessions, secondSession];
+        const view = render(MonitoringIndex, {
+            props: {
+                ...props,
+                sessions,
+                active_sessions: sessions,
+            },
+        });
+
+        expect(view.getByRole('button', { name: 'Calendar' }).getAttribute('data-state')).toBe('on');
+
+        const monthCalendar = view.container.querySelector<HTMLElement>(
+            '[aria-label="Exam Session Month Calendar"]',
+        );
+        if (monthCalendar === null) {
+            throw new Error('Exam Session Month Calendar was not rendered.');
+        }
+        const dateButtons = within(monthCalendar).getAllByRole('gridcell');
+        expect(dateButtons).toHaveLength(35);
+        expect(view.getByText('SESSION-14')).toBeTruthy();
+        expect(view.queryByText('SESSION-15')).toBeNull();
+
+        await fireEvent.click(view.getByRole('gridcell', { name: /Friday, October 9, 2026/ }));
+        expect(view.queryByText('SESSION-14')).toBeNull();
+        expect(view.getByText('SESSION-15')).toBeTruthy();
+        expect(mockRouterGet).not.toHaveBeenCalled();
+
+        const openStation = view.getByRole('link', { name: 'Open Station' });
+        expect(new URL(openStation.getAttribute('href')!).pathname).toBe('/exams/sessions/15/monitoring');
+
+        for (const label of ['Auto', 'Table', 'Cards']) {
+            await fireEvent.click(view.getByRole('button', { name: label }));
+            expect(view.getByRole('button', { name: label }).getAttribute('data-state')).toBe('on');
+            expect(view.container.querySelector('[aria-label="Exam Session Month Calendar"]')).toBeNull();
+        }
+
+        await fireEvent.click(view.getByRole('button', { name: 'Calendar' }));
+        expect(view.container.querySelector('[aria-label="Exam Session Month Calendar"]')).toBeTruthy();
+    });
+
+    it('uses only the current paginated history rows and links to roster review', () => {
+        const props = monitoringProps('');
+        const historySession = {
+            ...props.sessions[0],
+            id: 19,
+            code: 'HISTORY-19',
+            status: 'completed',
+        };
+        const view = render(MonitoringIndex, {
+            props: {
+                ...props,
+                sessions: [],
+                active_sessions: [],
+                history_sessions: {
+                    ...props.history_sessions,
+                    data: [historySession],
+                    total: 31,
+                    current_page: 2,
+                    last_page: 3,
+                    from: 16,
+                    to: 30,
+                    prev_page_url: '/exams/monitoring?tab=history&page=1',
+                    next_page_url: '/exams/monitoring?tab=history&page=3',
+                },
+                filters: { ...props.filters, tab: 'history' },
+            },
+        });
+
+        expect(view.getByRole('button', { name: 'Calendar' }).getAttribute('data-state')).toBe('on');
+        expect(view.getByText('HISTORY-19')).toBeTruthy();
+        expect(view.queryByText('SESSION-14')).toBeNull();
+        expect(
+            new URL(view.getByRole('link', { name: 'Review Roster' }).getAttribute('href')!).pathname,
+        ).toBe('/exams/sessions/19/monitoring');
+        expect(
+            view.getByRole('navigation', { name: 'Pagination Navigation' }).textContent,
+        ).toContain('Page 2 of 3');
+        expect(mockRouterGet).not.toHaveBeenCalled();
     });
 });

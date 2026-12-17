@@ -1,0 +1,44 @@
+{
+  "generation": "formatting-trial-02",
+  "publication_time_utc": "2026-10-22T22:48:50.520Z",
+  "reader_entrypoint": "https://nexiam.dxtechph.online/manuscript",
+  "drive_folder": "https://drive.google.com/drive/folders/1HMd-bzRiJ5honYkKBiGvwcJaqANbaBPy",
+  "drive_path": "temp-manuscript-generation-/trial-02",
+  "permissions_changed": false,
+  "original_google_document_modified": false,
+  "artifacts": {
+    "docx": {
+      "bytes": 3332797,
+      "sha256": "d2fbac3c17755288d084f7ae912b2407fd5677d581b6b14f59d44d88f09fb6a8",
+      "drive_file_id": "1D1v7a_g0YdDAPw_DVaaX9HWfFPMld1Fd",
+      "drive_md5": "6fd74297d0d7606025171135d46294e0"
+    },
+    "pdf": {
+      "bytes": 1043698,
+      "sha256": "aff2c9849ab080181c43c2bbafe83b6df518f4d4ecb272e3c173d068c4f5649c",
+      "drive_file_id": "1MYkyLRF2T_fbsJzgLxm9MA-yvBVzRP7E",
+      "drive_md5": "2a6eba369139f66321b6a8e8fb394c68"
+    }
+  },
+  "verification": {
+    "drive_read_back_sha256_matches_local": true,
+    "public_https_sha256_matches_local": true,
+    "actual_browser_pdf_download_sha256_matches_local": true,
+    "actual_browser_docx_download_sha256_matches_local": true,
+    "frozen_original_unpublished_path_http_status": 404,
+    "desktop_viewport": [1440, 1000],
+    "mobile_viewport": [390, 844],
+    "mobile_scroll_width": 390,
+    "desktop_pdf_viewer_rendered": true,
+    "preview_close_preserved_selected_markdown": true,
+    "focused_frontend_tests": {"passed": 22, "files": 1},
+    "browser_diagnostics": "No application JavaScript exception observed. One unrelated Cloudflare beacon request failed.",
+    "mechanical_style_scan": "Reported incumbent hidden-image/sidebar/alternative-highlight warnings and could not resolve generated reader.css beside source HTML; actual desktop/mobile surface inspected."
+  },
+  "limits": [
+    "This is a formatting experiment, not migrated full manuscript content or final Word pagination.",
+    "Drive files were uploaded and read back through authenticated rclone, not viewed in a signed-in Google browser.",
+    "Drive sharing permissions were not broadened; opening the folder may require the owner's Google sign-in.",
+    "Both destinations are published snapshots; edits require explicit updated uploads and republication."
+  ]
+}

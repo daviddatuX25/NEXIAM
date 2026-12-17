@@ -76,11 +76,16 @@ class StaffIdentitySeeder extends Seeder
             ],
             [
                 'email' => 'guidance.counselor@nexiam.test',
-                'name' => 'Synthetic Guidance Counselor',
+                'name' => 'Raveena Galope',
                 'role' => 'guidance_counselor',
                 'office' => 'guidance',
                 'programs' => [],
                 'password' => 'password',
+                'first_name' => 'Raveena',
+                'middle_name' => null,
+                'last_name' => 'Galope',
+                'suffix' => null,
+                'credentials' => 'RGC, RPm',
             ],
             [
                 'email' => 'cas.dean@nexiam.test',
@@ -269,6 +274,15 @@ class StaffIdentitySeeder extends Seeder
                 'status' => StaffProfile::STATUS_ACTIVE,
                 'deactivated_at' => null,
             ];
+            if ($row['email'] === 'guidance.counselor@nexiam.test') {
+                $profileAttributes += [
+                    'first_name' => $row['first_name'],
+                    'middle_name' => $row['middle_name'],
+                    'last_name' => $row['last_name'],
+                    'suffix' => $row['suffix'],
+                    'credentials' => $row['credentials'],
+                ];
+            }
             if ($centralOffice) {
                 $profileAttributes['department_id'] = null;
             }

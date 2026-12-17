@@ -1,6 +1,8 @@
 <?php
 
 use App\Foundation\Actions\RecordAuditEvent;
+use App\Models\Admission\AdmissionAttempt;
+use App\Models\Foundation\AuditEvent;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 

@@ -6,13 +6,12 @@ use App\Admission\Support\ApplicantOfficeInquiryAccess;
 use App\Ai\Context\InvocationContext;
 use App\Ai\Context\XiamNavigationTargets;
 use App\Ai\Gateway\AssistantToolCatalog;
+use App\Ai\Gateway\AssistantToolDefinition;
 use App\Ai\Gateway\AssistantToolGateway;
 use App\Ai\Gateway\ToolPolicyGate;
-use App\Ai\Grants\TaskGrantService;
 use App\Ai\Middleware\CompactConversationHistory;
 use App\Ai\Skills\InstructionSkillCatalog;
 use App\Authorization\CapabilityAuthorizer;
-use App\Models\Ai\XiamInstitutionPolicy;
 use App\Models\User;
 use Laravel\Ai\Attributes\MaxSteps;
 use Laravel\Ai\Attributes\RepairToolCalls;
@@ -176,46 +175,21 @@ TXT;
      */
     public function tools(): array
     {
-        $envelope = $this->policyGate->resolveEnvelope($this->context, $this->actor);
-        $allowedKinds = $this->policyGate->allowedKinds($envelope);
-        if (empty($allowedKinds)) {
-            return [];
-        }
+        $definitions = $this->catalog->effectiveForActor(
+            $this->actor,
+            $this->context,
+            $this->authorizer,
+        );
 
-        $definitions = $this->catalog->forActor($this->actor, $this->context, $this->authorizer);
-        $grant = ($this->context->grantId !== null && $this->context->grantId !== '')
-            ? app(TaskGrantService::class)->findActive($this->context->grantId)
-            : null;
-        $grantAllowed = $grant ? ($grant->allowed_capability_ids ?? []) : null;
-
-        $bridges = [];
-        $institutionId = $this->context->institutionId;
-        $policy = ($institutionId !== null && $institutionId > 0)
-            ? XiamInstitutionPolicy::forInstitution($institutionId)
-            : null;
-
-        foreach ($definitions as $def) {
-            if ($policy !== null && ! $policy->isToolEnabled($def->id())) {
-                continue;
-            }
-
-            if (! in_array($def->kind, $allowedKinds, true)) {
-                continue;
-            }
-
-            if ($grantAllowed !== null && ! in_array($def->id(), $grantAllowed, true)) {
-                continue;
-            }
-
-            $bridges[] = new AssistantToolBridge(
-                definition: $def,
+        return array_map(
+            fn (AssistantToolDefinition $definition): AssistantToolBridge => new AssistantToolBridge(
+                definition: $definition,
                 gateway: $this->gateway,
                 actor: $this->actor,
                 context: $this->context,
-            );
-        }
-
-        return $bridges;
+            ),
+            $definitions,
+        );
     }
 
     public function middleware(): array

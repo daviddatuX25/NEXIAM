@@ -1,3 +1,5 @@
+> **SUPERSEDED 2026-09-20:** Historical planning evidence only. Do not implement from this file. The binding architecture is [`ARCHITECTURE-SPINE.md`](ARCHITECTURE-SPINE.md); the current implementation sequence is [`ARCHITECTURE-RESET-PLAN.md`](ARCHITECTURE-RESET-PLAN.md). The assistant is now named **Xiam**.
+
 # NEXIAM AI Assistant Foundation — Architecture and Readiness Plan
 
 **Date:** 2026-08-10  

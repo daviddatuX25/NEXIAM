@@ -5,14 +5,15 @@ import { createOmrWorkbenchClient, isOmrWorkbenchValidationError } from '../../r
 import { acceptedCaptureReferenceFromProjection, captureAcceptanceFromProjection } from '../../resources/js/lib/omrCaptureWorkbenchAdapter';
 import { freezeOmrCaptureTargetContext } from '../../resources/js/lib/omrCameraAcquisition';
 import type { OmrCaptureOperation } from '../../resources/js/lib/omrCaptureProtocol';
+import type { OmrWorkbenchProjection, OmrWorkbenchValue } from '../../resources/js/lib/omrWorkbench';
 
 const target = freezeOmrCaptureTargetContext({ workbenchId: 'production:7:9', clientCaptureId: 'group-1', pageNo: 1, captureRevision: 4, instanceId: null, sheetId: null })!;
 const operation: OmrCaptureOperation = { operationId: 'operation-1', idempotencyKey: 'intent-1', target, sourceId: 'camera-1', sourceGeneration: 2, configRevision: 3, trigger: 'shutter', mode: 'manual' };
-function projection(receipt?: Record<string, unknown>) {
+function projection(receipt?: OmrWorkbenchValue): OmrWorkbenchProjection {
     return { workbench_id: 'production:7:9', execution_kind: 'production', revision: 5, phase: 'capture', context: receipt ? { capture_receipt: receipt } : {}, sheets: [], evidence: { references: [], items: [], captures: [], redacted: true }, recovery: { items: [], needs_attention: [], count: 0, outcome: null }, completion: null, commands: ['capture_start'] };
 }
 function clientFixture() {
-    const fetchImpl = vi.fn(async () => new Response(JSON.stringify(projection()), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify(projection()), { status: 200, headers: { 'Content-Type': 'application/json' } }));
     return { fetchImpl, client: createOmrWorkbenchClient({ workbenchId: 'production:7:9', executionKind: 'production', urls: { show: '/workbench', capture: '/capture' }, fetchImpl }) };
 }
 it('accepts bounded final-page evidence and its exact receipt, while rejecting excessive nesting', () => {
@@ -73,8 +74,12 @@ describe('OMR original-image capture transport', () => {
     it('submits a staged original without manufacturing or uploading another image', async () => {
         const { client, fetchImpl } = clientFixture();
         await client.captureStart({ kind: 'staged', stagedFrameId: 'frame-1', pairingId: 'pair-1', commandId: 'command-1' }, { operation_id: 'operation-1', idempotency_key: 'intent-1' }, 4, { token: 'private-controller-token', generation: 2 });
-        const init = fetchImpl.mock.calls[0]?.[1] as RequestInit;
-        const body = init.body as FormData;
+        const init = fetchImpl.mock.calls[0]?.[1];
+        expect(init).toBeDefined();
+        if (!init || !(init.body instanceof FormData)) {
+            throw new Error('Capture request must submit FormData.');
+        }
+        const body = init.body;
         expect(body.get('image')).toBeNull();
         expect(body.get('staged_frame_id')).toBe('frame-1');
         expect(body.get('pairing_id')).toBe('pair-1');
@@ -101,8 +106,18 @@ describe('OMR original-image capture transport', () => {
     it('retains the original image for local capture', async () => {
         const { client, fetchImpl } = clientFixture();
         await client.captureStart({ kind: 'raw', file: new Blob(['original'], { type: 'image/jpeg' }) }, {}, 4);
-        const body = (fetchImpl.mock.calls[0]?.[1] as RequestInit).body as FormData;
-        expect(await (body.get('image') as Blob).text()).toBe('original');
+        const init = fetchImpl.mock.calls[0]?.[1];
+        expect(init).toBeDefined();
+        if (!init || !(init.body instanceof FormData)) {
+            throw new Error('Raw capture request must submit FormData.');
+        }
+        const body = init.body;
+        const image = body.get('image');
+        expect(image).toBeInstanceOf(Blob);
+        if (!(image instanceof Blob)) {
+            throw new Error('Raw capture request must retain the original image.');
+        }
+        expect(await image.text()).toBe('original');
         expect(body.get('staged_frame_id')).toBeNull();
     });
 });
@@ -113,7 +128,7 @@ it.each([401, 419])('surfaces definite auth responses as typed transport failure
 });
 
 it('reconciles with the exact original operation identity through the typed read endpoint', async () => {
-    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ message: 'Session expired.' }), { status: 419, headers: { 'Content-Type': 'application/json' } }));
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({ message: 'Session expired.' }), { status: 419, headers: { 'Content-Type': 'application/json' } }));
     const client = createOmrWorkbenchClient({ workbenchId: 'production:7:9', executionKind: 'production', urls: { show: '/workbench', capture: '/capture' }, fetchImpl });
     await expect(client.reconcileCapture(operation.operationId, operation.idempotencyKey)).rejects.toMatchObject({ status: 419 });
     const [input, init] = fetchImpl.mock.calls[0]!;

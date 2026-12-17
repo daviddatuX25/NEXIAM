@@ -1,5 +1,5 @@
-export type SuggestionCategory = 'schools' | 'shs' | 'programs';
-export type SuggestionEntry = { label: string; aliases: string[] };
+export type SuggestionCategory = 'schools' | 'shs' | 'programs' | 'cultural_groups';
+export type SuggestionEntry = { label: string; aliases: string[]; address?: string | null };
 export type SuggestionList = { entries: SuggestionEntry[]; revision: number };
 export type SuggestionDrafts = Record<
     SuggestionCategory,
@@ -10,6 +10,7 @@ export const suggestionCategories: SuggestionCategory[] = [
     'schools',
     'shs',
     'programs',
+    'cultural_groups',
 ];
 export const MAX_SUGGESTION_FILE_BYTES = 2 * 1024 * 1024;
 export const MAX_SUGGESTION_ENTRIES = 5000;
@@ -26,6 +27,7 @@ export function createSuggestionDrafts(
                     entries: list.entries.map((entry) => ({
                         label: entry.label,
                         aliases: [...entry.aliases],
+                        ...(entry.address ? { address: entry.address } : {}),
                     })),
                     revision: list.revision,
                     text: serializeSuggestionEntries(list.entries),
@@ -62,22 +64,27 @@ function unescapeDraftValue(value: string): string {
 
 export function serializeSuggestionEntries(entries: SuggestionEntry[]): string {
     return entries
-        .map(
-            ({ label, aliases }) =>
-                `${escapeDraftValue(label)}${aliases.length ? ` | ${aliases.map((value) => escapeDraftValue(value, true)).join(', ')}` : ''}`,
-        )
+        .map(({ label, aliases, address }) => {
+            const fields = [escapeDraftValue(label)];
+            if (aliases.length || address) {
+                fields.push(aliases.map((value) => escapeDraftValue(value, true)).join(', '));
+            }
+            if (address) fields.push(escapeDraftValue(address));
+            return fields.join(' | ');
+        })
         .join('\n');
 }
 
 export function parseSuggestionDraft(text: string): SuggestionEntry[] {
     return text.split(/\r?\n/).flatMap((line) => {
-        const [rawLabel, ...rest] = splitDraftValue(line.trim(), '|');
+        const [rawLabel, rawAliases = '', rawAddress = ''] = splitDraftValue(line.trim(), '|');
         const label = unescapeDraftValue(rawLabel);
         if (!label) return [];
-        const aliases = splitDraftValue(rest.join('|'), ',')
+        const aliases = splitDraftValue(rawAliases, ',')
             .map(unescapeDraftValue)
             .filter(Boolean);
-        return [{ label, aliases: [...new Set(aliases)] }];
+        const address = unescapeDraftValue(rawAddress);
+        return [{ label, aliases: [...new Set(aliases)], ...(address ? { address } : {}) }];
     });
 }
 
@@ -170,6 +177,9 @@ export function parseSuggestionCsv(source: string): SuggestionEntry[] {
         'alternate name',
         'alternate names',
     ];
+    const addressColumn = header.findIndex((cell) =>
+        ['address', 'school address', 'location address'].includes(cell),
+    );
     const nameColumn = header.findIndex((cell) => nameHeaders.includes(cell));
     const aliasesColumn = header.findIndex((cell) =>
         aliasHeaders.includes(cell),
@@ -186,9 +196,13 @@ export function parseSuggestionCsv(source: string): SuggestionEntry[] {
             .flatMap((value) => value.split(','))
             .map((value) => value.replace(/[\r\n]+/g, ' ').trim())
             .filter(Boolean);
+        const address = hasHeader && addressColumn >= 0
+            ? (record[addressColumn] ?? '').replace(/[\r\n]+/g, ' ').trim()
+            : '';
         entries.push({
             label: label.replace(/[\r\n]+/g, ' ').trim(),
             aliases: [...new Set(aliases)],
+            ...(address ? { address } : {}),
         });
         if (entries.length > MAX_SUGGESTION_ENTRIES)
             throw new Error(

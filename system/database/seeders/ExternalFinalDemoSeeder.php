@@ -420,7 +420,6 @@ final class ExternalFinalDemoSeeder extends Seeder
                     contactEmail: $email,
                     applicantType: 'new',
                     programPreferenceCodes: ['BSIT'],
-                    grades: ['GWA' => '1.75', 'ENG' => '88.00', 'FIL' => '90.00', 'MATH' => '85.00', 'SCI' => '87.00'],
                     middleName: null,
                     suffix: null,
                     contactPhone: $isComplete ? '09170002002' : '09170002001',

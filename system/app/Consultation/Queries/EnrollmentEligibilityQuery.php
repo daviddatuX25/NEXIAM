@@ -226,7 +226,7 @@ class EnrollmentEligibilityQuery
         $sortOptions = [
             ['value' => 'id', 'label' => 'ID'],
             ['value' => 'name', 'label' => 'Applicant Name'],
-            ['value' => 'reference_code', 'label' => 'Reference No.'],
+            ['value' => 'reference_code', 'label' => 'Application No.'],
         ];
 
         $results = new class($paginator->items(), $paginator->total(), $paginator->perPage(), $paginator->currentPage(), ['path' => $paginator->path(), 'query' => $paginator->getOptions()['query'] ?? []]) extends LengthAwarePaginator
@@ -262,6 +262,16 @@ class EnrollmentEligibilityQuery
      *     id: int,
      *     reference_number: string,
      *     name: string,
+     *     lrn: ?string,
+     *     first_name: ?string,
+     *     last_name: ?string,
+     *     middle_name: ?string,
+     *     suffix: ?string,
+     *     birthdate: ?string,
+     *     sex: ?string,
+     *     legal_name_complete: string,
+     *     cleared_program_code: ?string,
+     *     clearance_date: ?string,
      *     status: string,
      *     facts: array{accepted: bool, grading_finalized: bool, result_ready: bool, result_released: bool, advised: bool},
      *     released_at: ?string,
@@ -419,7 +429,27 @@ class EnrollmentEligibilityQuery
                 $attempt->identity?->first_name,
                 $attempt->identity?->middle_name,
                 $attempt->identity?->last_name,
+                $attempt->identity?->suffix,
             ]))) ?: ($attempt->reference_code ?? ''),
+            'lrn' => $attempt->lrn === null ? null : (string) $attempt->lrn,
+            'first_name' => $attempt->identity?->first_name,
+            'last_name' => $attempt->identity?->last_name,
+            'middle_name' => $attempt->identity?->middle_name,
+            'suffix' => $attempt->identity?->suffix,
+            'birthdate' => $attempt->identity?->birthdate?->format('Y-m-d'),
+            'sex' => $attempt->identity?->sex,
+            'legal_name_complete' => trim(implode(' ', array_filter([
+                $attempt->identity?->first_name,
+                $attempt->identity?->middle_name,
+                $attempt->identity?->last_name,
+                $attempt->identity?->suffix,
+            ]))),
+            'cleared_program_code' => $latestClearance?->status === AdmissionClearanceReceipt::STATUS_CONFIRMED
+                ? $latestClearance->program?->code
+                : null,
+            'clearance_date' => $latestClearance?->status === AdmissionClearanceReceipt::STATUS_CONFIRMED
+                ? $latestClearance->confirmed_at?->copy()->setTimezone('Asia/Manila')->format('Y-m-d')
+                : null,
             'status' => $attempt->status,
             'version' => (int) $attempt->version,
             'facts' => $facts,

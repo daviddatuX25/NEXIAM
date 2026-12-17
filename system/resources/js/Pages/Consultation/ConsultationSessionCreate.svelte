@@ -11,6 +11,7 @@
     import { Label } from '@/Components/ui/label';
     import { Switch } from '@/Components/ui/switch';
     import { Link, useForm } from '@inertiajs/svelte';
+    import { formatManilaScheduleInput } from '@/lib/date-utils.js';
 
     let {
         cycles = [],
@@ -70,20 +71,26 @@
     const selectedRoom = $derived(
         rooms.find((room) => String(room.id) === String(form.room_id)) ?? null,
     );
+    const guideContext = $derived({
+        bookingMode: form.booking_mode,
+        autoAssignEnabled: form.auto_assign_enabled,
+    });
 </script>
 
 <svelte:head><title>Schedule Release Day · NEXIAM</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Consultation/ConsultationSessionCreate">
         <PageHeaderBar
             title="Schedule Release Day"
             description="Set the date, time, venue, and capacity for a Release Day session."
+            tourKey="page:Consultation/ConsultationSessionCreate"
+            context={guideContext}
         />
 
-        <form onsubmit={submit} class="space-y-6">
+        <form onsubmit={submit} data-walkthrough-dirty={form.isDirty || form.processing ? 'true' : 'false'} class="space-y-6">
             <div class="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(18rem,0.8fr)] max-w-6xl items-start">
-                <div class="border-border bg-card space-y-4 rounded-xl border p-6 shadow-xs">
+                <div class="border-border bg-card space-y-4 rounded-xl border p-6 shadow-xs" data-tour="consultation-session-form-fields" data-tour-spotlight>
             <div class="space-y-1.5">
                 <Label for="academic_cycle_id">Academic year</Label>
                 <select
@@ -166,7 +173,7 @@
                 {/if}
             </div>
 
-            <div class="space-y-2">
+            <div class="space-y-2" data-tour="consultation-session-booking-mode" data-tour-spotlight>
                 <div class="flex items-center gap-1.5">
                     <Label
                         >Booking mode <span class="text-destructive">*</span></Label
@@ -208,34 +215,32 @@
                 {/if}
             </div>
 
-            {#if form.booking_mode === 'staff_only'}
-                <div class="border-border bg-muted/20 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4 sm:p-5">
-                    <div class="min-w-0 space-y-1">
-                        <div class="flex items-center gap-1.5">
-                            <Label for="auto_assign_enabled" class="text-sm font-semibold cursor-pointer">
-                                Auto-Assign incoming examinees
-                            </Label>
-                            <InfoPopover
-                                title="When Auto-Assign runs"
-                                content="Once this draft Release Day session is created, examinees whose exam scores are finalized are automatically placed into its remaining seats while the session remains in Draft."
-                            />
-                        </div>
-                        <p id="auto-assign-help" class="text-muted-foreground text-xs leading-relaxed">
-                            Automatically schedule newly result-ready examinees into remaining seats.
-                        </p>
-                    </div>
-                    <div class="flex items-center gap-3">
-                        <Switch
-                            id="auto_assign_enabled"
-                            bind:checked={form.auto_assign_enabled}
-                            aria-describedby="auto-assign-help"
+            <div class="border-border bg-muted/20 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4 sm:p-5">
+                <div class="min-w-0 space-y-1">
+                    <div class="flex items-center gap-1.5">
+                        <Label for="auto_assign_enabled" class="text-sm font-semibold cursor-pointer">
+                            Auto-Assign incoming examinees
+                        </Label>
+                        <InfoPopover
+                            title="When Auto-Assign runs"
+                            content="Once this draft Release Day session is created, examinees whose exam scores are finalized are automatically placed into its remaining seats while the session remains in Draft."
                         />
-                        <span class="text-xs font-semibold w-7 text-right {form.auto_assign_enabled ? 'text-primary' : 'text-muted-foreground'}">
-                            {form.auto_assign_enabled ? 'ON' : 'OFF'}
-                        </span>
                     </div>
+                    <p id="auto-assign-help" class="text-muted-foreground text-xs leading-relaxed">
+                        Automatically schedule newly result-ready examinees into remaining seats.
+                    </p>
                 </div>
-            {/if}
+                <div class="flex items-center gap-3">
+                    <Switch
+                        id="auto_assign_enabled"
+                        bind:checked={form.auto_assign_enabled}
+                        aria-describedby="auto-assign-help"
+                    />
+                    <span class="text-xs font-semibold w-7 text-right {form.auto_assign_enabled ? 'text-primary' : 'text-muted-foreground'}">
+                        {form.auto_assign_enabled ? 'ON' : 'OFF'}
+                    </span>
+                </div>
+            </div>
 
             {#if form.errors.schedule}
                 <p class="text-destructive text-sm">{form.errors.schedule}</p>
@@ -257,7 +262,7 @@
                     </div>
                 </div>
 
-                <div class="border-border bg-card space-y-5 rounded-xl border p-6 shadow-xs">
+                <div class="border-border bg-card space-y-5 rounded-xl border p-6 shadow-xs" data-tour="consultation-session-preview" data-tour-spotlight>
                     <div class="space-y-1 border-b border-border pb-3">
                         <h3 class="font-semibold text-sm text-foreground">Session Configuration</h3>
                         <p class="text-xs text-muted-foreground">Live summary of session venue and schedule</p>
@@ -284,7 +289,7 @@
                         </div>
                         <div class="flex items-center justify-between py-1.5 border-b border-border/50">
                             <span class="text-muted-foreground">Schedule</span>
-                            <span class="font-medium text-foreground text-right">{form.scheduled_at ? new Date(form.scheduled_at).toLocaleString() : 'Not scheduled'}</span>
+                            <span class="font-medium text-foreground text-right">{formatManilaScheduleInput(form.scheduled_at)}</span>
                         </div>
                         <div class="flex items-center justify-between py-1.5 border-b border-border/50">
                             <span class="text-muted-foreground">Auto-Assign</span>

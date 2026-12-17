@@ -1,0 +1,2065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXIAM · ISPSC Tagudin Red–Green 60-30-10 Design Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================================================
+       ISPSC RED–GREEN 60-30-10 ARCHITECTURAL DESIGN SYSTEM
+       Technique: Split-Temperature Heritage Pairing (Cool Botanical Pine +
+       Blue-Undertone Garnet/Oxblood Crimson isolated on 60% Mineral Alabaster)
+       ========================================================================== */
+    :root {
+      color-scheme: light;
+
+      /* 60% Calm Mineral Neutral Ground & Opaque Elevated Cards */
+      --bg-canvas: #f6f6f3;
+      --bg-canvas-elevated: #ffffff;
+      --bg-subtle: #eceeeb;
+      --bg-muted: #e3e7e3;
+
+      /* Architectural Grid: Subtle Pine Lattice + Sparse Crimson Ticks */
+      --grid-minor: rgba(19, 43, 35, 0.05);
+      --grid-major: rgba(19, 43, 35, 0.105);
+      --grid-tick: rgba(141, 27, 46, 0.28);
+
+      /* Ink & Hairline Structure */
+      --ink-strong: #111815;
+      --ink-body: #252f2b;
+      --ink-muted: #4f5d57;
+      --ink-soft: #5f6f68;
+      --border: #d5dcd7;
+      --border-strong: #b4bfb9;
+      --shadow-card: 0 2px 6px rgba(17, 24, 21, 0.05);
+      --shadow-elevated: 0 6px 14px rgba(17, 24, 21, 0.12);
+
+      /* Brand Roles (Default Balance: 30% Botanical Pine Structure / 10% Garnet Crimson Signal) */
+      --anchor: #132b23;
+      --anchor-soft: #1c3d32;
+      --anchor-ink: #f4f7f5;
+
+      /* Crimson Token Family (Heritage Garnet / Oxblood — distinct from bright error orange-red) */
+      --crimson: #8d1b2e;
+      --crimson-hover: #701322;
+      --crimson-soft: #fbecef;
+      --crimson-border: #e4b1bc;
+      --crimson-text: #7a1425;
+
+      /* Botanical Pine / Emerald Token Family */
+      --pine: #116847;
+      --pine-hover: #0d5238;
+      --pine-soft: #e6f3ed;
+      --pine-border: #9bcbb7;
+      --pine-text: #0d5439;
+
+      /* Active Primary Signal (10%) & Supporting Accent (30%) */
+      --signal: var(--crimson);
+      --signal-hover: var(--crimson-hover);
+      --signal-soft: var(--crimson-soft);
+      --signal-border: var(--crimson-border);
+      --signal-text: var(--crimson-text);
+      --signal-ink: #ffffff;
+
+      /* Supporting Semantic Data Hues (Charts & Status Differentiation) */
+      --blue: #185b94;
+      --blue-soft: #e9f2fa;
+      --blue-border: #a7cae8;
+
+      --gold: #855200;
+      --gold-soft: #fef6e4;
+      --gold-border: #e5bd66;
+
+      --danger: #b83218;
+      --danger-soft: #fdf0ec;
+      --danger-border: #efb6aa;
+
+      /* Typography */
+      --font-display: 'Manrope', 'Public Sans', system-ui, -apple-system, sans-serif;
+      --font-sans: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --radius-xl: 18px;
+      --ring: 0 0 0 3px rgba(141, 27, 46, 0.24);
+    }
+
+    /* Alternate 30/10 Balance: 30% Oxblood Maroon Structure / 10% Botanical Emerald Signal */
+    html[data-balance="crimson-anchor"] {
+      --anchor: #3b1019;
+      --anchor-soft: #521825;
+      --anchor-ink: #fdf6f7;
+      --grid-minor: rgba(59, 16, 25, 0.045);
+      --grid-major: rgba(59, 16, 25, 0.095);
+      --grid-tick: rgba(17, 104, 71, 0.30);
+
+      --signal: var(--pine);
+      --signal-hover: var(--pine-hover);
+      --signal-soft: var(--pine-soft);
+      --signal-border: var(--pine-border);
+      --signal-text: var(--pine-text);
+      --ring: 0 0 0 3px rgba(17, 104, 71, 0.24);
+    }
+
+    html.dark {
+      color-scheme: dark;
+      --bg-canvas: #0d1110;
+      --bg-canvas-elevated: #141a18;
+      --bg-subtle: #1b2320;
+      --bg-muted: #222b28;
+
+      --grid-minor: rgba(186, 212, 200, 0.045);
+      --grid-major: rgba(186, 212, 200, 0.09);
+      --grid-tick: rgba(232, 92, 114, 0.28);
+
+      --ink-strong: #edf2ef;
+      --ink-body: #d2dcd7;
+      --ink-muted: #98a8a0;
+      --ink-soft: #819289;
+      --border: #28342f;
+      --border-strong: #394842;
+      --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.35);
+      --shadow-elevated: 0 8px 18px rgba(0, 0, 0, 0.52);
+
+      --anchor: #17342a;
+      --anchor-soft: #1f4638;
+      --anchor-ink: #eef5f2;
+
+      --crimson: #d94860;
+      --crimson-hover: #e55e74;
+      --crimson-soft: rgba(217, 72, 96, 0.16);
+      --crimson-border: rgba(217, 72, 96, 0.38);
+      --crimson-text: #f799a8;
+
+      --pine: #29a374;
+      --pine-hover: #35b886;
+      --pine-soft: rgba(41, 163, 116, 0.15);
+      --pine-border: rgba(41, 163, 116, 0.36);
+      --pine-text: #6de0b2;
+
+      --signal: var(--crimson);
+      --signal-hover: var(--crimson-hover);
+      --signal-soft: var(--crimson-soft);
+      --signal-border: var(--crimson-border);
+      --signal-text: var(--crimson-text);
+      --signal-ink: #19070a;
+
+      --blue: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.14);
+      --blue-border: rgba(96, 165, 250, 0.34);
+
+      --gold: #eab308;
+      --gold-soft: rgba(234, 179, 8, 0.14);
+      --gold-border: rgba(234, 179, 8, 0.36);
+
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.15);
+      --danger-border: rgba(248, 113, 113, 0.35);
+
+      --ring: 0 0 0 3px rgba(217, 72, 96, 0.34);
+    }
+
+    html.dark[data-balance="crimson-anchor"] {
+      --anchor: #3d121b;
+      --anchor-soft: #541a27;
+      --anchor-ink: #fdf2f4;
+      --grid-tick: rgba(41, 163, 116, 0.32);
+
+      --signal: var(--pine);
+      --signal-hover: var(--pine-hover);
+      --signal-soft: var(--pine-soft);
+      --signal-border: var(--pine-border);
+      --signal-text: var(--pine-text);
+      --signal-ink: #052015;
+      --ring: 0 0 0 3px rgba(41, 163, 116, 0.34);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    ::selection {
+      background: var(--signal-soft);
+      color: var(--ink-strong);
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scrollbar-color: var(--border-strong) transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--ink-body);
+      background-color: var(--bg-canvas);
+      caret-color: var(--signal);
+      -webkit-font-smoothing: antialiased;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* ==========================================================================
+       RESOURCE-FRIENDLY SUBTLE MOVING ARCHITECTURAL GRID BACKDROP
+       ========================================================================== */
+    .grid-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 24%, #000 35%, rgba(0,0,0,0.4) 76%, transparent 100%);
+      mask-image: radial-gradient(ellipse 88% 82% at 50% 24%, #000 35%, rgba(0,0,0,0.4) 76%, transparent 100%);
+      transition: opacity 0.25s ease;
+    }
+    .grid-backdrop[data-mode="off"] { opacity: 0; }
+
+    .grid-plane {
+      position: absolute;
+      inset: -128px;
+      background-image:
+        linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to right, var(--grid-minor) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px),
+        radial-gradient(circle at 0 0, var(--grid-tick) 1.75px, transparent 1.75px);
+      background-size: 128px 128px, 128px 128px, 32px 32px, 32px 32px, 128px 128px;
+      will-change: transform;
+      animation: gridDrift 48s linear infinite;
+    }
+
+    .grid-backdrop[data-mode="static"] .grid-plane,
+    .grid-backdrop[data-mode="off"] .grid-plane {
+      animation: none;
+    }
+
+    @keyframes gridDrift {
+      from { transform: translate3d(0, 0, 0); }
+      to   { transform: translate3d(128px, 128px, 0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .grid-plane { animation: none !important; }
+    }
+
+    h1, h2, h3, h4 {
+      margin: 0;
+      font-family: var(--font-display);
+      color: var(--ink-strong);
+      letter-spacing: -0.025em;
+      line-height: 1.22;
+      text-wrap: balance;
+    }
+
+    p { margin: 0; }
+    a { color: var(--signal-text); text-underline-offset: 3px; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    a:focus-visible {
+      outline: none;
+      box-shadow: var(--ring);
+    }
+
+    .num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       TOP PROTOTYPE SHELL BAR
+       ========================================================================== */
+    .shell-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--bg-canvas-elevated);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .shell-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 10px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    /* Dual-tone institutional crest mark: Pine + Crimson ring */
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--anchor);
+      color: var(--anchor-ink);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      position: relative;
+      box-shadow: inset 0 0 0 2px var(--signal);
+    }
+
+    .brand-title {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 14.5px;
+      color: var(--ink-strong);
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nav-tabs {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      gap: 3px;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .nav-tab {
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      font-weight: 600;
+      font-size: 13px;
+      padding: 7px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    @media (max-width: 600px) {
+      .nav-tab { padding: 6px 10px; font-size: 12px; gap: 5px; }
+    }
+
+    .nav-tab:hover { color: var(--ink-strong); }
+    .nav-tab[aria-selected="true"] {
+      background: var(--bg-canvas-elevated);
+      color: var(--ink-strong);
+      box-shadow: 0 1px 2px rgba(17, 24, 21, 0.08);
+    }
+    .nav-tab .tab-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 99px;
+      background: var(--border-strong);
+    }
+    .nav-tab[aria-selected="true"] .tab-dot { background: var(--signal); }
+
+    .shell-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-canvas-elevated);
+      color: var(--ink-strong);
+      font-weight: 600;
+      font-size: 12.5px;
+      padding: 7px 12px;
+      min-height: 36px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+      text-decoration: none;
+    }
+    .btn:hover { background: var(--bg-subtle); }
+
+    .btn-signal {
+      background: var(--signal);
+      border-color: var(--signal);
+      color: var(--signal-ink);
+    }
+    .btn-signal:hover { background: var(--signal-hover); border-color: var(--signal-hover); }
+
+    .btn-pine {
+      background: var(--pine);
+      border-color: var(--pine);
+      color: #ffffff;
+    }
+    html.dark .btn-pine { color: #052015; }
+    .btn-pine:hover { background: var(--pine-hover); border-color: var(--pine-hover); }
+
+    /* ==========================================================================
+       MAIN STAGE & CARDS
+       ========================================================================== */
+    .main-stage {
+      position: relative;
+      z-index: 1;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    .view-panel { display: none; }
+    .view-panel.active { display: block; }
+
+    .card {
+      background: var(--bg-canvas-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-anchor {
+      background: var(--anchor);
+      color: var(--anchor-ink);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+    }
+    .card-anchor h1, .card-anchor h2, .card-anchor h3 { color: var(--anchor-ink); }
+    .card-anchor .muted { color: rgba(244, 247, 245, 0.8); }
+
+    /* Status Badges */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--ink-body);
+      white-space: nowrap;
+    }
+    .pill-crimson { background: var(--crimson-soft); border-color: var(--crimson-border); color: var(--crimson-text); }
+    .pill-pine    { background: var(--pine-soft); border-color: var(--pine-border); color: var(--pine-text); }
+    .pill-gold    { background: var(--gold-soft); border-color: var(--gold-border); color: var(--gold); }
+    .pill-blue    { background: var(--blue-soft); border-color: var(--blue-border); color: var(--blue); }
+    .pill-danger  { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger); }
+
+    /* ==========================================================================
+       ROLE DASHBOARDS
+       ========================================================================== */
+    .role-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .role-pills { display: flex; flex-wrap: wrap; gap: 7px; }
+
+    .role-btn {
+      border: 1px solid var(--border-strong);
+      background: var(--bg-canvas-elevated);
+      color: var(--ink-body);
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .role-btn:hover { background: var(--bg-subtle); }
+    .role-btn[aria-pressed="true"] {
+      background: var(--anchor);
+      border-color: var(--signal);
+      color: var(--anchor-ink);
+    }
+
+    .role-pane { display: none; }
+    .role-pane.active { display: block; }
+
+    .dash-banner {
+      padding: 22px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    .dash-banner h1 { font-size: clamp(1.35rem, 2.2vw, 1.75rem); }
+    .dash-banner p { margin-top: 5px; font-size: 13.5px; max-width: 66ch; }
+
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .col-12 { grid-column: span 12; }
+    .col-8  { grid-column: span 8; }
+    .col-7  { grid-column: span 7; }
+    .col-6  { grid-column: span 6; }
+    .col-5  { grid-column: span 5; }
+    .col-4  { grid-column: span 4; }
+    .col-3  { grid-column: span 3; }
+
+    @media (max-width: 1024px) {
+      .col-8, .col-7, .col-6, .col-5, .col-4 { grid-column: span 12; }
+      .col-3 { grid-column: span 6; }
+    }
+    @media (max-width: 600px) {
+      .col-3 { grid-column: span 12; }
+    }
+
+    .panel { padding: 20px; }
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .panel-head h2 { font-size: 15.5px; font-weight: 700; }
+    .panel-sub { font-size: 12.5px; color: var(--ink-muted); margin-top: 3px; }
+
+    .kpi-tile {
+      padding: 18px 18px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--ink-strong);
+      line-height: 1.1;
+    }
+    .kpi-foot {
+      font-size: 12px;
+      color: var(--ink-muted);
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .funnel-rows { display: flex; flex-direction: column; gap: 12px; }
+    .funnel-row {
+      display: grid;
+      grid-template-columns: 155px 1fr 78px;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+    }
+    @media (max-width: 640px) {
+      .funnel-row { grid-template-columns: 1fr; gap: 5px; }
+    }
+    .funnel-track {
+      height: 10px;
+      border-radius: 99px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .funnel-fill { height: 100%; border-radius: 99px; }
+
+    .meter-item { padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .meter-item:last-child { border-bottom: 0; padding-bottom: 0; }
+    .meter-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .meter-bar {
+      position: relative;
+      height: 10px;
+      border-radius: 99px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .meter-demand {
+      position: absolute;
+      inset: 0 auto 0 0;
+      background: var(--crimson-soft);
+      border-right: 2px solid var(--crimson);
+    }
+    .meter-placed {
+      position: relative;
+      height: 100%;
+      background: var(--pine);
+      border-radius: 99px;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      background: var(--bg-canvas-elevated);
+    }
+    .data-table th {
+      text-align: left;
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .data-table td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .data-table tr:last-child td { border-bottom: 0; }
+    .data-table tbody tr:hover { background: var(--bg-subtle); }
+
+    .stage-track {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(115px, 1fr));
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .stage-step {
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .stage-step[data-state="done"] { background: var(--pine-soft); }
+    .stage-step[data-state="current"] {
+      background: var(--crimson-soft);
+      outline: 1px solid var(--crimson-border);
+    }
+    .stage-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+    .stage-step[data-state="done"] .stage-num { color: var(--pine-text); }
+    .stage-step[data-state="current"] .stage-num { color: var(--crimson-text); }
+    .stage-label { font-size: 12.5px; font-weight: 700; color: var(--ink-strong); }
+    .stage-note { font-size: 12px; color: var(--ink-muted); }
+
+    /* ==========================================================================
+       APPLICATION INTAKE (/apply REFACTOR)
+       ========================================================================== */
+    .apply-shell {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .apply-shell { grid-template-columns: 1fr; }
+    }
+
+    .step-rail {
+      position: sticky;
+      top: 78px;
+      padding: 18px;
+    }
+    @media (max-width: 960px) {
+      .step-rail { position: static; }
+    }
+
+    .rail-progress-wrap { margin: 12px 0 16px; }
+    .rail-bar {
+      height: 7px;
+      border-radius: 99px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .rail-bar-fill {
+      height: 100%;
+      background: var(--pine);
+      border-radius: 99px;
+    }
+
+    .rail-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .rail-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+      color: var(--ink-body);
+      font-size: 13px;
+      font-weight: 500;
+      border: 1px solid transparent;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .rail-link:hover { background: var(--bg-subtle); }
+    .rail-link.is-active {
+      background: var(--signal-soft);
+      border-color: var(--signal-border);
+      color: var(--ink-strong);
+      font-weight: 700;
+    }
+    .rail-step-badge {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      background: var(--bg-subtle);
+      color: var(--ink-muted);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .rail-link.is-active .rail-step-badge {
+      background: var(--signal);
+      border-color: var(--signal);
+      color: var(--signal-ink);
+    }
+
+    .apply-main {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      max-width: 820px;
+    }
+
+    .apply-hero { padding: 24px 26px; }
+    .apply-hero h1 { font-size: clamp(1.45rem, 2.5vw, 1.9rem); }
+
+    .form-section-card {
+      background: var(--bg-canvas-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      scroll-margin-top: 86px;
+    }
+
+    .form-section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px 22px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .form-section-title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .step-chip {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--anchor);
+      color: var(--anchor-ink);
+      letter-spacing: 0.01em;
+    }
+
+    .form-section-title {
+      font-family: var(--font-display);
+      font-size: 16.5px;
+      font-weight: 700;
+      color: var(--ink-strong);
+    }
+
+    .form-section-body {
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Dedicated Visible Home Address Section Container */
+    .address-block {
+      margin-top: 6px;
+      padding-top: 16px;
+      border-top: 2px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .address-block-head {
+      padding: 10px 14px;
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .address-block-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink-strong);
+    }
+
+    .address-block-body {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .address-preview-bar {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--pine-soft);
+      border: 1px solid var(--pine-border);
+      font-size: 12.5px;
+      color: var(--ink-strong);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px 16px;
+    }
+    @media (max-width: 640px) {
+      .field-grid { grid-template-columns: 1fr; }
+    }
+    .span-2 { grid-column: span 2; }
+    @media (max-width: 640px) {
+      .span-2 { grid-column: span 1; }
+    }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-strong);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .req { color: var(--crimson-text); font-weight: 700; }
+    .opt { font-weight: 400; font-size: 12px; color: var(--ink-muted); }
+    .field-help { font-size: 12px; color: var(--ink-muted); }
+
+    .input, .select {
+      width: 100%;
+      min-height: 44px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-canvas-elevated);
+      color: var(--ink-strong);
+      font-size: 14px;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .input::placeholder { color: var(--ink-soft); }
+    .input:hover, .select:hover { border-color: var(--ink-muted); }
+    .input:focus, .select:focus {
+      outline: none;
+      border-color: var(--signal);
+      box-shadow: var(--ring);
+    }
+    .select:disabled {
+      opacity: 0.58;
+      cursor: not-allowed;
+      background: var(--bg-subtle);
+    }
+
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      cursor: pointer;
+    }
+    .check-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--signal);
+      flex-shrink: 0;
+    }
+
+    .declaration-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 640px) {
+      .declaration-grid { grid-template-columns: 1fr; }
+    }
+
+    .doc-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .doc-item:last-child { border-bottom: 0; }
+
+    .audit-banner {
+      padding: 14px 18px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--crimson-border);
+      background: var(--crimson-soft);
+      color: var(--ink-strong);
+      font-size: 13px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* ==========================================================================
+       60-30-10 COLOR BLENDING & DESIGN SYSTEM SPEC
+       ========================================================================== */
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 900px) {
+      .swatch-grid { grid-template-columns: 1fr; }
+    }
+
+    .swatch-strip {
+      height: 64px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      display: flex;
+      overflow: hidden;
+      margin: 12px 0;
+    }
+    .swatch-strip > div {
+      display: flex;
+      align-items: flex-end;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    @media (max-width: 820px) {
+      .compare-grid { grid-template-columns: 1fr; }
+    }
+
+    .before-sim {
+      border-radius: var(--radius-md);
+      border: 1px solid #d2bcbc;
+      padding: 18px;
+      background: #fff4f4;
+      color: #6b1d1d;
+    }
+    .before-sim-box {
+      padding: 12px;
+      border-radius: 6px;
+      background: #e6f7e9;
+      margin-top: 10px;
+      color: #0b6e1d;
+    }
+
+    dialog.policy-dialog {
+      max-width: 680px;
+      width: calc(100vw - 28px);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-xl);
+      padding: 0;
+      background: var(--bg-canvas-elevated);
+      color: var(--ink-body);
+      box-shadow: var(--shadow-elevated);
+    }
+    dialog.policy-dialog::backdrop {
+      background: rgba(12, 18, 15, 0.65);
+    }
+  </style>
+</head>
+<body>
+  <!-- Subtle GPU-composited architectural coordinate grid (No campus photo / logo watermark) -->
+  <div class="grid-backdrop" id="gridBackdrop" data-mode="subtle" aria-hidden="true">
+    <div class="grid-plane"></div>
+  </div>
+
+  <header class="shell-header">
+    <div class="shell-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+            <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+          </svg>
+        </div>
+        <div style="min-width:0">
+          <div class="brand-title">NEXIAM · ISPSC Tagudin Red–Green 60-30-10</div>
+          <div class="brand-sub">Heritage Garnet Crimson &amp; Botanical Pine over 60% Mineral Canvas</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Prototype workspaces">
+        <button class="nav-tab" role="tab" id="tab-apply" aria-selected="true" data-view="apply">
+          <span class="tab-dot"></span>
+          <span>Application (/apply)</span>
+        </button>
+        <button class="nav-tab" role="tab" id="tab-dashboards" aria-selected="false" data-view="dashboards">
+          <span class="tab-dot"></span>
+          <span>Role Dashboards</span>
+        </button>
+        <button class="nav-tab" role="tab" id="tab-system" aria-selected="false" data-view="system">
+          <span class="tab-dot"></span>
+          <span>Red–Green Blending</span>
+        </button>
+      </nav>
+
+      <div class="shell-controls">
+        <button class="btn" id="balanceToggleBtn" type="button" title="Compare 30% Pine / 10% Crimson vs 30% Crimson / 10% Pine">
+          <span id="balanceLabel">30% Pine · 10% Crimson</span>
+        </button>
+        <button class="btn" id="gridToggleBtn" type="button" title="Cycle architectural grid motion">
+          <span id="gridToggleLabel">Grid: Moving</span>
+        </button>
+        <button class="btn" id="themeToggleBtn" type="button" title="Toggle light or dark surface">
+          <span id="themeToggleLabel">Dark Mode</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-stage">
+
+    <!-- ========================================================================
+         WORKSPACE 1: REFACTORED /apply ADMISSION APPLICATION FORM
+         ======================================================================== -->
+    <section id="view-apply" class="view-panel active" aria-labelledby="tab-apply">
+      <div class="audit-banner" style="margin-bottom:20px;">
+        <div>
+          <strong>Red–Green Heritage 60-30-10 + /apply Refactor:</strong>
+          Mineral stone isolation (60%) prevents red-green edge vibration; deep Botanical Pine (<span class="num">#132B23</span> / <span class="num">#116847</span>) pairs cleanly with blue-undertone Garnet Crimson (<span class="num">#8D1B2E</span>); and Step 3 renders a dedicated <strong>Home Address (Philippine PSGC Standard)</strong> header container.
+        </div>
+        <span class="pill pill-pine">ISPSC ICAT AY 2026–2027 · Open Window</span>
+      </div>
+
+      <div class="apply-shell">
+        <aside class="card step-rail" aria-label="Application sections">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <h2 style="font-size:15px;">Application Sections</h2>
+            <span class="pill pill-crimson num" id="completionBadge">6 / 7</span>
+          </div>
+          <div class="rail-progress-wrap">
+            <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--ink-muted);">
+              <span>Form completion</span>
+              <span class="num" id="completionPct">86%</span>
+            </div>
+            <div class="rail-bar"><div class="rail-bar-fill" id="completionFill" style="width:86%"></div></div>
+          </div>
+
+          <ol class="rail-list" id="railList">
+            <li><a class="rail-link is-active" href="#sec-1"><span style="display:flex;align-items:center;gap:8px;"><span class="rail-step-badge">1</span>Identity &amp; Account</span><span class="opt">Required</span></a></li>
+            <li><a class="rail-link" href="#sec-2"><span style="display:flex;align-items:center;gap:8px;"><span class="rail-step-badge">2</span>Official Details</span><span class="opt">Required</span></a></li>
+            <li><a class="rail-link" href="#sec-3"><span style="display:flex;align-items:center;gap:8px;"><span class="rail-step-badge">3</span>Contact &amp; Address</span><span class="pill pill-pine" style="padding:2px 8px;">Fixed</span></a></li>
+            <li><a class="rail-link" href="#sec-4"><span style="display:flex;align-items:center;gap:8px;"><span class="rail-step-badge">4</span>Academic History</span><span class="opt">SHS / ALS</span></a></li>
+            <li><a class="rail-link" href="#sec-5"><span style="display:flex;align-items:center;gap:8px;"><span class="rail-step-badge">5</span>Program Choices</span><span class="opt">13 active</span></a></li>
+            <li><a class="rail-link" href="#sec-6"><span style="display:flex;align-items:center;gap:8px;"><span class="rail-step-badge">6</span>Status Declarations</span><span class="opt">Optional</span></a></li>
+            <li><a class="rail-link" href="#sec-7"><span style="display:flex;align-items:center;gap:8px;"><span class="rail-step-badge">7</span>Documents &amp; Privacy</span><span class="opt">Consent</span></a></li>
+          </ol>
+
+          <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border); font-size:12px; color:var(--ink-muted);">
+            Draft auto-saves in this browser tab. Registrar Desk support: Window <span class="num">REG-WIN-1</span>.
+          </div>
+        </aside>
+
+        <form class="apply-main" id="applyFormDemo" onsubmit="event.preventDefault(); showSubmitBanner();">
+          <div class="card-anchor apply-hero">
+            <div style="display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:14px;">
+              <div>
+                <h1>ISPSC Tagudin Admission Application</h1>
+                <p class="muted" style="margin-top:6px; font-size:13.5px; max-width:60ch;">
+                  Enter legal details matching your PSA Birth Certificate and school Form 138 / TOR. Required fields are marked with an asterisk (*).
+                </p>
+              </div>
+              <span class="pill" style="background:rgba(255,255,255,0.14); border-color:rgba(255,255,255,0.28); color:#fff;">Intake: Early &amp; Regular 2026</span>
+            </div>
+          </div>
+
+          <div id="submitNotice" class="card" style="display:none; padding:16px 20px; border-color:var(--pine-border); background:var(--pine-soft);">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+              <div>
+                <strong style="color:var(--ink-strong);">Prototype validation passed — ready for /apply submission</strong>
+                <div style="font-size:12.5px; color:var(--ink-body); margin-top:2px;">Reference preview: <span class="num">ICAT-2026-04182</span> · Choices: <span class="num" id="submittedProgSummary">BSIT / BSMath</span></div>
+              </div>
+              <button type="button" class="btn" onclick="document.getElementById('submitNotice').style.display='none'">Dismiss</button>
+            </div>
+          </div>
+
+          <section class="form-section-card" id="sec-1">
+            <div class="form-section-header">
+              <div class="form-section-title-group">
+                <span class="step-chip">Step 1 of 7</span>
+                <h2 class="form-section-title">Personal Information</h2>
+              </div>
+              <span class="pill">Match official PSA record</span>
+            </div>
+            <div class="form-section-body">
+              <div class="field-grid">
+                <div class="field">
+                  <label for="f_first"><span>First name <span class="req">*</span></span></label>
+                  <input id="f_first" class="input track-input" type="text" value="Mikaela" required />
+                </div>
+                <div class="field">
+                  <label for="f_last"><span>Last name <span class="req">*</span></span></label>
+                  <input id="f_last" class="input track-input" type="text" value="Soriano" required />
+                </div>
+                <div class="field">
+                  <label for="f_mid"><span>Middle name</span><span class="opt">Optional</span></label>
+                  <input id="f_mid" class="input" type="text" value="Lagasca" />
+                </div>
+                <div class="field">
+                  <label for="f_suf"><span>Suffix</span><span class="opt">Optional</span></label>
+                  <input id="f_suf" class="input" type="text" placeholder="Jr., III" />
+                </div>
+                <div class="field">
+                  <label for="f_email"><span>Email address</span><span class="opt">Optional</span></label>
+                  <input id="f_email" class="input" type="email" value="mikaela.soriano@example.com" />
+                  <span class="field-help">Offline sign-in stays active via access-key, birthdate, and reference code.</span>
+                </div>
+                <div class="field">
+                  <label for="f_bdate"><span>Birthdate (MM-DD-YYYY) <span class="req">*</span></span></label>
+                  <input id="f_bdate" class="input num track-input" type="text" value="04-18-2008" required />
+                </div>
+                <div class="field">
+                  <label for="f_sex"><span>Sex <span class="req">*</span></span></label>
+                  <select id="f_sex" class="select track-input" required>
+                    <option value="">Select sex</option>
+                    <option value="female" selected>Female</option>
+                    <option value="male">Male</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="f_type"><span>Applicant classification <span class="req">*</span></span></label>
+                  <select id="f_type" class="select track-input" required>
+                    <option value="new" selected>New (Incoming Freshman / SHS Graduate)</option>
+                    <option value="transferee">Transferee</option>
+                    <option value="als">ALS Passer</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="form-section-card" id="sec-2">
+            <div class="form-section-header">
+              <div class="form-section-title-group">
+                <span class="step-chip">Step 2 of 7</span>
+                <h2 class="form-section-title">Official Application Details</h2>
+              </div>
+              <span class="pill">Campus &amp; Registry Identifiers</span>
+            </div>
+            <div class="form-section-body">
+              <div class="field-grid">
+                <div class="field">
+                  <label for="f_lrn"><span>Learner Reference Number (LRN)</span><span class="opt">12 digits</span></label>
+                  <input id="f_lrn" class="input num" type="text" maxlength="12" value="100184120094" />
+                </div>
+                <div class="field">
+                  <label for="f_cit"><span>Citizenship <span class="req">*</span></span></label>
+                  <input id="f_cit" class="input track-input" type="text" value="Filipino" required />
+                </div>
+                <div class="field span-2">
+                  <label for="f_pob"><span>Place of birth (City / Municipality, Province) <span class="req">*</span></span></label>
+                  <input id="f_pob" class="input track-input" type="text" value="Tagudin, Ilocos Sur" required />
+                </div>
+                <div class="field">
+                  <label><span>Primary testing campus</span></label>
+                  <div class="input" style="display:flex;align-items:center;background:var(--bg-subtle);font-weight:600;">ISPSC — Tagudin Campus</div>
+                </div>
+                <div class="field">
+                  <label for="f_alt_campus"><span>Alternate campus</span><span class="opt">Optional</span></label>
+                  <select id="f_alt_campus" class="select">
+                    <option value="">None (Tagudin only)</option>
+                    <option value="Main Campus">ISPSC Main Campus</option>
+                    <option value="Candon">ISPSC Candon Campus</option>
+                    <option value="Sta. Maria">ISPSC Sta. Maria Campus</option>
+                    <option value="Narvacan">ISPSC Narvacan Campus</option>
+                    <option value="Santiago">ISPSC Santiago Campus</option>
+                    <option value="Cervantes">ISPSC Cervantes Campus</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="form-section-card" id="sec-3">
+            <div class="form-section-header">
+              <div class="form-section-title-group">
+                <span class="step-chip">Step 3 of 7</span>
+                <h2 class="form-section-title">Contact Information &amp; Home Address</h2>
+              </div>
+              <span class="pill pill-crimson">Visible Address Section Header</span>
+            </div>
+            <div class="form-section-body">
+              <div class="field-grid">
+                <div class="field span-2">
+                  <label for="f_phone"><span>Mobile phone number</span><span class="opt">Optional · PH format</span></label>
+                  <input id="f_phone" class="input num" type="tel" value="0917 482 1930" />
+                </div>
+              </div>
+
+              <div class="address-block" role="group" aria-labelledby="home-address-heading">
+                <div class="address-block-head">
+                  <div class="address-block-title" id="home-address-heading">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--crimson-text)"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                    <span>Home Address (Philippine PSGC Standard)</span>
+                  </div>
+                  <button type="button" class="btn" id="toggleManualAddr" style="min-height:30px;padding:4px 10px;font-size:12px;">
+                    Switch to manual text entry
+                  </button>
+                </div>
+
+                <div class="address-block-body">
+                  <div class="address-preview-bar">
+                    <span><strong>Composed Address:</strong> <span id="composedAddressText">Purok 3, Bitalag, Tagudin, Ilocos Sur 2714</span></span>
+                    <span class="num" style="font-size:12px; font-weight:700; color:var(--pine-text);">PSGC Verified</span>
+                  </div>
+
+                  <div class="field-grid">
+                    <div class="field">
+                      <label for="addrRegion"><span>Region <span class="req">*</span></span></label>
+                      <select id="addrRegion" class="select track-input">
+                        <option value="R1" selected>Region I (Ilocos Region)</option>
+                        <option value="CAR">Cordillera Administrative Region (CAR)</option>
+                        <option value="NCR">National Capital Region (NCR)</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="addrProvince"><span>Province <span class="req">*</span></span></label>
+                      <select id="addrProvince" class="select track-input"></select>
+                    </div>
+                    <div class="field">
+                      <label for="addrCity"><span>City / Municipality <span class="req">*</span></span></label>
+                      <select id="addrCity" class="select track-input"></select>
+                    </div>
+                    <div class="field">
+                      <label for="addrBarangay"><span>Barangay <span class="req">*</span></span></label>
+                      <select id="addrBarangay" class="select track-input"></select>
+                    </div>
+                    <div class="field">
+                      <label for="addrStreet"><span>House No. / Street / Purok / Sitio</span><span class="opt">Optional</span></label>
+                      <input id="addrStreet" class="input" type="text" value="Purok 3, National Highway" />
+                    </div>
+                    <div class="field">
+                      <label for="addrZip"><span>ZIP Code</span><span class="opt">Auto-filled</span></label>
+                      <input id="addrZip" class="input num" type="text" value="2714" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="form-section-card" id="sec-4">
+            <div class="form-section-header">
+              <div class="form-section-title-group">
+                <span class="step-chip">Step 4 of 7</span>
+                <h2 class="form-section-title">Academic Background</h2>
+              </div>
+              <span class="pill" id="acadModePill">New SHS Applicant</span>
+            </div>
+            <div class="form-section-body">
+              <div class="field-grid">
+                <div class="field">
+                  <label for="f_shs_status"><span>SHS completion status <span class="req">*</span></span></label>
+                  <select id="f_shs_status" class="select track-input">
+                    <option value="graduating" selected>Currently Grade 12 (Graduating AY 2025–2026)</option>
+                    <option value="graduate">SHS Graduate</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="f_strand"><span>SHS Track &amp; Strand <span class="req">*</span></span></label>
+                  <select id="f_strand" class="select track-input">
+                    <option value="STEM" selected>Academic — STEM</option>
+                    <option value="HUMSS">Academic — HUMSS</option>
+                    <option value="ABM">Academic — ABM</option>
+                    <option value="GAS">Academic — GAS</option>
+                    <option value="TVL-ICT">TVL — ICT (Programming / CSS)</option>
+                  </select>
+                </div>
+                <div class="field span-2">
+                  <label for="f_school"><span>Last school attended <span class="req">*</span></span></label>
+                  <input id="f_school" class="input track-input" type="text" value="Tagudin National High School" />
+                  <span class="field-help">School address: Del Pilar, Tagudin, Ilocos Sur</span>
+                </div>
+                <div class="field">
+                  <label for="f_gwa"><span>General Weighted Average (GWA) <span class="req">*</span></span></label>
+                  <input id="f_gwa" class="input num track-input" type="text" value="91.50" />
+                </div>
+                <div class="field">
+                  <label for="f_grad_year"><span>Expected / Graduation year</span></label>
+                  <input id="f_grad_year" class="input num" type="text" value="2026" />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="form-section-card" id="sec-5">
+            <div class="form-section-header">
+              <div class="form-section-title-group">
+                <span class="step-chip">Step 5 of 7</span>
+                <h2 class="form-section-title">Degree Program Preferences</h2>
+              </div>
+              <span class="pill pill-pine">Two distinct choices required</span>
+            </div>
+            <div class="form-section-body">
+              <p style="font-size:13px; color:var(--ink-muted);">
+                Select two distinct ISPSC Tagudin undergraduate programs in priority order. Non-STEM strands remain eligible for all programs subject to bridge subjects where needed.
+              </p>
+              <div class="field-grid">
+                <div class="field span-2">
+                  <label for="prog1"><span>First preference <span class="req">*</span></span></label>
+                  <select id="prog1" class="select track-input" required></select>
+                </div>
+                <div class="field span-2">
+                  <label for="prog2"><span>Second preference <span class="req">*</span></span></label>
+                  <select id="prog2" class="select track-input" required></select>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="form-section-card" id="sec-6">
+            <div class="form-section-header">
+              <div class="form-section-title-group">
+                <span class="step-chip">Step 6 of 7</span>
+                <h2 class="form-section-title">Applicant Status &amp; Equity Declarations</h2>
+              </div>
+              <span class="pill">CHED / UniFAST Profiling</span>
+            </div>
+            <div class="form-section-body">
+              <div class="declaration-grid">
+                <label class="check-row"><input type="checkbox" /><span><strong>Indigenous Peoples (IP)</strong><br/><span class="opt">Member of an Indigenous Cultural Community</span></span></label>
+                <label class="check-row"><input type="checkbox" /><span><strong>Person with Disability (PWD)</strong><br/><span class="opt">Flag if testing room accessibility is needed</span></span></label>
+                <label class="check-row"><input type="checkbox" /><span><strong>4Ps Household Beneficiary</strong><br/><span class="opt">DSWD Pantawid Pamilyang Pilipino Program</span></span></label>
+                <label class="check-row"><input type="checkbox" /><span><strong>Solo Parent / Dependent</strong><br/><span class="opt">RA 11861 Solo Parents Welfare profiling</span></span></label>
+              </div>
+            </div>
+          </section>
+
+          <section class="form-section-card" id="sec-7">
+            <div class="form-section-header">
+              <div class="form-section-title-group">
+                <span class="step-chip">Step 7 of 7</span>
+                <h2 class="form-section-title">Supporting Documents &amp; Privacy Consent</h2>
+              </div>
+              <span class="pill pill-gold">RA 10173 Verified</span>
+            </div>
+            <div class="form-section-body">
+              <div class="doc-item">
+                <div>
+                  <strong style="color:var(--ink-strong);">2×2 Recent ID Photo</strong>
+                  <div class="opt">White background · PNG/JPG max 5 MB · Prints onto Exam Permit</div>
+                </div>
+                <span class="pill pill-pine">photo_2x2.jpg attached</span>
+              </div>
+              <div class="doc-item">
+                <div>
+                  <strong style="color:var(--ink-strong);">Grade 12 Report Card (Form 138) / Certificate of Enrollment</strong>
+                  <div class="opt">Physical original verified upon Registrar clearance</div>
+                </div>
+                <span class="pill pill-pine">form138_scan.pdf attached</span>
+              </div>
+
+              <label class="check-row" style="background:var(--bg-canvas); border-color:var(--border-strong);">
+                <input id="f_terms" type="checkbox" class="track-input" required />
+                <span>
+                  I certify that all information provided is true and accurate, and I agree to the
+                  <button type="button" onclick="document.getElementById('policyModal').showModal()" style="border:0;background:none;padding:0;color:var(--signal-text);font-weight:700;text-decoration:underline;cursor:pointer;">
+                    ISPSC Institutional Privacy Policy (RA 10173)
+                  </button>
+                  for admissions review, testing scheduling, and physical credential verification at the Registrar.
+                </span>
+              </label>
+
+              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding-top:6px;">
+                <span style="font-size:12.5px; color:var(--ink-muted);">You will receive an offline Reference Code &amp; Printable Summary immediately upon submit.</span>
+                <button type="submit" class="btn btn-signal" style="min-height:44px; padding:10px 24px; font-size:14px;">
+                  Submit Admission Application &rarr;
+                </button>
+              </div>
+            </div>
+          </section>
+        </form>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         WORKSPACE 2: ROLE-AWARE OPERATIONAL DASHBOARDS
+         ======================================================================== -->
+    <section id="view-dashboards" class="view-panel" aria-labelledby="tab-dashboards">
+      <div class="role-toolbar">
+        <div>
+          <h1 style="font-size:20px;">Role-Aware Operational Dashboards</h1>
+          <p style="font-size:13px; color:var(--ink-muted); margin-top:2px;">Botanical Pine structural banners paired with Garnet Crimson action priorities and calm neutral data surfaces.</p>
+        </div>
+        <div class="role-pills" role="group" aria-label="Select dashboard role">
+          <button class="role-btn" aria-pressed="true" data-role="admin">Admin Operations</button>
+          <button class="role-btn" aria-pressed="false" data-role="registrar">Registrar Desk</button>
+          <button class="role-btn" aria-pressed="false" data-role="guidance">Guidance &amp; Testing</button>
+          <button class="role-btn" aria-pressed="false" data-role="dean">Dean / Program Head</button>
+          <button class="role-btn" aria-pressed="false" data-role="applicant">Applicant Portal</button>
+        </div>
+      </div>
+
+      <!-- ADMIN -->
+      <div class="role-pane active" id="role-admin">
+        <div class="card-anchor dash-banner">
+          <div>
+            <h1>Academic Cycle AY 2026–2027 · Central Operations</h1>
+            <p class="muted">Day <span class="num">18</span> of <span class="num">75</span> (<span class="num">57d</span> remaining) · Early &amp; Regular Intake Open · Plunk SMTP &amp; OpenRouter AI active · Jitsi disabled.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <span class="pill" style="background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.24);color:#fff;">Mail: next-smtp.useplunk.com</span>
+            <button type="button" class="btn btn-signal" onclick="alert('Opens Academic Cycle Configuration & Readiness Gates')">Manage Cycle Gates &rarr;</button>
+          </div>
+        </div>
+
+        <div class="bento-grid">
+          <div class="card kpi-tile col-3">
+            <div class="kpi-top"><span>Total Applications</span><span class="pill pill-pine">+34 today</span></div>
+            <div class="kpi-val">1,284</div>
+            <div class="kpi-foot"><span>685 total quota seats</span><span class="num">1.87x demand</span></div>
+          </div>
+          <div class="card kpi-tile col-3">
+            <div class="kpi-top"><span>Readiness Gates</span><span class="pill pill-crimson">2 pending</span></div>
+            <div class="kpi-val">10 / 12</div>
+            <div class="kpi-foot"><span>Rooms &amp; Norms ready</span><span>83% complete</span></div>
+          </div>
+          <div class="card kpi-tile col-3">
+            <div class="kpi-top"><span>Exam Permits Issued</span><span class="pill pill-pine">Batch 3</span></div>
+            <div class="kpi-val">842</div>
+            <div class="kpi-foot"><span>4 active rooms</span><span class="num">65.6% verified</span></div>
+          </div>
+          <div class="card kpi-tile col-3">
+            <div class="kpi-top"><span>Email Budget Guard</span><span class="pill pill-pine">Plunk Live</span></div>
+            <div class="kpi-val">914 <span style="font-size:14px;font-weight:500;color:var(--ink-muted)">sent</span></div>
+            <div class="kpi-foot"><span>Core alerts only</span><span>Non-critical OFF</span></div>
+          </div>
+
+          <div class="card panel col-7">
+            <div class="panel-head">
+              <div>
+                <h2>Admissions-to-Clearance Funnel</h2>
+                <p class="panel-sub">Harmonized Botanical Pine progression with Garnet Crimson focus stages.</p>
+              </div>
+              <span class="pill pill-crimson">Live Cohort</span>
+            </div>
+            <div class="funnel-rows">
+              <div class="funnel-row"><span>1. Submitted</span><div class="funnel-track"><div class="funnel-fill" style="width:100%;background:var(--anchor);"></div></div><span class="num" style="text-align:right;font-weight:700;">1,284</span></div>
+              <div class="funnel-row"><span>2. Registrar Verified</span><div class="funnel-track"><div class="funnel-fill" style="width:76%;background:var(--pine);"></div></div><span class="num" style="text-align:right;font-weight:700;">978</span></div>
+              <div class="funnel-row"><span>3. Permit Issued</span><div class="funnel-track"><div class="funnel-fill" style="width:66%;background:var(--blue);"></div></div><span class="num" style="text-align:right;font-weight:700;">842</span></div>
+              <div class="funnel-row"><span>4. Exam Completed</span><div class="funnel-track"><div class="funnel-fill" style="width:45%;background:var(--gold);"></div></div><span class="num" style="text-align:right;font-weight:700;">576</span></div>
+              <div class="funnel-row"><span>5. OMR Scored</span><div class="funnel-track"><div class="funnel-fill" style="width:42%;background:var(--crimson);"></div></div><span class="num" style="text-align:right;font-weight:700;">540</span></div>
+              <div class="funnel-row"><span>6. Cleared / Placed</span><div class="funnel-track"><div class="funnel-fill" style="width:28%;background:var(--pine);"></div></div><span class="num" style="text-align:right;font-weight:700;">364</span></div>
+            </div>
+          </div>
+
+          <div class="card panel col-5">
+            <div class="panel-head">
+              <div><h2>Setup Readiness &amp; Cutover Health</h2><p class="panel-sub">Automated checklist before Result Release Day.</p></div>
+            </div>
+            <div>
+              <div class="doc-item"><div><strong>OASIS-3 ICAT Instrument &amp; Norms</strong><div class="opt">6 metrics · TK-ICAT-2026 active</div></div><span class="pill pill-pine">Verified</span></div>
+              <div class="doc-item"><div><strong>Plunk Transactional SMTP &amp; Opening Alerts</strong><div class="opt">admissions@ispsctagudin.online</div></div><span class="pill pill-pine">Healthy</span></div>
+              <div class="doc-item"><div><strong>Google OAuth Staff Link</strong><div class="opt">Deferred during cutover; password + TOTP live</div></div><span class="pill pill-gold">Optional</span></div>
+              <div class="doc-item"><div><strong>Batch 4 Exam Room Assignments</strong><div class="opt">136 verified applicants waiting room slot</div></div><span class="pill pill-crimson">Needs Batch</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- REGISTRAR -->
+      <div class="role-pane" id="role-registrar">
+        <div class="card-anchor dash-banner">
+          <div>
+            <h1>Registrar Intake &amp; Verification Desk</h1>
+            <p class="muted">Focus on incoming document checks and physical Form 138 clearance at <span class="num">REG-WIN-1</span>.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <span class="pill pill-crimson">114 Pending Verification</span>
+            <span class="pill pill-pine">364 Cleared</span>
+          </div>
+        </div>
+
+        <div class="bento-grid">
+          <div class="card kpi-tile col-4">
+            <div class="kpi-top"><span>Pending Initial Review</span><span class="pill pill-crimson">SLA &lt; 24h</span></div>
+            <div class="kpi-val">114</div>
+            <div class="kpi-foot"><span>Avg queue wait: 6.4 hrs</span><span>Oldest: 19h</span></div>
+          </div>
+          <div class="card kpi-tile col-4">
+            <div class="kpi-top"><span>Corrections Returned</span><span class="pill pill-danger">19 awaiting fix</span></div>
+            <div class="kpi-val">19</div>
+            <div class="kpi-foot"><span>Photo/LRN mismatches</span><span>Applicant notified</span></div>
+          </div>
+          <div class="card kpi-tile col-4">
+            <div class="kpi-top"><span>Enrollment Clearances Issued</span><span class="pill pill-pine">Physical Form 138</span></div>
+            <div class="kpi-val">364</div>
+            <div class="kpi-foot"><span>53.1% of cycle target</span><span>Window REG-WIN-1</span></div>
+          </div>
+
+          <div class="card panel col-12">
+            <div class="panel-head">
+              <div><h2>Priority Verification Queue</h2><p class="panel-sub">Ordered by SLA urgency.</p></div>
+              <input id="regFilter" class="input" style="min-height:36px;width:230px;" placeholder="Filter reference or surname..." oninput="filterRegistrarRows()" />
+            </div>
+            <div class="table-wrap">
+              <table class="data-table" id="regTable">
+                <thead>
+                  <tr><th>Reference Code</th><th>Applicant Name</th><th>Classification</th><th>1st / 2nd Choice</th><th>Document Status</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="num">ICAT-2026-04182</td>
+                    <td><strong>Soriano, Mikaela L.</strong><div class="opt">Tagudin, Ilocos Sur</div></td>
+                    <td>New (STEM)</td>
+                    <td><span class="pill pill-pine">BSIT</span> <span class="opt">/ BSMath</span></td>
+                    <td><span class="pill pill-crimson">Needs Review</span></td>
+                    <td><button type="button" class="btn btn-signal" style="min-height:30px;padding:4px 10px;">Verify &amp; Issue Permit</button></td>
+                  </tr>
+                  <tr>
+                    <td class="num">ICAT-2026-04179</td>
+                    <td><strong>Alonzo, Gabriel C.</strong><div class="opt">Suyo, Ilocos Sur</div></td>
+                    <td>New (HUMSS)</td>
+                    <td><span class="pill pill-blue">BSEd-Eng</span> <span class="opt">/ BA-EL</span></td>
+                    <td><span class="pill pill-danger">LRN Mismatch</span></td>
+                    <td><button type="button" class="btn" style="min-height:30px;padding:4px 10px;">Inspect Correction</button></td>
+                  </tr>
+                  <tr>
+                    <td class="num">ICAT-2026-04165</td>
+                    <td><strong>Bautista, Clarisse V.</strong><div class="opt">Sta. Cruz, Ilocos Sur</div></td>
+                    <td>Transferee</td>
+                    <td><span class="pill pill-pine">BSBA</span> <span class="opt">/ BSEntrep</span></td>
+                    <td><span class="pill pill-pine">Form 138 / TOR OK</span></td>
+                    <td><button type="button" class="btn btn-pine" style="min-height:30px;padding:4px 10px;">Assign Exam Batch</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- GUIDANCE -->
+      <div class="role-pane" id="role-guidance">
+        <div class="card-anchor dash-banner">
+          <div>
+            <h1>Guidance, Testing &amp; OMR Scoring Desk</h1>
+            <p class="muted">OASIS-3 ICAT scheduling, room seating capacity, OMR scan verification, and on-site Release Day advising.</p>
+          </div>
+          <span class="pill" style="background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.24);color:#fff;">On-Site Advising (Jitsi OFF)</span>
+        </div>
+
+        <div class="bento-grid">
+          <div class="card kpi-tile col-3"><div class="kpi-top"><span>Upcoming Seats</span><span class="pill pill-pine">Batch 4</span></div><div class="kpi-val">180 / 200</div><div class="kpi-foot"><span>Sat 08:00 AM</span><span>90% booked</span></div></div>
+          <div class="card kpi-tile col-3"><div class="kpi-top"><span>OMR Pending Check</span><span class="pill pill-crimson">Verify</span></div><div class="kpi-val">36</div><div class="kpi-foot"><span>540 already scored</span><span>2 flagged</span></div></div>
+          <div class="card kpi-tile col-3"><div class="kpi-top"><span>Awaiting Advising</span><span class="pill pill-pine">Ready</span></div><div class="kpi-val">112</div><div class="kpi-foot"><span>Counselor queue</span><span>48 cleared today</span></div></div>
+          <div class="card kpi-tile col-3"><div class="kpi-top"><span>Referrals</span><span class="pill pill-gold">Active</span></div><div class="kpi-val">24</div><div class="kpi-foot"><span>CCIT: 9 · CTE: 10 · CBME: 5</span><span>On track</span></div></div>
+
+          <div class="card panel col-7">
+            <div class="panel-head"><div><h2>Testing Room Utilization</h2><p class="panel-sub">Real ISPSC Tagudin rooms mapped from ReferenceCatalogSeeder.</p></div></div>
+            <div>
+              <div class="meter-item"><div class="meter-top"><div><span class="num" style="font-weight:700;">ITBR-104</span> · <strong>IT Building Room 104</strong></div><span class="num">40 / 40 (Full)</span></div><div class="meter-bar"><div class="meter-placed" style="width:100%;background:var(--crimson);"></div></div></div>
+              <div class="meter-item"><div class="meter-top"><div><span class="num" style="font-weight:700;">RM-LabA</span> · <strong>Testing Computer Lab A</strong></div><span class="num">35 / 40 examinees</span></div><div class="meter-bar"><div class="meter-placed" style="width:87.5%;"></div></div></div>
+              <div class="meter-item"><div class="meter-top"><div><span class="num" style="font-weight:700;">CC-01</span> · <strong>Guidance Counseling Center</strong></div><span class="num">18 / 25 slots</span></div><div class="meter-bar"><div class="meter-placed" style="width:72%;"></div></div></div>
+            </div>
+          </div>
+
+          <div class="card panel col-5">
+            <div class="panel-head"><div><h2>OASIS-3 ICAT Construct Subtests</h2><p class="panel-sub">6 scored dimensions per answer sheet.</p></div></div>
+            <div>
+              <div class="doc-item"><span><strong>Vocabulary</strong> (Verbal)</span><span class="num">40 items</span></div>
+              <div class="doc-item"><span><strong>Computation</strong> (Quantitative)</span><span class="num">30 items</span></div>
+              <div class="doc-item"><span><strong>Spatial</strong> (Aptitude)</span><span class="num">20 items</span></div>
+              <div class="doc-item"><span><strong>Word Comparison</strong> (Perceptual)</span><span class="num">100 items</span></div>
+              <div class="doc-item"><span><strong>General Ability &amp; Manual Dexterity</strong></span><span class="num">190 items</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DEAN -->
+      <div class="role-pane" id="role-dean">
+        <div class="card-anchor dash-banner">
+          <div>
+            <h1>College of Teacher Education (CTE) · Dean &amp; Program Quotas</h1>
+            <p class="muted">Confirmed placement progress against 1st-choice crimson demand markers (BEEd, BSEd-Eng, BSEd-Math, BSIT).</p>
+          </div>
+          <span class="pill pill-crimson">5 Scoped Programs · 235 Quota Seats</span>
+        </div>
+
+        <div class="bento-grid">
+          <div class="card kpi-tile col-3"><div class="kpi-top"><span>Scoped Quota</span><span class="pill pill-pine">78% Filled</span></div><div class="kpi-val">184 / 235</div><div class="kpi-foot"><span>51 open seats</span><span class="num">AY 2026</span></div></div>
+          <div class="card kpi-tile col-3"><div class="kpi-top"><span>1st-Choice Demand</span><span class="pill pill-crimson">Primary</span></div><div class="kpi-val">412</div><div class="kpi-foot"><span>1.75x capacity</span><span>Strongest: BEEd</span></div></div>
+          <div class="card kpi-tile col-3"><div class="kpi-top"><span>Advising Pool</span><span class="pill">Tested</span></div><div class="kpi-val">268</div><div class="kpi-foot"><span>184 cleared</span><span>84 in advising</span></div></div>
+          <div class="card kpi-tile col-3"><div class="kpi-top"><span>Referrals</span><span class="pill pill-gold">Action</span></div><div class="kpi-val">10</div><div class="kpi-foot"><span>2 borderline GWA</span><span>Review Fri</span></div></div>
+
+          <div class="card panel col-12">
+            <div class="panel-head"><div><h2>Program Quota Utilization vs. 1st-Choice Demand</h2><p class="panel-sub">Botanical Pine bar = Confirmed Placed · Garnet Crimson marker = 1st-Choice Demand pressure.</p></div></div>
+            <div>
+              <div class="meter-item"><div class="meter-top"><div><span class="pill pill-pine num">BEEd</span> <strong>Bachelor of Elementary Education</strong></div><div class="num">Placed 54 / 60 · 1st-Choice: 98</div></div><div class="meter-bar"><div class="meter-demand" style="width:100%;"></div><div class="meter-placed" style="width:90%;"></div></div></div>
+              <div class="meter-item"><div class="meter-top"><div><span class="pill pill-pine num">BSEd-Eng</span> <strong>BSEd Major in English</strong></div><div class="num">Placed 39 / 45 · 1st-Choice: 86</div></div><div class="meter-bar"><div class="meter-demand" style="width:100%;"></div><div class="meter-placed" style="width:86.7%;"></div></div></div>
+              <div class="meter-item"><div class="meter-top"><div><span class="pill pill-pine num">BSEd-Math</span> <strong>BSEd Major in Mathematics</strong></div><div class="num">Placed 34 / 50 · 1st-Choice: 64</div></div><div class="meter-bar"><div class="meter-demand" style="width:100%;"></div><div class="meter-placed" style="width:68%;"></div></div></div>
+              <div class="meter-item"><div class="meter-top"><div><span class="pill pill-crimson num">BSIT</span> <strong>BS Information Technology (CCIT Ref)</strong></div><div class="num">Placed 32 / 40 · 1st-Choice: 118</div></div><div class="meter-bar"><div class="meter-demand" style="width:100%;"></div><div class="meter-placed" style="width:80%;"></div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- APPLICANT -->
+      <div class="role-pane" id="role-applicant">
+        <div class="card-anchor dash-banner">
+          <div>
+            <h1>Applicant Portal · Soriano, Mikaela L.</h1>
+            <p class="muted">Reference <span class="num">ICAT-2026-04182</span> · 1st Choice: <strong>BS Information Technology (BSIT)</strong> · Tagudin Campus</p>
+          </div>
+          <button type="button" class="btn btn-signal" onclick="alert('Downloads Exam Permit PDF with QR Code & RM-LabA seat number')">Download Exam Permit PDF &rarr;</button>
+        </div>
+
+        <div class="bento-grid">
+          <div class="card panel col-12">
+            <div class="panel-head">
+              <div><h2>Next Action: Attend Your Scheduled ICAT Examination</h2><p class="panel-sub">Batch 3 · Saturday, May 23, 2026 at 08:00 AM · Room <span class="num">RM-LabA</span> (Testing Lab A)</p></div>
+              <span class="pill pill-crimson">Action Ready: Permit Issued</span>
+            </div>
+            <div class="stage-track">
+              <div class="stage-step" data-state="done"><span class="stage-num">Stage 1</span><span class="stage-label">Submitted</span><span class="stage-note">May 02, 2026</span></div>
+              <div class="stage-step" data-state="done"><span class="stage-num">Stage 2</span><span class="stage-label">Verified</span><span class="stage-note">Registrar OK</span></div>
+              <div class="stage-step" data-state="current"><span class="stage-num">Stage 3</span><span class="stage-label">Exam Permit</span><span class="stage-note">RM-LabA · Seat 14</span></div>
+              <div class="stage-step"><span class="stage-num">Stage 4</span><span class="stage-label">Exam Taken</span><span class="stage-note">May 23 AM</span></div>
+              <div class="stage-step"><span class="stage-num">Stage 5</span><span class="stage-label">Results Out</span><span class="stage-note">Pending scan</span></div>
+              <div class="stage-step"><span class="stage-num">Stage 6</span><span class="stage-label">Advising</span><span class="stage-note">Program slot</span></div>
+              <div class="stage-step"><span class="stage-num">Stage 7</span><span class="stage-label">Cleared</span><span class="stage-note">Form 138 check</span></div>
+            </div>
+          </div>
+
+          <div class="card panel col-6">
+            <div class="panel-head"><div><h2>Official Applicant Notices</h2><p class="panel-sub">Important examination &amp; enrollment updates.</p></div></div>
+            <div>
+              <div class="doc-item"><div><strong>Bring 2 Mongol #2 pencils &amp; printed Exam Permit</strong><div class="opt">Arrive 30 minutes early at ISPSC Tagudin Gate 1.</div></div><span class="pill pill-crimson">Reminder</span></div>
+              <div class="doc-item"><div><strong>Admission Application Verified</strong><div class="opt">All required documents passed initial screening.</div></div><span class="pill pill-pine">Completed</span></div>
+            </div>
+          </div>
+
+          <div class="card panel col-6">
+            <div class="panel-head"><div><h2>Submitted Preferences &amp; Credentials</h2><p class="panel-sub">Locked during active testing; contact Registrar for changes.</p></div></div>
+            <div style="font-size:13px;">
+              <div class="doc-item"><span><strong>1st Program Preference</strong></span><span class="pill pill-pine">BS Information Technology (BSIT)</span></div>
+              <div class="doc-item"><span><strong>2nd Program Preference</strong></span><span class="pill">BS Mathematics (BSMath)</span></div>
+              <div class="doc-item"><span><strong>Address Recorded</strong></span><span style="font-size:12.5px;">Bitalag, Tagudin, Ilocos Sur 2714</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         WORKSPACE 3: HOW RED–GREEN BLENDS PREMIUMLY IN 60-30-10
+         ======================================================================== -->
+    <section id="view-system" class="view-panel" aria-labelledby="tab-system">
+      <div class="card-anchor dash-banner">
+        <div>
+          <h1>Red–Green Blending Technique · Avoiding the "Christmas" Trap</h1>
+          <p class="muted">By shifting Red to cool-undertone <strong>Garnet Crimson (#8D1B2E)</strong> and Green to slate-forest <strong>Botanical Pine (#132B23 / #116847)</strong> separated across <strong>60% Mineral Stone (#F6F6F3 / #FFFFFF)</strong>, ISPSC's official red + green identity reads like an engraved academic portal.</p>
+        </div>
+        <button type="button" class="btn btn-signal" onclick="document.getElementById('balanceToggleBtn').click()">Swap 30% / 10% Brand Lead &harr;</button>
+      </div>
+
+      <div class="swatch-grid">
+        <div class="card panel">
+          <h2>60% · Mineral Neutral Ground</h2>
+          <p class="panel-sub">Acts as the optical buffer so Red and Green never vibrate edge-to-edge.</p>
+          <div class="swatch-strip">
+            <div style="flex:1;background:#f6f6f3;color:#111815;">Canvas #F6F6F3</div>
+            <div style="flex:1;background:#ffffff;color:#111815;border-left:1px solid #d5dcd7;">Card #FFFFFF</div>
+            <div style="flex:1;background:#eceeeb;color:#111815;border-left:1px solid #d5dcd7;">Band #ECEEEB</div>
+          </div>
+          <div style="font-size:12.5px;color:var(--ink-muted);">All surfaces stay solid white/charcoal over the subtle coordinate grid.</div>
+        </div>
+
+        <div class="card panel">
+          <h2>30% · Botanical Pine Structure</h2>
+          <p class="panel-sub">Deep forest slate carries institutional authority, quotas, and verified states.</p>
+          <div class="swatch-strip">
+            <div style="flex:1.2;background:#132b23;color:#ffffff;">Anchor #132B23</div>
+            <div style="flex:1;background:#116847;color:#ffffff;">Pine #116847</div>
+            <div style="flex:1;background:#e6f3ed;color:#0d5439;border-left:1px solid #9bcbb7;">Tint</div>
+          </div>
+          <div style="font-size:12.5px;color:var(--ink-muted);">Cool forest tones ground the page calmly without neon saturation.</div>
+        </div>
+
+        <div class="card panel">
+          <h2>10% · Garnet Crimson Signal</h2>
+          <p class="panel-sub">Blue-undertone crimson leads primary CTAs, active step rails, and alerts.</p>
+          <div class="swatch-strip">
+            <div style="flex:1.2;background:#8d1b2e;color:#ffffff;">Garnet #8D1B2E</div>
+            <div style="flex:1;background:#3b1019;color:#ffffff;">Oxblood #3B1019</div>
+            <div style="flex:1;background:#fbecef;color:#7a1425;border-left:1px solid #e4b1bc;">Blush</div>
+          </div>
+          <div style="font-size:12.5px;color:var(--ink-muted);">Distinct from error vermilion (#B83218) so brand actions look refined.</div>
+        </div>
+      </div>
+
+      <div class="compare-grid">
+        <div class="card panel">
+          <div class="panel-head"><div><h2>What Fails: Naive Bright Red + Leaf Green</h2><p class="panel-sub">Equal-saturation warm red against yellow-green causes eye strain &amp; holiday look.</p></div></div>
+          <div class="before-sim">
+            <strong style="font-size:15px;">Avoid: Scarlet (#FF0000) directly against Bright Green</strong>
+            <div class="before-sim-box">
+              <div style="font-size:13px;">Edge-to-edge saturated red &amp; lime green vibrates optically and makes badges look like traffic lights.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card panel">
+          <div class="panel-head"><div><h2>Typography Pairing &amp; Scale</h2><p class="panel-sub">Manrope Display + Public Sans Forms + IBM Plex Mono Tabular Numerals</p></div></div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div><span class="opt">Display (Manrope 700–800)</span><div style="font-family:var(--font-display);font-size:21px;font-weight:800;">Academic Cycle AY 2026–2027</div></div>
+            <div><span class="opt">Body &amp; Forms (Public Sans 400–600)</span><div style="font-size:14px;">Crisp Philippine address cascading &amp; dense verification queues.</div></div>
+            <div><span class="opt">Numbers &amp; Codes (IBM Plex Mono tabular-nums)</span><div class="num" style="font-size:16px;font-weight:700;">ICAT-2026-04182 · 1,284 / 685 (187.4%)</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <dialog class="policy-dialog" id="policyModal" aria-labelledby="policyTitle">
+    <div style="padding:18px 22px; background:var(--anchor); color:var(--anchor-ink); display:flex; align-items:center; justify-content:space-between;">
+      <h2 id="policyTitle" style="color:var(--anchor-ink); font-size:17px;">ISPSC Admissions Data Privacy Notice (RA 10173)</h2>
+      <button type="button" class="btn" onclick="document.getElementById('policyModal').close()" style="min-height:32px;padding:4px 10px;">Close</button>
+    </div>
+    <div style="padding:20px 22px; display:flex; flex-direction:column; gap:12px; font-size:13.5px;">
+      <p>Personal identity details, academic history, address records, and equity profiling entries submitted through NEXIAM are processed solely by the ISPSC Tagudin Admissions &amp; Registrar Offices under Republic Act No. 10173 (Data Privacy Act of 2012).</p>
+      <p>Official Form 138 / Transcript of Records originals remain subject to physical verification at the Registrar prior to final enrollment clearance.</p>
+    </div>
+  </dialog>
+
+  <script>
+    const tabs = document.querySelectorAll('.nav-tab');
+    const panels = document.querySelectorAll('.view-panel');
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.view;
+        tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+        panels.forEach((p) => p.classList.toggle('active', p.id === `view-${target}`));
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+
+    const themeBtn = document.getElementById('themeToggleBtn');
+    const themeLabel = document.getElementById('themeToggleLabel');
+    themeBtn.addEventListener('click', () => {
+      const dark = document.documentElement.classList.toggle('dark');
+      themeLabel.textContent = dark ? 'Light Mode' : 'Dark Mode';
+    });
+
+    const balanceBtn = document.getElementById('balanceToggleBtn');
+    const balanceLabel = document.getElementById('balanceLabel');
+    balanceBtn.addEventListener('click', () => {
+      const isCrimsonAnchor = document.documentElement.getAttribute('data-balance') === 'crimson-anchor';
+      if (isCrimsonAnchor) {
+        document.documentElement.removeAttribute('data-balance');
+        balanceLabel.textContent = '30% Pine · 10% Crimson';
+      } else {
+        document.documentElement.setAttribute('data-balance', 'crimson-anchor');
+        balanceLabel.textContent = '30% Crimson · 10% Pine';
+      }
+    });
+
+    const gridBackdrop = document.getElementById('gridBackdrop');
+    const gridBtn = document.getElementById('gridToggleBtn');
+    const gridLabel = document.getElementById('gridToggleLabel');
+    const gridModes = ['subtle', 'static', 'off'];
+    const gridLabels = { subtle: 'Grid: Moving', static: 'Grid: Static', off: 'Grid: Off' };
+    let gridIdx = 0;
+    gridBtn.addEventListener('click', () => {
+      gridIdx = (gridIdx + 1) % gridModes.length;
+      const mode = gridModes[gridIdx];
+      gridBackdrop.setAttribute('data-mode', mode);
+      gridLabel.textContent = gridLabels[mode];
+    });
+
+    const roleBtns = document.querySelectorAll('.role-btn');
+    const rolePanes = document.querySelectorAll('.role-pane');
+    roleBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const role = btn.dataset.role;
+        roleBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        rolePanes.forEach((p) => p.classList.toggle('active', p.id === `role-${role}`));
+      });
+    });
+
+    function filterRegistrarRows() {
+      const q = document.getElementById('regFilter').value.trim().toLowerCase();
+      document.querySelectorAll('#regTable tbody tr').forEach((tr) => {
+        tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+      });
+    }
+
+    const psgcData = {
+      R1: {
+        provinces: {
+          IS: {
+            label: 'Ilocos Sur',
+            cities: {
+              TAG: { label: 'Tagudin', zip: '2714', brgys: ['Bitalag', 'Del Pilar', 'Rizal', 'Magsaysay', 'Quirino', 'Ambalayat'] },
+              CAN: { label: 'City of Candon', zip: '2710', brgys: ['San Jose', 'Bagani Campo', 'Calaoa-an', 'Darapidap'] },
+              SUY: { label: 'Suyo', zip: '2715', brgys: ['Poblacion', 'Uso', 'Baringcucurong'] },
+            }
+          },
+          LU: {
+            label: 'La Union',
+            cities: {
+              SFC: { label: 'City of San Fernando', zip: '2500', brgys: ['Sevilla', 'Pagdaraoan', 'Lingsat'] },
+              BGN: { label: 'Bangar', zip: '2519', brgys: ['Central East No. 1', 'Consuegra', 'Rissing'] },
+            }
+          }
+        }
+      },
+      CAR: {
+        provinces: {
+          BEN: {
+            label: 'Benguet',
+            cities: {
+              BAG: { label: 'City of Baguio', zip: '2600', brgys: ['Session Road', 'Bakakeng Central', 'Irisan'] },
+            }
+          }
+        }
+      },
+      NCR: {
+        provinces: {
+          MM: {
+            label: 'Metro Manila',
+            cities: {
+              QC: { label: 'Quezon City', zip: '1100', brgys: ['Diliman', 'Commonwealth', 'Katipunan'] },
+              MNL: { label: 'City of Manila', zip: '1000', brgys: ['Ermita', 'Sampaloc', 'Malate'] },
+            }
+          }
+        }
+      }
+    };
+
+    const rSel = document.getElementById('addrRegion');
+    const pSel = document.getElementById('addrProvince');
+    const cSel = document.getElementById('addrCity');
+    const bSel = document.getElementById('addrBarangay');
+    const stIn = document.getElementById('addrStreet');
+    const zIn  = document.getElementById('addrZip');
+    const composedEl = document.getElementById('composedAddressText');
+
+    function populateProvinces(defaultProv) {
+      const reg = psgcData[rSel.value];
+      pSel.innerHTML = '';
+      Object.entries(reg.provinces).forEach(([k, v]) => pSel.add(new Option(v.label, k, false, k === defaultProv)));
+      populateCities();
+    }
+    function populateCities(defaultCity) {
+      const prov = psgcData[rSel.value].provinces[pSel.value];
+      cSel.innerHTML = '';
+      Object.entries(prov.cities).forEach(([k, v]) => cSel.add(new Option(v.label, k, false, k === defaultCity)));
+      populateBarangays();
+    }
+    function populateBarangays(defaultBrgy) {
+      const city = psgcData[rSel.value].provinces[pSel.value].cities[cSel.value];
+      bSel.innerHTML = '';
+      city.brgys.forEach((b) => bSel.add(new Option(b, b, false, b === defaultBrgy)));
+      zIn.value = city.zip;
+      syncComposedAddress();
+    }
+    function syncComposedAddress() {
+      const prov = psgcData[rSel.value].provinces[pSel.value];
+      const city = prov.cities[cSel.value];
+      const parts = [stIn.value.trim(), bSel.value, city.label, `${prov.label} ${zIn.value.trim()}`].filter(Boolean);
+      composedEl.textContent = parts.join(', ');
+    }
+
+    rSel.addEventListener('change', () => populateProvinces());
+    pSel.addEventListener('change', () => populateCities());
+    cSel.addEventListener('change', () => populateBarangays());
+    bSel.addEventListener('change', syncComposedAddress);
+    stIn.addEventListener('input', syncComposedAddress);
+    zIn.addEventListener('input', syncComposedAddress);
+    populateProvinces('IS');
+
+    let manualAddr = false;
+    document.getElementById('toggleManualAddr').addEventListener('click', (e) => {
+      manualAddr = !manualAddr;
+      e.target.textContent = manualAddr ? 'Use PSGC cascading dropdowns' : 'Switch to manual text entry';
+      [rSel, pSel, cSel, bSel].forEach((s) => { s.disabled = manualAddr; });
+    });
+
+    const programs = [
+      { code: 'BSIT', name: 'Bachelor of Science in Information Technology' },
+      { code: 'BSMath', name: 'Bachelor of Science in Mathematics' },
+      { code: 'BSEd', name: 'Bachelor of Secondary Education' },
+      { code: 'BSEd-Eng', name: 'Bachelor of Secondary Education — English' },
+      { code: 'BSEd-Math', name: 'Bachelor of Secondary Education — Mathematics' },
+      { code: 'BEEd', name: 'Bachelor of Elementary Education' },
+      { code: 'BPEd', name: 'Bachelor of Physical Education' },
+      { code: 'BSBA', name: 'Bachelor of Science in Business Administration' },
+      { code: 'BSEntrep', name: 'Bachelor of Science in Entrepreneurship' },
+      { code: 'BPA', name: 'Bachelor of Public Administration' },
+      { code: 'BA-EL', name: 'Bachelor of Arts in English Language' },
+      { code: 'BA-Psych', name: 'Bachelor of Arts in Psychology' },
+      { code: 'BASS', name: 'Bachelor of Arts in Social Science' },
+    ];
+    const prog1Sel = document.getElementById('prog1');
+    const prog2Sel = document.getElementById('prog2');
+
+    function renderProgramOptions() {
+      const cur1 = prog1Sel.value || 'BSIT';
+      const cur2 = prog2Sel.value || 'BSMath';
+      prog1Sel.innerHTML = '';
+      programs.forEach((p) => prog1Sel.add(new Option(`${p.name} (${p.code})`, p.code, false, p.code === cur1)));
+      prog2Sel.innerHTML = '';
+      programs.filter((p) => p.code !== prog1Sel.value).forEach((p) => {
+        prog2Sel.add(new Option(`${p.name} (${p.code})`, p.code, false, p.code === cur2));
+      });
+      document.getElementById('submittedProgSummary').textContent = `${prog1Sel.value} / ${prog2Sel.value}`;
+    }
+    prog1Sel.addEventListener('change', renderProgramOptions);
+    prog2Sel.addEventListener('change', () => {
+      document.getElementById('submittedProgSummary').textContent = `${prog1Sel.value} / ${prog2Sel.value}`;
+    });
+    renderProgramOptions();
+
+    document.getElementById('f_type').addEventListener('change', (e) => {
+      const map = { new: 'New SHS Applicant', transferee: 'College Transferee', als: 'ALS Passer' };
+      document.getElementById('acadModePill').textContent = map[e.target.value] || 'Applicant';
+    });
+
+    function updateCompletion() {
+      const checks = [
+        Boolean(document.getElementById('f_first').value.trim() && document.getElementById('f_last').value.trim()),
+        Boolean(document.getElementById('f_cit').value.trim() && document.getElementById('f_pob').value.trim()),
+        Boolean(bSel.value && zIn.value.trim()),
+        Boolean(document.getElementById('f_school').value.trim() && document.getElementById('f_gwa').value.trim()),
+        Boolean(prog1Sel.value && prog2Sel.value && prog1Sel.value !== prog2Sel.value),
+        true,
+        document.getElementById('f_terms').checked
+      ];
+      const done = checks.filter(Boolean).length;
+      const pct = Math.round((done / checks.length) * 100);
+      document.getElementById('completionBadge').textContent = `${done} / 7`;
+      document.getElementById('completionPct').textContent = `${pct}%`;
+      document.getElementById('completionFill').style.width = `${pct}%`;
+    }
+    document.getElementById('applyFormDemo').addEventListener('input', updateCompletion);
+    document.getElementById('applyFormDemo').addEventListener('change', updateCompletion);
+    updateCompletion();
+
+    function showSubmitBanner() {
+      const notice = document.getElementById('submitNotice');
+      notice.style.display = 'block';
+      notice.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    const railLinks = document.querySelectorAll('.rail-link');
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          const id = entry.target.id;
+          railLinks.forEach((a) => a.classList.toggle('is-active', a.getAttribute('href') === `#${id}`));
+        }
+      });
+    }, { rootMargin: '-25% 0px -60% 0px' });
+    document.querySelectorAll('.form-section-card').forEach((sec) => observer.observe(sec));
+  </script>
+</body>
+</html>

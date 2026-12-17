@@ -33,9 +33,13 @@ class HomeController extends Controller
             return redirect()->route('applicant.schedule');
         }
 
+        $user?->loadMissing('staffProfile');
+        $firstName = trim((string) $user?->staffProfile?->first_name);
+
         return Inertia::render('Staff/Home', [
             'staff' => [
                 'name' => $user?->name,
+                'first_name' => $firstName !== '' ? $firstName : null,
                 'email' => $user?->email,
                 'capabilities' => $user?->getAllPermissions()->pluck('name')->values() ?? [],
                 'scope' => $user?->actorScope()->toArray() ?? null,

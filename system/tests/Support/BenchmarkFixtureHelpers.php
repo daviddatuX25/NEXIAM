@@ -2,14 +2,81 @@
 
 use App\AdmissionEngine\Actions\ActivateAdmissionBenchmarkSet;
 use App\AdmissionEngine\Actions\BenchmarkExecutionContext;
+use App\AdmissionEngine\Actions\PublishInitialSuccessorBenchmarkSet;
 use App\AdmissionEngine\Actions\PublishProgramBenchmarkSet;
 use App\AdmissionEngine\Actions\SaveProgramBenchmarkDraft;
+use App\AdmissionEngine\Support\BenchmarkSuccessorSourceFingerprint;
 use App\Foundation\Support\TagudinUndergraduateCatalog;
 use App\Models\Admission\AdmissionBenchmarkActivation;
+use App\Models\Admission\AdmissionBenchmarkDraft;
+use App\Models\Admission\AdmissionBenchmarkRevision;
 use App\Models\Admission\AdmissionBenchmarkSet;
 use App\Models\Foundation\AcademicCycle;
+use App\Models\Foundation\Program;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+
+/**
+ * Publish and activate the already-authored fictional CMI drafts in an isolated test database.
+ */
+function publishFictionalCmiSuccessorFixture(User $actor, AcademicCycle $cycle): AdmissionBenchmarkSet
+{
+    if (! app()->environment('testing')) {
+        throw new RuntimeException('Fictional CMI successor publication is restricted to the test environment.');
+    }
+
+    $institutionId = (int) $cycle->institution_id;
+    $pins = [];
+    $fingerprints = app(BenchmarkSuccessorSourceFingerprint::class);
+    $programs = Program::query()->where('institution_id', $institutionId)
+        ->where('is_active', true)->where('is_admission_offered', true)->orderBy('id')->get();
+
+    foreach ($programs as $program) {
+        $draft = AdmissionBenchmarkDraft::query()
+            ->where('institution_id', $institutionId)
+            ->where('academic_cycle_id', $cycle->getKey())
+            ->where('program_id', $program->getKey())
+            ->where('draft_protocol', 'incomplete_successor')
+            ->firstOrFail();
+        $revision = AdmissionBenchmarkRevision::query()
+            ->where('draft_id', $draft->getKey())
+            ->where('version', $draft->current_version)
+            ->firstOrFail();
+
+        $pins[(int) $program->getKey()] = [
+            'revision_identity' => (string) $revision->revision_identity,
+            'content_sha256' => (string) $revision->content_sha256,
+            'source_sha256' => $fingerprints->digest(
+                $institutionId,
+                $revision->content['education_relationship_proposals'],
+            ),
+        ];
+    }
+
+    if (count($pins) !== 13) {
+        throw new RuntimeException('The fictional CMI successor fixture requires all 13 seeded program drafts.');
+    }
+
+    $published = app(PublishInitialSuccessorBenchmarkSet::class)->handle(
+        $actor,
+        $cycle,
+        $pins,
+        null,
+        'Fictional isolated CMI evaluation fixture.',
+        'fictional-cmi-successor-publish-'.$cycle->getKey(),
+    );
+    app(ActivateAdmissionBenchmarkSet::class)->handle(
+        $cycle,
+        $published,
+        BenchmarkExecutionContext::human($actor),
+        null,
+        (string) $published->content_sha256,
+        'Fictional isolated CMI evaluation fixture activation.',
+        'fictional-cmi-successor-activate-'.$cycle->getKey(),
+    );
+
+    return $published;
+}
 
 /**
  * Completes missing required cells only while constructing isolated synthetic test data.
@@ -152,9 +219,6 @@ function publishSyntheticCompleteBenchmarkSuccessor(
                         $values[$riasecFeature->feature_key] = 1;
                     }
                 }
-            }
-            if ($tier === 1 && isset($values['gwa']) && is_numeric($values['gwa'])) {
-                $values['gwa'] = min(100.0, round((float) $values['gwa'] + 0.5, 2));
             }
 
             ksort($values, SORT_STRING);

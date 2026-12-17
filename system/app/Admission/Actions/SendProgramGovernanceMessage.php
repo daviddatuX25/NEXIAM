@@ -32,11 +32,7 @@ class SendProgramGovernanceMessage
         return DB::transaction(function () use ($thread, $actor, $routeProgram, $routeCycle, $body, $idempotencyKey): ProgramGovernanceMessage {
             $locked = ProgramGovernanceThread::query()->whereKey($thread->getKey())->lockForUpdate()->firstOrFail();
             [$program, $cycle] = $this->resolveContext($locked, $routeProgram, $routeCycle);
-            $this->authorizer->authorize($actor, $this->sendCapability($locked->topic), $program, $cycle, true);
-
-            if ($locked->status !== ProgramGovernanceThread::STATUS_OPEN) {
-                throw new RuntimeException('Messages cannot be sent to a read-only or closed discussion.');
-            }
+            $this->authorizer->authorize($actor, $this->sendCapability($locked->topic), $program, $cycle);
 
             $operation = $this->idempotency->claim(
                 $actor,
@@ -51,6 +47,11 @@ class SendProgramGovernanceMessage
                 return ProgramGovernanceMessage::query()
                     ->where('program_governance_thread_id', $locked->id)
                     ->findOrFail($receiptMessageId);
+            }
+
+            $this->authorizer->authorize($actor, $this->sendCapability($locked->topic), $program, $cycle, true);
+            if ($locked->status !== ProgramGovernanceThread::STATUS_OPEN) {
+                throw new RuntimeException('Messages cannot be sent to a read-only or closed discussion.');
             }
 
             $message = ProgramGovernanceMessage::query()->create([

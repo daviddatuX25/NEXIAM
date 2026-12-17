@@ -44,9 +44,7 @@ class ProgramHubController extends Controller
 
         $cycles = $this->authorizedCycles($actor, $program, $authorizer, $governance);
         $cycle = $this->selectedCycle($request, $cycles);
-        $canManageQuota = $cycle !== null && $governance->allows($actor, CapabilityCatalog::PROGRAM_QUOTA_MANAGE, $program, $cycle, true);
-        $canReadQuota = $cycle !== null && ($governance->allows($actor, CapabilityCatalog::PROGRAM_QUOTA_MANAGE, $program, $cycle)
-            || $governance->allows($actor, CapabilityCatalog::PROGRAM_QUOTA_READ, $program, $cycle));
+        $canManageQuota = $authorizer->allows($actor, CapabilityCatalog::PROGRAM_QUOTA_MANAGE);
         $quota = $this->quotaProjection($actor, $program, $cycle, $governance);
         $canManageGrants = $cycle !== null && $authorizer->allowsAny($actor, [
             CapabilityCatalog::SETUP_PROGRAMS_MANAGE,
@@ -119,7 +117,6 @@ class ProgramHubController extends Controller
             'selected_cycle_id' => $cycle === null ? null : (int) $cycle->id,
             'quota' => $quota,
             'can_manage_quota' => $canManageQuota,
-            'quota_settings_url' => $canReadQuota ? route('setup.quotas', ['program_id' => $program->id, 'cycle_id' => $cycle->id], false) : null,
             'registrar_grants' => $registrarGrants,
             'registrar_candidates' => $registrarCandidates,
             'can_manage_registrar_grants' => $canManageGrants,
@@ -148,14 +145,13 @@ class ProgramHubController extends Controller
 
         $cycles = AcademicCycle::query()
             ->where('institution_id', $institutionId)
-            ->orderByDesc('is_active')
+            ->where('is_active', true)
             ->orderByDesc('opens_on')
             ->orderByDesc('id')
             ->get(['id', 'institution_id', 'code', 'name', 'school_year', 'semester', 'is_active', 'opens_on']);
 
-        $cycles = $cycles->filter(fn (AcademicCycle $cycle): bool => ($cycle->is_active && $hasProgramAccess)
-            || $governance->allows($actor, CapabilityCatalog::PROGRAM_QUOTA_READ, $program, $cycle)
-            || $governance->allows($actor, CapabilityCatalog::PROGRAM_QUOTA_MANAGE, $program, $cycle));
+        $cycles = $cycles->filter(fn (AcademicCycle $cycle): bool => $hasProgramAccess
+            || $governance->allows($actor, CapabilityCatalog::PROGRAM_QUOTA_READ, $program, $cycle));
 
         abort_unless($hasProgramAccess || $cycles->isNotEmpty(), 403);
 

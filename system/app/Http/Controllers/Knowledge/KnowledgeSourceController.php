@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Knowledge;
 
 use App\Ai\Knowledge\Actions\ApproveKnowledgeSourceVersion;
 use App\Ai\Knowledge\Actions\CreateKnowledgeDraft;
+use App\Ai\Knowledge\Actions\CreateKnowledgeSuccessorFaqDraft;
 use App\Ai\Knowledge\Actions\EstablishCrossOfficeKnowledgeScope;
 use App\Ai\Knowledge\Actions\PublishKnowledgeSourceVersion;
 use App\Ai\Knowledge\Actions\RecertifyFaqPolicyDependency;
@@ -13,16 +14,20 @@ use App\Ai\Knowledge\Actions\StartKnowledgeExtraction;
 use App\Ai\Knowledge\KnowledgeCatalogQuery;
 use App\Ai\Knowledge\KnowledgeSourceAccess;
 use App\Ai\Knowledge\KnowledgeSourceDetailQuery;
+use App\Ai\Knowledge\KnowledgeWorkspaceRoutes;
+use App\Communications\PublicPolicySourceAuthorizer;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Knowledge\KnowledgeVersionRequest;
 use App\Http\Requests\Knowledge\RevokeKnowledgeSourceRequest;
 use App\Http\Requests\Knowledge\StoreKnowledgeSourceRequest;
+use App\Http\Requests\Knowledge\UpdateKnowledgeFaqRequest;
 use App\Models\Ai\KnowledgeSource;
 use App\Models\Ai\KnowledgeSourceVersion;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -31,65 +36,121 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 /** Staff knowledge admin — legacy list→create→show flow with scoped Action writes. */
 class KnowledgeSourceController extends Controller
 {
-    public function index(
+    public function indexFaqs(
         Request $request,
         KnowledgeCatalogQuery $catalog,
         KnowledgeSourceAccess $access,
+        PublicPolicySourceAuthorizer $publicPolicies,
+    ): Response {
+        return $this->indexForClass($request, $catalog, $access, $publicPolicies, KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ);
+    }
+
+    public function indexInternalProcedures(
+        Request $request,
+        KnowledgeCatalogQuery $catalog,
+        KnowledgeSourceAccess $access,
+        PublicPolicySourceAuthorizer $publicPolicies,
+    ): Response {
+        return $this->indexForClass($request, $catalog, $access, $publicPolicies, KnowledgeSource::SOURCE_CLASS_POLICY);
+    }
+
+    private function indexForClass(
+        Request $request,
+        KnowledgeCatalogQuery $catalog,
+        KnowledgeSourceAccess $access,
+        PublicPolicySourceAuthorizer $publicPolicies,
+        string $sourceClass,
     ): Response {
         $actor = $this->actor($request);
         $capabilities = $this->catalogCapabilities($access, $actor);
-        if (! $access->canViewCatalog($actor)) {
-            return Inertia::render('Knowledge/Index', [
-                'page_state' => 'denied',
-                'sources' => [],
-                'filters' => [],
-                'capabilities' => $capabilities,
-                'statuses' => $this->statusOptions(),
-                'audiences' => $this->creatableAudiences(),
-                'source_types' => $this->sourceTypes(),
-                'current_office' => $actor->actorScope()->office,
-            ]);
-        }
-
         $filters = [
             'search' => $request->string('search')->toString() ?: null,
             'status' => $request->string('status')->toString() ?: null,
         ];
-        $projection = $catalog->handle($actor, $filters);
+        $canViewCatalog = $access->canViewCatalog($actor);
+        $projection = $canViewCatalog
+            ? $catalog->handle($actor, $filters, $sourceClass)
+            : ['sources' => [], 'page_state' => 'denied'];
+        $routes = $this->workspaceRoutes($sourceClass);
+        $policyTabs = $sourceClass === KnowledgeSource::SOURCE_CLASS_POLICY && $canViewCatalog
+            ? [
+                'active' => 'internal',
+                'public_url' => $publicPolicies->publishers($actor) === []
+                    ? null
+                    : route('communications.policies.public.index', absolute: false),
+                'internal_url' => $routes['index'],
+            ]
+            : null;
 
         return Inertia::render('Knowledge/Index', [
             'page_state' => $projection['page_state'],
-            'sources' => $projection['sources'],
+            'sources' => array_map(fn (array $source): array => [
+                ...$source,
+                'show_url' => str_replace('__SOURCE__', rawurlencode((string) $source['id']), $routes['show']),
+            ], $projection['sources']),
             'filters' => $filters,
             'capabilities' => $capabilities,
             'statuses' => $this->statusOptions(),
-            'audiences' => $this->creatableAudiences(),
-            'source_types' => $this->sourceTypes(),
             'current_office' => $actor->actorScope()->office,
+            'workspace' => $sourceClass === KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ ? 'faqs' : 'internal',
+            'routes' => $routes,
+            'policy_tabs' => $policyTabs,
         ]);
     }
 
-    public function create(Request $request, KnowledgeSourceAccess $access): Response
+    public function createFaq(Request $request, KnowledgeSourceAccess $access): Response
+    {
+        return $this->createForClass($request, $access, KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ);
+    }
+
+    public function createInternalProcedure(Request $request, KnowledgeSourceAccess $access): Response
+    {
+        return $this->createForClass($request, $access, KnowledgeSource::SOURCE_CLASS_POLICY);
+    }
+
+    private function createForClass(Request $request, KnowledgeSourceAccess $access, string $sourceClass): Response
     {
         $actor = $this->actor($request);
         $access->requireManageCatalog($actor);
+        $routes = $this->workspaceRoutes($sourceClass);
 
         return Inertia::render('Knowledge/Create', [
             'page_state' => 'ready',
-            'audiences' => $this->creatableAudiences(),
-            'source_types' => $this->sourceTypes(),
+            'audiences' => $sourceClass === KnowledgeSource::SOURCE_CLASS_POLICY
+                ? [KnowledgeSource::AUDIENCE_STAFF_ONLY]
+                : [KnowledgeSource::AUDIENCE_STAFF_ONLY, KnowledgeSource::AUDIENCE_STAFF_AND_APPLICANT_INQUIRY],
             'current_office' => $actor->actorScope()->office,
             'capabilities' => $this->catalogCapabilities($access, $actor),
+            'workspace' => $sourceClass === KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ ? 'faqs' : 'internal',
+            'routes' => $routes,
         ]);
     }
 
-    public function store(
+    public function storeFaq(StoreKnowledgeSourceRequest $request, CreateKnowledgeDraft $createDraft, StartKnowledgeExtraction $startExtraction): RedirectResponse
+    {
+        return $this->storeForClass($request, $createDraft, $startExtraction, KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ);
+    }
+
+    public function storeInternalProcedure(StoreKnowledgeSourceRequest $request, CreateKnowledgeDraft $createDraft, StartKnowledgeExtraction $startExtraction): RedirectResponse
+    {
+        return $this->storeForClass($request, $createDraft, $startExtraction, KnowledgeSource::SOURCE_CLASS_POLICY);
+    }
+
+    private function storeForClass(
         StoreKnowledgeSourceRequest $request,
         CreateKnowledgeDraft $createDraft,
         StartKnowledgeExtraction $startExtraction,
+        string $sourceClass,
     ): RedirectResponse {
         $actor = $this->actor($request);
-        $version = $createDraft->handle($actor, $request->validated());
+        $data = $request->validated();
+        abort_unless(($data['source_class'] ?? null) === $sourceClass, 404);
+        if ($sourceClass === KnowledgeSource::SOURCE_CLASS_POLICY && ($data['audience'] ?? null) !== KnowledgeSource::AUDIENCE_STAFF_ONLY) {
+            throw ValidationException::withMessages([
+                'audience' => 'Internal procedures must remain staff-only.',
+            ]);
+        }
+        $version = $createDraft->handle($actor, $data);
         $source = $version->source;
         abort_unless($source instanceof KnowledgeSource, 404);
 
@@ -101,19 +162,79 @@ class KnowledgeSourceController extends Controller
             return back()->with('status', 'Draft saved; extraction could not start: '.$exception->getMessage());
         }
 
-        $version->refresh();
-
-        return redirect()
-            ->route('knowledge.show', $version->knowledge_source_id)
+        return redirect(app(KnowledgeWorkspaceRoutes::class)->showUrl($source))
             ->with('status', 'Draft created and extraction started. A separate approver must review before publish.');
     }
 
-    public function show(
+    public function editFaq(Request $request, KnowledgeSource $source, KnowledgeSourceAccess $access): Response
+    {
+        abort_unless($source->source_class === KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ, 404);
+        $actor = $this->actor($request);
+        $access->requireManageSource($actor, $source);
+        $version = $source->versions()->orderByDesc('version')->firstOrFail();
+
+        return Inertia::render('Knowledge/Create', [
+            'page_state' => 'ready',
+            'is_edit' => true,
+            'source' => ['id' => $source->id, 'title' => $source->title],
+            'version' => ['id' => $version->id, 'question' => $version->question, 'answer' => $version->answer],
+            'current_office' => $actor->actorScope()->office,
+            'workspace' => 'faqs',
+            'routes' => $this->workspaceRoutes(KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ),
+        ]);
+    }
+
+    public function updateFaq(
+        UpdateKnowledgeFaqRequest $request,
+        KnowledgeSource $source,
+        CreateKnowledgeSuccessorFaqDraft $createSuccessorDraft,
+        StartKnowledgeExtraction $startExtraction,
+    ): RedirectResponse {
+        abort_unless($source->source_class === KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ, 404);
+        $actor = $this->actor($request);
+        $data = $request->validated();
+        $version = $createSuccessorDraft->handle($actor, $source, [
+            'expected_version_id' => $data['version_id'],
+            'question' => $data['question'],
+            'answer' => $data['answer'],
+        ]);
+
+        try {
+            $startExtraction->handle($actor, $source, $version);
+        } catch (RuntimeException $exception) {
+            $this->rethrowAccessDenial($exception);
+
+            return redirect()
+                ->route('communications.faqs.show', $source)
+                ->with('status', 'Successor FAQ draft saved; extraction could not start: '.$exception->getMessage());
+        }
+
+        return redirect()
+            ->route('communications.faqs.show', $source)
+            ->with('status', 'Successor FAQ draft saved and extraction started. The current approved or published version remains unchanged until the new version completes review and publication.');
+    }
+
+    public function showFaq(Request $request, KnowledgeSource $source, KnowledgeSourceDetailQuery $detail): Response
+    {
+        return $this->showForClass($request, $source, $detail, KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ);
+    }
+
+    public function showInternalProcedure(Request $request, KnowledgeSource $source, KnowledgeSourceDetailQuery $detail): Response
+    {
+        return $this->showForClass($request, $source, $detail, KnowledgeSource::SOURCE_CLASS_POLICY);
+    }
+
+    private function showForClass(
         Request $request,
         KnowledgeSource $source,
         KnowledgeSourceDetailQuery $detail,
+        string $sourceClass,
     ): Response {
-        return Inertia::render('Knowledge/Show', $detail->handle($this->actor($request), $source));
+        $payload = $detail->handle($this->actor($request), $source, $sourceClass);
+        $payload['workspace'] = $sourceClass === KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ ? 'faqs' : 'internal';
+        $payload['routes'] = $this->workspaceRoutes($sourceClass);
+
+        return Inertia::render('Knowledge/Show', $payload);
     }
 
     public function extract(
@@ -121,6 +242,7 @@ class KnowledgeSourceController extends Controller
         KnowledgeSource $source,
         StartKnowledgeExtraction $startExtraction,
     ): RedirectResponse {
+        $this->assertSourceFamily($request, $source);
         $actor = $this->actor($request);
         $version = $this->exactLatestVersion($source, $request->validated('version_id'));
 
@@ -140,6 +262,7 @@ class KnowledgeSourceController extends Controller
         KnowledgeSource $source,
         EstablishCrossOfficeKnowledgeScope $establishScope,
     ): RedirectResponse {
+        $this->assertSourceFamily($request, $source);
         $actor = $this->actor($request);
         $version = $this->exactLatestVersion($source, $request->validated('version_id'));
 
@@ -159,6 +282,7 @@ class KnowledgeSourceController extends Controller
         KnowledgeSource $source,
         ApproveKnowledgeSourceVersion $approveVersion,
     ): RedirectResponse {
+        $this->assertSourceFamily($request, $source);
         $actor = $this->actor($request);
         $version = $this->exactLatestVersion($source, $request->validated('version_id'));
 
@@ -180,6 +304,7 @@ class KnowledgeSourceController extends Controller
         KnowledgeSource $source,
         PublishKnowledgeSourceVersion $publishVersion,
     ): RedirectResponse {
+        $this->assertSourceFamily($request, $source);
         $actor = $this->actor($request);
         $version = $this->exactLatestVersion($source, $request->validated('version_id'));
 
@@ -191,7 +316,9 @@ class KnowledgeSourceController extends Controller
             return back()->with('status', 'Publish denied: '.$exception->getMessage());
         }
 
-        return back()->with('status', 'Published to active corpus. Applicant Xiam visibility remains subject to central inquiry and privacy gates.');
+        return back()->with('status', $source->source_class === KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ
+            ? 'Published to active corpus. Applicant Xiam visibility remains subject to central inquiry and privacy gates.'
+            : 'Internal procedure published for authorized staff only.');
     }
 
     public function revoke(
@@ -199,9 +326,10 @@ class KnowledgeSourceController extends Controller
         KnowledgeSource $source,
         RevokeKnowledgeSourceVersion $revokeVersion,
     ): RedirectResponse {
+        $this->assertSourceFamily($request, $source);
         $actor = $this->actor($request);
-        $version = $this->exactLatestVersion($source, $request->validated('version_id'));
         $data = $request->validated();
+        $version = $source->versions()->whereKey($data['version_id'])->firstOrFail();
 
         try {
             $revokeVersion->handle($actor, $source, $version, $data['reason'] ?? 'revoked');
@@ -219,6 +347,7 @@ class KnowledgeSourceController extends Controller
         KnowledgeSource $source,
         RecertifyFaqPolicyDependency $recertifyAction,
     ): RedirectResponse {
+        $this->assertSourceFamily($request, $source);
         $actor = $this->actor($request);
         $version = $this->exactLatestVersion($source, $request->validated('version_id'));
         $dep = $version->policyDependencies()->first();
@@ -248,6 +377,7 @@ class KnowledgeSourceController extends Controller
         KnowledgeSource $source,
         SignKnowledgeSourceConsensus $signAction,
     ): RedirectResponse {
+        $this->assertSourceFamily($request, $source);
         $actor = $this->actor($request);
         $version = $this->exactLatestVersion($source, $request->validated('version_id'));
         $offices = $request->input('participating_offices', [$actor->actorScope()->office]);
@@ -274,6 +404,42 @@ class KnowledgeSourceController extends Controller
         return $version;
     }
 
+    /** @return array<string, string|null> */
+    private function workspaceRoutes(string $sourceClass): array
+    {
+        $faq = $sourceClass === KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ;
+        $prefix = $faq ? 'communications.faqs.' : 'communications.policies.internal.';
+        $sourceParameter = ['source' => '__SOURCE__'];
+
+        return [
+            'index' => route($prefix.'index', absolute: false),
+            'create' => route($prefix.'create', absolute: false),
+            'store' => route($prefix.'store', absolute: false),
+            'show' => route($prefix.'show', $sourceParameter, absolute: false),
+            'edit' => $faq ? route($prefix.'edit', $sourceParameter, absolute: false) : null,
+            'update' => $faq ? route($prefix.'update', $sourceParameter, absolute: false) : null,
+            'extract' => route($prefix.'extract', $sourceParameter, absolute: false),
+            'cross_office' => route($prefix.'cross-office', $sourceParameter, absolute: false),
+            'approve' => route($prefix.'approve', $sourceParameter, absolute: false),
+            'publish' => route($prefix.'publish', $sourceParameter, absolute: false),
+            'revoke' => route($prefix.'revoke', $sourceParameter, absolute: false),
+            'recertify' => route($prefix.'recertify', $sourceParameter, absolute: false),
+            'consensus_sign' => route($prefix.'consensus-sign', $sourceParameter, absolute: false),
+        ];
+    }
+
+    private function assertSourceFamily(Request $request, KnowledgeSource $source): void
+    {
+        $routeName = (string) $request->route()?->getName();
+        $sourceClass = match (true) {
+            str_starts_with($routeName, 'communications.faqs.') => KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ,
+            str_starts_with($routeName, 'communications.policies.internal.') => KnowledgeSource::SOURCE_CLASS_POLICY,
+            default => null,
+        };
+
+        abort_unless($sourceClass !== null && $source->source_class === $sourceClass, 404);
+    }
+
     /** @return list<array{value: string, label: string}> */
     private function statusOptions(): array
     {
@@ -286,24 +452,6 @@ class KnowledgeSourceController extends Controller
             ['value' => 'revoked', 'label' => 'Revoked'],
             ['value' => 'index_failed', 'label' => 'Index failed'],
             ['value' => 'rejected', 'label' => 'Rejected'],
-        ];
-    }
-
-    /** @return list<string> */
-    private function creatableAudiences(): array
-    {
-        return [
-            KnowledgeSource::AUDIENCE_STAFF_ONLY,
-            KnowledgeSource::AUDIENCE_STAFF_AND_APPLICANT_INQUIRY,
-        ];
-    }
-
-    /** @return list<string> */
-    private function sourceTypes(): array
-    {
-        return [
-            KnowledgeSource::SOURCE_CLASS_POLICY,
-            KnowledgeSource::SOURCE_CLASS_PUBLIC_FAQ,
         ];
     }
 

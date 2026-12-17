@@ -145,13 +145,15 @@ final class AnnouncementQuery
         }
 
         $now = now();
-        $base = Announcement::query()->publiclyEligible($institution->id, $now)->whereNull('program_id');
-        $featured = (clone $base)->where('is_featured', true)
+        $base = Announcement::query()->publiclyEligible($institution->id, $now)
+            ->whereNull('program_id')
+            ->whereIn('publisher_key', ['office:admin', 'office:registrar', 'office:guidance']);
+        $alerts = $base->orderByRaw('CASE WHEN is_featured THEN 0 ELSE 1 END')
             ->orderByRaw("CASE WHEN priority = 'urgent' THEN 0 ELSE 1 END")
-            ->orderByDesc('published_at')->orderByDesc('id')->limit(3)->with('program')->get();
+            ->orderByDesc('published_at')->orderByDesc('id')->limit(6)->with('program')->get();
 
         return [
-            'alerts' => $featured->map(fn (Announcement $item): array => $this->publicDto($item, $now))->all(),
+            'alerts' => $alerts->map(fn (Announcement $item): array => $this->publicDto($item, $now))->all(),
             'publicPolicies' => array_slice($this->publicPolicies(), 0, 6),
         ];
     }

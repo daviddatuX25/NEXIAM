@@ -370,12 +370,16 @@
 <svelte:head><title>Announcements</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Communications/Index">
         <PageHeaderBar
-            title="Announcements"
             description="Create and publish updates for your authorized office or academic program."
+            tourKey="page:Communications/Index"
         >
+            {#snippet title()}
+                <h1 data-tour="announcements-heading" data-tour-spotlight class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">Announcements</h1>
+            {/snippet}
             {#snippet actions()}
+                <div class="flex flex-wrap items-center gap-2" data-tour="announcements-header-actions" data-tour-spotlight>
                 <HeaderActions>
                     {#snippet primaryAction()}
                         {#if capabilities.manage && publishers.length > 0}
@@ -400,6 +404,7 @@
                         </Button>
                     {/snippet}
                 </HeaderActions>
+                </div>
             {/snippet}
         </PageHeaderBar>
 
@@ -411,7 +416,7 @@
                     {actionError}
                 </p>
             {/if}
-            <div class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2 space-y-3">
+            <div class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2 space-y-3" data-tour="announcements-filter-toolbar" data-tour-spotlight>
                 <div class="flex flex-col gap-3 md:flex-row md:items-center">
                     <div class="relative min-w-0 w-full md:flex-1 md:min-w-[280px]">
                         <label for="announcement-search" class="sr-only">Search announcements</label>
@@ -509,6 +514,7 @@
                 <ActionDropdown items={actionItems(row)} />
             {/snippet}
 
+            <div data-tour="announcements-catalog-list" data-tour-spotlight>
             {#if rows.length === 0}
                 <div
                     class="border-border mt-5 rounded-lg border border-dashed px-5 py-8 text-center"
@@ -711,6 +717,7 @@
                 </SwitchableListView>
             {/if}
             <SimplePagination data={announcements} />
+            </div>
     </div>
 
     <Dialog.Root

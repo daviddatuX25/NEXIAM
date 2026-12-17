@@ -76,7 +76,6 @@ async function mountAtRemaining(seconds: number): Promise<void> {
 describe('authoritative staff lease reconciliation', () => {
   it('uses the shared lease instead of a stale browser activity marker', async () => {
     sharedPage.props.auth.session_lease = {
-      server_now: new Date(Date.now()).toISOString(),
       idle_expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
       absolute_expires_at: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString(),
       effective_idle_minutes: 60,
@@ -190,7 +189,6 @@ describe('staff session extension warning', () => {
   it('shows re-authentication at the absolute shift ceiling', async () => {
     const ceiling = new Date(Date.now() + 30 * 1000);
     sharedPage.props.auth.session_lease = {
-      server_now: new Date(Date.now()).toISOString(),
       idle_expires_at: ceiling.toISOString(),
       absolute_expires_at: ceiling.toISOString(),
       effective_idle_minutes: 15,

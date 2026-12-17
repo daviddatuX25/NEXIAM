@@ -91,7 +91,7 @@
 </svelte:head>
 
 <div class="h-dvh w-full max-w-[100vw] flex overflow-hidden relative">
-  <InstitutionalBackdrop fixed={true} opacity="opacity-[0.11] sm:opacity-[0.14] dark:opacity-[0.22]" />
+  <InstitutionalBackdrop fixed={true} />
   {#if sidebarOpen}
   <button
     type="button"
@@ -103,7 +103,7 @@
 
   <!-- Sidebar -->
   <aside
-    class="fixed inset-y-0 left-0 z-50 w-64 flex-shrink-0 glass-panel border-r flex flex-col transform transition-transform duration-200 ease-in-out -translate-x-full md:translate-x-0 {sidebarOpen ? 'translate-x-0' : ''} print:hidden"
+    class="fixed inset-y-0 left-0 z-50 w-64 flex-shrink-0 bg-card-solid border-r border-border flex flex-col transform transition-transform duration-200 ease-in-out -translate-x-full md:translate-x-0 {sidebarOpen ? 'translate-x-0' : ''} print:hidden"
   >
     <div class="flex flex-col h-full overflow-hidden">
       <div class="h-20 flex items-center px-6 border-b border-border/50 shrink-0">

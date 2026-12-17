@@ -23,7 +23,7 @@
   <Link
     href={href}
     class={cn(
-      'block rounded-[var(--radius,0.5rem)] border border-border/80 bg-card p-6 shadow-sm dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] motion-safe:hover:-translate-y-0.5 hover:border-primary/40 transition-all duration-200 relative overflow-hidden group',
+      'block rounded-[var(--radius,0.5rem)] border border-border bg-card-solid p-6 shadow-sm motion-safe:hover:-translate-y-0.5 hover:border-crimson/40 transition-all duration-200 relative overflow-hidden group',
       className
     )}
   >
@@ -59,7 +59,7 @@
 {:else}
   <div
     class={cn(
-      'rounded-[var(--radius,0.5rem)] border border-border/80 bg-card p-6 shadow-sm dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] transition-all duration-200 relative overflow-hidden',
+      'rounded-[var(--radius,0.5rem)] border border-border bg-card-solid p-6 shadow-sm transition-all duration-200 relative overflow-hidden',
       className
     )}
   >

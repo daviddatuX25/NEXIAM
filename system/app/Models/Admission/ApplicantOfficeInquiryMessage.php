@@ -28,7 +28,6 @@ class ApplicantOfficeInquiryMessage extends Model
         'body',
         'created_at',
     ];
-
     /**
      * @return array<string, string>
      */

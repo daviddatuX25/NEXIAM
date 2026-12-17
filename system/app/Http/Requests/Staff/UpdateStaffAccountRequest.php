@@ -3,9 +3,11 @@
 namespace App\Http\Requests\Staff;
 
 use App\Models\User;
+use App\ResultSheet\Enums\ResultSheetSignatoryPosition;
 use App\Staffing\Support\StaffRoleCeiling;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class UpdateStaffAccountRequest extends FormRequest
 {
@@ -45,7 +47,12 @@ class UpdateStaffAccountRequest extends FormRequest
             ->where('is_active', true);
 
         return [
-            'name' => ['required', 'string', 'max:255'],
+            'first_name' => ['sometimes', 'required', 'string', 'max:100'],
+            'middle_name' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'last_name' => ['sometimes', 'required', 'string', 'max:100'],
+            'suffix' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'credentials' => $isHr ? ['sometimes', 'nullable', 'string', 'max:100'] : ['prohibited'],
+            'name' => ['prohibited'],
             'email' => [Rule::requiredIf(! $emailMayRemainPending), 'nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($target->id)],
             'password' => ['prohibited'],
             'password_confirmation' => ['prohibited'],
@@ -60,6 +67,24 @@ class UpdateStaffAccountRequest extends FormRequest
             'program_codes.*' => $office === 'program'
                 ? ['string', 'max:32', $programCodeRule]
                 : ['string', 'max:32', Rule::in([])],
+            'signatory_positions' => $isHr ? ['sometimes', 'array'] : ['prohibited'],
+            'signatory_positions.*' => $isHr ? ['string', Rule::in(ResultSheetSignatoryPosition::values()), 'distinct'] : ['prohibited'],
+            'signatory_assignment_version' => $isHr ? ['required_with:signatory_positions', 'string', 'size:64'] : ['prohibited'],
+        ];
+    }
+
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $hasAnyNamePart = $this->exists('first_name')
+                    || $this->exists('middle_name')
+                    || $this->exists('last_name')
+                    || $this->exists('suffix');
+                if ($hasAnyNamePart && (! $this->exists('first_name') || ! $this->exists('last_name'))) {
+                    $validator->errors()->add('last_name', 'First and last name must be updated together.');
+                }
+            },
         ];
     }
 }

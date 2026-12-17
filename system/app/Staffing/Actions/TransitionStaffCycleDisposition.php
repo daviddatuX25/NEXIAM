@@ -14,6 +14,7 @@ use App\Models\Foundation\Department;
 use App\Models\Foundation\Program;
 use App\Models\StaffProfile;
 use App\Models\User;
+use App\Staffing\Support\StaffAuthorityFence;
 use App\Staffing\Support\StaffTargetManagementScope;
 use App\Staffing\Support\UsableHrAdministratorPool;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -30,6 +31,8 @@ final class TransitionStaffCycleDisposition
         private readonly InvalidateStaffAuthentication $invalidateStaffAuthentication,
         private readonly StaffTargetManagementScope $targetScope,
         private readonly UsableHrAdministratorPool $hrAdministratorPool,
+        private readonly StaffAuthorityFence $authorityFence,
+        private readonly RevokeInstitutionalSetupDelegation $revokeSetupDelegation,
     ) {}
 
     /**
@@ -38,26 +41,24 @@ final class TransitionStaffCycleDisposition
      */
     public function handle(User $actor, string $destinationCycleCode, array $dispositions): array
     {
-        $institutionId = (int) ($actor->staffProfile?->institution_id ?? 0);
-        if ($institutionId < 1) {
-            throw new AuthorizationException('Actor institution scope is invalid.');
-        }
-        $actorId = (int) $actor->id;
+        $targetIds = collect($dispositions)
+            ->pluck('user_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
 
-        return DB::transaction(function () use ($actorId, $institutionId, $destinationCycleCode, $dispositions): array {
-            $this->hrAdministratorPool->lockInstitution($institutionId);
-
-            $lockedActor = User::query()
-                ->whereKey($actorId)
-                ->with(['roles', 'staffProfile'])
-                ->lockForUpdate()
-                ->firstOrFail();
-            $actorProfile = $lockedActor->staffProfile()->lockForUpdate()->first();
-            $lockedActor->setRelation('staffProfile', $actorProfile);
-
-            if (! $actorProfile?->isActive() || (int) $actorProfile->institution_id !== $institutionId) {
-                throw new AuthorizationException('Actor is no longer active in this institution.');
+        return DB::transaction(function () use ($actor, $targetIds, $destinationCycleCode, $dispositions): array {
+            $targetModels = User::query()->whereIn('id', $targetIds)->get();
+            if ($targetModels->count() !== count($targetIds)) {
+                throw new AuthorizationException('A target staff account is no longer available in this institution.');
             }
+
+            $fence = $this->authorityFence->lock($actor, $targetModels->all());
+            $lockedActor = $fence['actor'];
+            $institutionId = $fence['institution_id'];
+            $lockedTargets = collect($fence['targets'])->keyBy('id');
+
             if (! $this->canManagePersonnelFresh($lockedActor, $institutionId)) {
                 throw new AuthorizationException('Actor personnel authority has been revoked.');
             }
@@ -104,13 +105,12 @@ final class TransitionStaffCycleDisposition
                     ]);
                 }
 
-                $target = User::query()->whereKey($userId)->with('roles')->lockForUpdate()->firstOrFail();
-                $profile = $target->staffProfile()->lockForUpdate()->first();
-                $state = StaffAuthenticationState::query()->where('user_id', $target->id)->lockForUpdate()->first();
-
-                if ($profile === null || (int) $profile->institution_id !== $institutionId) {
+                $target = $lockedTargets->get($userId);
+                $profile = $target?->staffProfile;
+                if ($target === null || $profile === null) {
                     throw new AuthorizationException("Target user #{$userId} is outside your institution scope.");
                 }
+                $state = StaffAuthenticationState::query()->where('user_id', $target->id)->lockForUpdate()->first();
 
                 if (! $profile->isActive()) {
                     throw new ConflictHttpException("Cannot retain, rotate, or archive inactive staff #{$userId}. Reactivate the account first.");
@@ -131,7 +131,7 @@ final class TransitionStaffCycleDisposition
                     ]);
                     $this->invalidateStaffAuthentication->handle($target, $state);
 
-                    app(RevokeInstitutionalSetupDelegation::class)->revokeForLifecycleChange($target, $lockedActor, 'Account archived in cycle rollover.');
+                    $this->revokeSetupDelegation->revokeForLifecycleChange($target, $lockedActor, 'Account archived in cycle rollover.');
 
                     $delegatedTaCapabilities = CapabilityCatalog::delegatedTestAdministratorCapabilities();
                     $hasDelegatedTa = false;

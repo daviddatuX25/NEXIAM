@@ -60,9 +60,11 @@
 </script>
 
 <StaffLayout {breadcrumbs}>
+    <div class="min-w-0" data-xiam-surface="page:Setup/OmrConfiguration/Booklets/Index">
     <PageHeaderBar
         title="Answer Booklets"
         description="Question booklets and verified answer keys configured for pairing with optical answer-sheet templates."
+        tourKey="page:Setup/OmrConfiguration/Booklets/Index"
     >
         {#snippet actions()}
             <Button href="/setup/omr/booklets/create" size="sm"
@@ -208,4 +210,5 @@
             {/if}
         </div>
     </section>
+    </div>
 </StaffLayout>

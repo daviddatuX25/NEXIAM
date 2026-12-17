@@ -1,0 +1,51 @@
+flowchart TD
+    %% Entities
+    APP[Applicant]
+    REG[Registrar Personnel]
+    GUI[Guidance Personnel]
+    PROC[Proctor]
+    PROG[Program Head]
+    ADM[System Administrator]
+    EXT["External Services\n(OMR Worker & Mail Service)"]
+
+    %% Single System Process
+    NEXIAM((0.0<br>NEXIAM:<br>Role-Based College Admission<br>Testing System))
+
+    %% Data Flows: Applicant
+    APP -->|Application Form & Intake Data| NEXIAM
+    APP -->|Exam Slot Preference| NEXIAM
+    APP -->|Policy Inquiries| NEXIAM
+    NEXIAM -->|Identifier Key & Status Updates| APP
+    NEXIAM -->|Exam Schedule Slip| APP
+    NEXIAM -->|Official Exam Results| APP
+
+    %% Data Flows: Registrar
+    REG -->|Intake Verification Decisions| NEXIAM
+    REG -->|Academic Cycle Setup| NEXIAM
+    NEXIAM -->|Applicant Verification Queue| REG
+    NEXIAM -->|Final Enrollment Clearance Status| REG
+
+    %% Data Flows: Guidance
+    GUI -->|Exam Session Schedules & Venues| NEXIAM
+    GUI -->|Answer Keys & Conversion Tables| NEXIAM
+    GUI -->|Scanned OMR Batches| NEXIAM
+    GUI -->|Consultation Advisement Notes| NEXIAM
+    NEXIAM -->|Exam Session Rosters| GUI
+    NEXIAM -->|Confidence Review Flags| GUI
+    NEXIAM -->|Final Converted Scores| GUI
+
+    %% Data Flows: Proctor
+    PROC -->|Attendance Checks & Sheet Counts| NEXIAM
+    NEXIAM -->|Assigned Room Roster| PROC
+
+    %% Data Flows: Program Head
+    PROG -->|Course Quota Limits| NEXIAM
+    NEXIAM -->|Program Applicant Rosters & Quota Status| PROG
+
+    %% Data Flows: System Administrator
+    ADM -->|Security Settings & Role Permissions| NEXIAM
+    NEXIAM -->|Audit Logs & System Reports| ADM
+
+    %% Data Flows: External Services
+    NEXIAM -->|Raw Sheet Images & Email Payloads| EXT
+    EXT -->|Extracted Bubble Coordinates & Email Delivery Status| NEXIAM

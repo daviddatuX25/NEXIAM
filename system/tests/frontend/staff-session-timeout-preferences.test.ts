@@ -25,7 +25,7 @@ async function openPreferences(): Promise<void> {
             name: 'Accessibility and display preferences',
         }),
     );
-    await screen.findByRole('button', { name: 'Dark', exact: true });
+    await screen.findByRole('button', { name: 'Dark' });
 }
 
 describe('staff workstation timeout preferences', () => {
@@ -34,7 +34,7 @@ describe('staff workstation timeout preferences', () => {
         await openPreferences();
         expect(screen.queryByText('Workstation Idle Timeout')).toBeNull();
         for (const name of timeoutOptionNames) {
-            expect(screen.queryByRole('button', { name, exact: true })).toBeNull();
+            expect(screen.queryByRole('button', { name })).toBeNull();
         }
 
         publicMenu.unmount();
@@ -42,7 +42,7 @@ describe('staff workstation timeout preferences', () => {
         await openPreferences();
         expect(screen.getByText('Workstation Idle Timeout')).toBeDefined();
         for (const name of timeoutOptionNames) {
-            expect(screen.getByRole('button', { name, exact: true })).toBeDefined();
+            expect(screen.getByRole('button', { name })).toBeDefined();
         }
     });
 
@@ -51,16 +51,10 @@ describe('staff workstation timeout preferences', () => {
         render(PreferencesMenu, { props: { isStaff: true } });
         await openPreferences();
 
-        const deskWorkOption = screen.getByRole('button', {
-            name: timeoutOptionNames[2],
-            exact: true,
-        });
+        const deskWorkOption = screen.getByRole('button', { name: timeoutOptionNames[2] });
         expect(deskWorkOption.getAttribute('aria-pressed')).toBe('true');
 
-        const extendedOption = screen.getByRole('button', {
-            name: timeoutOptionNames[1],
-            exact: true,
-        });
+        const extendedOption = screen.getByRole('button', { name: timeoutOptionNames[1] });
         await fireEvent.click(extendedOption);
 
         expect(localStorage.getItem('nexiam.workstation_timeout_preset')).toBe('30');
@@ -72,10 +66,7 @@ describe('staff workstation timeout preferences', () => {
         render(PreferencesMenu, { props: { isStaff: true } });
         await openPreferences();
 
-        const shiftOption = screen.getByRole('button', {
-            name: timeoutOptionNames[3],
-            exact: true,
-        });
+        const shiftOption = screen.getByRole('button', { name: timeoutOptionNames[3] });
         expect(shiftOption.getAttribute('aria-pressed')).toBe('false');
 
         await fireEvent.click(shiftOption);
@@ -89,8 +80,7 @@ describe('staff workstation timeout preferences', () => {
         await tick();
         expect(shiftOption.getAttribute('aria-pressed')).toBe('false');
         expect(
-            screen
-                .getByRole('button', { name: timeoutOptionNames[0], exact: true })
+            screen.getByRole('button', { name: timeoutOptionNames[0] })
                 .getAttribute('aria-pressed'),
         ).toBe('true');
     });

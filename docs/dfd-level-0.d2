@@ -1,0 +1,86 @@
+# DFD Level 0 — Context Diagram for NEXIAM (Clean Manual Grid)
+direction: down
+
+classes: {
+  entity: {
+    shape: rectangle
+    width: 280
+    height: 90
+    style: {
+      fill: "#f8fafc"
+      stroke: "#1e293b"
+      stroke-width: 3
+      border-radius: 6
+      bold: true
+      font-size: 24
+    }
+  }
+}
+
+# 1. Top Section: Administrative Authorities
+top_bar: "" {
+  style.stroke-width: 0
+  style.fill: "transparent"
+  registrar: "Registrar Office\n(Admin & Staff)" { class: entity }
+  guidance: "Guidance Office\n(Counselor & Test Admin)" { class: entity }
+}
+
+# 2. Middle Section: System and Primary Client
+applicant: "Applicant\n(Candidate Portal)" { class: entity }
+
+system: "0.0 NEXIAM SYSTEM\nRole-Based College Admission\nTesting System" {
+  shape: circle
+  width: 380
+  height: 380
+  style: {
+    fill: "#e0f2fe"
+    stroke: "#0284c7"
+    stroke-width: 4
+    bold: true
+    font-size: 26
+  }
+}
+
+# 3. Bottom Section: Academic Departments & Exam Operators
+bottom_bar: "" {
+  style.stroke-width: 0
+  style.fill: "transparent"
+  proctor: "Proctor\n(Session Duty Overlay)" { class: entity }
+  program_head: "Program Head\n(Academic Department)" { class: entity }
+}
+
+# Clear Data Flows with Large 20pt/22pt Fonts
+applicant -> system: "1. Intake Data & Preferences" {
+  style: { stroke: "#0284c7"; stroke-width: 3; font-size: 22; bold: true }
+}
+system -> applicant: "2. Key Receipt & Results" {
+  style: { stroke: "#0284c7"; stroke-width: 3; font-size: 22; bold: true }
+}
+
+top_bar.registrar -> system: "3. Acceptance & Cycle Settings" {
+  style: { stroke: "#334155"; stroke-width: 3; font-size: 22; bold: true }
+}
+system -> top_bar.registrar: "4. Enrollment Clearance Status" {
+  style: { stroke: "#16a34a"; stroke-width: 4; font-size: 22; bold: true }
+}
+
+top_bar.guidance -> system: "5. Schedules & Exam Keys" {
+  style: { stroke: "#475569"; stroke-width: 3; font-size: 22; bold: true }
+}
+system -> top_bar.guidance: "6. Rosters & Scores" {
+  style: { stroke: "#475569"; stroke-width: 3; font-size: 22; bold: true }
+}
+
+bottom_bar.proctor -> system: "7. Attendance & Sheet Counts" {
+  style: { stroke: "#64748b"; stroke-width: 3; font-size: 22; bold: true }
+}
+system -> bottom_bar.proctor: "8. Assigned Session Roster" {
+  style: { stroke: "#64748b"; stroke-width: 3; font-size: 22; bold: true }
+}
+
+bottom_bar.program_head -> system: "9. Course Quota Updates" {
+  style: { stroke: "#0284c7"; stroke-width: 3; font-size: 22; bold: true }
+}
+system -> bottom_bar.program_head: "10. Pre-Enrollment Lists" {
+  style: { stroke: "#0284c7"; stroke-width: 3; font-size: 22; bold: true }
+}

@@ -120,6 +120,7 @@ final class OmrDiagContractFakeDetection implements OmrDetectionPort
         private readonly string $markOption = 'A',
         private readonly string $markDigit = '7',
         private readonly ?string $failCode = null,
+        private readonly bool $emitRegisteredGeometry = true,
     ) {}
 
     public function detect(OmrDetectionRequest $request): OmrDetectionResult
@@ -136,6 +137,22 @@ final class OmrDiagContractFakeDetection implements OmrDetectionPort
                 confidence: 0.9,
             );
         }
+        $registeredItems = array_map(static fn ($geometry): array => [
+            'area_code' => $geometry->areaCode,
+            'question_no' => $geometry->questionNo,
+            'options' => array_map(static fn ($option): array => [
+                'code' => $option->code,
+                'region' => $option->region->toArray(),
+            ], $geometry->options),
+            'geometry_provenance' => array_map(static fn ($option): array => [
+                'status' => 'matched',
+                'uncertainty_px' => null,
+            ], $geometry->options),
+        ], $request->items);
+        $frame = is_array($request->nativeTemplate['pageDimensions'] ?? null)
+            ? $request->nativeTemplate['pageDimensions']
+            : [100, 100];
+        $alignedBytes = 'aligned-raster';
 
         return OmrDetectionResult::succeeded(new OmrDetectionSuccess(
             engineName: $request->engineName,
@@ -166,6 +183,21 @@ final class OmrDiagContractFakeDetection implements OmrDetectionPort
             imageMime: $request->imageMime,
             imageWidth: $request->imageWidth,
             imageHeight: $request->imageHeight,
+            registeredItems: $this->emitRegisteredGeometry ? $registeredItems : [],
+            registration: $this->emitRegisteredGeometry ? [
+                'model' => 'translation',
+                'matched_count' => array_sum(array_map(static fn ($item): int => count($item->options), $request->items)),
+                'inferred_count' => 0,
+                'status' => 'complete',
+                'geometry_review_required' => false,
+            ] : null,
+            alignedImage: [
+                'bytes' => $alignedBytes,
+                'hash' => hash('sha256', $alignedBytes),
+                'mime' => 'image/png',
+                'width' => (int) ($frame[0] ?? 100),
+                'height' => (int) ($frame[1] ?? 100),
+            ],
         ));
     }
 
@@ -613,11 +645,30 @@ test('both adapters produce the identical normalized evidence shape through the 
         ->and($candidateEvidence->normalize()['target']['registration_mode'])->toBe($candidate->registrationMode()->value)
         ->and($candidateEvidence->normalize()['target']['qr_mode'])->toBe($candidate->qrMode()->value)
         ->and($candidateEvidence->normalize()['target']['compiled_pages'])->toBe($candidate->compiledPages())
-        ->and($compiledEvidence->normalize()['target']['kind'])->toBe('compiled_version')
         ->and($compiledEvidence->normalize()['target']['qualification_capable'])->toBeTrue()
         ->and($compiledEvidence->normalize()['target']['registration_mode'])->toBe($compiled->registrationMode()->value)
         ->and($compiledEvidence->normalize()['target']['qr_mode'])->toBe($compiled->qrMode()->value)
-        ->and($compiledEvidence->normalize()['target']['compiled_pages'])->toBe($compiled->compiledPages());
+        ->and($compiledEvidence->normalize()['target']['compiled_pages'])->toBe($compiled->compiledPages())
+        ->and($candidateEvidence->normalize()['items'][0]['crop_status'])->toBe('available')
+        ->and($candidateEvidence->normalize()['items'][0]['crop_provenance']['frame'])->toBe('aligned')
+        ->and($candidateEvidence->normalize()['items'][0]['crop_provenance']['source_image_hash'])->toBe(hash('sha256', $bytes))
+        ->and($candidateEvidence->normalize()['items'][0]['crop_provenance']['aligned_image_hash'])->toBe(hash('sha256', 'aligned-raster'))
+        ->and($candidateEvidence->normalize()['items'][0]['crop_provenance']['map_hash'])->toBe($candidate->mappingHash())
+        ->and($candidateEvidence->normalize()['items'][0]['crop_provenance']['page_asset']['width'])->toBe(100);
+});
+
+test('missing actual registered geometry keeps the full page but withholds crop proof', function (): void {
+    $actor = omrDiagContractActor();
+    $profile = omrDiagContractProfile($actor, 'diag.contract.missing-registered-geometry');
+    $candidate = omrDiagContractCandidate($actor, $profile, omrDiagContractArtifactSet());
+    $evidence = omrDiagContractRunner(
+        new OmrDiagContractFakeLayout,
+        new OmrDiagContractFakeDetection(emitRegisteredGeometry: false),
+    )->verify($candidate, omrDiagContractPng(), 'image/png');
+
+    expect($evidence->normalize()['items'][0]['crop_status'])->toBe('unavailable')
+        ->and($evidence->normalize()['items'][0]['crop_provenance'])->toBeNull()
+        ->and($evidence->normalize()['items'][0]['region'])->toBeNull();
 });
 
 test('expected/detected comparison drives exact and missing summaries', function (): void {
@@ -1064,7 +1115,7 @@ test('real worker seam validates response hashes and HMAC signatures end to end'
 
 });
 
-function omrDiagnosticParityTestFixture(TestCase $test): array
+function omrDiagnosticParityTestFixture(TestCase $test, bool $holdFirstGeometry = false): array
 {
     $fixture = buildOmrGradingFixture($test);
     $actor = $fixture['guidance'];
@@ -1214,8 +1265,8 @@ function omrDiagnosticParityTestFixture(TestCase $test): array
             'state' => 'marked',
             'selected_option' => 'A',
             'confidence' => 0.95,
+            'issues' => $holdFirstGeometry ? ['registered_geometry_inferred_review_required'] : [],
         ],
-        'machine_confidence' => 0.95,
         'evidence_hash' => $hash1,
         'evidence_version' => 'v1',
     ]);
@@ -1282,6 +1333,30 @@ function omrDiagnosticParityTestFixture(TestCase $test): array
         ],
     ];
 }
+test('effective-answer projection preserves inferred geometry hold after another item is saved', function (): void {
+    $ctx = omrDiagnosticParityTestFixture($this, holdFirstGeometry: true);
+    $held = $ctx['diagnostic']['items'][0];
+    $other = $ctx['diagnostic']['items'][1];
+    OmrDiagnosticReviewRevision::query()->create([
+        'diagnostic_item_evidence_id' => (int) $other->getKey(),
+        'revision' => 1,
+        'parent_revision' => 0,
+        'decision' => OmrReviewDecision::Blank,
+        'final_option' => null,
+        'reason' => 'manual_visual_review',
+        'reviewed_evidence_hash' => (string) $other->evidence_hash,
+        'actor_id' => (int) $ctx['actor']->getKey(),
+        'idempotency_key' => 'review-other-'.(string) Str::uuid(),
+    ]);
+
+    $projection = $ctx['diagnostic']['projector']->project($ctx['diagnostic']['capture']);
+    $heldItem = collect($projection['items'])->firstWhere('item_key', $held->item_key);
+
+    expect($heldItem['machine_state'])->toBe('unreadable')
+        ->and($heldItem['machine_selected_option'])->toBeNull()
+        ->and($heldItem['effective_state'])->toBe('unresolved')
+        ->and($projection['has_unresolved'])->toBeTrue();
+});
 
 test('production and diagnostic projectors derive equivalent observable effective answers for marked, blank, and unresolved machine states', function (): void {
     $ctx = omrDiagnosticParityTestFixture($this);

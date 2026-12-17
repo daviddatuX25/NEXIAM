@@ -1,0 +1,208 @@
+{
+  "domain": "ingestion",
+  "prefix": "IMP",
+  "use_cases": [
+    {
+      "id": "UC-IMP-001",
+      "title": "Discover, analyze, and select an authorized import",
+      "route_ids": ["R0171", "R0172", "R0174"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Ingestion/ImportController.php:137-280,443-475",
+        "system/app/Http/Controllers/Ingestion/ImportAnalyzeController.php:29-167",
+        "system/app/Ingestion/Services/SpreadsheetInspector.php:7-125",
+        "system/app/Ingestion/Services/ResolvedImportContract.php:12-198",
+        "system/resources/js/Pages/Import/Index.svelte:1-140,340-430,670-862"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Ingestion/DynamicIngestionPipelineTest.php:632-667",
+        "system/tests/Feature/Ingestion/IngestionFileStressTest.php:249-305,501-545"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Analysis is advisory and does not pin the policy/catalog revision for staging; policy changes between analysis and staging are not tested.",
+        "No dedicated template-download test was found; multi-session has no template type on this endpoint.",
+        "No runtime scenario was observed during this audit."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-IMP-002",
+      "title": "Stage, inspect, and export a durable batch",
+      "route_ids": ["R0173", "R0177", "R0180"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Ingestion/ImportController.php:60-135,283-336,421-441,477-550",
+        "system/app/Ingestion/Actions/StageImportBatch.php:33-190,198-303",
+        "system/app/Ingestion/Services/SpreadsheetInspector.php:7-125",
+        "system/app/Ingestion/Services/SpreadsheetParser.php",
+        "system/app/Ingestion/Services/SpreadsheetLoader.php",
+        "system/app/Ingestion/Services/ErrorReportGenerator.php",
+        "system/app/Models/Ingestion/ImportBatch.php:12-104",
+        "system/app/Models/Ingestion/ImportBatchRow.php:10-78",
+        "system/resources/js/Pages/Import/Review.svelte:1-625"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Ingestion/DynamicIngestionPipelineTest.php:434-479,549-580",
+        "system/tests/Feature/Ingestion/IngestionFileStressTest.php:113-247,308-420,422-545"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "The batch fingerprint does not include enabled-sheet selection or the sheet-to-session map; differing workbook configuration on exact file replay is not tested.",
+        "The fingerprint lookup occurs before the stage transaction; a database uniqueness constraint and concurrent exact-upload race were not reviewed.",
+        "No explicit stage audit event or retained private original upload was observed in the reviewed StageImportBatch path.",
+        "Spreadsheet loader/parser decompression, processing-time, and full content validation controls were not exhaustively traced.",
+        "Direct partial-commit failed rows have no retry path although the batch is completed; see UC-IMP-004."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-IMP-003",
+      "title": "Registrar consents to or rejects applicant/admission phase",
+      "route_ids": ["R0175", "R0178"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Ingestion/ImportController.php:338-379,477-541",
+        "system/app/Ingestion/Actions/ApproveIngestionBatch.php:30-171",
+        "system/app/Ingestion/Actions/RejectIngestionBatch.php:18-71",
+        "system/resources/js/Pages/Import/Index.svelte:696-794",
+        "system/resources/js/Pages/Import/Review.svelte:276-317,516-623",
+        "openspec/changes/direct-assessment-and-ingestion-interoffice-authority/HANDOFF.md:5-8"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Ingestion/IngestionInterofficeApprovalTest.php:130-205,231-267",
+        "system/tests/Feature/Ingestion/DynamicIngestionPipelineTest.php:292-357"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "No consent-revocation operation exists in the assigned route/action inventory; reject is only available while pending approval.",
+        "No test was found for inactive-cycle approval, stale/cancelled multi-session target at approval, partial approval row failure, or concurrent consent attempts.",
+        "Exact cycle/window and institutional enforcement in the downstream CreateAdmissionAttempt Action needs Admission-owner review."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-IMP-004",
+      "title": "Commit applicant-only, score-only, or authorized all-in-one rows",
+      "route_ids": ["R0176"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Ingestion/ImportController.php:397-419",
+        "system/app/Ingestion/Actions/CommitApplicantIngestionBatch.php:17-104",
+        "system/app/Ingestion/Actions/CommitAllInOneIngestionBatch.php:22-183",
+        "system/app/Ingestion/Actions/CommitScoreIngestionBatch.php:21-173",
+        "system/app/Models/Ingestion/ImportBatch.php:12-35",
+        "system/app/Models/Ingestion/ImportBatchRow.php:10-52"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Ingestion/DynamicIngestionPipelineTest.php:106-127,129-290,359-432,480-547,581-631",
+        "system/tests/Feature/Ingestion/IngestionInterofficeApprovalTest.php:208-228"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Direct commit actions finish the batch despite failed rows and no route retries failed rows; completed replay returns the batch without reprocessing those rows.",
+        "Crash recovery from committing, concurrent commit exclusion, final batch/audit atomicity, and replay of failed rows are not proven.",
+        "Score-only attempt lookup is cycle-scoped in the visible query but institution scope was not established here; Admission/Assessment owners must verify cross-institution isolation.",
+        "Full CreateAdmissionAttempt, AssignDirectAssessmentSession, RecordScores capability/scope/version/correction invariants require owner-level review.",
+        "Selected transaction failures persist exception messages on rows; error content redaction was not established."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-IMP-005",
+      "title": "Guidance resumes Registrar-consented combined or multi-session work",
+      "route_ids": ["R0179"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Ingestion/ImportController.php:381-395,487-511",
+        "system/app/Ingestion/Actions/ResumeGuidanceIngestionBatch.php:31-193,200-210",
+        "system/app/Ingestion/Actions/CommitMultiSessionIngestionBatch.php:10-32"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Ingestion/IngestionInterofficeApprovalTest.php:130-183",
+        "system/tests/Feature/Ingestion/DynamicIngestionPipelineTest.php:292-357,668-750"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Partial Guidance resume followed by successful retry, capability revocation, canceled session after consent, changed catalog, missing room, and concurrent resume were not tested.",
+        "Failure between the ordinary domain Action commit and row status update was not observed; exact recovery relies on downstream idempotency and needs a focused test.",
+        "HTTP continuation is explicit; no background worker or queued resume path was discovered."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    }
+  ],
+  "route_coverage": [
+    {"route_id":"R0171","use_case_ids":["UC-IMP-001"],"classification":"source_reviewed","reason":"Import Hub cycle, history/pending projections, capability filtering, and UI view selection were inspected."},
+    {"route_id":"R0172","use_case_ids":["UC-IMP-001"],"classification":"source_reviewed","reason":"Analyzer authorization, upload validation, cycle resolution, schema/mode detection, and response were inspected."},
+    {"route_id":"R0173","use_case_ids":["UC-IMP-002"],"classification":"source_reviewed","reason":"Stage adapter and StageImportBatch transaction, fingerprint, session mapping, and row-validation branches were inspected."},
+    {"route_id":"R0174","use_case_ids":["UC-IMP-001"],"classification":"source_reviewed","reason":"Template type/capability/cycle checks and policy-derived CSV headers were inspected; route-specific test not found."},
+    {"route_id":"R0175","use_case_ids":["UC-IMP-003"],"classification":"source_reviewed","reason":"Registrar consent adapter and locked/per-row action branches were inspected, including applicant-only consent boundary."},
+    {"route_id":"R0176","use_case_ids":["UC-IMP-004"],"classification":"source_reviewed","reason":"Commit dispatcher and applicant, score, combined actions were inspected; multi-session is explicitly rejected here and uses R0179 after consent."},
+    {"route_id":"R0177","use_case_ids":["UC-IMP-002"],"classification":"source_reviewed","reason":"Institution, type capability, status, error-existence gates and error CSV path were inspected."},
+    {"route_id":"R0178","use_case_ids":["UC-IMP-003"],"classification":"source_reviewed","reason":"Registrar rejection adapter and idempotent/conflicting decision behavior, state, metadata, and audit were inspected."},
+    {"route_id":"R0179","use_case_ids":["UC-IMP-005"],"classification":"source_reviewed","reason":"Resume adapter and Guidance capability, state lock, row transactions, assignment/scoring, failure/retry state were inspected."},
+    {"route_id":"R0180","use_case_ids":["UC-IMP-002","UC-IMP-003","UC-IMP-005"],"classification":"source_reviewed","reason":"Review projection, institution/status/capability gates, sensitive-field hiding, pagination and action eligibility were inspected."}
+  ],
+  "non_http_entrypoints": [
+    {"id":"SEED-DirectAssessmentDemoSeeder-Ingestion","source":"system/database/seeders/DirectAssessmentDemoSeeder.php:149-161","use_case_ids":["UC-IMP-002","UC-IMP-003"],"evidence":"source_reviewed","scope_limit":"Stages a synthetic all-in-one batch and asserts pending approval; seeder was not run and no data were inserted."},
+    {"id":"SEED-DynamicIngestionDemoSeeder-Commit","source":"system/database/seeders/DynamicIngestionDemoSeeder.php:113-129","use_case_ids":["UC-IMP-002","UC-IMP-004"],"evidence":"source_reviewed","scope_limit":"Seeds and may directly invoke the all-in-one commit action, bypassing interactive review; not executed and not user-workflow evidence."},
+    {"id":"TEST-IngestionFeatureSuites","source":"system/tests/Feature/Ingestion/IngestionInterofficeApprovalTest.php:111-267; system/tests/Feature/Ingestion/DynamicIngestionPipelineTest.php:106-750; system/tests/Feature/Ingestion/IngestionFileStressTest.php:113-679","use_case_ids":["UC-IMP-001","UC-IMP-002","UC-IMP-003","UC-IMP-004","UC-IMP-005"],"evidence":"test_present","scope_limit":"Assertions inspected only; no test command was run. No scheduled command, production job, callback, or queue consumer was found in scoped source search."}
+  ],
+  "handoffs": [
+    {"from":"UC-IMP-003","to_domain":"admissions","condition":"Registrar consents applicant-bearing rows or staff commits applicant-only rows.","contract":"system/app/Ingestion/Actions/ApproveIngestionBatch.php:122-128; system/app/Ingestion/Actions/CommitApplicantIngestionBatch.php:64-85","gap":"Review CreateAdmissionAttempt for final institution/cycle/window/duplicate and lifecycle invariants; not claimed verified here."},
+    {"from":"UC-IMP-004","to_domain":"examination","condition":"All-in-one commit creates direct-assessment assignment; Guidance continuation assigns mapped multi-session rows.","contract":"system/app/Ingestion/Actions/CommitAllInOneIngestionBatch.php:111-121; system/app/Ingestion/Actions/ResumeGuidanceIngestionBatch.php:106-128","gap":"Exam Actions' final scope, uniqueness, and assignment policy are outside the fully reviewed ingestion boundary."},
+    {"from":"UC-IMP-004","to_domain":"grading","condition":"Score-only, combined, or consented multi-session rows contain recognized score values and have a grading context.","contract":"system/app/Ingestion/Actions/CommitScoreIngestionBatch.php:97-143; system/app/Ingestion/Actions/ResumeGuidanceIngestionBatch.php:130-148","gap":"Full RecordScores invariants, correction/version rules, capability and institution scope require Assessment owner review."},
+    {"from":"UC-IMP-001","to_domain":"setup","condition":"Analysis, templates and staging compile cycle intake policy and active aptitude catalog.","contract":"system/app/Ingestion/Services/ResolvedImportContract.php:31-83; system/app/Http/Controllers/Ingestion/ImportController.php:443-475","gap":"Policy changes between analysis and stage and catalog-version pinning are not specified or tested."},
+    {"from":"UC-IMP-001","to_domain":"omr","condition":"Hub links to specialized OMR answer-sheet bundle authoring when capability allows.","contract":"system/app/Http/Controllers/Ingestion/ImportController.php:215-223","gap":"Destination OMR bundle lifecycle is separately authorized and was not traced in this ingestion audit."},
+    {"from":"UC-IMP-001","to_domain":"documents","condition":"Hub links to report-template authoring when actor can author a registered surface.","contract":"system/app/Http/Controllers/Ingestion/ImportController.php:238-247","gap":"Destination document/report template lifecycle is separately authorized and was not traced here."},
+    {"from":"UC-IMP-001","to_domain":"admission-support","condition":"Hub links to admission benchmark package authoring for authorized assessment-catalog capability.","contract":"system/app/Http/Controllers/Ingestion/ImportController.php:224-236","gap":"Destination benchmark package workflow is separately authorized and was not traced here."}
+  ],
+  "inspected_files": [
+    "openspec/changes/action-core-authority-realignment/use-case-audit/AUDIT-PROTOCOL.md",
+    "openspec/changes/action-core-authority-realignment/use-case-audit/ingestion-routes.json",
+    "openspec/changes/action-core-authority-realignment/ACTION-CORE-RECOVERY-PLAN.md",
+    "openspec/changes/direct-assessment-and-ingestion-interoffice-authority/HANDOFF.md",
+    "openspec/changes/direct-assessment-and-ingestion-interoffice-authority/design.md",
+    "docs/GREENFIELD-MASTER-REFERENCE.md",
+    "docs/project-context.md",
+    "docs/legacy-reference/02-feature-replication-catalog.md",
+    "docs/legacy-reference/03-legacy-to-greenfield-crosswalk.md",
+    "system/routes/web.php",
+    "system/app/Http/Controllers/Ingestion/ImportController.php",
+    "system/app/Http/Controllers/Ingestion/ImportAnalyzeController.php",
+    "system/app/Ingestion/Actions/StageImportBatch.php",
+    "system/app/Ingestion/Actions/ApproveIngestionBatch.php",
+    "system/app/Ingestion/Actions/RejectIngestionBatch.php",
+    "system/app/Ingestion/Actions/ResumeGuidanceIngestionBatch.php",
+    "system/app/Ingestion/Actions/CommitAllInOneIngestionBatch.php",
+    "system/app/Ingestion/Actions/CommitScoreIngestionBatch.php",
+    "system/app/Ingestion/Actions/CommitApplicantIngestionBatch.php",
+    "system/app/Ingestion/Actions/CommitMultiSessionIngestionBatch.php",
+    "system/app/Ingestion/Services/SpreadsheetInspector.php",
+    "system/app/Ingestion/Services/SpreadsheetParser.php",
+    "system/app/Ingestion/Services/SpreadsheetLoader.php",
+    "system/app/Ingestion/Services/ResolvedImportContract.php",
+    "system/app/Ingestion/Services/ErrorReportGenerator.php",
+    "system/app/Models/Ingestion/ImportBatch.php",
+    "system/app/Models/Ingestion/ImportBatchRow.php",
+    "system/resources/js/Pages/Import/Index.svelte",
+    "system/resources/js/Pages/Import/Review.svelte",
+    "system/tests/Feature/Ingestion/IngestionInterofficeApprovalTest.php",
+    "system/tests/Feature/Ingestion/DynamicIngestionPipelineTest.php",
+    "system/tests/Feature/Ingestion/IngestionFileStressTest.php",
+    "system/database/seeders/DirectAssessmentDemoSeeder.php",
+    "system/database/seeders/DynamicIngestionDemoSeeder.php"
+  ],
+  "uninspected_dependencies": [
+    "Full helper/branch implementation of system/app/Ingestion/Services/SpreadsheetParser.php and SpreadsheetLoader.php, including decompression/resource limits and every format-specific fallback.",
+    "Full system/app/Admission/Actions/CreateAdmissionAttempt.php and identity/reference/window policy dependencies; owner must verify final institutional scope and duplicate semantics.",
+    "Full system/app/Examination/Actions/AssignDirectAssessmentSession.php, AssignApplicantToExamSession.php and scheduling scope/uniqueness dependencies.",
+    "Full system/app/Assessment/Actions/RecordScores.php, grading-session policy and score conversion/version/correction dependencies.",
+    "Import migrations/indexes/database constraints, audit event transactional semantics, storage/quarantine retention implementation, and concurrent PostgreSQL race behavior.",
+    "Destination specialized OMR, document-template, admission benchmark and report-template controllers/actions.",
+    "Static public files and conditional production-only route inventory outside the captured route snapshot."
+  ],
+  "limitations": [
+    "R0171-R0180 are ten route entries from the captured 536-entry runtime denominator; complete route mapping is not exhaustive use-case/input coverage or proof of all system behavior.",
+    "No source-only audit can prove every file, policy, row, concurrency, or operational combination; complete handler and downstream owner coverage remains bounded as listed.",
+    "No tests, build, lint, formatter, seeder, import execution, mutation, provider request, or live runtime smoke was performed; runtime_evidence remains empty.",
+    "HANDOFF test counts are historical evidence only and were not rerun or independently verified.",
+    "No credentials, personal records, answer keys, or provider secrets were copied into the deliverables."
+  ],
+  "diagram_count": 2
+}

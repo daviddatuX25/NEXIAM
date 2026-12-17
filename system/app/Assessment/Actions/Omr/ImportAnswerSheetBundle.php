@@ -133,12 +133,33 @@ final class ImportAnswerSheetBundle
     ): OmrTemplateAuthoringDraft {
         $zipPath = $archive instanceof UploadedFile ? $archive->getRealPath() : $archive;
         $institutionId = $this->institutionAccess->institutionId($actor, CapabilityCatalog::GUIDANCE_SCORING_OMR);
+
+        return $this->persistArchive((string) $zipPath, $institutionId, $actor, $options);
+    }
+
+    /**
+     * System-seeder entry point used during ground-zero provisioning before Guidance staff accounts exist.
+     */
+    public function importForGroundZeroSeed(string $archivePath, int $institutionId, User $actor): OmrTemplateAuthoringDraft
+    {
+        return $this->persistArchive($archivePath, $institutionId, $actor);
+    }
+
+    /**
+     * @param  array<string, mixed>  $options
+     */
+    private function persistArchive(
+        string $zipPath,
+        int $institutionId,
+        User $actor,
+        array $options = [],
+    ): OmrTemplateAuthoringDraft {
         $operationId = $options['import_operation_id'] ?? null;
         $expectedArchiveHash = $options['archive_sha256'] ?? null;
         $progressCallback = $options['progress_callback'] ?? null;
 
         if ($operationId !== null) {
-            $actualArchiveHash = is_string($zipPath) && is_file($zipPath)
+            $actualArchiveHash = is_file($zipPath)
                 ? hash_file('sha256', $zipPath)
                 : false;
             if (! is_string($expectedArchiveHash)
@@ -150,7 +171,7 @@ final class ImportAnswerSheetBundle
 
         // Extraction, checksum validation, and content safety run before the short database commit.
         $extracted = $this->package->extractAndValidate(
-            (string) $zipPath,
+            $zipPath,
             is_callable($progressCallback) ? $progressCallback : null,
         );
         $manifest = $extracted['manifest'];
@@ -202,9 +223,7 @@ final class ImportAnswerSheetBundle
                     ['institution_id' => $institutionId, 'code' => $allocatedCode],
                     [
                         'name' => $origName,
-                        'is_active' => false,
                         'is_synthetic' => true,
-                        'created_by_user_id' => $actor->id,
                     ],
                 );
                 if (! $template->wasRecentlyCreated && ! (bool) $template->is_synthetic) {
@@ -783,24 +802,31 @@ final class ImportAnswerSheetBundle
 
     private function allocateCollisionSafeCode(string $origCode, int $institutionId): string
     {
-        $query = OmrAnswerSheetTemplate::query()->where('institution_id', $institutionId);
-        if (! (clone $query)->where('code', $origCode)->exists()) {
+        $isAvailable = static fn (string $code): bool => ! OmrAnswerSheetTemplate::query()
+            ->where('institution_id', $institutionId)->where('code', $code)->exists()
+            && ! OmrTemplateAuthoringDraft::query()
+                ->where('institution_id', $institutionId)->where('code', $code)->exists();
+        if ($isAvailable($origCode)) {
             return $origCode;
         }
 
         $candidate = $origCode.'-IMPORT';
-        if (! (clone $query)->where('code', $candidate)->exists()) {
+        if ($isAvailable($candidate)) {
             return $candidate;
         }
 
         for ($i = 2; $i <= 99; $i++) {
             $candidate = sprintf('%s-IMPORT-%d', $origCode, $i);
-            if (! (clone $query)->where('code', $candidate)->exists()) {
+            if ($isAvailable($candidate)) {
                 return $candidate;
             }
         }
 
-        return sprintf('%s-IMP-%s', $origCode, substr(hash('sha256', uniqid('', true)), 0, 6));
+        do {
+            $candidate = sprintf('%s-IMP-%s', $origCode, substr(hash('sha256', uniqid('', true)), 0, 6));
+        } while (! $isAvailable($candidate));
+
+        return $candidate;
     }
 
     /** @param array<string|int, mixed> $authoring */

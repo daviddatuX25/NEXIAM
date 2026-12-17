@@ -51,10 +51,10 @@ test('authorized staff delegate bulk booking mode changes and skip non-draft ses
 
     expect($session1->fresh()->booking_mode)->toBe(ExamSession::BOOKING_OPEN_FOR_RESERVATION)
         ->and($session1->fresh()->version)->toBe(2)
-        ->and($session1->fresh()->auto_assign_enabled)->toBeFalse()
+        ->and($session1->fresh()->auto_assign_enabled)->toBeTrue()
         ->and($session2->fresh()->booking_mode)->toBe(ExamSession::BOOKING_OPEN_FOR_RESERVATION)
         ->and($session2->fresh()->version)->toBe(2)
-        ->and($session2->fresh()->auto_assign_enabled)->toBeFalse()
+        ->and($session2->fresh()->auto_assign_enabled)->toBeTrue()
         ->and($publishedSession->fresh()->status)->toBe(ExamSession::STATUS_PUBLISHED)
         ->and($publishedSession->fresh()->booking_mode)->toBe(ExamSession::BOOKING_STAFF_ONLY)
         ->and($publishedSession->fresh()->version)->toBe(1)
@@ -69,12 +69,46 @@ test('authorized staff delegate bulk booking mode changes and skip non-draft ses
 
     expect($session1->fresh()->booking_mode)->toBe(ExamSession::BOOKING_STAFF_ONLY)
         ->and($session1->fresh()->version)->toBe(3)
-        ->and($session1->fresh()->auto_assign_enabled)->toBeFalse()
+        ->and($session1->fresh()->auto_assign_enabled)->toBeTrue()
         ->and($session2->fresh()->booking_mode)->toBe(ExamSession::BOOKING_STAFF_ONLY)
         ->and($session2->fresh()->version)->toBe(3)
-        ->and($session2->fresh()->auto_assign_enabled)->toBeFalse()
+        ->and($session2->fresh()->auto_assign_enabled)->toBeTrue()
         ->and($publishedSession->fresh()->version)->toBe(1)
         ->and($publishedSession->fresh()->auto_assign_enabled)->toBeTrue();
+});
+
+test('exam scheduling index payload includes version so row reservation actions succeed without opening detail page', function (): void {
+    $session = createBulkExamSession($this->cycle, $this->room, 'EX-IDX-VER', ExamSession::BOOKING_STAFF_ONLY);
+
+    $indexResponse = $this->actingAs($this->guidance)
+        ->get(route('exams.sessions.index', ['academic_cycle_id' => $this->cycle->id, 'status' => 'all']))
+        ->assertOk();
+
+    $sessionsProp = $indexResponse->viewData('page')['props']['sessions'] ?? [];
+    $presented = collect($sessionsProp)->firstWhere('id', $session->id);
+
+    expect($presented)->toBeArray()
+        ->and($presented['version'] ?? null)->toBe(1);
+
+    $this->actingAs($this->guidance)
+        ->post(route('exams.sessions.open-reservation', $session), [
+            'expected_version' => $presented['version'],
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect($session->fresh()->booking_mode)->toBe(ExamSession::BOOKING_OPEN_FOR_RESERVATION)
+        ->and($session->fresh()->version)->toBe(2);
+
+    $this->actingAs($this->guidance)
+        ->post(route('exams.sessions.close-reservation', $session), [
+            'expected_version' => 2,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect($session->fresh()->booking_mode)->toBe(ExamSession::BOOKING_STAFF_ONLY)
+        ->and($session->fresh()->version)->toBe(3);
 });
 
 test('authorized staff can bulk cancel selected sessions with reason', function (): void {

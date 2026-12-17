@@ -53,6 +53,16 @@ class AdmissionBenchmarkSet extends Model
 
     public function computedContentDigest(): string
     {
+        if (($this->publication_manifest_json['protocol'] ?? null) === 'successor-cmi-v1') {
+            $canonicalManifest = $this->canonicalizeManifest($this->publication_manifest_json);
+            $canonicalManifest['programs'] = (object) $canonicalManifest['programs'];
+
+            return hash('sha256', json_encode(
+                $canonicalManifest,
+                JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
+            ));
+        }
+
         $this->loadMissing(['features', 'exemplars.program', 'exemplars.values.feature']);
         $features = $this->features->map(static function (AdmissionBenchmarkFeature $feature): array {
             $definition = [
@@ -86,6 +96,23 @@ class AdmissionBenchmarkSet extends Model
         })->values()->all();
 
         return hash('sha256', json_encode(['features' => $features, 'exemplars' => $exemplars], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+    }
+
+    /** @param array<string|int, mixed> $value
+     * @return array<string|int, mixed>
+     */
+    private function canonicalizeManifest(array $value): array
+    {
+        foreach ($value as $key => $item) {
+            if (is_array($item)) {
+                $value[$key] = $this->canonicalizeManifest($item);
+            }
+        }
+        if (! array_is_list($value)) {
+            ksort($value, SORT_STRING);
+        }
+
+        return $value;
     }
 
     public function computedSchemaDigest(): string

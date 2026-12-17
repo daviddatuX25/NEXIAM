@@ -6,7 +6,9 @@ use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\AdmissionClearanceReceipt;
 use App\Models\Admission\EnrollmentSheetHandoffReceipt;
 use App\Models\Assessment\GradingSession;
+use App\Models\Consultation\ConsultationAssignment;
 use App\Models\Consultation\ConsultationEncounter;
+use App\Models\Consultation\ConsultationSession;
 use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamSession;
 use App\Models\Foundation\AcademicCycle;
@@ -407,6 +409,72 @@ test('pipeline keeps scoring, release scheduling, and completed release day inde
             return $page;
         });
 });
+test('completed Home scheduling retains the own consulted appointment and actual venue', function (): void {
+    [$attempt, $applicant] = applicantPortalFixture('hub-completed-appointment@example.test', ReleaseResult::MODE_ONLINE, true);
+    $room = Room::query()->where('code', 'RM-101')->firstOrFail();
+    $session = ConsultationSession::query()->create([
+        'academic_cycle_id' => $attempt->academic_cycle_id,
+        'room_id' => $room->id,
+        'code' => 'RD-HOME-'.substr(md5((string) $attempt->id), 0, 8),
+        'status' => ConsultationSession::STATUS_COMPLETED,
+        'booking_mode' => ConsultationSession::BOOKING_STAFF_ONLY,
+        'scheduled_at' => now()->subDays(2),
+        'completed_at' => now()->subDay(),
+        'version' => 1,
+    ]);
+    ConsultationAssignment::query()->create([
+        'consultation_session_id' => $session->id,
+        'admission_attempt_id' => $attempt->id,
+        'status' => ConsultationAssignment::STATUS_CONSULTED,
+        'source' => ConsultationAssignment::SOURCE_STAFF_ASSIGNED,
+        'consulted_at' => now()->subDay(),
+    ]);
+
+    $this->actingAs($applicant)
+        ->get(route('applicant.portal'))
+        ->assertOk()
+        ->assertInertia(function ($page) use ($room) {
+            $steps = collect($page->toArray()['props']['pipeline'])->pluck('steps')->flatten(1)->keyBy('id');
+            expect($steps->get('release_scheduling')['status'])->toBe('done')
+                ->and($steps->get('release_scheduling')['summary'])->toContain($room->name ?: $room->code)
+                ->and($steps->get('release_encounter')['status'])->toBe('done');
+
+            return $page;
+        });
+});
+
+test('completed Home scheduling does not invent an appointment or count cancelled rows', function (): void {
+    [$attempt, $applicant] = applicantPortalFixture('hub-completed-no-appointment@example.test', ReleaseResult::MODE_ONLINE, true);
+    $room = Room::query()->where('code', 'RM-101')->firstOrFail();
+    $session = ConsultationSession::query()->create([
+        'academic_cycle_id' => $attempt->academic_cycle_id,
+        'room_id' => $room->id,
+        'code' => 'RD-CANCEL-'.substr(md5((string) $attempt->id), 0, 8),
+        'status' => ConsultationSession::STATUS_COMPLETED,
+        'booking_mode' => ConsultationSession::BOOKING_STAFF_ONLY,
+        'scheduled_at' => now()->subDays(2),
+        'completed_at' => now()->subDay(),
+        'version' => 1,
+    ]);
+    ConsultationAssignment::query()->create([
+        'consultation_session_id' => $session->id,
+        'admission_attempt_id' => $attempt->id,
+        'status' => ConsultationAssignment::STATUS_CANCELLED,
+        'source' => ConsultationAssignment::SOURCE_STAFF_ASSIGNED,
+    ]);
+
+    $this->actingAs($applicant)
+        ->get(route('applicant.portal'))
+        ->assertOk()
+        ->assertInertia(function ($page) {
+            $steps = collect($page->toArray()['props']['pipeline'])->pluck('steps')->flatten(1)->keyBy('id');
+            expect($steps->get('release_scheduling')['status'])->toBe('upcoming')
+                ->and($steps->get('release_scheduling')['summary'])->toBe('No Release Day appointment recorded.')
+                ->and($steps->get('release_encounter')['status'])->toBe('done');
+
+            return $page;
+        });
+});
 test('Home keeps a revoked latest clearance separate from its historical handoff', function (): void {
     [$attempt, $applicant, $registrar] = applicantPortalFixture('hub-revoked-handoff@example.test');
     $program = Program::query()->where('code', 'BSIT')->firstOrFail();
@@ -536,6 +604,8 @@ test('Home preserves scheduling completion and advances Exam Day when monitoring
     $session->update([
         'status' => ExamSession::STATUS_PUBLISHED,
         'published_at' => now()->subHour(),
+        'starts_at' => now()->addDay()->setTime(9, 0),
+        'effective_end_at' => now()->addDay()->setTime(11, 0),
         'started_at' => null,
         'closed_at' => null,
     ]);

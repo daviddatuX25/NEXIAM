@@ -1,0 +1,193 @@
+name: nexiam-ops-ovh
+
+# Self-contained production observability hub hosted directly on the OVH VPS,
+# bound strictly to OVH's private Tailscale interface (zero public ports).
+# Total footprint: ~400-500 MiB RAM (out of ~5.4 GiB available on OVH).
+
+x-ovh-ops-logging: &ovh-ops-logging
+    driver: json-file
+    options:
+        max-size: '10m'
+        max-file: '3'
+
+services:
+    ops-web:
+        image: caddy:2.11.9
+        restart: unless-stopped
+        logging: *ovh-ops-logging
+        network_mode: host
+        environment:
+            OVH_TAILSCALE_IP: ${OVH_TAILSCALE_IP:?Set OVH_TAILSCALE_IP}
+        volumes:
+            - ./docker/ops/Caddyfile.ops-ovh:/etc/caddy/Caddyfile:ro
+            - ./docker/ops/portal:/srv/ops-portal:ro
+            - /var/lib/nexiam-goaccess:/srv/goaccess:ro
+        command: ['caddy', 'run', '--config', '/etc/caddy/Caddyfile', '--adapter', 'caddyfile']
+
+    beszel-hub:
+        image: henrygd/beszel:latest
+        restart: unless-stopped
+        logging: *ovh-ops-logging
+        ports:
+            - '${OVH_TAILSCALE_IP}:8090:8090'
+        volumes:
+            - beszel_hub_data:/beszel_data
+        networks:
+            - ops-internal
+
+    beszel-agent:
+        image: henrygd/beszel-agent:latest
+        profiles: ['agent']
+        restart: unless-stopped
+        logging: *ovh-ops-logging
+        network_mode: host
+        environment:
+            PORT: '45876'
+            LISTEN: '${OVH_TAILSCALE_IP}:45876'
+            KEY: ${BESZEL_AGENT_KEY:-}
+        volumes:
+            - /var/run/docker.sock:/var/run/docker.sock:ro
+
+    docker-api:
+        image: haproxy:3.2.9-alpine
+        restart: unless-stopped
+        logging: *ovh-ops-logging
+        user: '0:${DOCKER_SOCKET_GID:-999}'
+        command: ['haproxy', '-W', '-db', '-f', '/usr/local/etc/haproxy/haproxy.cfg']
+        volumes:
+            - /var/run/docker.sock:/var/run/docker.sock:ro
+            - ./docker/ops/haproxy-docker-ro.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+        networks:
+            - ops-internal
+        read_only: true
+        tmpfs:
+            - /tmp:size=16m,mode=1777
+            - /var/lib/haproxy:size=8m,mode=0755
+        cap_drop:
+            - ALL
+        security_opt:
+            - no-new-privileges:true
+
+    dozzle:
+        image: amir20/dozzle:v11.3.4
+        restart: unless-stopped
+        logging: *ovh-ops-logging
+        depends_on:
+            - docker-api
+        ports:
+            - '${OVH_TAILSCALE_IP}:8080:8080'
+        environment:
+            DOCKER_HOST: tcp://docker-api:2375
+            DOZZLE_ADDR: ':8080'
+            DOZZLE_HOSTNAME: OVH Production
+            DOZZLE_ENABLE_ACTIONS: 'false'
+            DOZZLE_ENABLE_SHELL: 'false'
+            DOZZLE_ENABLE_MCP: 'false'
+            DOZZLE_IMAGE_CHECK_MODE: 'off'
+            DOZZLE_NO_ANALYTICS: 'true'
+            DOZZLE_DISABLE_SETUP_WIZARD: 'true'
+            DOZZLE_TIMEOUT: 10s
+        volumes:
+            - dozzle_hub_data:/data
+        networks:
+            - ops-internal
+
+    uptime-kuma:
+        image: louislam/uptime-kuma:2
+        restart: unless-stopped
+        logging: *ovh-ops-logging
+        ports:
+            - '${OVH_TAILSCALE_IP}:3001:3001'
+        environment:
+            UPTIME_KUMA_PORT: '3001'
+        volumes:
+            - uptime_kuma_data:/app/data
+        networks:
+            - ops-internal
+
+    glitchtip-postgres:
+        image: postgres:16-alpine
+        restart: unless-stopped
+        logging: *ovh-ops-logging
+        environment:
+            POSTGRES_DB: glitchtip
+            POSTGRES_USER: glitchtip
+            POSTGRES_PASSWORD: ${GLITCHTIP_DB_PASSWORD:?Set GLITCHTIP_DB_PASSWORD}
+        volumes:
+            - glitchtip_pgdata:/var/lib/postgresql/data
+        networks:
+            - ops-internal
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U glitchtip -d glitchtip']
+            interval: 5s
+            timeout: 5s
+            retries: 15
+
+    glitchtip-valkey:
+        image: redis:7-alpine
+        restart: unless-stopped
+        logging: *ovh-ops-logging
+        networks:
+            - ops-internal
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+    glitchtip-migrate:
+        image: glitchtip/glitchtip:latest
+        restart: on-failure
+        logging: *ovh-ops-logging
+        command: ./manage.py migrate
+        environment:
+            DATABASE_URL: postgres://glitchtip:${GLITCHTIP_DB_PASSWORD}@glitchtip-postgres:5432/glitchtip
+            REDIS_URL: redis://glitchtip-valkey:6379/0
+            SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?Set GLITCHTIP_SECRET_KEY}
+            GLITCHTIP_DOMAIN: http://${OVH_TAILSCALE_IP}:8000
+            EMAIL_URL: consolemail://
+        depends_on:
+            glitchtip-postgres:
+                condition: service_healthy
+            glitchtip-valkey:
+                condition: service_healthy
+        networks:
+            - ops-internal
+
+    glitchtip-web:
+        image: glitchtip/glitchtip:latest
+        restart: unless-stopped
+        logging: *ovh-ops-logging
+        ports:
+            - '${OVH_TAILSCALE_IP}:8000:8000'
+        environment:
+            PORT: '8000'
+            DATABASE_URL: postgres://glitchtip:${GLITCHTIP_DB_PASSWORD}@glitchtip-postgres:5432/glitchtip
+            REDIS_URL: redis://glitchtip-valkey:6379/0
+            SECRET_KEY: ${GLITCHTIP_SECRET_KEY}
+            GLITCHTIP_DOMAIN: http://${OVH_TAILSCALE_IP}:8000
+            EMAIL_URL: consolemail://
+            ENABLE_USER_REGISTRATION: ${GLITCHTIP_ALLOW_SIGNUP:-true}
+            ENABLE_ORGANIZATION_CREATION: ${GLITCHTIP_ALLOW_SIGNUP:-true}
+            GLITCHTIP_MAX_EVENT_LIFE_DAYS: '30'
+        depends_on:
+            glitchtip-migrate:
+                condition: service_completed_successfully
+        volumes:
+            - glitchtip_uploads:/code/uploads
+        networks:
+            - ops-internal
+            - ops-egress
+
+volumes:
+    beszel_hub_data:
+    dozzle_hub_data:
+    uptime_kuma_data:
+    glitchtip_pgdata:
+    glitchtip_uploads:
+
+networks:
+    ops-internal:
+        driver: bridge
+    ops-egress:
+        driver: bridge

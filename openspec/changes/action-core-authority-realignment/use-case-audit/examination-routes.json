@@ -1,0 +1,546 @@
+{
+  "domain": "examination",
+  "prefix": "EXM",
+  "title": "Exam scheduling, reservations, monitoring, and accommodation",
+  "routes": [
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "admissions/bulk-direct-assessment",
+      "name": "admissions.bulk-direct-assessment",
+      "action": "App\\Http\\Controllers\\Examination\\DirectAssessmentController@bulkStore",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0007",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "applicant/schedule",
+      "name": "applicant.schedule",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantScheduleController@show",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0034",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "applicant/schedule/reserve",
+      "name": "applicant.schedule.reserve",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantScheduleController@reserve",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0035",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "exams/direct-assessment",
+      "name": "exams.direct-assessment.create",
+      "action": "App\\Http\\Controllers\\Examination\\DirectAssessmentController@create",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0091",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/direct-assessment",
+      "name": "exams.direct-assessment.store",
+      "action": "App\\Http\\Controllers\\Examination\\DirectAssessmentController@store",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0092",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "exams/monitoring",
+      "name": "exams.monitoring",
+      "action": "App\\Http\\Controllers\\Examination\\ExamMonitoringController@monitoringIndex",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0093",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "exams/sessions",
+      "name": "exams.sessions.index",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@index",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0094",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions",
+      "name": "exams.sessions.store",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@store",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0095",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/auto-distribute/commit",
+      "name": "exams.sessions.auto-distribute.commit",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@commitDistribution",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0096",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/auto-distribute/preview",
+      "name": "exams.sessions.auto-distribute.preview",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@previewDistribution",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0097",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/bulk-booking-mode",
+      "name": "exams.sessions.bulk-booking-mode",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@bulkBookingMode",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0098",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/bulk-cancel",
+      "name": "exams.sessions.bulk-cancel",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@bulkCancel",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0099",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/bulk-publish",
+      "name": "exams.sessions.bulk-publish",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@bulkPublish",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0100",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "exams/sessions/create",
+      "name": "exams.sessions.create",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@create",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0101",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "exams/sessions/{session}",
+      "name": "exams.sessions.show",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@show",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0102",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "exams/sessions/{session}",
+      "name": "exams.sessions.update",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@update",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0103",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/assign",
+      "name": "exams.sessions.assign",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@assign",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0104",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/assignments/{assignment}/remove",
+      "name": "exams.sessions.remove",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@remove",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0105",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/cancel",
+      "name": "exams.sessions.cancel",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@cancel",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0106",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/close",
+      "name": "exams.sessions.close",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@close",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0107",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/close-reservation",
+      "name": "exams.sessions.close-reservation",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@closeReservation",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0108",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "exams/sessions/{session}/edit",
+      "name": "exams.sessions.edit",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@edit",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0109",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/extend",
+      "name": "exams.sessions.extend",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@extend",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0110",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "exams/sessions/{session}/monitoring",
+      "name": "exams.sessions.monitoring",
+      "action": "App\\Http\\Controllers\\Examination\\ExamMonitoringController@monitoring",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0111",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/monitoring/accommodate",
+      "name": "exams.sessions.monitoring.accommodate",
+      "action": "App\\Http\\Controllers\\Examination\\ProctorDutyController@accommodateApplicant",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0112",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/monitoring/assignments/{assignment}/attendance",
+      "name": "exams.sessions.monitoring.attendance",
+      "action": "App\\Http\\Controllers\\Examination\\ProctorDutyController@recordAttendance",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0113",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/monitoring/assignments/{assignment}/submission",
+      "name": "exams.sessions.monitoring.submission",
+      "action": "App\\Http\\Controllers\\Examination\\ProctorDutyController@recordSubmission",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0114",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "exams/sessions/{session}/monitoring/lookup-applicant",
+      "name": "exams.sessions.monitoring.lookup-applicant",
+      "action": "App\\Http\\Controllers\\Examination\\ProctorDutyController@lookupApplicant",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0115",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/monitoring/qr-checkin",
+      "name": "exams.sessions.monitoring.qr-checkin",
+      "action": "App\\Http\\Controllers\\Examination\\ProctorDutyController@qrCheckin",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0116",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/monitoring/submissions/bulk",
+      "name": "exams.sessions.monitoring.submissions.bulk",
+      "action": "App\\Http\\Controllers\\Examination\\ProctorDutyController@recordSubmissionBulk",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0117",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/open-reservation",
+      "name": "exams.sessions.open-reservation",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@openReservation",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0118",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/proctor-duty",
+      "name": "proctor-duty.assign",
+      "action": "App\\Http\\Controllers\\Examination\\ProctorDutyController@assignDuty",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.proctor.assign"
+      ],
+      "path": null,
+      "route_id": "R0119",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/publish",
+      "name": "exams.sessions.publish",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@publish",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0120",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/reassign",
+      "name": "exams.sessions.reassign",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@reassign",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0121",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/start",
+      "name": "exams.sessions.start",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@start",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0122",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "exams/sessions/{session}/unpublish",
+      "name": "exams.sessions.unpublish",
+      "action": "App\\Http\\Controllers\\Examination\\ExamSessionController@unpublish",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.schedule"
+      ],
+      "path": null,
+      "route_id": "R0123",
+      "audit_domain": "examination"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "proctor-duty/{duty}/revoke",
+      "name": "proctor-duty.revoke",
+      "action": "App\\Http\\Controllers\\Examination\\ProctorDutyController@revoke",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.exam.proctor.assign"
+      ],
+      "path": null,
+      "route_id": "R0202",
+      "audit_domain": "examination"
+    }
+  ]
+}

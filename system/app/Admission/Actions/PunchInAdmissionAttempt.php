@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace App\Admission\Actions;
 
+use App\Admission\Support\AdmissionEducationFields;
+use App\Admission\Queries\EducationCatalogIntake;
+use App\Admission\Enums\ApplicantStatusDeclarationResponse;
 use App\Admission\Support\ApplicantAccessKey;
 use App\Admission\Support\NormalizedIdentityKey;
 use App\Admission\Support\ReferenceCodeGenerator;
+use App\Authorization\CapabilityAuthorizer;
+use App\Authorization\CapabilityCatalog;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\ApplicantIdentity;
@@ -31,6 +36,7 @@ final class PunchInAdmissionAttempt
         private readonly RecordAuditEvent $recordAuditEvent,
         private readonly IssueApplicantAccessChallenge $issueChallenge,
         private readonly NotificationIntentDispatcher $notificationDispatcher,
+        private readonly CapabilityAuthorizer $authorizer,
     ) {}
 
     /**
@@ -45,6 +51,33 @@ final class PunchInAdmissionAttempt
         User $actor,
     ): array {
         return DB::transaction(function () use ($institution, $cycle, $window, $data, $actor): array {
+            $fenced = app(\App\Staffing\Support\StaffAuthorityFence::class)->lock($actor);
+            if ((int) $fenced['institution_id'] !== (int) $institution->getKey()) {
+                throw new \Illuminate\Auth\Access\AuthorizationException('The walk-in institution is outside the current staff scope.');
+            }
+            $actor = $fenced['actor'];
+        if (! $this->authorizer->decideFresh($actor, CapabilityCatalog::REGISTRAR_APPLICATIONS_CORRECT, [
+            'institution_id' => (int) $institution->getKey(),
+            'office' => 'registrar',
+        ])->allowed) {
+            throw new \Illuminate\Auth\Access\AuthorizationException('Current scoped Registrar application correction authority is required.');
+        }
+        AdmissionEducationFields::validateNew($data);
+        if (($data['status'] ?? 'pending') === AdmissionAttempt::STATUS_ACCEPTED
+            && ! $this->authorizer->decideFresh($actor, CapabilityCatalog::REGISTRAR_APPLICATIONS_ACCEPT, [
+                'institution_id' => (int) $institution->getKey(),
+                'office' => 'registrar',
+            ])->allowed) {
+            throw new \Illuminate\Auth\Access\AuthorizationException('The actor cannot directly accept this walk-in application.');
+        }
+            $catalogIdentity = app(EducationCatalogIntake::class)->resolve(
+                (int) $institution->getKey(),
+                (string) ($data['applicant_type'] ?? 'new'),
+                isset($data['education_catalog_entry_id']) ? (int) $data['education_catalog_entry_id'] : null,
+                isset($data['education_catalog_entry_version']) ? (int) $data['education_catalog_entry_version'] : null,
+                isset($data['education_catalog_choice']) ? (string) $data['education_catalog_choice'] : null,
+                isset($data['strand']) ? (string) $data['strand'] : null,
+            );
             $firstName = trim((string) ($data['first_name'] ?? ''));
             $lastName = trim((string) ($data['last_name'] ?? ''));
             $middleName = filled($data['middle_name'] ?? null) ? trim((string) $data['middle_name']) : null;
@@ -54,18 +87,35 @@ final class PunchInAdmissionAttempt
 
             $program1 = (string) ($data['program_preference_1_code'] ?? '');
             $program2 = filled($data['program_preference_2_code'] ?? null) ? (string) $data['program_preference_2_code'] : null;
-            $program3 = filled($data['program_preference_3_code'] ?? null) ? (string) $data['program_preference_3_code'] : null;
+            if ($program1 === '' || $program2 === null || $program1 === $program2
+                || (($data['applicant_type'] ?? 'new') !== 'als' && ! filled($data['strand'] ?? null))) {
+                throw ValidationException::withMessages([
+                    'program_preference_2_code' => 'Two distinct program preferences are required, and a strand is required except for ALS applicants.',
+                ]);
+            }
 
-            $programCodes = array_values(array_filter([$program1, $program2, $program3], static fn (?string $c): bool => filled($c)));
+            $programCodes = [$program1, $program2];
             $offeredProgramsCount = Program::query()
                 ->where('institution_id', $institution->id)
                 ->whereIn('code', $programCodes)
                 ->where('is_active', true)
+                ->where('is_admission_offered', true)
                 ->count();
 
-            if ($program1 === '' || $offeredProgramsCount !== count(array_unique($programCodes))) {
+            if ($offeredProgramsCount !== 2) {
                 throw ValidationException::withMessages([
-                    'program_preference_1_code' => 'Every selected program must be an active program at this institution.',
+                    'program_preference_1_code' => 'Every selected program must be currently offered at this institution.',
+                ]);
+            }
+
+            if (
+                ! filled($data['indigenous_peoples_status'] ?? null)
+                || ! filled($data['pwd_status'] ?? null)
+                || ! filled($data['solo_parent_status'] ?? null)
+                || ! filled($data['four_ps_status'] ?? null)
+            ) {
+                throw ValidationException::withMessages([
+                    'declarations' => 'An explicit response (Yes, No, or Prefer not to disclose) is required for each status question.',
                 ]);
             }
 
@@ -95,6 +145,20 @@ final class PunchInAdmissionAttempt
                     'phone' => $phone,
                 ]
             );
+            $identity = ApplicantIdentity::query()->whereKey($identity->id)->lockForUpdate()->firstOrFail();
+            $identityUpdates = array_filter([
+                'email' => $email,
+                'phone' => $phone,
+                'lrn' => $data['lrn'] ?? null,
+                'place_of_birth' => $data['place_of_birth'] ?? null,
+                'citizenship' => $data['citizenship'] ?? null,
+                'religion' => $data['religion'] ?? null,
+                'campus_preference_2' => $data['campus_preference_2'] ?? null,
+            ], fn (mixed $value): bool => filled($value));
+            $identity->fill([
+                ...$identityUpdates,
+                'campus_preference_1' => 'Tagudin',
+            ])->save();
 
             // Prevent duplicate applications within the same academic cycle.
             $existingAttempt = AdmissionAttempt::query()
@@ -132,19 +196,46 @@ final class PunchInAdmissionAttempt
                 'preferred_program_code' => $program1,
                 'program_preference_1_code' => $program1,
                 'program_preference_2_code' => $program2,
-                'program_preference_3_code' => $program3,
                 'applicant_type' => (string) ($data['applicant_type'] ?? 'new'),
                 'last_school_enrolled' => $data['last_school_enrolled'] ?? null,
-                'strand' => $data['strand'] ?? null,
+                ...AdmissionEducationFields::snapshot($data),
+                'strand' => filled($data['strand'] ?? null) ? (string) $data['strand'] : null,
+                ...(app(EducationCatalogIntake::class)->enabled() ? $catalogIdentity : []),
+                'lrn' => filled($data['lrn'] ?? null) ? (string) $data['lrn'] : null,
+                'place_of_birth' => filled($data['place_of_birth'] ?? null) ? $data['place_of_birth'] : null,
+                'citizenship' => filled($data['citizenship'] ?? null) ? $data['citizenship'] : null,
+                'religion' => filled($data['religion'] ?? null) ? $data['religion'] : null,
+                'campus_preference_1' => 'Tagudin',
+                'campus_preference_2' => filled($data['campus_preference_2'] ?? null) ? $data['campus_preference_2'] : null,
                 'gwa' => null,
-                'contact_email' => $email,
-                'contact_phone' => $phone,
+                'contact_email' => filled($email) ? $email : null,
+                'contact_phone' => filled($phone) ? $phone : null,
                 'address_line' => $data['address_line'] ?? null,
                 'city' => $data['city'] ?? null,
                 'province' => $data['province'] ?? null,
                 'zip_code' => $data['zip_code'] ?? null,
                 'correction_notes' => $data['correction_notes'] ?? null,
-                'payload' => $data,
+                'indigenous_peoples_status' => filled($data['indigenous_peoples_status'] ?? null) ? (string) $data['indigenous_peoples_status'] : null,
+                'cultural_minority_group' => ApplicantStatusDeclarationResponse::normalizeCulturalMinorityGroup(
+                    filled($data['indigenous_peoples_status'] ?? null) ? (string) $data['indigenous_peoples_status'] : null,
+                    $data['cultural_minority_group'] ?? null,
+                ),
+                'pwd_status' => filled($data['pwd_status'] ?? null) ? (string) $data['pwd_status'] : null,
+                'solo_parent_status' => filled($data['solo_parent_status'] ?? null) ? (string) $data['solo_parent_status'] : null,
+                'four_ps_status' => filled($data['four_ps_status'] ?? null) ? (string) $data['four_ps_status'] : null,
+                'payload' => array_diff_key($data, array_flip([
+                    'indigenous_peoples_status',
+                    'cultural_minority_group',
+                    'pwd_status',
+                    'solo_parent_status',
+                    'four_ps_status',
+                    'lrn',
+                    'place_of_birth',
+                    'citizenship',
+                    'religion',
+                    'campus_preference_1',
+                    'campus_preference_2',
+                ])),
                 'version' => 1,
                 'accepted_at' => $status === AdmissionAttempt::STATUS_ACCEPTED ? now() : null,
             ]);

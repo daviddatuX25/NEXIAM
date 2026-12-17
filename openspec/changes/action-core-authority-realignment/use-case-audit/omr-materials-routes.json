@@ -1,0 +1,442 @@
+{
+  "domain": "omr",
+  "slice": "materials",
+  "routes": [
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "omr-preview",
+      "name": null,
+      "action": "Closure",
+      "middleware": [
+        "web"
+      ],
+      "path": "routes/web.php:120",
+      "route_id": "R0197",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "original-preview",
+      "name": null,
+      "action": "Closure",
+      "middleware": [
+        "web"
+      ],
+      "path": "routes/web.php:123",
+      "route_id": "R0198",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/exam-materials",
+      "name": "setup.exam-materials",
+      "action": "App\\Http\\Controllers\\Setup\\ExamMaterialsController@index",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0272",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/exam-materials/booklets",
+      "name": "setup.exam-materials.booklets.index",
+      "action": "App\\Http\\Controllers\\Setup\\ExamMaterialsController@booklets",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": null,
+      "route_id": "R0282",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/booklets",
+      "name": "setup.exam-materials.booklets.store",
+      "action": "App\\Http\\Controllers\\Setup\\ExamMaterialsController@storeBooklet",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": null,
+      "route_id": "R0283",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/exam-materials/booklets/{bookletVersion}/answer-sheet/pages/{pageNo}/raster",
+      "name": "setup.exam-materials.booklets.answer-sheet-raster",
+      "action": "App\\Http\\Controllers\\Setup\\BookletAnswerSheetRasterController",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": null,
+      "route_id": "R0284",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/booklets/{bookletVersion}/sets/mode",
+      "name": "setup.exam-materials.booklets.sets.mode",
+      "action": "App\\Http\\Controllers\\Setup\\ExamMaterialsController@setBookletSetsMode",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": null,
+      "route_id": "R0285",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/exam-materials/booklets/{booklet}",
+      "name": "setup.exam-materials.booklets.show",
+      "action": "App\\Http\\Controllers\\Setup\\ExamMaterialsController@show",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": null,
+      "route_id": "R0286",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/exam-materials/booklets/{version}",
+      "name": "setup.exam-materials.booklets.update",
+      "action": "App\\Http\\Controllers\\Setup\\ExamMaterialsController@saveBooklet",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": null,
+      "route_id": "R0287",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "setup/exam-materials/booklets/{version}",
+      "name": "setup.exam-materials.booklets.destroy",
+      "action": "App\\Http\\Controllers\\Setup\\ExamMaterialsController@destroyDraft",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": null,
+      "route_id": "R0288",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/booklets/{version}/answer-sheet",
+      "name": "setup.exam-materials.booklets.answer-sheet",
+      "action": "App\\Http\\Controllers\\Setup\\ExamMaterialsController@selectAnswerSheet",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": null,
+      "route_id": "R0289",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/booklets/{version}/archive",
+      "name": "setup.exam-materials.booklets.archive",
+      "action": "App\\Http\\Controllers\\Setup\\ExamMaterialsController@archiveVersion",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": null,
+      "route_id": "R0290",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/booklets/{version}/copy",
+      "name": "setup.exam-materials.booklets.copy",
+      "action": "App\\Http\\Controllers\\Setup\\ExamMaterialsController@copyBooklet",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": null,
+      "route_id": "R0291",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/booklets/{version}/finalize",
+      "name": "setup.exam-materials.booklets.finalize",
+      "action": "App\\Http\\Controllers\\Setup\\ExamMaterialsController@finalizeBooklet",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": null,
+      "route_id": "R0292",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/booklets/{version}/restore",
+      "name": "setup.exam-materials.booklets.restore",
+      "action": "App\\Http\\Controllers\\Setup\\ExamMaterialsController@restoreVersion",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": null,
+      "route_id": "R0293",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/booklets/{version}/sets/generate",
+      "name": "setup.exam-materials.booklets.sets.generate",
+      "action": "App\\Http\\Controllers\\Setup\\ExamMaterialsController@generateSets",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": null,
+      "route_id": "R0294",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/booklets/{version}/sets/{setCode}/keys",
+      "name": "setup.exam-materials.booklets.sets.keys",
+      "action": "App\\Http\\Controllers\\Setup\\ExamMaterialsController@saveSetKeys",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.assessment.booklet.manage"
+      ],
+      "path": null,
+      "route_id": "R0295",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/exam-materials/omr-test",
+      "name": "setup.exam-materials.omr-test",
+      "action": "App\\Http\\Controllers\\Setup\\ExamMaterialsController@omrTest",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0296",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/bundles",
+      "name": "setup.omr.bundles.store",
+      "action": "App\\Http\\Controllers\\Setup\\OmrConfigurationController@storeBundle",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0340",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/intake",
+      "name": "setup.omr.intake",
+      "action": "App\\Http\\Controllers\\Setup\\OmrConfigurationController@intake",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0341",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/layout/preview",
+      "name": "setup.omr.layout.preview",
+      "action": "App\\Http\\Controllers\\Setup\\OmrConfigurationController@layoutPreview",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0342",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates",
+      "name": "setup.omr.templates.index",
+      "action": "App\\Http\\Controllers\\Setup\\OmrConfigurationController@templatesIndex",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0345",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates",
+      "name": "setup.omr.templates.store",
+      "action": "App\\Http\\Controllers\\Setup\\OmrConfigurationController@storeAuthoredTemplate",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0346",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates/builder",
+      "name": "setup.omr.templates.builder",
+      "action": "App\\Http\\Controllers\\Setup\\OmrConfigurationController@builder",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0347",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/preview-draft",
+      "name": "setup.omr.templates.preview_draft",
+      "action": "App\\Http\\Controllers\\Setup\\OmrConfigurationController@previewDraft",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0371",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates/test-capture/{token}/{file}",
+      "name": "setup.omr.templates.test_capture_asset",
+      "action": "App\\Http\\Controllers\\Setup\\OmrConfigurationController@testCaptureAsset",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0372",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates/{template}",
+      "name": "setup.omr.templates.show",
+      "action": "App\\Http\\Controllers\\Setup\\OmrConfigurationController@showTemplate",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0395",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/{version}/overlay",
+      "name": "setup.omr.templates.overlay",
+      "action": "App\\Http\\Controllers\\Setup\\OmrConfigurationController@storeOverlay",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0396",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates/{version}/preview",
+      "name": "setup.omr.templates.preview",
+      "action": "App\\Http\\Controllers\\Setup\\OmrConfigurationController@previewVersion",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0397",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/{version}/test-capture",
+      "name": "setup.omr.templates.test_capture",
+      "action": "App\\Http\\Controllers\\Setup\\OmrConfigurationController@testCapture",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0398",
+      "audit_domain": "omr"
+    }
+  ]
+}

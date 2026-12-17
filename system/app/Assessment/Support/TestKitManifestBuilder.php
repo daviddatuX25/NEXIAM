@@ -23,7 +23,6 @@ final class TestKitManifestBuilder
     public const MANIFEST_SCHEMA_VERSION = 3;
 
     public const CANONICALIZER_VERSION = 'nexiam.test-kit.material-canonicalizer.v3.1';
-
     public const LEGACY_V3_CANONICALIZER_VERSION = 'nexiam.test-kit.material-canonicalizer.v3';
 
     private const HISTORICAL_V2_MANIFEST_SCHEMA_VERSION = 2;

@@ -3,6 +3,9 @@
  */
 import { newIdempotencyKey } from '@/lib/utils.js';
 import type { XiamModeView, XiamUsageView } from '@/types/xiam';
+import type { XiamSessionCollection } from '@/lib/xiam-session-collection';
+import type { XiamDraftKey } from '@/lib/xiam-local-draft';
+import { decodeXiamOpeningHelp } from '@/lib/xiam-session-collection';
 
 export type XiamTurnAccepted = {
     conversation_id: string;
@@ -18,6 +21,25 @@ export type XiamTransportError = Error & {
     code?: string;
     usage?: XiamUsageView;
 };
+
+export function decodeXiamDraftKey(value: unknown): XiamDraftKey | null {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const key = value as Record<string, unknown>;
+    if (
+        Object.keys(key).length !== 4 ||
+        key.version !== 1 ||
+        typeof key.id !== 'string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+            key.id,
+        ) ||
+        typeof key.key !== 'string' ||
+        !/^[A-Za-z0-9+/]{43}=$/.test(key.key) ||
+        typeof key.expires_at !== 'string' ||
+        !Number.isFinite(Date.parse(key.expires_at))
+    )
+        return null;
+    return key as XiamDraftKey;
+}
 
 function isUsageView(value: unknown): value is XiamUsageView {
     if (!value || typeof value !== 'object') return false;
@@ -60,7 +82,10 @@ function isModeView(value: unknown): value is XiamModeView {
               )) &&
         (view.context_epoch === null ||
             typeof view.context_epoch === 'string') &&
-        isUsageView(view.usage)
+        isUsageView(view.usage) &&
+        (view.help === undefined || decodeXiamOpeningHelp(view.help) !== null) &&
+        (view.draft_key === undefined ||
+            decodeXiamDraftKey(view.draft_key) !== null)
     );
 }
 
@@ -99,6 +124,10 @@ export type XiamStreamPart =
     | { type: 'data-xiam-diff'; data: Record<string, unknown> }
     | { type: 'data-xiam-mode-request'; data: Record<string, unknown> }
     | { type: 'data-xiam-citation'; data: Record<string, unknown> }
+    | {
+          type: 'data-xiam-collection';
+          data: { collection: XiamSessionCollection };
+      }
     | { type: 'done' };
 
 export type XiamSnapshot = {
@@ -110,6 +139,9 @@ export type XiamSnapshot = {
     messages: Array<{
         role: 'user' | 'assistant';
         content: string;
+        run_id?: string;
+        turn_id?: string;
+        collections?: XiamSessionCollection[];
         citations?: Array<{
             version_id?: string;
             source_title?: string | null;
@@ -120,6 +152,7 @@ export type XiamSnapshot = {
     proposals?: Array<{ id: string; status: string }>;
     events: Array<{
         seq: number;
+        run_id?: string;
         type: string;
         payload: Record<string, unknown>;
     }>;

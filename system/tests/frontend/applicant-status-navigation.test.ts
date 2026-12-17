@@ -71,8 +71,8 @@ describe('Homepage and HomeLayout source contracts for applicant submission CTA'
         expect(homeSource).toContain('hasSubmittedApplication');
         expect(homeSource).toContain('Proceed to Portal');
         expect(homeSource).toContain('Start your application');
-        // Uncluttered homepage: no redundant "Already applied? Applicant portal" link when not submitted
-        expect(homeSource).not.toContain('Already applied?');
+        // Alignment polish: Already applied prompt alongside Applicant Portal link
+        expect(homeSource).toContain('Already applied?');
         expect(homeSource).toContain('Need to submit another application?');
     });
 

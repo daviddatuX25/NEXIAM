@@ -55,13 +55,6 @@ final class AcademicProgramQuotaScopeQuery
             ->pluck('total', 'program_preference_2_code')
             ->all();
 
-        $thirdChoiceByProgram = (clone $attemptsScope)
-            ->whereNotNull('program_preference_3_code')
-            ->select('program_preference_3_code', DB::raw('COUNT(*) as total'))
-            ->groupBy('program_preference_3_code')
-            ->pluck('total', 'program_preference_3_code')
-            ->all();
-
         $clearedByProgram = (clone $attemptsScope)
             ->whereNotNull('preferred_program_code')
             ->whereHas('latestClearanceReceipt', fn ($query) => $query->where('status', AdmissionClearanceReceipt::STATUS_CONFIRMED))
@@ -82,8 +75,7 @@ final class AcademicProgramQuotaScopeQuery
             $planned = $quotaRow ? (int) $quotaRow->slots : 90;
             $firstChoice = (int) ($firstChoiceByProgram[$program->code] ?? 0);
             $secondChoice = (int) ($secondChoiceByProgram[$program->code] ?? 0);
-            $thirdChoice = (int) ($thirdChoiceByProgram[$program->code] ?? 0);
-            $totalChoices = $firstChoice + $secondChoice + $thirdChoice;
+            $totalChoices = $firstChoice + $secondChoice;
             $committed = $committedMap[(int) $program->id] ?? 0;
             $cleared = (int) ($clearedByProgram[$program->code] ?? 0);
             $netShift = $committed - $firstChoice;
@@ -109,7 +101,6 @@ final class AcademicProgramQuotaScopeQuery
                 'open_slots' => $openSlots,
                 'first_choice_demand' => $firstChoice,
                 'second_choice_demand' => $secondChoice,
-                'third_choice_demand' => $thirdChoice,
                 'total_choice_demand' => $totalChoices,
                 'actual_committed' => $committed,
                 'course_placed' => $committed,

@@ -129,7 +129,7 @@ class ReleasePrintController extends Controller
         }
 
         $sortOptions = [
-            ['value' => 'reference', 'label' => 'Reference Code'],
+            ['value' => 'reference', 'label' => 'Application Number'],
             ['value' => 'name', 'label' => 'Applicant Name'],
             ['value' => 'printed', 'label' => 'Printed Status'],
             ['value' => 'document_ready', 'label' => 'Rating Sheet Status'],

@@ -46,7 +46,7 @@ return [
         'tam' => [
             'driver' => 'sqlite',
             'url' => env('DB_TAM_URL'),
-            'database' => env('DB_TAM_DATABASE', database_path('tam_evaluations.sqlite')),
+            'database' => env('DB_TAM_DATABASE', storage_path('app/private/research-tam/tam_evaluations.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_TAM_FOREIGN_KEYS', true),
             'busy_timeout' => null,

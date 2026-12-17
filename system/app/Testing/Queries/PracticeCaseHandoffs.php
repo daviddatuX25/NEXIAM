@@ -123,10 +123,8 @@ final class PracticeCaseHandoffs
                             : ($key === 'omr' ? 'The exact OMR workspace is permitted. Actual bound answer-sheet material and ordinary physical capture are still required; no manual-score substitute or capture is performed.'
                                 : 'The exact per-case scoring workspace is permitted; ordinary scoring and finalization remain staff actions.'))));
             $rows[$key] = $this->row($set, $key, 'guidance', $key === 'omr' ? 'Ordinary OMR scoring' : 'Case scoring',
-                $allowed, $reason, $key === 'omr' ? 'scoring.sessions.omr' : 'grading.sessions.attempts.scores',
-                $key === 'omr'
-                    ? ['examSession' => $grading?->exam_session_id]
-                    : ['gradingSession' => $grading?->id, ...($key === 'grading' ? ['attempt' => $attempt->id] : [])], $gradingMetadata);
+                $allowed, $reason, $key === 'omr' ? 'grading.sessions.omr' : 'grading.sessions.attempts.scores',
+                ['gradingSession' => $grading?->id, ...($key === 'grading' ? ['attempt' => $attempt->id] : [])], $gradingMetadata);
         }
 
         $consultationAllowed = $this->staffCapability($guidance, 'guidance', $cycle, CapabilityCatalog::GUIDANCE_CONSULTATION_DECIDE)
@@ -360,7 +358,7 @@ final class PracticeCaseHandoffs
         $document = ResultDocument::query()->whereKey($attempt->current_result_document_id)
             ->where('admission_attempt_id', $attempt->id)->where('status', ResultDocument::STATUS_READY)
             ->first(['id', 'admission_attempt_id']);
-        $inBatch = $grading !== null && in_array((int) $attempt->id, $grading->scoredAttemptIds(), true);
+        $inBatch = $grading !== null && $grading->scoreRecords()->where('admission_attempt_id', $attempt->id)->exists();
         $allowed = $canRelease && $document !== null && $inBatch;
         $reason = ! $canRelease ? 'The assigned Guidance account lacks current result-release authority or institution/office/cycle scope.'
             : ($document === null ? 'This case has no current ready result document; no old or unrelated paper is substituted.'

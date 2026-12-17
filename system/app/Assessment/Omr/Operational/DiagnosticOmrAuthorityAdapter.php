@@ -87,7 +87,14 @@ final class DiagnosticOmrAuthorityAdapter implements OmrAuthorityAdapter
     ): OmrWorkbenchProjection {
         $run = $this->resolveRun($workbenchId);
         $actor = $this->resolveActor($actorId);
-        $this->snapshot->assertCanProject($run, $actor);
+        try {
+            $this->snapshot->assertCanProject($run, $actor);
+        } catch (RuntimeException $exception) {
+            if ($exception->getMessage() === 'omr_diagnostic_owner_mismatch') {
+                throw new ModelNotFoundException();
+            }
+            throw $exception;
+        }
 
         return $this->projection($run, $actor, $captureSheetId, $captureOperationId, $captureIdempotencyKey, $diagnosticPageNo);
     }
@@ -105,10 +112,17 @@ final class DiagnosticOmrAuthorityAdapter implements OmrAuthorityAdapter
         $run = $this->findRun($workbenchId);
 
         if ($run === null) {
-            throw (new ModelNotFoundException)->setModel(OmrDiagnosticRun::class);
+            throw new InvalidArgumentException('Diagnostic workbench run was not found.');
         }
 
-        $this->snapshot->assertCanProject($run, $actor);
+        try {
+            $this->snapshot->assertCanProject($run, $actor);
+        } catch (RuntimeException $exception) {
+            if ($exception->getMessage() === 'omr_diagnostic_owner_mismatch') {
+                throw new ModelNotFoundException();
+            }
+            throw $exception;
+        }
         $current = $this->projection($run, $actor, null, null, null, $run->hasMockContext() ? null : $this->optionalInt($payload, 'page_no'));
         $existingCaptureOperation = $command === OmrWorkbenchCommand::CaptureStart
             ? $this->cameraFrameFinalization->findOperationForReplay(

@@ -150,12 +150,14 @@ No prior Applicant interviews. All questions NEW.
 | # | Question |
 |---|---|
 | A1 | "How did you find out your exam schedule and results when you applied — Facebook post, text message, came to campus, word of mouth?" |
-| A2 | "Did you ever go to campus just to ask a question that you could have checked online — if a website existed?" |
+| A2 | "Noong araw ng consultation at pagkuha ng resulta, gaano katagal ka naghintay sa pila bago ka nakausap ng Guidance Counselor? (hal. 30 mins, 1–2 oras, o halos buong araw?)" |
 | A3 | "Do you have email and check it regularly? Would getting results by email work for you, or is Facebook/text better?" |
 | A4 | "If a chatbot on the website answered questions like 'what's the deadline?' or 'what documents do I need?' — would you use it, or would you rather ask a person?" |
 | A5 | "How did you decide what program to apply for — did anyone help you, or did you just pick what you wanted?" |
 | A6 | "If you could check application status and results from your phone, what's the ONE thing you'd want to see first?" |
 | A7 | "What was the single most frustrating or confusing thing about applying?" |
+| A8 | "Kung bibigyan ka ng tiyak na oras o hourly appointment slot online (halimbawa: 9:00 AM–10:00 AM) sa halip na sabihing pumunta lang sa campus sa isang araw, makakatulong ba ito para hindi ka mag-aksaya ng oras sa mahabang paghihintay sa pila?" |
+| A9 | "Ano ang isang bagay sa buong admission at testing process ang sa tingin mo ay pinaka-dapat baguhin o i-improve para mas maging magaan sa estudyante?" |
 
 ---
 

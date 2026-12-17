@@ -1,13 +1,10 @@
 <script>
-    import { onDestroy, tick, untrack } from 'svelte';
     import * as Dialog from '@/Components/ui/dialog';
     import { Button } from '@/Components/ui/button';
     import { Badge } from '@/Components/ui/badge';
     import { FileUpload } from '@/Components/ui/file-upload';
     import { sound } from '@/lib/sound.js';
     import { router } from '@inertiajs/svelte';
-    import ImportTemplateBuilder from '@/Components/Ingestion/ImportTemplateBuilder.svelte';
-    import ImportWalkthrough from '@/Components/Ingestion/ImportWalkthrough.svelte';
     import {
         Upload,
         CheckCircle2,
@@ -24,6 +21,7 @@
         open = $bindable(false),
         importType = 'applicants_only', // 'applicants_only' | 'scores_only'
         academicCycle = null,
+        aptitudeAreas = [],
         scoreImportTargets = [],
         kitVersions = [],
         normVersions = [],
@@ -38,15 +36,37 @@
     let targetExamSessionId = $state('');
     let testKitVersionId = $state('');
     let normPackageVersionId = $state('');
-    let templateBuilderOpen = $state(false);
-    let returningFromTemplate = false;
-    let restoreTemplateFocus = false;
-    let builderOpenedContext = null;
-    let builderReturnTimer = null;
-    let analysisGeneration = 0;
-    let analysisController = null;
-    const contextualModes = $derived([importType]);
 
+    let activeAptitudeAreas = $derived(
+        analysis?.aptitude_areas && analysis.aptitude_areas.length > 0
+            ? analysis.aptitude_areas
+            : aptitudeAreas && aptitudeAreas.length > 0
+              ? aptitudeAreas
+              : [
+                    { code: 'VERBAL', name: 'Verbal Aptitude', max_items: 100 },
+                    {
+                        code: 'QUANT',
+                        name: 'Numerical Aptitude',
+                        max_items: 100,
+                    },
+                    { code: 'LOGIC', name: 'General Ability', max_items: 25 },
+                    {
+                        code: 'SPATIAL',
+                        name: 'Spatial Aptitude',
+                        max_items: 25,
+                    },
+                    {
+                        code: 'MEMORY',
+                        name: 'Perceptual Aptitude',
+                        max_items: 25,
+                    },
+                    {
+                        code: 'LANGUAGE',
+                        name: 'Manual Dexterity',
+                        max_items: 25,
+                    },
+                ],
+    );
 
     const isApplicants = $derived(importType === 'applicants_only');
 
@@ -56,60 +76,80 @@
     const description = $derived(
         isApplicants
             ? 'Upload applicant spreadsheets, check the columns, then review saved rows before adding applicant records to the active academic cycle.'
-            : 'Upload examinee scores, check the accepted score columns, then review saved rows before adding scores.',
+            : 'Upload examinee scores, check the mapped aptitude columns, then review saved rows before adding scores.',
     );
-    const walkthroughContext = $derived({
-        entityKey: `contextual-import-${importType}-${academicCycle?.id ?? 'none'}`,
-        safetyKey: analysis?.schema_revision ?? (analyzing ? 'analysis-running' : analyzeError ? 'analysis-error' : 'current'),
-        freshness: analyzing ? 'loading' : analyzeError ? 'error' : 'current',
-        activePreset: importType,
-        hasAcademicCycle: Boolean(academicCycle?.id),
-        academicCycleLabel: academicCycle?.label ?? academicCycle?.staff_label ?? null,
-        hasSelectedFile: Boolean(Array.isArray(selectedFile) ? selectedFile[0] : selectedFile),
-        isAnalyzing: analyzing,
-        hasAnalysisResult: Boolean(analysis),
-        detectedSheetsCount: analysis?.sheets?.length ?? 0,
-        recentBatchesCount: 0,
-        pendingReviewCount: 0,
-        builderOpen: false,
-        hasTemplateSchema: false,
-        hasFieldDetails: false,
-        hasUploader: true,
-        hasTemplateEntry: true,
-    });
 
+    const applicantGuideColumns = [
+        {
+            code: 'first_name',
+            name: 'First Name',
+            required: true,
+            floor: true,
+            note: 'Protected floor',
+        },
+        {
+            code: 'last_name',
+            name: 'Last Name',
+            required: true,
+            floor: true,
+            note: 'Protected floor',
+        },
+        {
+            code: 'birthdate',
+            name: 'Date of Birth',
+            required: true,
+            floor: true,
+            note: 'YYYY-MM-DD or Excel date',
+        },
+        {
+            code: 'sex',
+            name: 'Sex / Gender',
+            required: true,
+            floor: true,
+            note: 'Male / Female',
+        },
+        {
+            code: 'course_preference_1',
+            name: '1st Choice Program',
+            required: true,
+            floor: true,
+            note: 'Program code (e.g. BSCS)',
+        },
+        {
+            code: 'contact_email',
+            name: 'Email Address',
+            required: true,
+            note: 'Institution required',
+        },
+        {
+            code: 'strand',
+            name: 'Senior High Strand',
+            required: true,
+            note: 'e.g. STEM, ABM, HUMSS',
+        },
+        {
+            code: 'last_school_enrolled',
+            name: 'Last School',
+            required: true,
+            note: 'School of origin',
+        },
+    ];
 
     $effect(() => {
         const file = Array.isArray(selectedFile)
             ? selectedFile[0]
             : selectedFile;
         if (file && (file.name || file.size)) {
-            void untrack(() => runAnalysis(file));
+            runAnalysis(file);
         } else {
-            invalidateAnalysis();
             analysis = null;
             analyzeError = '';
         }
     });
 
-    function invalidateAnalysis() {
-        analysisGeneration += 1;
-        analysisController?.abort();
-        analysisController = null;
-        analyzing = false;
-    }
-
     async function runAnalysis(file) {
-        analysisController?.abort();
-        const generation = ++analysisGeneration;
-        const controller = new AbortController();
-        analysisController = controller;
-        if (!isApplicants && (!testKitVersionId || !targetExamSessionId)) {
-            analysis = null;
-            analyzing = false;
-            analysisController = null;
-            analyzeError =
-                'Select an exact locked Test Kit version and completed target session before analyzing score columns.';
+        if (!isApplicants && !testKitVersionId) {
+            analyzeError = 'Select an exact locked Test Kit version before analyzing score columns.';
             return;
         }
 
@@ -120,7 +160,6 @@
         try {
             const formData = new FormData();
             formData.append('file', file);
-            formData.append('import_type', importType);
             if (academicCycle?.id) {
                 formData.append('academic_cycle_id', academicCycle.id);
             }
@@ -131,24 +170,22 @@
             const xsrfToken = decodeURIComponent(
                 document.cookie
                     .split('; ')
-                    .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
+                    .find((c) => c.startsWith('XSRF-TOKEN='))
                     ?.split('=')[1] || '',
             );
 
             const response = await fetch('/imports/analyze', {
                 method: 'POST',
                 body: formData,
-                signal: controller.signal,
                 headers: {
                     Accept: 'application/json',
                     'X-XSRF-TOKEN': xsrfToken,
                     'X-Requested-With': 'XMLHttpRequest',
                 },
             });
-            const data = await response.json().catch(() => ({}));
-            if (generation !== analysisGeneration) return;
 
             if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
                 analyzeError =
                     data.error ||
                     data.message ||
@@ -156,27 +193,14 @@
                 return;
             }
 
+            const data = await response.json();
             analysis = data;
             sound.tick();
-        } catch (error) {
-            if (error?.name !== 'AbortError' && generation === analysisGeneration) {
-                analyzeError = 'Network error while analyzing spreadsheet.';
-            }
+        } catch {
+            analyzeError = 'Network error while analyzing spreadsheet.';
         } finally {
-            if (generation === analysisGeneration) {
-                analyzing = false;
-                analysisController = null;
-            }
+            analyzing = false;
         }
-    }
-    function reanalyzeSelectedFile() {
-        const file = Array.isArray(selectedFile)
-            ? selectedFile[0]
-            : selectedFile;
-        if (!file || (!isApplicants && (!testKitVersionId || !targetExamSessionId))) {
-            return;
-        }
-        void runAnalysis(file);
     }
 
     const isReadyToImport = $derived(
@@ -216,7 +240,6 @@
             preserveScroll: true,
             onSuccess: () => {
                 sound.success();
-                invalidateAnalysis();
                 open = false;
                 selectedFile = [];
                 analysis = null;
@@ -238,7 +261,6 @@
 
     function handleClose() {
         if (!submitting) {
-            invalidateAnalysis();
             open = false;
             selectedFile = [];
             analysis = null;
@@ -247,69 +269,17 @@
             targetExamSessionId = '';
             testKitVersionId = '';
             normPackageVersionId = '';
-        }
     }
-    async function openTemplateBuilder() {
-        if (submitting) return;
-        returningFromTemplate = true;
-        builderOpenedContext = {
-            kit: String(testKitVersionId ?? ''),
-            target: String(targetExamSessionId ?? ''),
-        };
-        open = false;
-        await tick();
-        templateBuilderOpen = true;
     }
-
-    function closeTemplateBuilder() {
-        if (!returningFromTemplate) return;
-        const isApplicantImport = isApplicants;
-        if (builderReturnTimer) window.clearTimeout(builderReturnTimer);
-        builderReturnTimer = window.setTimeout(async () => {
-            builderReturnTimer = null;
-            const previousContext = builderOpenedContext;
-            restoreTemplateFocus = true;
-            open = true;
-            await tick();
-            returningFromTemplate = false;
-            builderOpenedContext = null;
-            document
-                .querySelector('[data-context-template-trigger]')
-                ?.focus();
-
-            const contextChanged =
-                previousContext &&
-                (previousContext.kit !== String(testKitVersionId ?? '') ||
-                    previousContext.target !== String(targetExamSessionId ?? ''));
-            const file = Array.isArray(selectedFile)
-                ? selectedFile[0]
-                : selectedFile;
-            if (!isApplicantImport && contextChanged && file) {
-                void runAnalysis(file);
-            }
-        }, 180);
-    }
-
-    onDestroy(() => {
-        invalidateAnalysis();
-        if (builderReturnTimer) window.clearTimeout(builderReturnTimer);
-    });
 </script>
 
 <Dialog.Root
     bind:open
-    onOpenChange={(value) => {
-        if (!value && !returningFromTemplate) handleClose();
+    onOpenChange={(v) => {
+        if (!v) handleClose();
     }}
 >
     <Dialog.Content
-        onOpenAutoFocus={(event) => {
-            if (restoreTemplateFocus) {
-                event.preventDefault();
-                restoreTemplateFocus = false;
-                document.querySelector('[data-context-template-trigger]')?.focus();
-            }
-        }}
         class="border-border bg-card flex max-h-[90vh] w-[94vw] max-w-4xl flex-col rounded-2xl border p-6 shadow-2xl sm:max-w-4xl sm:p-8"
     >
         <!-- Fixed Header -->
@@ -347,21 +317,6 @@
                     </Badge>
                 {/if}
             </div>
-            <div class="flex flex-wrap items-center justify-end gap-2 pt-3">
-                <ImportWalkthrough context={walkthroughContext} />
-                <Button
-                    type="button"
-                    variant="outline"
-                    class="gap-2"
-                    onclick={openTemplateBuilder}
-                    disabled={submitting}
-                    data-tour="import-template-entry"
-                    data-context-template-trigger
-                >
-                    <FileSpreadsheet class="size-4" aria-hidden="true" />
-                    Build import template
-                </Button>
-            </div>
         </Dialog.Header>
 
         <!-- Scrollable Body -->
@@ -376,7 +331,6 @@
                             <span>Completed target session</span>
                             <select
                                 bind:value={targetExamSessionId}
-                                onchange={reanalyzeSelectedFile}
                                 required
                                 class="border-input bg-background min-h-10 w-full rounded-md border px-3 py-2 text-sm"
                             >
@@ -392,7 +346,6 @@
                             <span>Exact locked Test Kit version</span>
                             <select
                                 bind:value={testKitVersionId}
-                                onchange={reanalyzeSelectedFile}
                                 required
                                 class="border-input bg-background min-h-10 w-full rounded-md border px-3 py-2 text-sm"
                             >
@@ -418,15 +371,13 @@
                         </label>
                     </div>
                 {/if}
-                <div data-tour="data-ingestion-uploader">
-                    <FileUpload
-                        label="Select spreadsheet file"
-                        sublabel="CSV, XLSX, XLS, or TXT up to 25 MB"
-                        accept=".csv,.xlsx,.xls,.txt"
-                        maxSize="25MB"
-                        bind:files={selectedFile}
-                    />
-                </div>
+                <FileUpload
+                    label="Select spreadsheet file"
+                    sublabel="CSV, XLSX, XLS, or TXT up to 25 MB"
+                    accept=".csv,.xlsx,.xls,.txt"
+                    maxSize="25MB"
+                    bind:files={selectedFile}
+                />
 
                 {#if analyzing}
                     <div
@@ -471,7 +422,6 @@
                 {#if analysis && !analyzing}
                     <div
                         class="border-border/80 bg-background space-y-3 rounded-xl border p-4 shadow-xs"
-                        data-tour="data-ingestion-preview"
                     >
                         <div
                             class="border-border/50 flex items-center justify-between border-b pb-2.5"
@@ -598,34 +548,141 @@
                 {/if}
             </div>
 
-            <!-- The builder is the authoritative, current schema reference. -->
+            <!-- Right Column: Expected Format & Schema Guide (5 cols) -->
             <div class="space-y-4 lg:col-span-5">
-                <section class="border-border/80 bg-muted/30 space-y-3 rounded-xl border p-4">
-                    <div class="text-foreground flex items-center gap-1.5 text-xs font-bold">
-                        {#if isApplicants}
-                            <Users class="text-primary size-3.5" aria-hidden="true" />
-                            <span>Accepted applicant fields</span>
-                        {:else}
-                            <BrainCircuit class="text-primary size-4" aria-hidden="true" />
-                            <span>Accepted score inputs</span>
-                        {/if}
+                {#if isApplicants}
+                    <!-- Applicant Demographic Columns Reference -->
+                    <div
+                        class="border-border/80 bg-muted/30 space-y-3 rounded-xl border p-4"
+                    >
+                        <div
+                            class="text-foreground flex items-center gap-1.5 text-xs font-bold"
+                        >
+                            <Users class="text-primary size-3.5" />
+                            <span>Expected Applicant Intake Columns</span>
+                        </div>
+                        <p
+                            class="text-muted-foreground text-[11px] leading-relaxed"
+                        >
+                            Headers are normalized automatically (e.g. "Birth
+                            Date" or "dob" map to birthdate).
+                        </p>
+
+                        <div
+                            class="max-h-[380px] space-y-1.5 overflow-y-auto pr-1"
+                        >
+                            {#each applicantGuideColumns as col (col.code)}
+                                <div
+                                    class="bg-background border-border/50 flex items-center justify-between rounded-lg border p-2 text-xs"
+                                >
+                                    <div>
+                                        <div class="flex items-center gap-1.5">
+                                            <span
+                                                class="text-foreground font-semibold"
+                                                >{col.name}</span
+                                            >
+                                            {#if col.floor}
+                                                <span
+                                                    class="bg-primary/10 py-0.2 text-primary rounded px-1 text-[9px] font-bold"
+                                                    >FLOOR</span
+                                                >
+                                            {/if}
+                                        </div>
+                                        <p
+                                            class="text-muted-foreground font-mono text-[10px]"
+                                        >
+                                            {col.code}
+                                        </p>
+                                    </div>
+                                    <span
+                                        class="text-muted-foreground text-right text-[10px]"
+                                        >{col.note}</span
+                                    >
+                                </div>
+                            {/each}
+                        </div>
                     </div>
-                    {#if isApplicants}
-                        <p class="text-muted-foreground text-sm leading-relaxed">
-                            Requiredness and available columns come from the current academic cycle’s intake policy. Disabled or retired fields are not offered.
+                {:else}
+                    <!-- Cognitive Aptitude Areas Reference -->
+                    <div
+                        class="border-border/80 bg-muted/30 space-y-3 rounded-xl border p-4"
+                    >
+                        <div
+                            class="text-foreground flex items-center gap-1.5 text-xs font-bold"
+                        >
+                            <BrainCircuit class="text-primary size-4" />
+                            <span>Institutional Aptitude Areas</span>
+                        </div>
+                        <p
+                            class="text-muted-foreground text-[11px] leading-relaxed"
+                        >
+                            Examinee scores must correspond to the institution's
+                            cognitive test battery. Raw scores are converted
+                            through active conversion tables.
                         </p>
-                    {:else}
-                        <p class="text-muted-foreground text-sm leading-relaxed">
-                            Accepted score inputs come from the exact locked Test Kit version selected for this import. Computed outputs are not offered as writable columns.
-                        </p>
-                    {/if}
-                    <div class="bg-muted/40 text-muted-foreground flex items-start gap-2 rounded-lg p-3 text-xs">
-                        <Info class="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                        <p>
-                            Build an import template to inspect the live headers, required reasons, accepted formats, examples, aliases, and exact export order. This reference does not upload or stage rows.
-                        </p>
+
+                        <!-- Identifier row -->
+                        <div
+                            class="bg-background border-primary/30 ring-primary/20 rounded-lg border p-2.5 text-xs ring-1"
+                        >
+                            <div class="flex items-center justify-between">
+                                <span class="text-foreground font-bold"
+                                    >Applicant Number</span
+                                >
+                                <span
+                                    class="bg-primary/10 text-primary rounded px-1.5 py-0.5 text-[9px] font-bold"
+                                    >MANDATORY KEY</span
+                                >
+                            </div>
+                            <p class="text-muted-foreground mt-0.5 text-[10px]">
+                                e.g. <span class="font-mono">ICAT-TC2026-1001</span
+                                > or application number
+                            </p>
+                        </div>
+
+                        <!-- Dynamic Aptitude Areas Grid -->
+                        <div
+                            class="max-h-[320px] space-y-1.5 overflow-y-auto pr-1"
+                        >
+                            {#each activeAptitudeAreas as area (area.code)}
+                                <div
+                                    class="bg-background border-border/60 hover:border-border flex items-center justify-between rounded-lg border p-2.5 text-xs transition-colors"
+                                >
+                                    <div class="min-w-0 pr-2">
+                                        <div
+                                            class="flex flex-wrap items-center gap-1.5"
+                                        >
+                                            <span
+                                                class="text-primary font-mono text-xs font-bold"
+                                                >{area.code}</span
+                                            >
+                                            <span
+                                                class="text-foreground text-[11px] font-medium"
+                                                >· {area.name}</span
+                                            >
+                                        </div>
+                                    </div>
+                                    <Badge
+                                        variant="outline"
+                                        class="shrink-0 font-mono text-[10px]"
+                                    >
+                                        Max: {area.max_items ?? 100}
+                                    </Badge>
+                                </div>
+                            {/each}
+                        </div>
+
+                        <div
+                            class="bg-muted/40 text-muted-foreground flex items-center gap-2 rounded-lg p-2 text-[11px]"
+                        >
+                            <Info class="text-primary size-3.5 shrink-0" />
+                            <span
+                                >Unrecognized non-aptitude columns (e.g. notes)
+                                are ignored safely.</span
+                            >
+                        </div>
                     </div>
-                </section>
+                {/if}
             </div>
         </div>
 
@@ -655,15 +712,3 @@
         </Dialog.Footer>
     </Dialog.Content>
 </Dialog.Root>
-<ImportTemplateBuilder
-    bind:open={templateBuilderOpen}
-    mode={importType}
-    allowedModes={contextualModes}
-    lockMode={true}
-    academicCycle={academicCycle}
-    testKitVersions={kitVersions}
-    targetExamSessions={scoreImportTargets}
-    bind:testKitVersionId
-    bind:targetExamSessionId
-    onClose={closeTemplateBuilder}
-/>

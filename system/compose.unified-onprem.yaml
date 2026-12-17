@@ -1,0 +1,220 @@
+name: ${NEXIAM_ONPREM_PROJECT_NAME:-nexiam-unified-onprem}
+
+# Single-release on-prem runtime for nexiam.dxtechph.online (behind host cloudflared / proxy)
+# and disposable local smoke verification. Consumes the EXACT same immutable production-php
+# and production-web images deployed to OVH icat.ispsctagudin.online.
+
+x-onprem-php-runtime: &onprem-php-runtime
+    image: ${NEXIAM_PHP_IMAGE:?Set NEXIAM_PHP_IMAGE to the built nexiam-production-php image or sha256 ID}
+    env_file:
+        - path: ${NEXIAM_ONPREM_ENV_FILE:?Set NEXIAM_ONPREM_ENV_FILE to an owner-protected runtime env file}
+          format: raw
+    environment:
+        APP_NAME: ${APP_NAME:-NEXIAM System}
+        APP_ENV: ${APP_ENV:-production}
+        APP_DEBUG: ${APP_DEBUG:-false}
+        APP_URL: ${APP_URL:?Set APP_URL e.g. https://nexiam.dxtechph.online}
+        SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
+        SESSION_SAME_SITE: ${SESSION_SAME_SITE:-lax}
+        TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+        DB_URL: ''
+        DB_CONNECTION: pgsql
+        DB_HOST: ${DB_HOST:-postgres}
+        DB_PORT: ${DB_PORT:-5432}
+        QUEUE_CONNECTION: database
+        SESSION_DRIVER: database
+        CACHE_STORE: database
+        FILESYSTEM_DISK: local
+        LOG_CHANNEL: stderr
+        LOG_LEVEL: ${LOG_LEVEL:-warning}
+    restart: unless-stopped
+    read_only: true
+    user: '1000:1000'
+    security_opt:
+        - no-new-privileges:true
+    cap_drop: [ALL]
+    tmpfs:
+        - /tmp:size=128m,mode=1777
+        - /var/www/html/bootstrap/cache:size=32m,uid=1000,gid=1000,mode=0770
+    volumes:
+        - onprem_storage:/var/www/html/storage
+    networks:
+        - onprem-app
+        - onprem-db
+    logging:
+        driver: json-file
+        options:
+            max-size: 20m
+            max-file: '5'
+
+services:
+    postgres:
+        image: postgres:16-alpine
+        profiles: ['local-postgres']
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: ${DB_DATABASE:-nexiam}
+            POSTGRES_USER: ${DB_USERNAME:-nexiam}
+            POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD when using local-postgres profile}
+        volumes:
+            - onprem_pgdata:/var/lib/postgresql/data
+        networks:
+            - onprem-db
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+            interval: 5s
+            timeout: 5s
+            retries: 15
+            start_period: 15s
+
+    php-fpm:
+        <<: *onprem-php-runtime
+        command:
+            - sh
+            - -ec
+            - >-
+              test -n "$$APP_KEY" &&
+              test "$$DB_CONNECTION" = pgsql &&
+              test -n "$$DB_HOST" && test -n "$$DB_DATABASE" &&
+              test -n "$$DB_USERNAME" && test -n "$$DB_PASSWORD" &&
+              php artisan optimize >/dev/null &&
+              exec php-fpm --fpm-config /usr/local/etc/php-fpm-production.conf -F
+        healthcheck:
+            test:
+                - CMD
+                - php
+                - -r
+                - '$$s=@fsockopen("127.0.0.1",9000); exit($$s ? 0 : 1);'
+            interval: 10s
+            timeout: 3s
+            retries: 5
+            start_period: 20s
+
+    web:
+        image: ${NEXIAM_WEB_IMAGE:?Set NEXIAM_WEB_IMAGE to the built nexiam-production-web image or sha256 ID}
+        restart: unless-stopped
+        user: '1000:1000'
+        read_only: true
+        security_opt:
+            - no-new-privileges:true
+        cap_drop: [ALL]
+        tmpfs:
+            - /tmp:size=32m,mode=1777,uid=1000,gid=1000
+        ports:
+            - '127.0.0.1:${NEXIAM_ONPREM_HTTP_PORT:-18882}:8080'
+        volumes:
+            - onprem_storage:/var/www/html/storage:ro
+            - ./docker/Caddyfile.onprem:/etc/caddy/Caddyfile:ro
+        networks:
+            - onprem-app
+        depends_on:
+            php-fpm:
+                condition: service_healthy
+        healthcheck:
+            test: ['CMD-SHELL', 'wget -q --spider http://127.0.0.1:8080/up || exit 1']
+            interval: 10s
+            timeout: 3s
+            retries: 5
+            start_period: 10s
+        logging:
+            driver: json-file
+            options:
+                max-size: 20m
+                max-file: '5'
+
+    queue:
+        <<: *onprem-php-runtime
+        command:
+            - sh
+            - -ec
+            - >-
+              test -n "$$APP_KEY" && test "$$DB_CONNECTION" = pgsql &&
+              test -n "$$DB_HOST" && test -n "$$DB_DATABASE" &&
+              test -n "$$DB_USERNAME" && test -n "$$DB_PASSWORD" &&
+              php artisan config:cache >/dev/null &&
+              php artisan route:cache >/dev/null &&
+              php artisan event:cache >/dev/null &&
+              exec php artisan queue:work --queue=default --sleep=1 --tries=1 --timeout=120
+        stop_grace_period: 2h5m
+        depends_on:
+            php-fpm:
+                condition: service_healthy
+        healthcheck:
+            test: ['CMD-SHELL', "pgrep -f '[q]ueue:work --queue=default' >/dev/null"]
+            interval: 10s
+            timeout: 3s
+            retries: 5
+
+    scheduler:
+        <<: *onprem-php-runtime
+        command:
+            - sh
+            - -ec
+            - >-
+              test -n "$$APP_KEY" && test "$$DB_CONNECTION" = pgsql &&
+              test -n "$$DB_HOST" && test -n "$$DB_DATABASE" &&
+              test -n "$$DB_USERNAME" && test -n "$$DB_PASSWORD" &&
+              php artisan config:cache >/dev/null &&
+              php artisan route:cache >/dev/null &&
+              php artisan event:cache >/dev/null &&
+              exec php artisan schedule:work
+        depends_on:
+            php-fpm:
+                condition: service_healthy
+        healthcheck:
+            test: ['CMD-SHELL', "pgrep -f '[a]rtisan schedule:work' >/dev/null"]
+            interval: 10s
+            timeout: 3s
+            retries: 5
+
+    cmi-preparation-worker:
+        <<: *onprem-php-runtime
+        profiles: ['cmi']
+        command:
+            - sh
+            - -ec
+            - >-
+              test -n "$$APP_KEY" && test "$$DB_CONNECTION" = pgsql &&
+              test "$$CMI_PREPARATION_ENABLED" = true &&
+              php artisan config:cache >/dev/null &&
+              php artisan route:cache >/dev/null &&
+              php artisan event:cache >/dev/null &&
+              exec php artisan queue:work cmi-preparation --sleep=1 --tries=1 --timeout=240
+        stop_grace_period: 270s
+        depends_on:
+            php-fpm:
+                condition: service_healthy
+        healthcheck:
+            test: ['CMD-SHELL', "pgrep -f '[q]ueue:work cmi-preparation' >/dev/null"]
+            interval: 10s
+            timeout: 3s
+            retries: 5
+
+    document-maintenance:
+        <<: *onprem-php-runtime
+        profiles: ['document-maintenance']
+        command:
+            - sh
+            - -ec
+            - >-
+              while :; do
+                test ! -e /var/www/html/storage/.document-demo-restore-in-progress || { echo 'restore marker present' >&2; exit 1; };
+                php artisan documents:maintain --limit=50 || echo 'document-maintenance failed' >&2;
+                sleep 60;
+              done
+        stop_grace_period: 30s
+        depends_on:
+            php-fpm:
+                condition: service_healthy
+
+networks:
+    onprem-app:
+        driver: bridge
+    onprem-db:
+        driver: bridge
+
+volumes:
+    onprem_storage:
+        name: ${NEXIAM_ONPREM_STORAGE_VOLUME:-nexiam_unified_onprem_storage}
+    onprem_pgdata:
+        name: ${NEXIAM_ONPREM_PG_VOLUME:-nexiam_unified_onprem_pgdata}

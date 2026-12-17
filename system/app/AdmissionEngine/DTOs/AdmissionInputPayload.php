@@ -2,7 +2,6 @@
 
 namespace App\AdmissionEngine\DTOs;
 
-use App\Admission\Support\GwaScaleNormalizer;
 use App\AdmissionEngine\Support\BenchmarkInputSchema;
 use App\Models\Admission\AdmissionAttempt;
 use InvalidArgumentException;
@@ -42,7 +41,7 @@ final readonly class AdmissionInputPayload
         $normalizedScales = [];
         foreach ($aptitudeScales as $code => $scale) {
             $canonicalCode = is_string($code) ? BenchmarkInputSchema::canonicalConstructCode($code) : null;
-            if ($canonicalCode === null || ($scale !== null && ! in_array($scale, ['percentile_rank', 'percentile', 'legacy'], true))) {
+            if ($canonicalCode === null || ($scale !== null && ! in_array($scale, ['percentile_rank', 'percentile'], true))) {
                 throw new InvalidArgumentException('Model input may contain only supported typed aptitude scales.');
             }
             if (array_key_exists($canonicalCode, $normalizedScales) && $normalizedScales[$canonicalCode] !== $scale) {
@@ -72,11 +71,11 @@ final readonly class AdmissionInputPayload
             if (($entry['available'] ?? true) === false) {
                 continue;
             }
-            $rawScale = $entry['scale'] ?? $entry['scale_type'] ?? null;
-            if (! in_array($rawScale, ['percentile_rank', 'percentile', 'legacy'], true)) {
+            $scale = $entry['scale'] ?? $entry['scale_type'] ?? null;
+            if (! in_array($scale, ['percentile_rank', 'percentile'], true)) {
                 continue;
             }
-            $candidateScore = $entry['percentile'] ?? ($rawScale === 'percentile_rank' && is_numeric($entry['converted_score'] ?? null)
+            $candidateScore = $entry['percentile'] ?? ($scale === 'percentile_rank' && is_numeric($entry['converted_score'] ?? null)
                 ? $entry['converted_score']
                 : null);
             if ($candidateScore === null) {
@@ -87,14 +86,18 @@ final readonly class AdmissionInputPayload
                 throw new InvalidArgumentException('Aptitude percentile inputs must be finite values from 0 through 100.');
             }
             if (array_key_exists($canonicalCode, $aptitudes)
-                && ($aptitudes[$canonicalCode] !== (float) $candidateScore || $aptitudeScales[$canonicalCode] !== $rawScale)) {
+                && ($aptitudes[$canonicalCode] !== (float) $candidateScore || $aptitudeScales[$canonicalCode] !== $scale)) {
                 throw new InvalidArgumentException('Score series contains conflicting construct aliases.');
             }
             $aptitudes[$canonicalCode] = (float) $candidateScore;
-            $aptitudeScales[$canonicalCode] = $rawScale;
+            $aptitudeScales[$canonicalCode] = $scale;
+
         }
 
-        $normalizedGwa = GwaScaleNormalizer::fromAttempt($attempt)['gwa'];
+        $rawGwa = is_numeric($attempt->gwa) ? (float) $attempt->gwa : null;
+        $normalizedGwa = ($rawGwa !== null && $rawGwa >= 1.0 && $rawGwa <= 5.0)
+            ? round(98.0 - (($rawGwa - 1.0) * 11.5), 2)
+            : $rawGwa;
 
         return new self(
             (int) $attempt->id,

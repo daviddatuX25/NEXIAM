@@ -1,0 +1,3295 @@
+{
+  "generatedAt": "2026-10-24",
+  "method": "Svelte compiler parse modern AST: literal element/component declarations, not runtime instances. Status candidates are span opening-tag heuristics requiring manual classification. All Svelte sources parse successfully. TS/JS mapping consumers remain source-survey inventory, not markup declarations.",
+  "scope": "system/resources/js/**/*.svelte",
+  "totals": {
+    "button": 1127,
+    "Button": 1381,
+    "Badge": 498,
+    "anchor": 104,
+    "statusCandidate": 453
+  },
+  "files": [
+    {
+      "path": "Pages/Applicant/Correction.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Applicant/Schedule.svelte",
+      "button": 1,
+      "Button": 3,
+      "Badge": 3,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Applicant/ProgramChoice.svelte",
+      "button": 1,
+      "Button": 6,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Applicant/Portal.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Applicant/ReleaseSchedule.svelte",
+      "button": 1,
+      "Button": 2,
+      "Badge": 3,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Applicant/ReleaseDay.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Applicant/Setup.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Applicant/MyQr.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Applicant/SchedulePipeline.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Applicant/AccessHistory.svelte",
+      "button": 4,
+      "Button": 3,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 3,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Applicant/ExamDay.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Applicant/AdmissionSupport.svelte",
+      "button": 5,
+      "Button": 6,
+      "Badge": 6,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Applicant/MyApplication.svelte",
+      "button": 0,
+      "Button": 6,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Applicant/ApplicantLayout.svelte",
+      "button": 7,
+      "Button": 12,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 1,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Applicant/AdmissionClearance.svelte",
+      "button": 1,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Applicant/Results.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 2,
+      "statusCandidate": 1,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Applicant/Login.svelte",
+      "button": 0,
+      "Button": 5,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/UiKit/Gallery.svelte",
+      "button": 0,
+      "Button": 49,
+      "Badge": 21,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "preserve-reference-pending-production-verification"
+    },
+    {
+      "path": "Pages/Notifications/Index.svelte",
+      "button": 2,
+      "Button": 10,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 10,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Assessment/GradingSession.svelte",
+      "button": 0,
+      "Button": 9,
+      "Badge": 5,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Assessment/Omr/Scanner.svelte",
+      "button": 2,
+      "Button": 8,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Assessment/Omr/Capture.svelte",
+      "button": 23,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Assessment/Omr/CameraSensor.svelte",
+      "button": 2,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Assessment/GradingScoreInput.svelte",
+      "button": 2,
+      "Button": 8,
+      "Badge": 3,
+      "anchor": 3,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Assessment/Grading.svelte",
+      "button": 0,
+      "Button": 5,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Auth/TwoFactorChallenge.svelte",
+      "button": 1,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Auth/Login.svelte",
+      "button": 1,
+      "Button": 6,
+      "Badge": 0,
+      "anchor": 3,
+      "statusCandidate": 1,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Public/Faqs.svelte",
+      "button": 4,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/AccountSetup.svelte",
+      "button": 1,
+      "Button": 11,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/Profile/AvatarSelector.svelte",
+      "button": 5,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 3,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/Profile/Show.svelte",
+      "button": 2,
+      "Button": 25,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 10,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/SetupEmailConfirmation.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/Home.svelte",
+      "button": 0,
+      "Button": 11,
+      "Badge": 7,
+      "anchor": 0,
+      "statusCandidate": 29,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/Activate.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/Logs/Index.svelte",
+      "button": 17,
+      "Button": 12,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 18,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/Admin/Dashboard.svelte",
+      "button": 0,
+      "Button": 4,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/StaffLayout.svelte",
+      "button": 5,
+      "Button": 5,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 3,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/ApplicantScan.svelte",
+      "button": 1,
+      "Button": 3,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/Personnel/Index.svelte",
+      "button": 1,
+      "Button": 18,
+      "Badge": 28,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/Personnel/VoucherDialog.svelte",
+      "button": 2,
+      "Button": 7,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 3,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/Personnel/PersonnelAccessMenu.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/Personnel/BatchVouchers.svelte",
+      "button": 0,
+      "Button": 9,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/Personnel/Rollover.svelte",
+      "button": 0,
+      "Button": 11,
+      "Badge": 4,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/Personnel/RolloverModal.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/Personnel/Prepare.svelte",
+      "button": 0,
+      "Button": 12,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/Personnel/FastOnboardingModal.svelte",
+      "button": 0,
+      "Button": 8,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/Personnel/Edit.svelte",
+      "button": 2,
+      "Button": 5,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Staff/Personnel/Create.svelte",
+      "button": 2,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Admission/ApplicantAdmissionSupport.svelte",
+      "button": 10,
+      "Button": 11,
+      "Badge": 16,
+      "anchor": 3,
+      "statusCandidate": 4,
+      "owner": "D",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Admission/Index.svelte",
+      "button": 6,
+      "Button": 33,
+      "Badge": 4,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "D",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Admission/OpeningAlert.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Admission/Confirmation.svelte",
+      "button": 2,
+      "Button": 7,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Admission/Show.svelte",
+      "button": 0,
+      "Button": 17,
+      "Badge": 3,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "D",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Admission/Apply.svelte",
+      "button": 3,
+      "Button": 4,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Admission/Inquiries/Index.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 3,
+      "owner": "D",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Admission/Edit.svelte",
+      "button": 0,
+      "Button": 3,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "D",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Admission/Create.svelte",
+      "button": 4,
+      "Button": 4,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 3,
+      "owner": "D",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Home.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 3,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Knowledge/Index.svelte",
+      "button": 6,
+      "Button": 8,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 16,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Knowledge/Show.svelte",
+      "button": 1,
+      "Button": 8,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 5,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Knowledge/Create.svelte",
+      "button": 4,
+      "Button": 3,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Consultation/ConsultationSessions.svelte",
+      "button": 0,
+      "Button": 14,
+      "Badge": 9,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Consultation/OnlineEncounter.svelte",
+      "button": 0,
+      "Button": 6,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Consultation/Waitlist.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Consultation/Dashboard.svelte",
+      "button": 15,
+      "Button": 15,
+      "Badge": 13,
+      "anchor": 0,
+      "statusCandidate": 4,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Consultation/ConsultationSessionCreate.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Consultation/ConsultationSessionShow.svelte",
+      "button": 0,
+      "Button": 25,
+      "Badge": 3,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Consultation/ConsultationSessionEdit.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Registrar/EnrollmentEligibility.svelte",
+      "button": 1,
+      "Button": 12,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "D",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Import/Index.svelte",
+      "button": 0,
+      "Button": 5,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 3,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Import/Review.svelte",
+      "button": 0,
+      "Button": 8,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 2,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Cycles/OpeningAlertSubscribersDialog.svelte",
+      "button": 0,
+      "Button": 5,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Cycles/Edit.svelte",
+      "button": 0,
+      "Button": 3,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Cycles/Create.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/TestKits/Index.svelte",
+      "button": 0,
+      "Button": 6,
+      "Badge": 5,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/TestKits/Show.svelte",
+      "button": 0,
+      "Button": 17,
+      "Badge": 16,
+      "anchor": 2,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/TestKits/TestSetup.svelte",
+      "button": 3,
+      "Button": 3,
+      "Badge": 0,
+      "anchor": 3,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/TestKits/Create.svelte",
+      "button": 0,
+      "Button": 3,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Index.svelte",
+      "button": 2,
+      "Button": 6,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Notifications/Examination.svelte",
+      "button": 2,
+      "Button": 2,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Notifications/Admissions.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Notifications/Templates/MessageBody.svelte",
+      "button": 4,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Notifications/Templates/Message.svelte",
+      "button": 30,
+      "Button": 0,
+      "Badge": 2,
+      "anchor": 1,
+      "statusCandidate": 2,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Notifications/Templates/Studio.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 4,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Notifications/Templates/MessageRuns.svelte",
+      "button": 9,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Notifications/Templates/PhysicalDocument.svelte",
+      "button": 4,
+      "Button": 24,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Notifications/Occurrence.svelte",
+      "button": 0,
+      "Button": 4,
+      "Badge": 4,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Notifications/Results.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 3,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Institution/Index.svelte",
+      "button": 0,
+      "Button": 9,
+      "Badge": 3,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/SeatingArrangements/Index.svelte",
+      "button": 7,
+      "Button": 4,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/SeatingArrangements/SeatingArrangementForm.svelte",
+      "button": 2,
+      "Button": 3,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Programs.svelte",
+      "button": 0,
+      "Button": 8,
+      "Badge": 3,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/AptitudeScoring.svelte",
+      "button": 0,
+      "Button": 8,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Booklets.svelte",
+      "button": 4,
+      "Button": 32,
+      "Badge": 5,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/AiCenter.svelte",
+      "button": 3,
+      "Button": 16,
+      "Badge": 4,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Aptitude.svelte",
+      "button": 0,
+      "Button": 5,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Notifications.svelte",
+      "button": 2,
+      "Button": 0,
+      "Badge": 6,
+      "anchor": 0,
+      "statusCandidate": 5,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/IntakeFields.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/ReportTemplates/Index.svelte",
+      "button": 3,
+      "Button": 14,
+      "Badge": 11,
+      "anchor": 3,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/ReportTemplates/Surface.svelte",
+      "button": 0,
+      "Button": 8,
+      "Badge": 4,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/NormPackages/Index.svelte",
+      "button": 0,
+      "Button": 6,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/NormPackages/Show.svelte",
+      "button": 0,
+      "Button": 5,
+      "Badge": 2,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/NormPackages/NormPackageEditor.svelte",
+      "button": 0,
+      "Button": 6,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/NormPackages/Edit.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/NormPackages/Create.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Rooms/Index.svelte",
+      "button": 6,
+      "Button": 4,
+      "Badge": 5,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Rooms/Show.svelte",
+      "button": 0,
+      "Button": 8,
+      "Badge": 3,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Rooms/RoomForm.svelte",
+      "button": 0,
+      "Button": 3,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/ProgramPublicDetailsPreview.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Programs/Hub.svelte",
+      "button": 2,
+      "Button": 6,
+      "Badge": 4,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Departments.svelte",
+      "button": 0,
+      "Button": 5,
+      "Badge": 3,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/BookletsIndex.svelte",
+      "button": 0,
+      "Button": 11,
+      "Badge": 11,
+      "anchor": 0,
+      "statusCandidate": 3,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/ApplicationSuggestions.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/ResultSheetTemplates/Index.svelte",
+      "button": 0,
+      "Button": 8,
+      "Badge": 3,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Cycles.svelte",
+      "button": 0,
+      "Button": 3,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Index.svelte",
+      "button": 0,
+      "Button": 13,
+      "Badge": 7,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Templates/Index.svelte",
+      "button": 0,
+      "Button": 6,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Templates/Show.svelte",
+      "button": 1,
+      "Button": 12,
+      "Badge": 3,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Templates/TestCapturePanel.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Pairs/Create.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Booklets/Index.svelte",
+      "button": 0,
+      "Button": 4,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Booklets/Show.svelte",
+      "button": 0,
+      "Button": 9,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Booklets/Create.svelte",
+      "button": 0,
+      "Button": 3,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Canonical/Index.svelte",
+      "button": 5,
+      "Button": 11,
+      "Badge": 4,
+      "anchor": 5,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Canonical/CanonicalWorkflow.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Canonical/OmrTemplateStudio.svelte",
+      "button": 77,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 5,
+      "statusCandidate": 11,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Canonical/StudioExportVerifyPanel.svelte",
+      "button": 10,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Canonical/StudioFiducialInsetControls.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Canonical/BlankInstanceHistoryPanel.svelte",
+      "button": 3,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Canonical/OmrPhysicalTestMethodCard.svelte",
+      "button": 27,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 11,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Canonical/StudioBubblePanel.svelte",
+      "button": 91,
+      "Button": 0,
+      "Badge": 3,
+      "anchor": 0,
+      "statusCandidate": 20,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Canonical/StudioFontPicker.svelte",
+      "button": 3,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Canonical/StudioShadingGuideModal.svelte",
+      "button": 19,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 11,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Canonical/Import.svelte",
+      "button": 0,
+      "Button": 10,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Canonical/StudioOverlayPanel.svelte",
+      "button": 10,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Canonical/StudioQrReservationControls.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Canonical/StudioTypographyControls.svelte",
+      "button": 5,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Canonical/StudioCanvas.svelte",
+      "button": 8,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 10,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Canonical/BlankInstancePrintPanel.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrConfiguration/Intake.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/OmrTest.svelte",
+      "button": 1,
+      "Button": 9,
+      "Badge": 0,
+      "anchor": 4,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Quotas.svelte",
+      "button": 1,
+      "Button": 11,
+      "Badge": 3,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Requirements/Index.svelte",
+      "button": 5,
+      "Button": 5,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/Requirements/RequirementForm.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/ConsultationPolicy.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/AdmissionSupport/YukeeStudio.svelte",
+      "button": 4,
+      "Button": 4,
+      "Badge": 16,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/AdmissionSupport/TabFmStudio.svelte",
+      "button": 12,
+      "Button": 33,
+      "Badge": 6,
+      "anchor": 0,
+      "statusCandidate": 6,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/TestInstruments/Index.svelte",
+      "button": 0,
+      "Button": 6,
+      "Badge": 7,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/TestInstruments/TestInstrumentEditor.svelte",
+      "button": 4,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/TestInstruments/SubtestSectionsStep.svelte",
+      "button": 0,
+      "Button": 5,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/TestInstruments/Show.svelte",
+      "button": 1,
+      "Button": 8,
+      "Badge": 3,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/TestInstruments/AptitudeAreasStep.svelte",
+      "button": 7,
+      "Button": 0,
+      "Badge": 6,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/TestInstruments/AptitudeAreaModal.svelte",
+      "button": 17,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/TestInstruments/Edit.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Setup/TestInstruments/Create.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Communications/Index.svelte",
+      "button": 10,
+      "Button": 11,
+      "Badge": 4,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Communications/Homepage/Index.svelte",
+      "button": 19,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 3,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Communications/AnnouncementForm.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Communications/Policies/Index.svelte",
+      "button": 10,
+      "Button": 16,
+      "Badge": 12,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Communications/Policies/PolicyForm.svelte",
+      "button": 0,
+      "Button": 3,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Reports/Index.svelte",
+      "button": 8,
+      "Button": 7,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 6,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/ProgramHead/Index.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/ProgramHead/ApplicantShow.svelte",
+      "button": 0,
+      "Button": 6,
+      "Badge": 6,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/ProgramHead/ProgramShow.svelte",
+      "button": 0,
+      "Button": 5,
+      "Badge": 10,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Release/Index.svelte",
+      "button": 6,
+      "Button": 8,
+      "Badge": 4,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Release/PrintBatch.svelte",
+      "button": 2,
+      "Button": 17,
+      "Badge": 4,
+      "anchor": 2,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Release/ResultSheetBulk.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Release/ResultSheet.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Foundation/PracticePreparationPanel.svelte",
+      "button": 0,
+      "Button": 8,
+      "Badge": 0,
+      "anchor": 7,
+      "statusCandidate": 3,
+      "owner": "F",
+      "disposition": "preserve-reference-pending-production-verification"
+    },
+    {
+      "path": "Pages/Foundation/Status.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 2,
+      "anchor": 8,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "preserve-reference-pending-production-verification"
+    },
+    {
+      "path": "Pages/Foundation/Glossary.svelte",
+      "button": 13,
+      "Button": 0,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 11,
+      "owner": "F",
+      "disposition": "preserve-reference-pending-production-verification"
+    },
+    {
+      "path": "Pages/Foundation/ResearchFacilitatorGuide.svelte",
+      "button": 0,
+      "Button": 6,
+      "Badge": 0,
+      "anchor": 8,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "preserve-reference-pending-production-verification"
+    },
+    {
+      "path": "Pages/Foundation/DemoGuide.svelte",
+      "button": 9,
+      "Button": 2,
+      "Badge": 8,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "preserve-reference-pending-production-verification"
+    },
+    {
+      "path": "Pages/Foundation/DemoReferenceViewer.svelte",
+      "button": 0,
+      "Button": 4,
+      "Badge": 0,
+      "anchor": 2,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "preserve-reference-pending-production-verification"
+    },
+    {
+      "path": "Pages/Foundation/ResearchSessionGuide.svelte",
+      "button": 3,
+      "Button": 6,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "preserve-reference-pending-production-verification"
+    },
+    {
+      "path": "Pages/Examination/DirectAssessment/Create.svelte",
+      "button": 0,
+      "Button": 4,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Examination/Index.svelte",
+      "button": 2,
+      "Button": 15,
+      "Badge": 9,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Examination/Show.svelte",
+      "button": 4,
+      "Button": 27,
+      "Badge": 5,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Examination/Monitoring.svelte",
+      "button": 6,
+      "Button": 32,
+      "Badge": 10,
+      "anchor": 0,
+      "statusCandidate": 4,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Examination/Waitlist.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Examination/MonitoringIndex.svelte",
+      "button": 4,
+      "Button": 10,
+      "Badge": 7,
+      "anchor": 0,
+      "statusCandidate": 8,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Examination/Edit.svelte",
+      "button": 0,
+      "Button": 3,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Pages/Examination/Create.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Applicant/ApplicantFaqWidget.svelte",
+      "button": 3,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Notifications/NoticeFamilyList.svelte",
+      "button": 2,
+      "Button": 0,
+      "Badge": 6,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Notifications/NoticeTemplateNavigation.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Notifications/PlaceholderPicker.svelte",
+      "button": 2,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/studio/NumericControl.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Assessment/ScoringSetupNavigation.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Assessment/FastScoringTable.svelte",
+      "button": 2,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Ingestion/ImportWalkthrough.svelte",
+      "button": 2,
+      "Button": 3,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Ingestion/ImportTemplateBuilder.svelte",
+      "button": 3,
+      "Button": 7,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Ingestion/ContextualImportModal.svelte",
+      "button": 0,
+      "Button": 3,
+      "Badge": 3,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/ResultSheet/ResultSheetTemplateEditor.svelte",
+      "button": 30,
+      "Button": 11,
+      "Badge": 0,
+      "anchor": 2,
+      "statusCandidate": 15,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/ResultSheet/PrintJobCard.svelte",
+      "button": 0,
+      "Button": 3,
+      "Badge": 4,
+      "anchor": 2,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/ResultSheet/ResultSheetStudio.svelte",
+      "button": 42,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/ResultSheet/ResultSheetShortcutHelp.svelte",
+      "button": 2,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/ResultSheet/MarkPrintedDialog.svelte",
+      "button": 1,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/ResultSheet/PrintJobHistory.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 1,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/ResultSheet/PlaceholderPicker.svelte",
+      "button": 6,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/ResultSheet/ResultSheetLayersPanel.svelte",
+      "button": 7,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/ResultSheet/ResultSheetTypographyControls.svelte",
+      "button": 2,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/ApplicantIntakeSuggestionInput.svelte",
+      "button": 2,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/qr/UniversalQrModal.svelte",
+      "button": 3,
+      "Button": 3,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/qr/QrScanner.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Guide/GuidePanel.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Guide/CopyableItem.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 3,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/consultation/ApplicantLookupDialog.svelte",
+      "button": 3,
+      "Button": 4,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/consultation/ConsultationMobileDock.svelte",
+      "button": 3,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/ApplicantScanModal.svelte",
+      "button": 4,
+      "Button": 6,
+      "Badge": 1,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/PreferencesMenu.svelte",
+      "button": 1,
+      "Button": 10,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/SimplePagination.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/ActiveFilterChips.svelte",
+      "button": 1,
+      "Button": 1,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/IdleTimeoutGuard.svelte",
+      "button": 0,
+      "Button": 5,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/InfoPopover.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/AvatarBadge.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/Guide/GuidePanel.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/BulkActionBar.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/SortDropdown.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/ViewModeToggle.svelte",
+      "button": 3,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/SessionExpiredCard.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/ActionDropdown.svelte",
+      "button": 8,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 2,
+      "statusCandidate": 5,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/SortableTableHead.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/NotificationBell.svelte",
+      "button": 7,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 7,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/ToastManager.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/samples/ImportEnginePreview.svelte",
+      "button": 5,
+      "Button": 2,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 3,
+      "owner": "B",
+      "disposition": "preserve-reference-pending-production-verification"
+    },
+    {
+      "path": "Components/kit/samples/MarketingHomePreview.svelte",
+      "button": 0,
+      "Button": 3,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "preserve-reference-pending-production-verification"
+    },
+    {
+      "path": "Components/kit/samples/XiamWalkthroughPreview.svelte",
+      "button": 2,
+      "Button": 3,
+      "Badge": 9,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "B",
+      "disposition": "preserve-reference-pending-production-verification"
+    },
+    {
+      "path": "Components/kit/OperationalCard.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/AggregateSelectionControl.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/NavBadge.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 3,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/SearchSuggestionDropdown.svelte",
+      "button": 2,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/Xiam/XiamAssistPanel.svelte",
+      "button": 19,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 13,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/Xiam/XiamProposalCard.svelte",
+      "button": 2,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/Xiam/XiamThinkingCard.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 4,
+      "owner": "G",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/HeaderActions.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/MaterialDocumentPreview.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/Walkthrough/TourTriggerGlyph.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/Walkthrough/XiamNpcDialog.svelte",
+      "button": 10,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/EntityRowActions.svelte",
+      "button": 5,
+      "Button": 3,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/ReasonSuggestionChips.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/kit/PasswordStrengthInput.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/public/ProgramExplorer.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/public/PolicyBulletinCard.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/public/StorySection.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/public/OpeningAlertSignup.svelte",
+      "button": 3,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/public/PublicMovingLauncher.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/public/PublicFaqInquiryModal.svelte",
+      "button": 8,
+      "Button": 10,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/public/MediaFrame.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/public/AnnouncementTicker.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Diagnostics/OmrDiagnosticEvidenceModal.svelte",
+      "button": 3,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Diagnostics/OmrSheetEvidenceCanvas.svelte",
+      "button": 3,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Diagnostics/OmrShadingGuideViewer.svelte",
+      "button": 9,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 3,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Diagnostics/OmrCaptureInput.svelte",
+      "button": 8,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Diagnostics/OmrDiagnosticEvidencePanel.svelte",
+      "button": 22,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 4,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Diagnostics/OmrRegionCrop.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 6,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Workbench/OmrRecoveryCard.svelte",
+      "button": 3,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Workbench/OmrPendingCaptureProgress.svelte",
+      "button": 5,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Workbench/OmrCommandCardsDialog.svelte",
+      "button": 6,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Workbench/OmrShortcutsModal.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Workbench/OmrBatchQueueModal.svelte",
+      "button": 9,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 5,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Workbench/OmrCaptureStage.svelte",
+      "button": 12,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 4,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Workbench/OmrCameraDeck.svelte",
+      "button": 35,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 3,
+      "statusCandidate": 5,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Workbench/OmrViewfinderHud.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Workbench/OmrEvidenceStage.svelte",
+      "button": 16,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Workbench/OmrProcessingStage.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Workbench/OmrCropCheckModal.svelte",
+      "button": 4,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Workbench/OmrWorkbenchHeader.svelte",
+      "button": 5,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 4,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Workbench/OmrReviewStage.svelte",
+      "button": 2,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Workbench/OmrWorkbench.svelte",
+      "button": 15,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 5,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Workbench/OmrCompletionBar.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Omr/Workbench/OmrRapidTriageGrid.svelte",
+      "button": 9,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/ui/dialog/dialog-content.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/ui/dialog/dialog-footer.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/ui/loading/loading.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 4,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/ui/button/button.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/ui/badge/badge.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "B",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/applicant/MonthGrid.svelte",
+      "button": 3,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/applicant/ReservationConfirmSheet.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/applicant/DateStrip.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/applicant/CalendarViewToggle.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/applicant/ReservationSlotList.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "H",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Admission/OfficeInquiryWorkspace.svelte",
+      "button": 1,
+      "Button": 15,
+      "Badge": 6,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "D",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Admission/ApplicantLookupSearch.svelte",
+      "button": 1,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "D",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Admission/DocumentRequirementsPanel.svelte",
+      "button": 3,
+      "Button": 21,
+      "Badge": 9,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "D",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Admission/ApplicantCredentialHandoffCard.svelte",
+      "button": 0,
+      "Button": 5,
+      "Badge": 4,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "D",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Admission/CaseConversationStarter.svelte",
+      "button": 0,
+      "Button": 6,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "D",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Admission/ExistingApplicationConflictModal.svelte",
+      "button": 0,
+      "Button": 5,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "D",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Admission/CaseConversation.svelte",
+      "button": 0,
+      "Button": 6,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 6,
+      "owner": "D",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Admission/DocumentRequirementCard.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "D",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Admission/ApplicantActionsMenu.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "D",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/DocumentTemplate/DocumentPrintManagerModal.svelte",
+      "button": 0,
+      "Button": 7,
+      "Badge": 5,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/DocumentTemplate/PrintQueueMonitorModal.svelte",
+      "button": 0,
+      "Button": 4,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/DocumentTemplate/PrintDocumentsSlot.svelte",
+      "button": 1,
+      "Button": 3,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Wayfinding/CampusCompassLauncher.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Wayfinding/LocationPrivacyDrawer.svelte",
+      "button": 4,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Wayfinding/VenueCompassHud.svelte",
+      "button": 15,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 4,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Setup/NewBookletDialog.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Setup/NewAnswerSheetDialog.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Setup/AnswerSheetKeyPreview.svelte",
+      "button": 5,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Setup/AptitudeAreasTableCard.svelte",
+      "button": 2,
+      "Button": 13,
+      "Badge": 6,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Setup/AcademicCycleCalendar.svelte",
+      "button": 0,
+      "Button": 3,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 4,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Setup/BookletPasteKeysModal.svelte",
+      "button": 0,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Setup/SubtestsTableCard.svelte",
+      "button": 0,
+      "Button": 9,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Setup/BookletSubtestKeyGrid.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Setup/RoomPhotoUploader.svelte",
+      "button": 3,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Setup/ExtendApplicationWindowDialog.svelte",
+      "button": 0,
+      "Button": 4,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Setup/KitCompositionEditor.svelte",
+      "button": 0,
+      "Button": 6,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Setup/FormulaExpressionInput.svelte",
+      "button": 3,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Communications/ProgramProfileEditor.svelte",
+      "button": 0,
+      "Button": 8,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/admission-support/TabFmBenchmarkCalibrator.svelte",
+      "button": 2,
+      "Button": 11,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/admission-support/TabFmStickyNoteBoard.svelte",
+      "button": 3,
+      "Button": 8,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/admission-support/ApplicantEvidenceBar.svelte",
+      "button": 2,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/admission-support/YuKeeConsultationCard.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 1,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/admission-support/GovernanceDiscussionPanel.svelte",
+      "button": 1,
+      "Button": 11,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 1,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/admission-support/SupplementalEvidenceModal.svelte",
+      "button": 3,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/admission-support/TabFmResultView.svelte",
+      "button": 10,
+      "Button": 8,
+      "Badge": 12,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/admission-support/HollandRadarHexagon.svelte",
+      "button": 1,
+      "Button": 1,
+      "Badge": 3,
+      "anchor": 1,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/admission-support/UnknownEngineCard.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 2,
+      "anchor": 0,
+      "statusCandidate": 5,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/PhilippineAddressSelector.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/blocks/ProcessFlow.svelte",
+      "button": 0,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/Examination/SessionAccommodationModal.svelte",
+      "button": 9,
+      "Button": 4,
+      "Badge": 3,
+      "anchor": 0,
+      "statusCandidate": 4,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/scheduling/BulkAssignToSessionModal.svelte",
+      "button": 2,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 2,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/scheduling/WaitlistPool.svelte",
+      "button": 4,
+      "Button": 5,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 3,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Components/scheduling/CohortAutoDistributeModal.svelte",
+      "button": 15,
+      "Button": 5,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 3,
+      "owner": "E",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Layouts/HomeLayout.svelte",
+      "button": 1,
+      "Button": 0,
+      "Badge": 0,
+      "anchor": 6,
+      "statusCandidate": 2,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Layouts/AuthenticatedLayout.svelte",
+      "button": 5,
+      "Button": 2,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    },
+    {
+      "path": "Layouts/GuestLayout.svelte",
+      "button": 0,
+      "Button": 1,
+      "Badge": 0,
+      "anchor": 0,
+      "statusCandidate": 0,
+      "owner": "F",
+      "disposition": "blocked-pending-per-family-domain-trace-and-rendered-verification"
+    }
+  ],
+  "parseErrors": []
+}

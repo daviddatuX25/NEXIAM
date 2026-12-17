@@ -2,11 +2,17 @@
 
 use App\Admission\Actions\AuthenticateApplicantWithAccessKey;
 use App\Admission\Actions\SetGuidanceProgramPool;
+use App\AdmissionEngine\AdmissionEngineRegistry;
+use App\AdmissionEngine\DTOs\AdmissionInputPayload;
+use App\Consultation\Queries\ConsultationAdmissionSupportQuery;
+use App\Consultation\Support\ConsultationScoreProjection;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\AdmissionSupportSnapshot;
+use App\Models\Admission\AdmissionBenchmarkActivation;
+use App\Models\Admission\AdmissionBenchmarkSet;
+use App\Models\Admission\ProgramSelection;
 use App\Models\Admission\ProgramPool;
 use App\Models\Admission\ProgramPoolOption;
-use App\Models\Admission\ProgramSelection;
 use App\Models\Assessment\GradingSession;
 use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamSession;
@@ -19,6 +25,7 @@ use App\Models\Release\ResultDocument;
 use App\Models\Release\ResultRelease;
 use App\Models\User;
 use App\Release\Actions\ReleaseResult;
+use Database\Seeders\AdmissionBenchmarkSeeder;
 
 function applicantProgramChoicePool(object $test, string $email): array
 {
@@ -108,6 +115,168 @@ function applicantProgramChoicePool(object $test, string $email): array
 
     return [$attempt, $applicant, $guidance];
 }
+function applicantProgramChoiceSnapshot(AdmissionAttempt $attempt, bool $predecessor): AdmissionSupportSnapshot
+{
+    (new AdmissionBenchmarkSeeder)->run();
+    $activation = AdmissionBenchmarkActivation::currentForCycle((int) $attempt->academic_cycle_id);
+    $set = AdmissionBenchmarkSet::query()->findOrFail($activation->benchmark_set_id);
+    $scoreProjection = app(ConsultationScoreProjection::class)->forAttempt($attempt);
+    $input = AdmissionInputPayload::fromAttempt(
+        $attempt,
+        ConsultationScoreProjection::admissionInputSeries($scoreProjection),
+    );
+    $engineVersion = $predecessor ? '9.1.0' : 'successor-regression-v1';
+    $checkpoint = 'Prior-Labs/tabpfn_3/tabpfn-v3-classifier-v3_20260417_binary.ckpt';
+    $checkpointSha256 = '1f9949fd52e20b6ed8ece20b3b37242d2abbbf337d14b461a4244f9318031a88';
+    $evaluationContext = [
+        'source' => 'activation',
+        'benchmark_activation_id' => (int) $activation->id,
+        'benchmark_set_id' => (int) $set->id,
+        'benchmark_revision_id' => null,
+        'benchmark_draft_id' => null,
+        'benchmark_version' => 'v'.$set->version,
+        'schema_digest' => (string) $set->schema_sha256,
+        'content_digest' => (string) $set->content_sha256,
+        'input_digest' => $input->digest(),
+        'request_id' => 'applicant-choice-recorded-test',
+        'institution_id' => (int) $attempt->institution_id,
+        'academic_cycle_id' => (int) $attempt->academic_cycle_id,
+        'program_id' => null,
+        'benchmark_recovery_id' => null,
+    ];
+    $payload = [
+        'slot' => 'tabfm_pairwise',
+        'status' => 'evaluated',
+        'engine_version' => $engineVersion,
+        'inference_backend' => 'tabpfn_pytorch',
+        'fallback_reason' => null,
+        'benchmark_version' => 'predecessor-benchmark',
+        'benchmark_name' => 'Recorded predecessor benchmark',
+        'modality_coverage' => [
+            'inference_provenance' => [
+                'package' => 'tabpfn',
+                'package_version' => '9.1.0',
+                'checkpoint_identity' => $checkpoint,
+                'checkpoint_sha256' => $checkpointSha256,
+            ],
+        ],
+        'recommendations' => [[
+            'program_code' => DEFAULT_PROGRAM,
+            'program_name' => 'Recorded predecessor program',
+            'band' => 'high_match',
+            'compatibility_index' => 82.0,
+            'drivers' => ['Recorded predecessor driver'],
+        ]],
+        'evaluation_context' => $evaluationContext,
+        'assessment_context' => $scoreProjection['assessment_context'],
+        'new_successor_field' => 'SUCCESSOR_FIELD_SENTINEL',
+    ];
+
+    return AdmissionSupportSnapshot::query()->create([
+        'admission_attempt_id' => $attempt->id,
+        'academic_cycle_id' => $attempt->academic_cycle_id,
+        'version' => 1,
+        'engine_slot' => 'tabfm_pairwise',
+        'engine_version' => $engineVersion,
+        'benchmark_activation_id' => $activation->id,
+        'benchmark_hash' => $set->content_sha256,
+        'input_digest' => $input->digest(),
+        'payload' => $payload,
+        'trigger_event' => 'test_recorded_applicant_choice',
+        'created_at' => now(),
+    ]);
+}
+
+function applicantProgramChoiceForbidProviderResolution(): void
+{
+    app()->bind(
+        AdmissionEngineRegistry::class,
+        static fn (): never => throw new RuntimeException('Applicant projection resolved inference registry.'),
+    );
+}
+
+test('applicant program choice does not enter inference for a ready attempt without a snapshot', function (): void {
+    [$attempt, $applicant] = applicantProgramChoicePool($this, 'program-choice-no-execution@example.test');
+    (new AdmissionBenchmarkSeeder)->run();
+    applicantProgramChoiceForbidProviderResolution();
+
+    $support = app(ConsultationAdmissionSupportQuery::class)->forApplicant($attempt);
+    expect(array_keys($support))->toBe(['readiness', 'program_pool', 'result_available', 'models'])
+        ->and($support['result_available'])->toBeTrue()
+        ->and(array_keys($support['models'][0]))->toBe(['slot', 'status', 'current_applicable', 'recommendations'])
+        ->and($support['models'][0]['recommendations'])->toBe([]);
+
+    $this->actingAs($applicant)
+        ->get(route('applicant.program-choice'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('support.tabfm.matches', [])
+            ->where('support.tabfm.status', 'unavailable')
+            ->where('support.program_pool.default.program_code', DEFAULT_PROGRAM));
+});
+
+test('applicant query drops every unrecognized successor snapshot field', function (): void {
+    [$attempt] = applicantProgramChoicePool($this, 'program-choice-successor-query-only@example.test');
+    applicantProgramChoiceSnapshot($attempt, predecessor: false);
+    applicantProgramChoiceForbidProviderResolution();
+
+    $support = app(ConsultationAdmissionSupportQuery::class)->forApplicant($attempt);
+    expect(array_keys($support))->toBe(['readiness', 'program_pool', 'result_available', 'models'])
+        ->and($support['result_available'])->toBeTrue()
+        ->and($support['models'][0])->toBe([
+            'slot' => 'tabfm_pairwise',
+            'status' => 'unavailable',
+            'current_applicable' => false,
+            'recommendations' => [],
+        ])
+        ->and(json_encode($support, JSON_THROW_ON_ERROR))->not->toContain('SUCCESSOR_FIELD_SENTINEL')
+        ->and(json_encode($support, JSON_THROW_ON_ERROR))->not->toContain('predecessor-benchmark');
+});
+
+test('applicant program choice hides an unrecognized successor snapshot without registry access', function (): void {
+    [$attempt, $applicant] = applicantProgramChoicePool($this, 'program-choice-successor-hidden@example.test');
+    applicantProgramChoiceSnapshot($attempt, predecessor: false);
+    applicantProgramChoiceForbidProviderResolution();
+
+    $this->actingAs($applicant)
+        ->get(route('applicant.program-choice'))
+        ->assertOk()
+        ->assertInertia(function ($page) {
+            $page->where('support.tabfm.matches', [])
+                ->where('support.tabfm.status', 'unavailable');
+            expect(json_encode($page->toArray()['props']['support'], JSON_THROW_ON_ERROR))
+                ->not->toContain('SUCCESSOR_FIELD_SENTINEL')
+                ->not->toContain('predecessor-benchmark')
+                ->not->toContain('High Fit')
+                ->not->toContain('Moderate Fit')
+                ->not->toContain('Borderline');
+
+            return $page;
+        });
+});
+
+test('applicant can read eligible recorded predecessor compatibility without exposing its payload', function (): void {
+    [$attempt, $applicant] = applicantProgramChoicePool($this, 'program-choice-predecessor-readable@example.test');
+    applicantProgramChoiceSnapshot($attempt, predecessor: true);
+    applicantProgramChoiceForbidProviderResolution();
+
+    $this->actingAs($applicant)
+        ->get(route('applicant.program-choice'))
+        ->assertOk()
+        ->assertInertia(function ($page) {
+            $page->where('support.tabfm.status', 'available')
+                ->where('support.tabfm.matches.0.program_code', DEFAULT_PROGRAM)
+                ->where('support.tabfm.matches.0.fit_band', 'High Fit');
+            $support = $page->toArray()['props']['support'];
+            expect(json_encode($support, JSON_THROW_ON_ERROR))
+                ->not->toContain('SUCCESSOR_FIELD_SENTINEL')
+                ->not->toContain('recorded_result')
+                ->not->toContain('payload');
+
+            return $page;
+        });
+});
+
 
 test('program choice returns a narrow applicant-safe support projection', function (): void {
     [$attempt, $applicant, $guidance] = applicantProgramChoicePool($this, 'program-choice-safe@example.test');
@@ -173,7 +342,7 @@ test('program choice returns a narrow applicant-safe support projection', functi
 test('no current recommendation yields an honest empty state with no applicant actions', function (): void {
     [$attempt, $applicant] = applicantProgramChoicePool($this, 'program-choice-no-pool@example.test');
     ProgramSelection::query()->where('admission_attempt_id', $attempt->id)->delete();
-    ProgramPool::query()->where('admission_attempt_id', $attempt->id)->delete();
+    \App\Models\Admission\ProgramPool::query()->where('admission_attempt_id', $attempt->id)->delete();
     $this->actingAs($applicant)
         ->get(route('applicant.program-choice'))
         ->assertOk()
@@ -189,7 +358,7 @@ test('no current recommendation yields an honest empty state with no applicant a
 test('confirmed sole Guidance option remains distinct from recommendation and has no chooser', function (): void {
     [$attempt, $applicant] = applicantProgramChoicePool($this, 'program-choice-single-confirmed@example.test');
     $defaultProgramId = (int) Program::query()->where('code', DEFAULT_PROGRAM)->value('id');
-    $pool = ProgramPool::currentFor($attempt->id);
+    $pool = \App\Models\Admission\ProgramPool::currentFor($attempt->id);
     ProgramPoolOption::query()
         ->where('program_pool_id', $pool->id)
         ->where('program_id', '!=', $defaultProgramId)
@@ -324,11 +493,11 @@ test('program choice projects subtle quota metrics for default recommendation an
     $defaultProg = Program::query()->where('code', DEFAULT_PROGRAM)->firstOrFail();
     $otherProg = Program::query()->where('code', OTHER_PROGRAM)->firstOrFail();
 
-    ProgramQuota::query()->updateOrCreate(
+    \App\Models\Foundation\ProgramQuota::query()->updateOrCreate(
         ['academic_cycle_id' => $attempt->academic_cycle_id, 'program_id' => $defaultProg->id],
         ['slots' => 100, 'updated_by_user_id' => 1],
     );
-    ProgramQuota::query()->updateOrCreate(
+    \App\Models\Foundation\ProgramQuota::query()->updateOrCreate(
         ['academic_cycle_id' => $attempt->academic_cycle_id, 'program_id' => $otherProg->id],
         ['slots' => 50, 'updated_by_user_id' => 1],
     );

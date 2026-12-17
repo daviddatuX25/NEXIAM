@@ -37,3 +37,11 @@ The applicant shell SHALL keep Sign out reachable on every authenticated page an
 #### Scenario: Shared device
 - **WHEN** an applicant signs out from any applicant page
 - **THEN** the session clears and the login page does not preserve the access key unless the applicant chose device save at login
+
+## Phase 9 — distinct applicant navigation
+
+The applicant navigation projection SHALL expose distinct entries, subject to applicable own-scope/state rules, for **Exam Schedule**, **Exam Day**, **Exam Scoring**, **Release Schedule**, **Release Day**, **My Results**, **Program Choice**, and **Admission Clearance**; the Release Schedule key is `release_schedule`. The new destinations SHALL use route names `applicant.exam-day`, `applicant.exam-scoring`, `applicant.release-day`, and `applicant.admission-clearance` at their canonical `/applicant/...` paths. Release Schedule SHALL use the existing internal route name `applicant.consultation`, which resolves only to `/applicant/release-schedule`; its existing reserve name `applicant.consultation.reserve` SHALL resolve only to `/applicant/release-schedule/reserve`. Labels SHALL not collapse distinct lifecycle steps into one consultation item. Migrate hard-coded applicant URLs, remove the old `/applicant/consultation` URI with no redirect or alias, and preserve internal names referenced by immutable communication templates. Applicant-facing portal copy SHALL NOT expose consultation, counseling, advising, or OMR terminology.
+
+#### Scenario: Applicable navigation entries are distinct
+- **WHEN** an applicant opens the authenticated shell with the corresponding destinations applicable
+- **THEN** each of the eight items has its distinct label and canonical route, and hidden items remain absent from the serialized projection

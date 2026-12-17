@@ -16,7 +16,7 @@ final class ErrorReportGenerator
             $handle = fopen('php://output', 'w');
 
             // Headers
-            fputcsv($handle, ['Sheet', 'Row', 'Reference Code', 'Status', 'Errors', 'Raw Data (JSON)']);
+            fputcsv($handle, ['Sheet', 'Row', 'Application Number', 'Status', 'Errors', 'Raw Data (JSON)']);
 
             $batch->rows()
                 ->where(function ($query): void {
@@ -34,7 +34,18 @@ final class ErrorReportGenerator
                             $row->reference_code ?? '—',
                             $row->status,
                             implode('; ', $row->errors ?? []),
-                            json_encode($row->raw_payload, JSON_UNESCAPED_UNICODE) ?: '{}',
+                            json_encode(
+                                is_array($row->raw_payload)
+                                    ? array_diff_key($row->raw_payload, array_flip([
+                                        'indigenous_peoples_status',
+                                        'cultural_minority_group',
+                                        'pwd_status',
+                                        'solo_parent_status',
+                                        'four_ps_status',
+                                    ]))
+                                    : [],
+                                JSON_UNESCAPED_UNICODE
+                            ) ?: '{}',
                         ]));
                     }
                 });

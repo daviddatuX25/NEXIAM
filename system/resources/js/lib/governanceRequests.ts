@@ -48,7 +48,13 @@ export function governanceRoute(name: string, parameters: Record<string, string 
 }
 
 export class GovernanceRequestError extends Error {
-    constructor(message: string, public status: number, public errors: Record<string, string[]> = {}, public outcomeUnknown = false) {
+    constructor(
+        message: string,
+        public status: number,
+        public errors: Record<string, string[]> = {},
+        public outcomeUnknown = false,
+        public conflictCode: string | null = null,
+    ) {
         super(message);
         this.name = 'GovernanceRequestError';
     }
@@ -69,7 +75,13 @@ export async function governanceRequest<T>(url: string, payload?: Record<string,
     });
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-        throw new GovernanceRequestError(data?.message ?? (response.status === 419 ? 'Your session expired. Sign in again before retrying.' : 'The request could not be completed. Retry without changing your input.'), response.status, data?.errors ?? {});
+        throw new GovernanceRequestError(
+            data?.message ?? (response.status === 419 ? 'Your session expired. Sign in again before retrying.' : 'The request could not be completed. Retry without changing your input.'),
+            response.status,
+            data?.errors ?? {},
+            false,
+            typeof data?.conflict_code === 'string' ? data.conflict_code : null,
+        );
     }
     if (data === null) throw new GovernanceRequestError('The server returned an unreadable response. Retry the same request.', response.status, {}, true);
     return data as T;
@@ -93,6 +105,56 @@ export function reusePendingGovernancePayload<T extends Record<string, unknown>>
     pending: { action: string; payload: T } | null | undefined,
 ): T {
     return pending?.action === action ? pending.payload : payload;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
+        && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+}
+
+function cloneRecoveryValue(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(cloneRecoveryValue);
+    if (isPlainRecord(value)) {
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, cloneRecoveryValue(item)]));
+    }
+
+    return value;
+}
+
+function sameRecoveryValue(left: unknown, right: unknown): boolean {
+    return JSON.stringify(left) === JSON.stringify(right);
+}
+
+/**
+ * Reapplies local changes made against a saved revision onto its compatible rebased successor.
+ * The caller must first confirm that no newer server draft revision was saved.
+ */
+export function reapplyBenchmarkWorkingCopy<T>(saved: T, working: T, rebased: T): T {
+    const apply = (base: unknown, local: unknown, target: unknown): unknown => {
+        if (sameRecoveryValue(base, local)) return cloneRecoveryValue(target);
+
+        if (isPlainRecord(base) && isPlainRecord(local) && isPlainRecord(target)) {
+            const result = { ...target };
+            const keys = new Set([...Object.keys(base), ...Object.keys(local)]);
+            for (const key of keys) {
+                const existedBefore = Object.hasOwn(base, key);
+                const existsLocally = Object.hasOwn(local, key);
+                if (existedBefore && !existsLocally) {
+                    delete result[key];
+                } else if (!existedBefore && existsLocally) {
+                    result[key] = cloneRecoveryValue(local[key]);
+                } else {
+                    result[key] = apply(base[key], local[key], target[key]);
+                }
+            }
+
+            return result;
+        }
+
+        return cloneRecoveryValue(local);
+    };
+
+    return apply(saved, working, rebased) as T;
 }
 
 export type GovernanceRequestToken = { scope: string; sequence: number };

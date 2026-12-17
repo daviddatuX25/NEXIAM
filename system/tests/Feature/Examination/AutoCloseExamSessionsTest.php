@@ -7,7 +7,6 @@ use App\Examination\Actions\PublishExamSession;
 use App\Examination\Actions\RecordExamAttendance;
 use App\Examination\Actions\StartExamSession;
 use App\Models\Assessment\GradingSession;
-use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamAttendanceRecord;
 use App\Models\Examination\ExamSession;
 use App\Models\Foundation\AcademicCycle;
@@ -84,7 +83,7 @@ test('sessions:auto-close completes session and opens grading when attendance re
     $assignB = $assignments[$acceptedB->id]->fresh();
     expect($assignB->attendanceRecord)->not->toBeNull()
         ->and($assignB->attendanceRecord->outcome)->toBe(ExamAttendanceRecord::OUTCOME_ABSENT)
-        ->and($assignB->status)->toBe(ExamAssignment::STATUS_REMOVED);
+        ->and($assignB->status)->toBe(\App\Models\Examination\ExamAssignment::STATUS_REMOVED);
 });
 
 test('sessions:auto-close cancels an overdue in-progress session when zero examinees are present', function (): void {
@@ -102,6 +101,6 @@ test('sessions:auto-close cancels an overdue in-progress session when zero exami
     expect($session->status)->toBe(ExamSession::STATUS_CANCELLED)
         ->and($session->closed_at)->not->toBeNull()
         ->and(GradingSession::query()->where('exam_session_id', $session->id)->exists())->toBeFalse()
-        ->and($assignment->status)->toBe(ExamAssignment::STATUS_CANCELLED)
+        ->and($assignment->status)->toBe(\App\Models\Examination\ExamAssignment::STATUS_CANCELLED)
         ->and($assignment->attendanceRecord?->outcome)->toBe(ExamAttendanceRecord::OUTCOME_ABSENT);
 });

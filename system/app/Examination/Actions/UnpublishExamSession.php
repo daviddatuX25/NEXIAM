@@ -103,6 +103,7 @@ final class UnpublishExamSession
                 'status' => ExamSession::STATUS_DRAFT,
                 'published_at' => null,
                 'notification_policy_snapshot' => null,
+                'published_schedule_snapshot' => null,
                 'version' => $session->version + 1,
             ]);
 

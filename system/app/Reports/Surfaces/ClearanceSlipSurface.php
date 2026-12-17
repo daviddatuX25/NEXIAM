@@ -97,7 +97,7 @@ final class ClearanceSlipSurface implements DocumentSurfaceInterface
             'components' => [
                 ['id' => 'header-1', 'type' => 'header', 'x' => 0, 'y' => 0, 'w' => $fullWidth, 'h' => 24, 'props' => ['title' => $this->title(), 'subtitle' => '{{academic_cycle}}']],
                 ['id' => 'applicant-1', 'type' => 'field', 'x' => 0, 'y' => 28, 'w' => $fullWidth, 'h' => 10, 'props' => ['label' => 'Applicant Name', 'binding' => 'applicant_name']],
-                ['id' => 'reference-1', 'type' => 'field', 'x' => 0, 'y' => 40, 'w' => $fullWidth, 'h' => 10, 'props' => ['label' => 'Reference Code', 'binding' => 'reference_code']],
+                ['id' => 'reference-1', 'type' => 'field', 'x' => 0, 'y' => 40, 'w' => $fullWidth, 'h' => 10, 'props' => ['label' => 'Application Number', 'binding' => 'reference_code']],
                 ['id' => 'program-1', 'type' => 'field', 'x' => 0, 'y' => 52, 'w' => $fullWidth, 'h' => 10, 'props' => ['label' => 'Program Code', 'binding' => 'program_code']],
                 ['id' => 'status-1', 'type' => 'field', 'x' => 0, 'y' => 64, 'w' => $fullWidth, 'h' => 10, 'props' => ['label' => 'Clearance Status', 'binding' => 'clearance_status']],
                 ['id' => 'receipt-1', 'type' => 'field', 'x' => 0, 'y' => 76, 'w' => $fullWidth, 'h' => 10, 'props' => ['label' => 'Receipt Number', 'binding' => 'receipt_number']],

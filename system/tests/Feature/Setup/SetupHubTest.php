@@ -1,6 +1,5 @@
 <?php
 
-use App\Ai\Context\PageCapabilityPackRegistry;
 use App\Authorization\CapabilityCatalog;
 use App\Models\Ai\KnowledgeIndexEntry;
 use App\Models\Ai\KnowledgeSource;
@@ -56,10 +55,10 @@ test('setup hub allows institutional admin with setup capabilities', function ()
             ->where('readiness.groups.1.categories.6.key', 'quotas')
             ->where('readiness.groups.1.categories.7.key', 'xiam_knowledge_governance')
             ->where('readiness.groups.1.categories.7.label', 'Admissions Policies & AI Assistant')
-            ->where('readiness.groups.1.categories.7.href', '/knowledge')
+            ->where('readiness.groups.1.categories.7.href', '/communications/policies/internal')
             ->where('readiness.groups.1.categories.7.capability', 'knowledge')
             ->where('readiness.groups.1.categories.7.checks.1.label', 'Approved policy/FAQ knowledge is active and indexed')
-            ->where('readiness.groups.1.categories.7.checks.1.action_href', '/knowledge')
+            ->where('readiness.groups.1.categories.7.checks.1.action_href', '/communications/policies/internal')
             ->where('readiness.groups.1.categories.8.key', 'public_communications')
             ->where('readiness.groups.1.categories.8.label', 'Public communications & standing policies')
             ->where('readiness.groups.1.categories.9.capability', 'notifications')
@@ -309,24 +308,19 @@ test('knowledge routes are canonical with actionable check links and no duplicat
     $registrar = User::query()->where('email', 'registrar.admin@nexiam.test')->firstOrFail();
 
     $this->actingAs($registrar)
-        ->get('/knowledge')
+        ->get('/communications/policies/internal')
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('Knowledge/Index'));
 
     $this->actingAs($registrar)
-        ->get('/knowledge/create')
+        ->get('/communications/policies/internal/create')
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('Knowledge/Create'));
 
     $this->actingAs($registrar)
-        ->get('/knowledge')
+        ->get('/communications/faqs')
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('Knowledge/Index'));
-
-    $registry = app(PageCapabilityPackRegistry::class);
-    foreach (['knowledge.index', 'knowledge.create', 'knowledge.show'] as $routeName) {
-        expect($registry->forRoute($routeName)?->pageIdentity)->toBe('knowledge.index');
-    }
 
     $readiness = app(ComputeSetupReadinessQuery::class)->handle();
     $category = collect($readiness['groups'])
@@ -334,14 +328,14 @@ test('knowledge routes are canonical with actionable check links and no duplicat
         ->flatten(1)
         ->firstWhere('key', 'xiam_knowledge_governance');
 
-    expect($category['href'])->toBe('/knowledge')
+    expect($category['href'])->toBe('/communications/policies/internal')
         ->and($category['label'])->toBe('Admissions Policies & AI Assistant');
     $checks = collect($category['checks']);
     $privacyCheck = $checks->firstWhere('label', 'A designated published privacy policy is available');
-    expect($privacyCheck['action_href'])->toBe('/communications/policies')
+    expect($privacyCheck['action_href'])->toBe('/communications/policies/public')
         ->and($privacyCheck['action_label'])->toBe('Open public policies');
 
     $knowledgeCheck = $checks->firstWhere('label', 'Approved policy/FAQ knowledge is active and indexed');
-    expect($knowledgeCheck['action_href'])->toBe('/knowledge')
+    expect($knowledgeCheck['action_href'])->toBe('/communications/policies/internal')
         ->and($knowledgeCheck['action_label'])->toBe('Manage Policies & FAQs');
 });

@@ -26,6 +26,24 @@ return [
         'password' => env('SEED_HR_PASSWORD', 'password'),
     ],
 
+    'icat_answer_sheet' => [
+        'archive_path' => env('SEED_ICAT_ANSWER_SHEET_ARCHIVE', storage_path('app/seed-sources/icat-as-2026/answersheet.zip')),
+        'ledger_path' => env('SEED_ICAT_ANSWER_SHEET_LEDGER', storage_path('app/seed-sources/icat-as-2026/recovery-ledger.json')),
+    ],
+
+    'icat_form' => [
+        'applicants' => [
+            ['state' => 'pending', 'access_key' => 'ICAT-PEND'],
+            ['state' => 'waiting', 'access_key' => 'ICAT-WAIT'],
+            ['state' => 'published', 'access_key' => 'ICAT-PUBL'],
+            ['state' => 'nonstandard', 'access_key' => 'ICAT-NSTD'],
+            ['fixture_key' => 'shs', 'state' => 'pending', 'applicant_type' => 'new', 'shs_completion_status' => 'currently_enrolled', 'lrn' => '012345679001', 'access_key' => 'ICAT-SHS1'],
+            ['fixture_key' => 'grad', 'state' => 'pending', 'applicant_type' => 'new', 'shs_completion_status' => 'graduated', 'lrn' => '012345679002', 'access_key' => 'ICAT-GRAD'],
+            ['fixture_key' => 'xfer', 'state' => 'pending', 'applicant_type' => 'transferee', 'lrn' => '012345679003', 'access_key' => 'ICAT-XFER'],
+            ['fixture_key' => 'als', 'state' => 'pending', 'applicant_type' => 'als', 'access_key' => 'ICAT-ALS'],
+        ],
+    ],
+
     'applicants' => [
         'accepted' => [
             'email' => env('SEED_APPLICANT_ACCEPTED_EMAIL', 'demo.accepted@nexiam.test'),

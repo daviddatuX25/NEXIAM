@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { Button } from '@/Components/ui/button';
   import PracticePreparationPanel from './PracticePreparationPanel.svelte';
+  import ManualPageGuideTrigger from '@/Components/kit/Walkthrough/ManualPageGuideTrigger.svelte';
   import { safeMarkdownHtml } from '@/lib/safeMarkdownHtml';
   import { router } from '@inertiajs/svelte';
   import { Printer, ExternalLink, Users, MessageSquare, ClipboardCheck, Calendar, GraduationCap, Eye } from 'lucide-svelte';
@@ -177,18 +178,21 @@
   <meta name="description" content="Source-bound facilitator preparation, observation, and case trace reference." />
 </svelte:head>
 
-<div class="min-h-screen bg-slate-950 text-slate-100">
+<div class="min-h-screen bg-slate-950 text-slate-100" data-xiam-surface="page:Foundation/ResearchFacilitatorGuide">
   <main class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-7 sm:py-10 lg:px-10">
-    <header class="no-print flex flex-col gap-5 border-b border-slate-800 pb-6 sm:flex-row sm:items-start sm:justify-between">
+    <header class="no-print flex flex-col gap-5 border-b border-slate-800 pb-6 sm:flex-row sm:items-start sm:justify-between" data-tour="facilitator-header" data-tour-spotlight>
       <div class="min-w-0">
         <p class="text-xs font-semibold uppercase tracking-[0.16em] text-amber-200">Facilitator-only reference</p>
-        <h1 class="mt-2 break-words text-3xl font-semibold tracking-tight text-white sm:text-4xl">Research session preparation</h1>
+        <div class="mt-2 flex items-center gap-3">
+          <h1 class="break-words text-3xl font-semibold tracking-tight text-white sm:text-4xl">Research session preparation</h1>
+          <ManualPageGuideTrigger tourKey="page:Foundation/ResearchFacilitatorGuide" label="Research Facilitator Guide" location="beside the facilitator heading" />
+        </div>
         <p class="mt-3 max-w-3xl text-sm leading-6 text-slate-300">Source-bound facilitator material and current use-case trace. This is a reference, not a session tracker; no observation or participant information is entered here.</p>
       </div>
       <Button type="button" variant="outline" class="min-h-11 shrink-0 border-slate-700 bg-slate-900 text-slate-100 hover:bg-slate-800" onclick={printReference}><Printer class="mr-2 size-4" aria-hidden="true" /> Print reference</Button>
     </header>
 
-    <div class="no-print mt-5 max-w-sm">
+    <div class="no-print mt-5 max-w-sm" data-tour="facilitator-role-filter" data-tour-spotlight>
       <label for="facilitator-role-filter" class="text-sm font-semibold text-slate-200">Role filter <span class="font-normal text-slate-400">(display only)</span></label>
       <select id="facilitator-role-filter" value={selected_role ?? ''} onchange={changeFilter} disabled={preparationBusy} class="mt-2 flex min-h-11 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
         <option value="">All roles</option>
@@ -199,7 +203,7 @@
     </div>
 
     <!-- Sticky Teammate B Live Operator Control Bar -->
-    <section class="no-print sticky top-0 z-30 mt-4 rounded-xl border border-slate-700 bg-slate-900/95 p-3.5 shadow-2xl backdrop-blur-md">
+    <section class="no-print sticky top-0 z-30 mt-4 rounded-xl border border-slate-700 bg-slate-900/95 p-3.5 shadow-2xl backdrop-blur-md" data-tour="facilitator-operator-bar" data-tour-spotlight>
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-center gap-2">
           <span class="flex size-2 rounded-full bg-emerald-400"></span>
@@ -217,7 +221,7 @@
             </Button>
           {/if}
           {#if !selected_role || selected_role === 'student'}
-            <a href="/staff/inquiries" target="_blank" rel="noreferrer" class="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700 hover:text-white">
+            <a href="/communications/messages" target="_blank" rel="noreferrer" class="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700 hover:text-white">
               <MessageSquare class="size-3 text-blue-400" /> Inquiries <ExternalLink class="size-2.5 text-slate-400" />
             </a>
           {/if}

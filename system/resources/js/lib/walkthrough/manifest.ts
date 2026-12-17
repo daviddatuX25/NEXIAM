@@ -227,7 +227,7 @@ export const TOUR_MANIFEST: readonly TourManifestEntry[] = [
         title: 'FAQs Guide',
         persona: 'staff-copilot',
         domain: 'communications',
-        route: '/knowledge',
+        route: '/communications/faqs',
         description:
             'Guides staff through FAQ review, authoring, and publication across central offices.',
         samplePrompts: [
@@ -243,7 +243,7 @@ export const TOUR_MANIFEST: readonly TourManifestEntry[] = [
         domain: 'applicant',
         route: '/apply',
         description:
-            'Walks prospective applicants through personal details, academic background, degree preferences, and passwordless access key setup.',
+            'Walks prospective applicants through personal details, pathway academic background, two distinct program choices, or closure and opening-alert guidance.',
         allowAskAi: false,
         samplePrompts: [
             'How do I fill out the application form?',
@@ -270,9 +270,9 @@ export const TOUR_MANIFEST: readonly TourManifestEntry[] = [
         title: 'Access Key Safety Guide',
         persona: 'applicant-mentor',
         domain: 'applicant',
-        route: '/admission/confirmation',
+        route: '/apply/confirmation',
         description:
-            'Guides applicants on keeping their 16-character access key safe on shared computers and internet cafes.',
+            'Guides applicants on keeping their 8-character access key safe on shared computers and internet cafes.',
         allowAskAi: false,
         samplePrompts: [
             'How do I keep my key safe?',
@@ -285,7 +285,7 @@ export const TOUR_MANIFEST: readonly TourManifestEntry[] = [
         title: 'My Application Record Guide',
         persona: 'applicant-mentor',
         domain: 'applicant',
-        route: '/applicant/applications',
+        route: '/applicant/applications/{attempt}',
         description:
             'Guides applicants through their submitted demographic and academic background, program choices, and correction requests.',
         samplePrompts: [

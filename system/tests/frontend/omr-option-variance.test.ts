@@ -6,7 +6,18 @@ import {
 
 const pairedComparisonLabels = ['A-B', 'A-C', 'A-D', 'B-C', 'B-D', 'C-D'];
 
-function questionBlock(overrides: Record<string, unknown> = {}) {
+function questionBlock(overrides: { options?: number; optionLabels?: string[] } = {}): {
+    id: string;
+    type: 'mcq';
+    x_mm: number;
+    y_mm: number;
+    w_mm: number;
+    h_mm: number;
+    questions: number;
+    options: number;
+    start_q: number;
+    optionLabels?: string[];
+} {
     return {
         id: 'questions',
         type: 'mcq',

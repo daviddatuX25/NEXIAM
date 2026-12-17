@@ -122,8 +122,12 @@ test.describe.serial('Operational Report PDF, Word, and CSV Consumer Suite', () 
         const passingCase = opReports.cases.find((item) => item.id === 'passing-report-operational');
         const quotaCase = opReports.cases.find((item) => item.id === 'course-quota-operational');
 
-        expect(passingCase, 'passing-report-operational case must exist').toBeDefined();
-        expect(quotaCase, 'course-quota-operational case must exist').toBeDefined();
+        if (!passingCase) {
+            throw new Error('Manifest is missing the passing-report-operational case.');
+        }
+        if (!quotaCase) {
+            throw new Error('Manifest is missing the course-quota-operational case.');
+        }
 
         const startedAt = new Date().toISOString();
         const caseEntries: CaseLedgerEntry[] = [
@@ -266,13 +270,15 @@ test.describe.serial('Operational Report PDF, Word, and CSV Consumer Suite', () 
                         const downloadButton = card.getByRole('button', { name: new RegExp(`^\\s*${format}\\s*$`, 'i') });
                         await expect(downloadButton).toBeVisible();
 
-                        let capturedResponse: {
-                            status: number;
-                            statusText: string;
-                            url: string;
-                            contentType?: string;
-                            errorSnippet?: string;
-                        } | null = null;
+                        const capturedResponse: {
+                            current: {
+                                status: number;
+                                statusText: string;
+                                url: string;
+                                contentType?: string;
+                                errorSnippet?: string;
+                            } | null;
+                        } = { current: null };
 
                         let rejectOnErrorResponse: ((reason: Error) => void) | null = null;
                         const errorResponsePromise = new Promise<never>((_, reject) => {
@@ -293,7 +299,7 @@ test.describe.serial('Operational Report PDF, Word, and CSV Consumer Suite', () 
                                             // ignore unreadable error body
                                         }
                                     }
-                                    capturedResponse = {
+                                    capturedResponse.current = {
                                         status,
                                         statusText: response.statusText(),
                                         url: respUrl,
@@ -330,8 +336,9 @@ test.describe.serial('Operational Report PDF, Word, and CSV Consumer Suite', () 
                         }
 
                         if (downloadError || !download) {
-                            const errorDetail = capturedResponse
-                                ? `HTTP ${capturedResponse.status} (${capturedResponse.statusText}) at ${capturedResponse.url}${capturedResponse.errorSnippet ? ` - body: ${capturedResponse.errorSnippet}` : ''}`
+                            const responseDetails = capturedResponse.current;
+                            const errorDetail = responseDetails
+                                ? `HTTP ${responseDetails.status} (${responseDetails.statusText}) at ${responseDetails.url}${responseDetails.errorSnippet ? ` - body: ${responseDetails.errorSnippet}` : ''}`
                                 : `No HTTP response received within ${DOWNLOAD_TIMEOUT_MS}ms: ${downloadError?.message}`;
 
                             hubDownloads[format] = {
@@ -339,12 +346,12 @@ test.describe.serial('Operational Report PDF, Word, and CSV Consumer Suite', () 
                                 filename: null,
                                 sha256: null,
                                 bytes: 0,
-                                url: capturedResponse?.url ?? null,
-                                status: capturedResponse?.status ?? null,
-                                status_text: capturedResponse?.statusText ?? null,
-                                content_type: capturedResponse?.contentType ?? null,
+                                url: responseDetails?.url ?? null,
+                                status: responseDetails?.status ?? null,
+                                status_text: responseDetails?.statusText ?? null,
+                                content_type: responseDetails?.contentType ?? null,
                                 error: errorDetail,
-                                error_snippet: capturedResponse?.errorSnippet ?? null,
+                                error_snippet: responseDetails?.errorSnippet ?? null,
                             };
                             caseEntry.hub_downloads = hubDownloads;
 
@@ -373,9 +380,9 @@ test.describe.serial('Operational Report PDF, Word, and CSV Consumer Suite', () 
                             sha256: fileSha,
                             bytes: fileBytes.length,
                             url: download.url(),
-                            status: capturedResponse?.status ?? 200,
-                            status_text: capturedResponse?.statusText ?? 'OK',
-                            content_type: capturedResponse?.contentType ?? null,
+                            status: capturedResponse.current?.status ?? 200,
+                            status_text: capturedResponse.current?.statusText ?? 'OK',
+                            content_type: capturedResponse.current?.contentType ?? null,
                         };
                         caseEntry.hub_downloads = hubDownloads;
 
@@ -491,11 +498,11 @@ test.describe.serial('Operational Report PDF, Word, and CSV Consumer Suite', () 
                     await writeFile(filteredCsvPath, filteredCsvText);
 
                     if (isPassing) {
-                        expect(filteredCsvText).toContain('"Reference Code"');
+                        expect(filteredCsvText).toContain('"Application Number"');
                         expect(filteredCsvText).toContain('"Applicant Name"');
                         expect(filteredCsvText).toContain('Composite Score');
                     } else {
-                        expect(filteredCsvText).toContain('Reference Code');
+                        expect(filteredCsvText).toContain('Application Number');
                         expect(filteredCsvText).toContain('Applicant Name');
                         expect(filteredCsvText).toContain('Admission Status');
                     }

@@ -6,8 +6,8 @@ use App\Auth\Actions\InvalidateStaffAuthentication;
 use App\Models\Auth\StaffAuthenticationState;
 use App\Models\Foundation\AuditEvent;
 use App\Models\User;
-use App\Staffing\Actions\DisableStaffMfa;
 use App\Staffing\Actions\RequireStaffMfa;
+use App\Staffing\Actions\DisableStaffMfa;
 
 test('HR can require MFA for staff and invalidates their authentication state', function (): void {
     seedE2Foundation();

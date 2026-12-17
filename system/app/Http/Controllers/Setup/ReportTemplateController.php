@@ -7,13 +7,17 @@ use App\DocumentTemplate\BaselineInventoryCatalog;
 use App\DocumentTemplate\Contracts\DocumentSurfaceInterface;
 use App\DocumentTemplate\DocumentFieldPolicy;
 use App\DocumentTemplate\DocumentSurfaceRegistry;
+use App\DocumentTemplate\MasterDataFieldCatalog;
 use App\DocumentTemplate\MountSlotRegistry;
 use App\DocumentTemplate\OfficeDocumentPackCatalog;
+use App\DocumentTemplate\Rendering\ComponentRendererRegistry;
 use App\DocumentTemplate\Rendering\DocumentBlueprintCompiler;
 use App\DocumentTemplate\Rendering\DocxTemplateFiller;
 use App\DocumentTemplate\Rendering\LibreOfficeConverter;
 use App\DocumentTemplate\Rendering\ReportHtmlContextFiller;
 use App\DocumentTemplate\Services\DocumentThumbnailService;
+use App\DocumentTemplate\Services\ReportTemplateImageAssetService;
+use App\DocumentTemplate\Services\SurfaceDocumentFieldCatalog;
 use App\DocumentTemplate\Services\ValidateDocumentExecutionContract;
 use App\DocumentTemplate\Support\DocxTextExtractor;
 use App\DocumentTemplate\Validation\DocumentTemplateAnalyzer;
@@ -23,23 +27,27 @@ use App\Jobs\Reports\RenderReportTemplateThumbnailJob;
 use App\Models\Foundation\Institution;
 use App\Models\Reports\ReportTemplate;
 use App\Models\User;
+use App\Reports\Services\IcatApplicationFormContext;
+use App\Reports\Services\IcatApplicationFormDownloadFilename;
 use App\Printing\PrintRenderer;
 use App\ResultSheet\Builder\ResultSheetBuilderSchema;
 use App\ResultSheet\Rendering\ResultSheetCssService;
 use App\ResultSheet\Support\TemplateShortValue;
 use App\Support\Http\MediaStreamResponder;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class ReportTemplateController extends Controller
 {
@@ -307,28 +315,31 @@ class ReportTemplateController extends Controller
         ]);
     }
 
-    public function create(Request $request, CapabilityAuthorizer $authorizer, string $surface): Response
-    {
+    public function create(
+        Request $request,
+        CapabilityAuthorizer $authorizer,
+        DocumentFieldPolicy $policy,
+        SurfaceDocumentFieldCatalog $surfaceFieldCatalog,
+        string $surface,
+        ReportTemplateImageAssetService $imageAssets,
+    ): Response {
         $user = $this->authorizeSurface($authorizer, $request->user(), $surface);
         $definition = DocumentSurfaceRegistry::definition($surface);
         $surfaceObject = DocumentSurfaceRegistry::resolve($surface);
         abort_if($definition === null || $surfaceObject === null, 404);
         $activePack = $this->activePack($surface, $surfaceObject);
         $officeKey = $surface === 'custom_document'
-            ? ($user?->actorScope()->office ?? 'guidance')
+            ? ($user->actorScope()->office ?? 'guidance')
             : $definition['office'];
         $defaultGrain = $surface === 'custom_document'
-            ? app(DocumentFieldPolicy::class)->defaultGrainForSurface($user, $surface)
+            ? $policy->defaultGrainForSurface($user, $surface)
             : ($activePack['grain'] ?? 'cycle_program');
-        $fieldPolicy = $user !== null
-            ? app(DocumentFieldPolicy::class)->allowedFor($user, $surface, $defaultGrain)
-            : null;
-        $policy = app(DocumentFieldPolicy::class);
         $allowedGrains = $policy->allowedGrainsForDesk($officeKey, $surface);
         $activePack['office_key'] = $officeKey;
         $activePack['office'] = $officeKey;
         $activePack['grain'] = $defaultGrain;
         $activePack['compatible_slots'] = MountSlotRegistry::forOffice($officeKey);
+
         if ($surface === 'custom_document') {
             $officeLabel = match ($officeKey) {
                 'admin' => 'Admin Office',
@@ -340,38 +351,109 @@ class ReportTemplateController extends Controller
             $activePack['office_label'] = $officeLabel;
             $activePack['default_mounted_slots'] = [];
         }
-        $defaultSelectedLeaves = $surface === 'custom_document' || $request->boolean('blank')
-            ? []
-            : OfficeDocumentPackCatalog::defaultSelectedLeavesForSurface($surface);
+
+        $draft = $this->resolveCreateDraftState($request, $surface);
+        if (is_array(data_get($draft, 'state.builder_json'))) {
+            data_set($draft, 'state.builder_json', $imageAssets->materialize(
+                $user,
+                $surface,
+                data_get($draft, 'state.builder_json'),
+                $authorizer,
+            ));
+        }
+        $draftFieldPolicyVersion = data_get($draft, 'state.field_policy_version');
+        $fieldPolicyVersion = is_numeric($draftFieldPolicyVersion)
+            ? (int) $draftFieldPolicyVersion
+            : ($draft === null ? SurfaceDocumentFieldCatalog::VERSION : 1);
+        abort_unless(in_array($fieldPolicyVersion, [1, SurfaceDocumentFieldCatalog::VERSION], true), 422);
+
+        $policyAllowedLeaves = $policy->allowedFor(
+            $user,
+            $surface,
+            $defaultGrain,
+            $fieldPolicyVersion,
+        );
+        $placeholderCatalog = $this->placeholderCatalogFor(
+            $surfaceObject,
+            $policyAllowedLeaves,
+            $policy,
+            $fieldPolicyVersion,
+        );
+        $placeholderGroups = $this->placeholderGroups(
+            $surfaceObject,
+            $policyAllowedLeaves,
+            $policy,
+            $fieldPolicyVersion,
+            $placeholderCatalog,
+        );
+        $sampleContext = $this->sampleContextFor(
+            $surfaceObject,
+            $policyAllowedLeaves,
+            $policy,
+            $fieldPolicyVersion,
+        );
+
+        if ($fieldPolicyVersion === SurfaceDocumentFieldCatalog::VERSION) {
+            $masterDataCatalog = $surfaceFieldCatalog->forSurface(
+                $user,
+                $surfaceObject,
+                $defaultGrain,
+                $placeholderGroups,
+                $sampleContext,
+            );
+            $allowedLeaves = $masterDataCatalog['allowed_leaves'];
+            $defaultSelectedLeaves = $surface === 'custom_document'
+                ? []
+                : $masterDataCatalog['mandatory_leaves'];
+        } else {
+            $masterDataCatalog = $this->masterDataCatalogFor(
+                $surfaceObject,
+                $policyAllowedLeaves,
+                $policy,
+                $placeholderCatalog,
+                $placeholderGroups,
+                $sampleContext,
+            );
+            $allowedLeaves = $policyAllowedLeaves;
+            $defaultSelectedLeaves = $surface === 'custom_document' || $request->boolean('blank')
+                ? []
+                : OfficeDocumentPackCatalog::defaultSelectedLeavesForSurface($surface);
+        }
+
         $activePack['default_selected_leaves'] = $defaultSelectedLeaves;
-        $allowedLeaves = $fieldPolicy ?? [];
+        $downloadFilenameEditorProps = $this->downloadFilenameEditorProps($surface, $defaultGrain);
 
         return Inertia::render('Setup/ReportTemplates/Create', [
             'surface' => $this->surfaceData($definition, $surfaceObject),
+            ...$downloadFilenameEditorProps,
             'active_pack' => $activePack,
             'field_policy' => [
+                'field_policy_version' => $fieldPolicyVersion,
                 'allowed_leaves' => $allowedLeaves,
                 'default_selected_leaves' => $defaultSelectedLeaves,
+                'mandatory_leaves' => $masterDataCatalog['mandatory_leaves'] ?? [],
+                'unresolved_mandatory_references' => $masterDataCatalog['unresolved_mandatory_references'] ?? [],
                 'allowed_grains' => $allowedGrains,
                 'default_grain' => $defaultGrain,
                 'office_key' => $officeKey,
             ],
-            'placeholderCatalog' => $this->placeholderCatalogFor($surfaceObject, $allowedLeaves),
-            'placeholderGroups' => $this->placeholderGroups($surfaceObject, $allowedLeaves),
+            'master_data_catalog' => $masterDataCatalog,
+            'placeholderCatalog' => $placeholderCatalog,
+            'placeholderGroups' => $placeholderGroups,
             'domainPlaceholders' => [],
-            'sampleContext' => array_replace($this->sampleContextFor($surfaceObject, $allowedLeaves), [
-                'page_i' => '1',
-                'page_all' => '2',
-                'pg_i' => '1',
-                'pg_all' => '2',
-            ]),
-            'builderCatalog' => $surfaceObject->componentCatalog(),
+            'sampleContext' => $sampleContext,
+            'builderCatalog' => $this->builderCatalogFor($surfaceObject),
             'builderCapabilities' => ResultSheetBuilderSchema::componentCapabilities('a4', 'portrait'),
             'builderDefaults' => $surfaceObject->defaultBlueprint('a4', 'portrait'),
             'builderCompilerVersion' => 'document-blueprint-1',
-            'draft' => $this->resolveCreateDraftState($request, $surface),
+            'draft' => $draft,
             'baseline_inventory' => BaselineInventoryCatalog::all(),
-            'office_packs' => OfficeDocumentPackCatalog::packsForOffice($definition['office'] ?? null),
+            'document_image_assets' => $imageAssets->referencedAssets(
+                $user,
+                $surface,
+                is_array(data_get($draft, 'state.builder_json')) ? data_get($draft, 'state.builder_json') : null,
+                $authorizer,
+            ),
         ]);
     }
 
@@ -382,8 +464,15 @@ class ReportTemplateController extends Controller
         DocxTextExtractor $extractor,
         DocumentTemplateAnalyzer $analyzer,
         DocumentBlueprintCompiler $compiler,
+        ComponentRendererRegistry $renderers,
         RecordAuditEvent $audit,
-        ValidateDocumentExecutionContract $executionContract
+        ValidateDocumentExecutionContract $executionContract,
+        ReportTemplateImageAssetService $imageAssets,
+        DocumentFieldPolicy $policy,
+        DocxTemplateFiller $docxFiller,
+        LibreOfficeConverter $converter,
+        ReportHtmlContextFiller $htmlFiller,
+        PrintRenderer $printRenderer,
     ): JsonResponse|RedirectResponse {
         $user = $this->authorizeSurface($authorizer, $request->user(), $surface);
         $surfaceObject = DocumentSurfaceRegistry::resolve($surface);
@@ -403,16 +492,29 @@ class ReportTemplateController extends Controller
             'custom_group' => ['sometimes', 'nullable', 'string', 'max:120'],
             'selected_leaves' => ['sometimes', 'array'],
             'selected_leaves.*' => ['string', 'max:160'],
-            'field_policy_version' => ['sometimes', 'integer', 'min:1'],
+            'field_selection_explicit' => ['sometimes', 'boolean'],
+            'field_policy_version' => ['sometimes', 'integer', 'in:1,2'],
             'grain' => ['sometimes', 'string', 'max:40'],
+            'download_filename_template' => ['sometimes', 'nullable', 'string', 'max:160'],
         ]);
         $activePack = $this->activePack($surface, $surfaceObject);
         $grain = $validated['grain'] ?? $activePack['grain'] ?? 'cycle_program';
+        $downloadFilenamePattern = $this->resolveDownloadFilenameTemplateForWrite($surface, $grain, $validated, null, true);
         $definition = DocumentSurfaceRegistry::definition($surface);
         $office = $surface === 'custom_document'
             ? ($user->actorScope()->office ?? 'guidance')
             : ($definition['office'] ?? null);
         $selectedLeaves = $validated['selected_leaves'] ?? [];
+        $fieldSelectionExplicit = (bool) ($validated['field_selection_explicit'] ?? false);
+        $fieldPolicyVersion = (int) ($validated['field_policy_version'] ?? 1);
+        if (is_array($validated['builder_json'] ?? null)) {
+            $validated['builder_json'] = $imageAssets->materialize(
+                $user,
+                $surface,
+                $validated['builder_json'],
+                $authorizer,
+            );
+        }
         $executionContract->validate(
             $user,
             $surface,
@@ -420,6 +522,9 @@ class ReportTemplateController extends Controller
             $selectedLeaves,
             $validated['builder_json'] ?? null,
             $validated['content'] ?? null,
+            $fieldSelectionExplicit,
+            $fieldPolicyVersion,
+            $validated['mode'] !== 'docx',
         );
         abort_unless($validated['mode'] !== 'html' || isset($validated['content']) || isset($validated['builder_json']), 422, 'HTML template content is required.');
 
@@ -434,7 +539,11 @@ class ReportTemplateController extends Controller
             'created_by_user_id' => $user->getAuthIdentifier(),
             'institution_id' => $request->user()?->staffProfile?->institution_id ?? Institution::current()?->id,
             'office' => $office,
+            'field_selection_explicit' => $fieldSelectionExplicit,
         ];
+        if ($surface === IcatApplicationFormContext::SURFACE_KEY) {
+            $attributes['download_filename_template'] = $downloadFilenamePattern;
+        }
         if (Schema::hasColumn('report_templates', 'mounted_slots')) {
             $requestedSlots = array_key_exists('mounted_slots', $validated) && is_array($validated['mounted_slots'])
                 ? $validated['mounted_slots']
@@ -448,8 +557,8 @@ class ReportTemplateController extends Controller
         if (array_key_exists('selected_leaves', $validated)) {
             $attributes['selected_leaves'] = array_values(array_unique($validated['selected_leaves']));
         }
-        if (array_key_exists('field_policy_version', $validated)) {
-            $attributes['field_policy_version'] = $validated['field_policy_version'];
+        if (Schema::hasColumn('report_templates', 'field_policy_version')) {
+            $attributes['field_policy_version'] = $fieldPolicyVersion;
         }
         if ($validated['mode'] === 'docx') {
             $file = $request->file('document');
@@ -459,12 +568,30 @@ class ReportTemplateController extends Controller
             $documentText = $extractor->text($file->getRealPath());
             $analysis = $analyzer->analyze($documentText, $surfaceObject->placeholderCatalog());
             abort_unless($analysis['valid'], 422, 'The DOCX macros do not match this report surface placeholder catalog.');
-            $executionContract->validate($user, $surface, $grain, $selectedLeaves, null, $documentText);
+            $executionContract->validate($user, $surface, $grain, $selectedLeaves, null, $documentText, $fieldSelectionExplicit, $fieldPolicyVersion, false);
             $attributes['document_extension'] = 'docx';
             $attributes['document_checksum'] = hash_file('sha256', $file->getRealPath());
+            if ($request->boolean('is_active')) {
+                $sourcePath = $file->getRealPath();
+                if (! is_string($sourcePath)) {
+                    throw ValidationException::withMessages([
+                        'is_active' => 'The uploaded Word source cannot be reopened for conversion.',
+                    ]);
+                }
+                $allowedLeaves = $policy->allowedFor($user, $surface, $grain, $fieldPolicyVersion);
+                $sampleContext = $this->sampleContextFor($surfaceObject, $allowedLeaves, $policy, $fieldPolicyVersion);
+                $this->assertDocxActivationOutput(
+                    $sourcePath,
+                    $attributes['document_checksum'],
+                    $sampleContext,
+                    $surfaceObject,
+                    $docxFiller,
+                    $converter,
+                );
+            }
         } else {
             if (isset($validated['builder_json'])) {
-                $compiled = $this->compileBuilder($compiler, $validated['builder_json'], $surfaceObject);
+                $compiled = $this->compileBuilder($compiler, $renderers, $validated['builder_json'], $surfaceObject, $fieldPolicyVersion >= SurfaceDocumentFieldCatalog::VERSION);
                 abort_if($compiled['diagnostics'] !== [], 422, 'The document builder contains invalid components.');
                 $attributes['content'] = $compiled['html'];
                 $attributes['compiled_html'] = $compiled['html'];
@@ -476,6 +603,35 @@ class ReportTemplateController extends Controller
             }
             $attributes['builder_schema_version'] = isset($validated['builder_json']) ? 1 : null;
             $attributes['compiler_version'] = isset($validated['builder_json']) ? 'document-blueprint-1' : null;
+        }
+        if (
+            $request->boolean('is_active')
+            && $validated['mode'] === 'html'
+            && is_array($attributes['builder_json'] ?? null)
+            && ($attributes['builder_json']['branding_layout_version'] ?? null) === 1
+        ) {
+            $allowedLeaves = $policy->allowedFor($user, $surface, $grain, $fieldPolicyVersion);
+            $sampleContext = $this->sampleContextFor($surfaceObject, $allowedLeaves, $policy, $fieldPolicyVersion);
+            try {
+                $rendered = $this->renderBrandingPdfPreview(
+                    $compiler,
+                    $renderers,
+                    $htmlFiller,
+                    $printRenderer,
+                    $attributes['builder_json'],
+                    $surfaceObject,
+                    $sampleContext,
+                    (string) $attributes['paper_size'],
+                    (string) $attributes['orientation'],
+                );
+            } catch (HttpExceptionInterface $exception) {
+                throw ValidationException::withMessages(['is_active' => $exception->getMessage()]);
+            }
+            if ($rendered['diagnostics'] !== []) {
+                throw ValidationException::withMessages([
+                    'is_active' => (string) ($rendered['diagnostics'][0]['message'] ?? 'The document builder must produce a valid PDF before activation.'),
+                ]);
+            }
         }
 
         $template = DB::transaction(function () use ($attributes, $request, $surface, $user, $audit): ReportTemplate {
@@ -502,7 +658,7 @@ class ReportTemplateController extends Controller
 
         try {
             $fingerprint = app(DocumentThumbnailService::class)->fingerprint($template->sourceChecksum());
-            RenderReportTemplateThumbnailJob::dispatch($surface, $template->id, $template->sourceChecksum(), $fingerprint)->afterCommit();
+            RenderReportTemplateThumbnailJob::dispatch($surface, $template->id, $template->sourceChecksum(), $fingerprint, (int) $user->getAuthIdentifier())->afterCommit();
         } catch (\Throwable) {
             // Best-effort warm-on-save failure must not abort successful save.
         }
@@ -521,10 +677,13 @@ class ReportTemplateController extends Controller
     public function edit(
         Request $request,
         CapabilityAuthorizer $authorizer,
+        DocumentFieldPolicy $policy,
+        SurfaceDocumentFieldCatalog $surfaceFieldCatalog,
         string $surface,
         ReportTemplate $reportTemplate,
         DocxTextExtractor $extractor,
-        DocumentTemplateAnalyzer $analyzer
+        DocumentTemplateAnalyzer $analyzer,
+        ReportTemplateImageAssetService $imageAssets,
     ): Response {
         $this->assertTemplateSurface($reportTemplate, $surface);
         $user = $this->authorizeSurface($authorizer, $request->user(), $surface);
@@ -534,15 +693,26 @@ class ReportTemplateController extends Controller
         abort_if($definition === null || $surfaceObject === null, 404);
         $activePack = $this->activePack($surface, $surfaceObject);
         $officeKey = $surface === 'custom_document'
-            ? ($reportTemplate->office ?? $user?->actorScope()->office ?? 'guidance')
+            ? ($reportTemplate->office ?? $user->actorScope()->office ?? 'guidance')
             : $definition['office'];
         $defaultGrain = $surface === 'custom_document'
-            ? ($reportTemplate->grain ?? app(DocumentFieldPolicy::class)->defaultGrainForSurface($user, $surface))
+            ? ($reportTemplate->grain ?? $policy->defaultGrainForSurface($user, $surface))
             : ($activePack['grain'] ?? 'cycle_program');
-        $fieldPolicy = $user !== null
-            ? app(DocumentFieldPolicy::class)->allowedFor($user, $surface, $defaultGrain)
+        $draft = $request->filled('draft')
+            ? $this->resolveDraftState($request, $surface, $reportTemplate)
             : null;
-        $policy = app(DocumentFieldPolicy::class);
+        $draftFieldPolicyVersion = data_get($draft, 'state.field_policy_version');
+        $fieldPolicyVersion = is_numeric($draftFieldPolicyVersion)
+            ? (int) $draftFieldPolicyVersion
+            : (int) ($reportTemplate->field_policy_version ?? 1);
+        abort_unless(in_array($fieldPolicyVersion, [1, SurfaceDocumentFieldCatalog::VERSION], true), 422);
+
+        $policyAllowedLeaves = $policy->allowedFor(
+            $user,
+            $surface,
+            $defaultGrain,
+            $fieldPolicyVersion,
+        );
         $allowedGrains = $policy->allowedGrainsForDesk($officeKey, $surface);
         $activePack['office_key'] = $officeKey;
         $activePack['office'] = $officeKey;
@@ -559,8 +729,49 @@ class ReportTemplateController extends Controller
             $activePack['office_label'] = $officeLabel;
             $activePack['default_mounted_slots'] = [];
         }
-        $activePack['default_selected_leaves'] = $activePack['default_selected_leaves'] ?? [];
-        $allowedLeaves = $fieldPolicy ?? [];
+
+        $placeholderCatalog = $this->placeholderCatalogFor(
+            $surfaceObject,
+            $policyAllowedLeaves,
+            $policy,
+            $fieldPolicyVersion,
+        );
+        $placeholderGroups = $this->placeholderGroups(
+            $surfaceObject,
+            $policyAllowedLeaves,
+            $policy,
+            $fieldPolicyVersion,
+            $placeholderCatalog,
+        );
+        $sampleContext = $this->sampleContextFor(
+            $surfaceObject,
+            $policyAllowedLeaves,
+            $policy,
+            $fieldPolicyVersion,
+        );
+        if ($fieldPolicyVersion === SurfaceDocumentFieldCatalog::VERSION) {
+            $masterDataCatalog = $surfaceFieldCatalog->forSurface(
+                $user,
+                $surfaceObject,
+                $defaultGrain,
+                $placeholderGroups,
+                $sampleContext,
+            );
+            $allowedLeaves = $masterDataCatalog['allowed_leaves'];
+            $defaultSelectedLeaves = $masterDataCatalog['mandatory_leaves'];
+        } else {
+            $masterDataCatalog = $this->masterDataCatalogFor(
+                $surfaceObject,
+                $policyAllowedLeaves,
+                $policy,
+                $placeholderCatalog,
+                $placeholderGroups,
+                $sampleContext,
+            );
+            $allowedLeaves = $policyAllowedLeaves;
+            $defaultSelectedLeaves = $activePack['default_selected_leaves'] ?? [];
+        }
+        $activePack['default_selected_leaves'] = $defaultSelectedLeaves;
         $paperSize = $reportTemplate->paper_size ?? 'a4';
         $orientation = $reportTemplate->orientation ?? 'portrait';
         $documentPath = $reportTemplate->document_path !== null
@@ -573,43 +784,88 @@ class ReportTemplateController extends Controller
                 'source_checksum' => $reportTemplate->document_checksum,
             ]
             : null;
+        $templateBuilder = $reportTemplate->builder_json;
+        if (is_array($templateBuilder)) {
+            $templateBuilder = $imageAssets->materialize(
+                $user,
+                $surface,
+                $templateBuilder,
+                $authorizer,
+                $reportTemplate->institution_id === null ? null : (int) $reportTemplate->institution_id,
+                $reportTemplate->office,
+            );
+        }
+        if (is_array(data_get($draft, 'state.builder_json'))) {
+            data_set($draft, 'state.builder_json', $imageAssets->materialize(
+                $user,
+                $surface,
+                data_get($draft, 'state.builder_json'),
+                $authorizer,
+                $reportTemplate->institution_id === null ? null : (int) $reportTemplate->institution_id,
+                $reportTemplate->office,
+            ));
+        }
 
         $templatePayload = [
             ...$reportTemplate->toArray(),
+            'builder_json' => $templateBuilder,
             'grain' => $defaultGrain,
             'mounted_slots' => $reportTemplate->mounted_slots ?? $activePack['default_mounted_slots'] ?? ['analytics_reports_hub'],
             'custom_group' => $reportTemplate->custom_group,
+            'field_selection_explicit' => $reportTemplate->field_selection_explicit
+                ?? (is_array($reportTemplate->selected_leaves) && $reportTemplate->selected_leaves !== []),
+            'field_policy_version' => $fieldPolicyVersion,
             'download_source_url' => $reportTemplate->mode === 'docx' && $reportTemplate->document_path !== null
                 ? route('setup.report-templates.download-source', ['surface' => $surface, 'reportTemplate' => $reportTemplate->id])
                 : null,
         ];
+        if ($surface === IcatApplicationFormContext::SURFACE_KEY && $defaultGrain === 'student') {
+            $templatePayload['download_filename_template'] ??= IcatApplicationFormDownloadFilename::DEFAULT_PATTERN;
+        }
 
         return Inertia::render('Setup/ReportTemplates/Edit', [
             'active_pack' => $activePack,
+            ...$this->downloadFilenameEditorProps($surface, $defaultGrain),
             'field_policy' => [
+                'field_policy_version' => $fieldPolicyVersion,
                 'allowed_leaves' => $allowedLeaves,
+                'default_selected_leaves' => $defaultSelectedLeaves,
+                'mandatory_leaves' => $masterDataCatalog['mandatory_leaves'] ?? [],
+                'unresolved_mandatory_references' => $masterDataCatalog['unresolved_mandatory_references'] ?? [],
                 'allowed_grains' => $allowedGrains,
                 'default_grain' => $defaultGrain,
                 'office_key' => $officeKey,
             ],
+            'master_data_catalog' => $masterDataCatalog,
             'surface' => $this->surfaceData($definition, $surfaceObject),
             'template' => $templatePayload,
-            'placeholderCatalog' => $this->placeholderCatalogFor($surfaceObject, $allowedLeaves),
-            'placeholderGroups' => $this->placeholderGroups($surfaceObject, $allowedLeaves),
+            'placeholderCatalog' => $placeholderCatalog,
+            'placeholderGroups' => $placeholderGroups,
             'domainPlaceholders' => [],
-            'sampleContext' => array_replace($this->sampleContextFor($surfaceObject, $allowedLeaves), [
-                'page_i' => '1',
-                'page_all' => '2',
-                'pg_i' => '1',
-                'pg_all' => '2',
-            ]),
-            'builderCatalog' => $surfaceObject->componentCatalog(),
+            'sampleContext' => $sampleContext,
+            'builderCatalog' => $this->builderCatalogFor($surfaceObject),
             'builderCapabilities' => ResultSheetBuilderSchema::componentCapabilities($paperSize, $orientation),
             'builderDefaults' => $surfaceObject->defaultBlueprint($paperSize, $orientation),
             'builderCompilerVersion' => 'document-blueprint-1',
-            'draft' => $request->filled('draft')
-                ? $this->resolveDraftState($request, $surface, $reportTemplate)
-                : null,
+            'draft' => $draft,
+            'document_image_assets' => array_merge(
+                $imageAssets->referencedAssets(
+                    $user,
+                    $surface,
+                    $templateBuilder,
+                    $authorizer,
+                    $reportTemplate->institution_id === null ? null : (int) $reportTemplate->institution_id,
+                    $reportTemplate->office,
+                ),
+                $imageAssets->referencedAssets(
+                    $user,
+                    $surface,
+                    is_array(data_get($draft, 'state.builder_json')) ? data_get($draft, 'state.builder_json') : null,
+                    $authorizer,
+                    $reportTemplate->institution_id === null ? null : (int) $reportTemplate->institution_id,
+                    $reportTemplate->office,
+                ),
+            ),
             'documentAnalysis' => $documentAnalysis,
             'baseline_inventory' => BaselineInventoryCatalog::all(),
             'office_packs' => OfficeDocumentPackCatalog::packsForOffice($definition['office'] ?? null),
@@ -626,6 +882,13 @@ class ReportTemplateController extends Controller
         RecordAuditEvent $audit,
         ValidateDocumentExecutionContract $executionContract,
         DocumentBlueprintCompiler $compiler,
+        ComponentRendererRegistry $renderers,
+        ReportTemplateImageAssetService $imageAssets,
+        DocumentFieldPolicy $policy,
+        DocxTemplateFiller $docxFiller,
+        LibreOfficeConverter $converter,
+        ReportHtmlContextFiller $htmlFiller,
+        PrintRenderer $printRenderer,
     ): JsonResponse|RedirectResponse {
         $this->assertTemplateSurface($reportTemplate, $surface);
         $user = $this->authorizeSurface($authorizer, $request->user(), $surface);
@@ -647,8 +910,10 @@ class ReportTemplateController extends Controller
             'custom_group' => ['sometimes', 'nullable', 'string', 'max:120'],
             'selected_leaves' => ['sometimes', 'array'],
             'selected_leaves.*' => ['string', 'max:160'],
-            'field_policy_version' => ['sometimes', 'integer', 'min:1'],
+            'field_selection_explicit' => ['sometimes', 'boolean'],
+            'field_policy_version' => ['sometimes', 'integer', 'in:1,2'],
             'grain' => ['sometimes', 'string', 'max:40'],
+            'download_filename_template' => ['sometimes', 'nullable', 'string', 'max:160'],
             'expected_lock_version' => ['sometimes', 'integer', 'min:0'],
         ]);
         $mode = $validated['mode'] ?? $reportTemplate->mode;
@@ -671,10 +936,36 @@ class ReportTemplateController extends Controller
         }
         $office = $surface === 'custom_document' ? $officeKey : ($definition['office'] ?? null);
         $grain = $validated['grain'] ?? $reportTemplate->grain ?? $activePack['grain'] ?? 'cycle_program';
+        $downloadFilenamePattern = $this->resolveDownloadFilenameTemplateForWrite(
+            $surface,
+            $grain,
+            $validated,
+            $reportTemplate->download_filename_template,
+            false,
+        );
         if ($surface === 'custom_document') {
             $activePack['compatible_slots'] = MountSlotRegistry::forGrain($grain, $officeKey);
         }
         $selectedLeaves = $validated['selected_leaves'] ?? (array) ($reportTemplate->selected_leaves ?? []);
+        $fieldSelectionExplicit = array_key_exists('field_selection_explicit', $validated)
+            ? (bool) $validated['field_selection_explicit']
+            : ($reportTemplate->field_selection_explicit
+                ?? (is_array($reportTemplate->selected_leaves) && $reportTemplate->selected_leaves !== []));
+        $fieldPolicyVersion = (int) ($validated['field_policy_version'] ?? $reportTemplate->field_policy_version ?? 1);
+        $builderForValidation = $validated['builder_json'] ?? $reportTemplate->builder_json;
+        if (is_array($builderForValidation)) {
+            $builderForValidation = $imageAssets->materialize(
+                $user,
+                $surface,
+                $builderForValidation,
+                $authorizer,
+                $reportTemplate->institution_id === null ? null : (int) $reportTemplate->institution_id,
+                $reportTemplate->office ?? ($surface === 'custom_document' ? $officeKey : $definition['office']),
+            );
+            if (array_key_exists('builder_json', $validated)) {
+                $validated['builder_json'] = $builderForValidation;
+            }
+        }
         $sourceKind = isset($validated['builder_json'])
             ? ReportTemplate::SOURCE_BUILDER
             : (array_key_exists('content', $validated)
@@ -691,9 +982,15 @@ class ReportTemplateController extends Controller
             $mode === ReportTemplate::MODE_HTML && $sourceKind === ReportTemplate::SOURCE_BUILDER
                 ? null
                 : ($validated['content'] ?? $reportTemplate->content),
+            $fieldSelectionExplicit,
+            $fieldPolicyVersion,
+            $mode !== 'docx',
         );
         abort_unless($mode !== 'docx' || $reportTemplate->mode === 'docx' || $request->hasFile('document'), 422, 'A DOCX document is required when changing template mode.');
         $changes = array_intersect_key($validated, array_flip(['name', 'mode', 'paper_size', 'orientation', 'content']));
+        if ($surface === IcatApplicationFormContext::SURFACE_KEY) {
+            $changes['download_filename_template'] = $downloadFilenamePattern;
+        }
         if (Schema::hasColumn('report_templates', 'mounted_slots')) {
             $changes['grain'] = $grain;
             if ($request->has('mounted_slots')) {
@@ -709,9 +1006,10 @@ class ReportTemplateController extends Controller
         if (array_key_exists('selected_leaves', $validated)) {
             $changes['selected_leaves'] = array_values(array_unique($validated['selected_leaves']));
         }
-        if (array_key_exists('field_policy_version', $validated)) {
-            $changes['field_policy_version'] = $validated['field_policy_version'];
+        if (Schema::hasColumn('report_templates', 'field_policy_version')) {
+            $changes['field_policy_version'] = $fieldPolicyVersion;
         }
+        $changes['field_selection_explicit'] = $fieldSelectionExplicit;
         if ($mode === 'html') {
             abort_unless(isset($validated['content']) || isset($validated['builder_json']) || $reportTemplate->mode === 'html', 422, 'HTML template content is required.');
             if (isset($validated['builder_json']) || array_key_exists('content', $validated) || $reportTemplate->mode === 'docx') {
@@ -721,7 +1019,7 @@ class ReportTemplateController extends Controller
                 $changes += ['document_path' => null, 'document_checksum' => null, 'document_extension' => null];
             }
             if (isset($validated['builder_json'])) {
-                $compiled = $this->compileBuilder($compiler, $validated['builder_json'], $surfaceObject);
+                $compiled = $this->compileBuilder($compiler, $renderers, $validated['builder_json'], $surfaceObject, $fieldPolicyVersion >= SurfaceDocumentFieldCatalog::VERSION);
                 abort_if($compiled['diagnostics'] !== [], 422, 'The document builder contains invalid components.');
                 $changes['content'] = $compiled['html'];
                 $changes['compiled_html'] = $compiled['html'];
@@ -736,7 +1034,6 @@ class ReportTemplateController extends Controller
                 $changes['compiler_version'] = null;
             }
         }
-        $previousDocumentPath = $reportTemplate->document_path;
         if ($request->hasFile('document')) {
             abort_unless($mode === 'docx', 422, 'DOCX documents require DOCX mode.');
             $file = $request->file('document');
@@ -746,7 +1043,7 @@ class ReportTemplateController extends Controller
             $documentText = $extractor->text($file->getRealPath());
             $analysis = $analyzer->analyze($documentText, $surfaceObject->placeholderCatalog());
             abort_unless($analysis['valid'], 422, 'The DOCX macros do not match this report surface placeholder catalog.');
-            $executionContract->validate($user, $surface, $grain, $selectedLeaves, null, $documentText);
+            $executionContract->validate($user, $surface, $grain, $selectedLeaves, null, $documentText, $fieldSelectionExplicit, $fieldPolicyVersion, false);
             $checksum = hash_file('sha256', $file->getRealPath());
             $filename = "{$reportTemplate->id}_{$checksum}.docx";
             $path = "report-templates/{$surface}/{$filename}";
@@ -765,14 +1062,75 @@ class ReportTemplateController extends Controller
         } elseif ($mode === 'docx' && $reportTemplate->document_path !== null) {
             $documentPath = Storage::disk('local')->path($reportTemplate->document_path);
             if (is_file($documentPath)) {
-                $executionContract->validate($user, $surface, $grain, $selectedLeaves, null, $extractor->text($documentPath));
+                $executionContract->validate($user, $surface, $grain, $selectedLeaves, null, $extractor->text($documentPath), $fieldSelectionExplicit, $fieldPolicyVersion, false);
             }
         }
-        $reportTemplate = DB::transaction(function () use ($reportTemplate, $changes, $audit, $user, $surface, $request): ReportTemplate {
+        $activationRequested = $request->boolean('is_active') || (bool) $reportTemplate->is_active;
+        $activationProofLockVersion = null;
+        if ($activationRequested && $mode === 'docx') {
+            $activationProofLockVersion = (int) $reportTemplate->lock_version;
+            $sourcePath = $request->hasFile('document')
+                ? $request->file('document')?->getRealPath()
+                : ($reportTemplate->document_path === null
+                    ? null
+                    : Storage::disk('local')->path($reportTemplate->document_path));
+            $expectedChecksum = $request->hasFile('document')
+                ? ($changes['document_checksum'] ?? null)
+                : $reportTemplate->document_checksum;
+            if (! is_string($sourcePath)) {
+                throw ValidationException::withMessages([
+                    'is_active' => 'Save a valid Word source before activating this document.',
+                ]);
+            }
+            $allowedLeaves = $policy->allowedFor($user, $surface, $grain, $fieldPolicyVersion);
+            $sampleContext = $this->sampleContextFor($surfaceObject, $allowedLeaves, $policy, $fieldPolicyVersion);
+            $this->assertDocxActivationOutput(
+                $sourcePath,
+                $expectedChecksum,
+                $sampleContext,
+                $surfaceObject,
+                $docxFiller,
+                $converter,
+            );
+        } else {
+            $activationBuilder = array_key_exists('builder_json', $changes)
+                ? $changes['builder_json']
+                : $reportTemplate->builder_json;
+            if ($activationRequested && $mode === 'html' && is_array($activationBuilder)
+                && ($activationBuilder['branding_layout_version'] ?? null) === 1) {
+                $activationProofLockVersion = (int) $reportTemplate->lock_version;
+                $allowedLeaves = $policy->allowedFor($user, $surface, $grain, $fieldPolicyVersion);
+                $sampleContext = $this->sampleContextFor($surfaceObject, $allowedLeaves, $policy, $fieldPolicyVersion);
+                try {
+                    $rendered = $this->renderBrandingPdfPreview(
+                        $compiler,
+                        $renderers,
+                        $htmlFiller,
+                        $printRenderer,
+                        $activationBuilder,
+                        $surfaceObject,
+                        $sampleContext,
+                        (string) ($changes['paper_size'] ?? $reportTemplate->paper_size ?? 'a4'),
+                        (string) ($changes['orientation'] ?? $reportTemplate->orientation ?? 'portrait'),
+                    );
+                } catch (HttpExceptionInterface $exception) {
+                    throw ValidationException::withMessages(['is_active' => $exception->getMessage()]);
+                }
+                if ($rendered['diagnostics'] !== []) {
+                    throw ValidationException::withMessages([
+                        'is_active' => (string) ($rendered['diagnostics'][0]['message'] ?? 'The document builder must produce a valid PDF before activation.'),
+                    ]);
+                }
+            }
+        }
+        $reportTemplate = DB::transaction(function () use ($reportTemplate, $changes, $audit, $user, $surface, $request, $activationProofLockVersion): ReportTemplate {
             ReportTemplate::query()->where('surface_key', $surface)->lockForUpdate()->get();
             $template = ReportTemplate::query()->whereKey($reportTemplate->getKey())->lockForUpdate()->firstOrFail();
             if ($request->has('expected_lock_version') && $template->lock_version !== (int) $request->input('expected_lock_version')) {
                 abort(409, 'Conflict: This template was updated by another user.');
+            }
+            if ($activationProofLockVersion !== null && (int) $template->lock_version !== $activationProofLockVersion) {
+                abort(409, 'The template changed while its output was being checked. Review the current output and retry.');
             }
             if ($request->hasFile('document')) {
                 $file = $request->file('document');
@@ -803,13 +1161,10 @@ class ReportTemplateController extends Controller
         if ($request->filled('draft_id')) {
             Cache::forget($this->draftCacheKey($surface, $userId, (string) $request->input('draft_id')));
         }
-        if ($previousDocumentPath !== null && $reportTemplate->document_path !== $previousDocumentPath) {
-            Storage::disk('local')->delete($previousDocumentPath);
-        }
 
         try {
             $fingerprint = app(DocumentThumbnailService::class)->fingerprint($reportTemplate->sourceChecksum());
-            RenderReportTemplateThumbnailJob::dispatch($surface, $reportTemplate->id, $reportTemplate->sourceChecksum(), $fingerprint)->afterCommit();
+            RenderReportTemplateThumbnailJob::dispatch($surface, $reportTemplate->id, $reportTemplate->sourceChecksum(), $fingerprint, (int) $user->getAuthIdentifier())->afterCommit();
         } catch (\Throwable) {
             // Best-effort warm-on-save failure must not abort successful update.
         }
@@ -823,6 +1178,81 @@ class ReportTemplateController extends Controller
         return $request->wantsJson()
             ? response()->json(['id' => $reportTemplate->id])
             : redirect()->to($redirectRoute)->with('status', 'Report template updated.');
+    }
+
+    /**
+     * @return array{downloadFilenameDefault:?string,downloadFilenameTokens:list<array{name:string,label:string,optional:bool}>}
+     */
+    private function downloadFilenameEditorProps(string $surface, string $grain): array
+    {
+        if ($surface !== IcatApplicationFormContext::SURFACE_KEY || $grain !== 'student') {
+            return ['downloadFilenameDefault' => null, 'downloadFilenameTokens' => []];
+        }
+
+        return [
+            'downloadFilenameDefault' => IcatApplicationFormDownloadFilename::DEFAULT_PATTERN,
+            'downloadFilenameTokens' => app(IcatApplicationFormDownloadFilename::class)->editorTokens(),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function resolveDownloadFilenameTemplateForWrite(
+        string $surface,
+        string $grain,
+        array $validated,
+        ?string $currentPattern,
+        bool $creating,
+    ): ?string {
+        $hasPattern = array_key_exists('download_filename_template', $validated);
+        $pattern = $validated['download_filename_template'] ?? null;
+
+        if ($surface !== IcatApplicationFormContext::SURFACE_KEY) {
+            if ($hasPattern && $pattern !== null && trim((string) $pattern) !== '') {
+                throw ValidationException::withMessages([
+                    'download_filename_template' => 'Filename patterns are available only for the ICAT student-grain form.',
+                ]);
+            }
+
+            return $currentPattern;
+        }
+
+        if ($grain !== 'student') {
+            if ($hasPattern && $pattern !== null && trim((string) $pattern) !== '') {
+                throw ValidationException::withMessages([
+                    'download_filename_template' => 'Filename patterns are available only for the ICAT student-grain form.',
+                ]);
+            }
+
+            return null;
+        }
+
+        if (! $creating && ! $hasPattern) {
+            return $currentPattern ?? IcatApplicationFormDownloadFilename::DEFAULT_PATTERN;
+        }
+
+        return app(IcatApplicationFormDownloadFilename::class)->validatePattern(
+            is_string($pattern) ? $pattern : null,
+        );
+    }
+
+    public function storeImage(
+        Request $request,
+        CapabilityAuthorizer $authorizer,
+        string $surface,
+        ReportTemplateImageAssetService $imageAssets,
+        RecordAuditEvent $audit,
+    ): JsonResponse {
+        $user = $this->authorizeSurface($authorizer, $request->user(), $surface);
+        $validated = $request->validate([
+            'image' => ['required', 'file', 'mimes:png,jpg,jpeg', 'max:2048'],
+        ]);
+        $image = $validated['image'];
+        abort_unless($image instanceof UploadedFile, 422, 'A report image is required.');
+        $asset = $imageAssets->store($user, $surface, $image, $authorizer, $audit);
+
+        return response()->json(['asset' => $asset], 201);
     }
 
     public function validateDocument(
@@ -860,10 +1290,15 @@ class ReportTemplateController extends Controller
         CapabilityAuthorizer $authorizer,
         string $surface,
         DocumentBlueprintCompiler $compiler,
+        ComponentRendererRegistry $renderers,
         DocxTemplateFiller $filler,
         LibreOfficeConverter $converter,
         DocxTextExtractor $extractor,
-        ReportHtmlContextFiller $htmlFiller
+        DocumentTemplateAnalyzer $analyzer,
+        ValidateDocumentExecutionContract $executionContract,
+        ReportHtmlContextFiller $htmlFiller,
+        ReportTemplateImageAssetService $imageAssets,
+        PrintRenderer $printRenderer,
     ): JsonResponse {
         $this->decodeBuilderInput($request);
         $user = $this->authorizeSurface($authorizer, $request->user(), $surface);
@@ -877,6 +1312,11 @@ class ReportTemplateController extends Controller
             'content' => ['sometimes', 'nullable', 'string'],
             'document' => ['sometimes', 'nullable', 'file', 'mimes:docx', 'max:20480'],
             'template_id' => ['sometimes', 'integer', 'exists:report_templates,id'],
+            'selected_leaves' => ['sometimes', 'array'],
+            'selected_leaves.*' => ['string', 'max:160'],
+            'field_selection_explicit' => ['sometimes', 'boolean'],
+            'field_policy_version' => ['sometimes', 'integer', 'in:1,2'],
+            'grain' => ['sometimes', 'string', 'max:40'],
         ]);
         $previewTemplate = isset($validated['template_id'])
             ? ReportTemplate::query()->findOrFail((int) $validated['template_id'])
@@ -886,11 +1326,24 @@ class ReportTemplateController extends Controller
             $this->assertTemplateOffice($previewTemplate, $user);
         }
         $policy = app(DocumentFieldPolicy::class);
-        $grain = $previewTemplate?->grain
+        $grain = $validated['grain']
+            ?? $previewTemplate?->grain
             ?? ($surface === 'custom_document'
                 ? $policy->defaultGrainForSurface($user, $surface)
                 : (OfficeDocumentPackCatalog::forSurface($surface)['grain'] ?? MountSlotRegistry::GRAIN_CYCLE_PROGRAM));
-        $sampleContext = $this->sampleContextFor($surfaceObject, $policy->allowedFor($user, $surface, $grain));
+        $selectedLeaves = $validated['selected_leaves'] ?? (array) ($previewTemplate?->selected_leaves ?? []);
+        $fieldSelectionExplicit = array_key_exists('field_selection_explicit', $validated)
+            ? (bool) $validated['field_selection_explicit']
+            : (bool) ($previewTemplate?->field_selection_explicit
+                ?? (is_array($previewTemplate?->selected_leaves) && $previewTemplate->selected_leaves !== []));
+        $fieldPolicyVersion = (int) ($validated['field_policy_version'] ?? $previewTemplate?->field_policy_version ?? 1);
+        $allowedLeaves = $policy->allowedFor($user, $surface, $grain, $fieldPolicyVersion);
+        $sampleContext = $this->sampleContextFor(
+            $surfaceObject,
+            $allowedLeaves,
+            $policy,
+            $fieldPolicyVersion,
+        );
         $paperSize = $validated['paper_size'] ?? 'a4';
         $orientation = $validated['orientation'] ?? 'portrait';
         if ($validated['mode'] === 'html') {
@@ -914,9 +1367,59 @@ class ReportTemplateController extends Controller
             if ((! is_array($builder) || empty($builder['components'])) && (empty($content) || trim((string) $content) === '')) {
                 $builder = $surfaceObject->defaultBlueprint($paperSize, $orientation);
             }
+            if (is_array($builder)) {
+                $builder = $imageAssets->materialize(
+                    $user,
+                    $surface,
+                    $builder,
+                    $authorizer,
+                    $previewTemplate?->institution_id === null ? null : (int) $previewTemplate->institution_id,
+                    $previewTemplate?->office ?? ($surface === 'custom_document'
+                        ? $user->actorScope()->office
+                        : DocumentSurfaceRegistry::definition($surface)['office']),
+                );
+            }
             abort_unless(is_array($builder) || (is_string($content) && trim($content) !== ''), 422, 'A valid builder document or HTML content is required.');
+            $builderForContract = is_array($builder) && ! empty($builder['components'])
+                ? $builder
+                : null;
+            $contentForContract = $builderForContract === null && is_string($content)
+                ? $content
+                : null;
+            $executionContract->validate(
+                $user,
+                $surface,
+                $grain,
+                $selectedLeaves,
+                $builderForContract,
+                $contentForContract,
+                $fieldSelectionExplicit,
+                $fieldPolicyVersion,
+                true,
+            );
+            if (($builder['branding_layout_version'] ?? null) === 1) {
+                $rendered = $this->renderBrandingPdfPreview(
+                    $compiler,
+                    $renderers,
+                    $htmlFiller,
+                    $printRenderer,
+                    $builder,
+                    $surfaceObject,
+                    $sampleContext,
+                    $paperSize,
+                    $orientation,
+                );
+                if ($rendered['diagnostics'] !== []) {
+                    return response()->json(['error' => 'builder_invalid', 'diagnostics' => $rendered['diagnostics']], 422);
+                }
+
+                return response()->json([
+                    'html' => $this->pdfIframe((string) $rendered['pdf_bytes']),
+                    'pdf_base64' => base64_encode((string) $rendered['pdf_bytes']),
+                ]);
+            }
             if (is_array($builder) && ! empty($builder['components'])) {
-                $compiled = $this->compileBuilder($compiler, $builder, $surfaceObject);
+                $compiled = $this->compileBuilder($compiler, $renderers, $builder, $surfaceObject);
                 if ($compiled['diagnostics'] !== []) {
                     return response()->json(['error' => 'builder_invalid', 'diagnostics' => $compiled['diagnostics']], 422);
                 }
@@ -924,7 +1427,7 @@ class ReportTemplateController extends Controller
             } else {
                 $rawHtml = (string) $content;
             }
-            $filledHtml = $htmlFiller->fill($rawHtml, $sampleContext);
+            $filledHtml = $htmlFiller->fill($rawHtml, $this->htmlPreviewContext($sampleContext));
             $wrappedHtml = (new ResultSheetCssService)->wrapForPdf(
                 $filledHtml,
                 $paperSize,
@@ -956,13 +1459,51 @@ class ReportTemplateController extends Controller
                 $orientation = $validated['orientation'] ?? $template->orientation;
             }
             abort_unless(is_string($sourcePath) && is_file($sourcePath), 422, 'A DOCX document or template is required.');
+            $inspection = $extractor->inspect($sourcePath);
+            if ($inspection['unresolved'] !== []) {
+                return response()->json([
+                    'error' => 'docx_invalid',
+                    'message' => 'The Word document contains malformed or unsupported placeholders.',
+                ], 422);
+            }
+            $documentText = $extractor->text($sourcePath);
+            $analysis = $analyzer->analyze($documentText, $surfaceObject->placeholderCatalog());
+            if (! $analysis['valid']) {
+                return response()->json([
+                    'error' => 'docx_invalid',
+                    'message' => 'Resolve required or unsupported Word placeholders before checking output.',
+                    'analysis' => $analysis,
+                ], 422);
+            }
+            $executionContract->validate(
+                $user,
+                $surface,
+                $grain,
+                $selectedLeaves,
+                null,
+                $documentText,
+                $fieldSelectionExplicit,
+                $fieldPolicyVersion,
+                false,
+            );
             $filledPath = $filler->fill($sourcePath, $sampleContext, $surfaceObject->repeatingRegions());
             try {
-                if ($converter->isAvailable()) {
+                if (! $converter->isAvailable()) {
+                    return response()->json([
+                        'error' => 'conversion_unavailable',
+                        'message' => 'Preview unavailable: document converter unavailable. Retry later or preserve the draft; no layout preview was generated.',
+                    ], 503);
+                }
+
+                try {
                     $pdfBytes = $converter->convertToPdf($filledPath);
-                } else {
-                    $fallbackHtml = '<html><body>'.nl2br(e($extractor->text($filledPath))).'</body></html>';
-                    $pdfBytes = Pdf::loadHTML($fallbackHtml)->setPaper($paperSize, $orientation)->output();
+                } catch (\Throwable $exception) {
+                    report($exception);
+
+                    return response()->json([
+                        'error' => 'conversion_failed',
+                        'message' => 'Word-to-PDF conversion failed. Retry the check; the uploaded source and draft remain unchanged.',
+                    ], 422);
                 }
             } finally {
                 if (is_file($filledPath)) {
@@ -1091,18 +1632,174 @@ class ReportTemplateController extends Controller
         return is_array($cached) ? $cached : null;
     }
 
-    public function activate(Request $request, CapabilityAuthorizer $authorizer, string $surface, ReportTemplate $reportTemplate, RecordAuditEvent $audit): SymfonyResponse
-    {
+    public function activate(
+        Request $request,
+        CapabilityAuthorizer $authorizer,
+        string $surface,
+        ReportTemplate $reportTemplate,
+        RecordAuditEvent $audit,
+        ValidateDocumentExecutionContract $executionContract,
+        ReportTemplateImageAssetService $imageAssets,
+        DocumentFieldPolicy $policy,
+        DocumentBlueprintCompiler $compiler,
+        ComponentRendererRegistry $renderers,
+        ReportHtmlContextFiller $htmlFiller,
+        PrintRenderer $printRenderer,
+        DocxTemplateFiller $docxFiller,
+        LibreOfficeConverter $converter,
+        DocxTextExtractor $extractor,
+        DocumentTemplateAnalyzer $analyzer,
+    ): SymfonyResponse {
         $this->assertTemplateSurface($reportTemplate, $surface);
         $user = $this->authorizeSurface($authorizer, $request->user(), $surface);
         $this->assertTemplateOffice($reportTemplate, $user);
-        DB::transaction(function () use ($request, $surface, $reportTemplate, $audit, $user): void {
+        $needsActivationProof = $reportTemplate->mode === 'docx'
+            || (is_array($reportTemplate->builder_json)
+                && ($reportTemplate->builder_json['branding_layout_version'] ?? null) === 1);
+        $activationProofLockVersion = $needsActivationProof ? (int) $reportTemplate->lock_version : null;
+        $activationProofSourceChecksum = $needsActivationProof ? $reportTemplate->sourceChecksum() : null;
+        $builder = $reportTemplate->builder_json;
+        if (is_array($builder) && ($builder['branding_layout_version'] ?? null) === 1) {
+            $builder = $imageAssets->materialize(
+                $user,
+                $surface,
+                $builder,
+                $authorizer,
+                $reportTemplate->institution_id === null ? null : (int) $reportTemplate->institution_id,
+                $reportTemplate->office ?? ($surface === 'custom_document'
+                    ? $user->actorScope()->office
+                    : DocumentSurfaceRegistry::definition($surface)['office']),
+            );
+            $grain = $reportTemplate->grain
+                ?? (OfficeDocumentPackCatalog::forSurface($surface)['grain'] ?? MountSlotRegistry::GRAIN_CYCLE_PROGRAM);
+            $executionContract->validate(
+                $user,
+                $surface,
+                $grain,
+                (array) ($reportTemplate->selected_leaves ?? []),
+                $builder,
+                $reportTemplate->mode === 'html' && $reportTemplate->source_kind !== ReportTemplate::SOURCE_BUILDER
+                    ? $reportTemplate->content
+                    : null,
+                (bool) ($reportTemplate->field_selection_explicit ?? false),
+                (int) ($reportTemplate->field_policy_version ?? 1),
+                $reportTemplate->mode !== 'docx',
+            );
+            if ($reportTemplate->mode === 'html') {
+                $surfaceObject = DocumentSurfaceRegistry::resolve($surface);
+                abort_if($surfaceObject === null, 404);
+                $fieldPolicyVersion = (int) ($reportTemplate->field_policy_version ?? 1);
+                $allowedLeaves = $policy->allowedFor($user, $surface, $grain, $fieldPolicyVersion);
+                $sampleContext = $this->sampleContextFor(
+                    $surfaceObject,
+                    $allowedLeaves,
+                    $policy,
+                    $fieldPolicyVersion,
+                );
+                $rendered = $this->renderBrandingPdfPreview(
+                    $compiler,
+                    $renderers,
+                    $htmlFiller,
+                    $printRenderer,
+                    $builder,
+                    $surfaceObject,
+                    $sampleContext,
+                    (string) ($reportTemplate->paper_size ?? 'a4'),
+                    (string) ($reportTemplate->orientation ?? 'portrait'),
+                );
+                abort_if($rendered['diagnostics'] !== [], 422, 'The document builder is invalid.');
+            }
+        }
+        if ($reportTemplate->mode === 'docx') {
+            $sourcePath = $reportTemplate->document_path === null || $reportTemplate->document_path === ''
+                ? null
+                : Storage::disk('local')->path($reportTemplate->document_path);
+            $expectedChecksum = $reportTemplate->document_checksum;
+            $actualChecksum = is_string($sourcePath) && is_file($sourcePath)
+                ? hash_file('sha256', $sourcePath)
+                : false;
+
+            if (
+                ! is_string($expectedChecksum)
+                || $expectedChecksum === ''
+                || ! is_string($actualChecksum)
+                || ! hash_equals($expectedChecksum, $actualChecksum)
+                || $reportTemplate->document_extension !== 'docx'
+            ) {
+                return response()->json([
+                    'error' => 'docx_source_invalid',
+                    'message' => 'The stored Word source is missing, invalid, or no longer matches its saved checksum. Upload and save the DOCX again before activation.',
+                ], 422);
+            }
+
+            $surfaceObject = DocumentSurfaceRegistry::resolve($surface);
+            abort_if($surfaceObject === null, 404);
+            try {
+                $inspection = $extractor->inspect($sourcePath);
+                $documentText = $extractor->text($sourcePath);
+                $analysis = $analyzer->analyze($documentText, $surfaceObject->placeholderCatalog());
+            } catch (\Throwable $exception) {
+                report($exception);
+
+                return response()->json([
+                    'error' => 'docx_source_invalid',
+                    'message' => 'The stored Word source could not be inspected. Upload and save a valid DOCX again before activation.',
+                ], 422);
+            }
+
+            if ($inspection['unresolved'] !== [] || ! $analysis['valid']) {
+                return response()->json([
+                    'error' => 'docx_invalid',
+                    'message' => 'Resolve unsupported Word macros or fields before activating this document.',
+                    'analysis' => $analysis,
+                ], 422);
+            }
+
+            $grain = $reportTemplate->grain
+                ?? (OfficeDocumentPackCatalog::forSurface($surface)['grain'] ?? MountSlotRegistry::GRAIN_CYCLE_PROGRAM);
+            $fieldPolicyVersion = (int) ($reportTemplate->field_policy_version ?? 1);
+            $executionContract->validate(
+                $user,
+                $surface,
+                $grain,
+                (array) ($reportTemplate->selected_leaves ?? []),
+                null,
+                $documentText,
+                (bool) ($reportTemplate->field_selection_explicit ?? false),
+                $fieldPolicyVersion,
+                false,
+            );
+
+            $allowedLeaves = $policy->allowedFor($user, $surface, $grain, $fieldPolicyVersion);
+            $sampleContext = $this->sampleContextFor($surfaceObject, $allowedLeaves, $policy, $fieldPolicyVersion);
+            $failure = $this->docxActivationFailure(
+                $sourcePath,
+                $sampleContext,
+                $surfaceObject->repeatingRegions(),
+                $docxFiller,
+                $converter,
+            );
+            if ($failure !== null) {
+                return response()->json([
+                    'error' => $failure['error'],
+                    'message' => $failure['message'],
+                ], $failure['status']);
+            }
+        }
+
+        DB::transaction(function () use ($request, $surface, $reportTemplate, $audit, $user, $activationProofLockVersion, $activationProofSourceChecksum): void {
             if ($surface !== 'custom_document') {
                 ReportTemplate::query()->where('surface_key', $surface)->lockForUpdate()->get();
             }
             $template = ReportTemplate::query()->whereKey($reportTemplate->getKey())->lockForUpdate()->firstOrFail();
             if ($request->has('expected_lock_version') && $template->lock_version !== (int) $request->input('expected_lock_version')) {
                 abort(409, 'Conflict: This template was updated by another user.');
+            }
+            if ($activationProofLockVersion !== null
+                && ((int) $template->lock_version !== $activationProofLockVersion
+                    || ! is_string($activationProofSourceChecksum)
+                    || ! hash_equals($activationProofSourceChecksum, $template->sourceChecksum()))) {
+                abort(409, 'The template changed while its output was checked. Review the current source and retry activation.');
             }
             if ($surface !== 'custom_document') {
                 ReportTemplate::query()->where('surface_key', $surface)->where('id', '!=', $template->id)->update(['is_active' => false]);
@@ -1147,9 +1844,6 @@ class ReportTemplateController extends Controller
             $reportTemplate->delete();
             $audit->handle('report_template.deleted', ['template_id' => $reportTemplate->id, 'surface_key' => $surface], (string) $user->getAuthIdentifier());
         });
-        if ($reportTemplate->document_path !== null) {
-            Storage::disk('local')->delete($reportTemplate->document_path);
-        }
         app(DocumentThumbnailService::class)->purge($surface, $reportTemplate->id);
 
         $redirectRoute = $request->input('return_to') === 'hub'
@@ -1186,7 +1880,8 @@ class ReportTemplateController extends Controller
                     $surface,
                     $reportTemplate->id,
                     $reportTemplate->sourceChecksum(),
-                    $fingerprint
+                    $fingerprint,
+                    (int) $user->getAuthIdentifier(),
                 );
                 $cached = $thumbnailService->read($surface, $reportTemplate->id, $fingerprint);
             } catch (\Throwable) {
@@ -1216,6 +1911,15 @@ class ReportTemplateController extends Controller
             }
         }
 
+        $selectedLeaves = $request->input('selected_leaves');
+        if (is_string($selectedLeaves)) {
+            $decodedLeaves = json_decode($selectedLeaves, true);
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decodedLeaves)) {
+                $request->merge(['selected_leaves' => $decodedLeaves]);
+                $request->request->set('selected_leaves', $decodedLeaves);
+            }
+        }
+
         if ($request->has('mounted_slots')) {
             $rawSlots = $request->input('mounted_slots');
             if (is_string($rawSlots)) {
@@ -1238,21 +1942,124 @@ class ReportTemplateController extends Controller
     }
 
     /**
+     * @param  array<string,mixed>  $builder
+     * @param  array<string,mixed>  $sampleContext
+     * @return array{pdf_bytes:?string,diagnostics:list<array<string,mixed>>}
+     */
+    private function renderBrandingPdfPreview(
+        DocumentBlueprintCompiler $compiler,
+        ComponentRendererRegistry $renderers,
+        ReportHtmlContextFiller $htmlFiller,
+        PrintRenderer $printRenderer,
+        array $builder,
+        DocumentSurfaceInterface $surface,
+        array $sampleContext,
+        string $paperSize,
+        string $orientation,
+    ): array {
+        $compiled = $this->compileBuilder($compiler, $renderers, $builder, $surface);
+        if ($compiled['diagnostics'] !== []) {
+            return ['pdf_bytes' => null, 'diagnostics' => $compiled['diagnostics']];
+        }
+        $filledHtml = $htmlFiller->fill($compiled['html'], $this->htmlPreviewContext($sampleContext));
+        $wrappedHtml = (new ResultSheetCssService)->wrapForPdf(
+            $filledHtml,
+            $paperSize,
+            $orientation,
+            (float) ($compiled['document']['page']['margin_mm'] ?? 12),
+        );
+        try {
+            $pdfBytes = $printRenderer->render($wrappedHtml, [
+                'format' => $paperSize,
+                'orientation' => $orientation,
+            ]);
+        } catch (\RuntimeException $exception) {
+            abort(422, $exception->getMessage());
+        }
+        abort_unless(str_starts_with($pdfBytes, "\x25\x50\x44\x46"), 422, 'The branding layout did not produce a valid PDF.');
+
+        return ['pdf_bytes' => $pdfBytes, 'diagnostics' => []];
+    }
+
+    /**
+     * Fixed-surface blueprints may combine a templated component with renderer-owned overlays.
+     *
      * @param  array<string, mixed>  $builder
      * @return array{html: string, document: array<string, mixed>, diagnostics: list<array<string, mixed>>}
      */
     private function compileBuilder(
         DocumentBlueprintCompiler $compiler,
+        ComponentRendererRegistry $renderers,
         array $builder,
-        DocumentSurfaceInterface $surface
+        DocumentSurfaceInterface $surface,
+        bool $requireSurfaceSupportedComponents = true,
     ): array {
-        $document = ResultSheetBuilderSchema::normalize($builder);
         $catalog = $surface->placeholderCatalog();
-        $diagnostics = ResultSheetBuilderSchema::diagnostics(
-            $document,
-            null,
-            is_array($catalog['all'] ?? null) ? $catalog['all'] : []
-        );
+        $allowedBindings = is_array($catalog['all'] ?? null) ? $catalog['all'] : [];
+        if (($builder['branding_layout_version'] ?? null) === 1) {
+            $rawDiagnostics = ResultSheetBuilderSchema::diagnostics($builder, null, $allowedBindings);
+            if ($rawDiagnostics !== []) {
+                return ['html' => '', 'document' => $builder, 'diagnostics' => $rawDiagnostics];
+            }
+        }
+        $document = ResultSheetBuilderSchema::normalize($builder);
+        $diagnostics = ResultSheetBuilderSchema::diagnostics($document, null, $allowedBindings);
+        $componentCatalog = $this->builderCatalogFor($surface);
+        $componentTypesById = [];
+        foreach ($document['components'] as $component) {
+            if (is_string($component['id'] ?? null) && is_string($component['type'] ?? null)) {
+                $componentTypesById[$component['id']] = $component['type'];
+            }
+        }
+        $templateTypes = array_fill_keys(array_keys($document['component_templates']), true);
+        $diagnostics = array_values(array_filter(
+            $diagnostics,
+            static function (array $diagnostic) use ($componentCatalog, $componentTypesById, $renderers, $templateTypes): bool {
+                $componentId = $diagnostic['component_id'] ?? null;
+                $type = is_string($componentId) ? ($componentTypesById[$componentId] ?? null) : null;
+                if (
+                    ($diagnostic['code'] ?? null) === 'component_type'
+                    && is_string($type)
+                    && isset($componentCatalog[$type])
+                    && $renderers->has($type)
+                ) {
+                    return false;
+                }
+
+                if (($diagnostic['code'] ?? null) !== 'overlap') {
+                    return true;
+                }
+
+                if (! preg_match('/Components \\[([^\\]]+)\\] and \\[([^\\]]+)\\]/', $diagnostic['message'] ?? '', $matches)) {
+                    return true;
+                }
+
+                foreach ([$matches[1], $matches[2]] as $overlappingId) {
+                    $overlappingType = $componentTypesById[$overlappingId] ?? null;
+                    if (is_string($overlappingType) && isset($templateTypes[$overlappingType])) {
+                        return false;
+                    }
+                }
+
+                return true;
+            },
+        ));
+
+        foreach ($document['components'] as $component) {
+            $componentId = (string) ($component['id'] ?? '');
+            $type = (string) ($component['type'] ?? '');
+            if ($requireSurfaceSupportedComponents && (! isset($componentCatalog[$type]) || ! $renderers->has($type))) {
+                $diagnostics[] = [
+                    'code' => 'component_unsupported',
+                    'message' => "Component type [{$type}] is not supported by this document surface.",
+                    'component_id' => $componentId,
+                ];
+            }
+        }
+        if ($diagnostics !== []) {
+            return ['html' => '', 'document' => $document, 'diagnostics' => $diagnostics];
+        }
+
         $compiled = $compiler->compile($document);
         if (is_array($compiled)) {
             $diagnostics = array_merge($diagnostics, $compiled['diagnostics'] ?? []);
@@ -1267,6 +2074,36 @@ class ReportTemplateController extends Controller
         return ['html' => $compiled, 'document' => $document, 'diagnostics' => $diagnostics];
     }
 
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function builderCatalogFor(DocumentSurfaceInterface $surface): array
+    {
+        $catalog = $surface->componentCatalog();
+        $catalog['field'] ??= [
+            'label' => 'Information field',
+            'description' => 'One permitted value with an editable label.',
+            'default_w' => 186,
+            'default_h' => 10,
+            'default_props' => ['label' => 'Information field', 'binding' => ''],
+            'inspector_fields' => ['label', 'binding'],
+        ];
+        $definition = DocumentSurfaceRegistry::definition($surface->surfaceKey());
+        if ($surface->surfaceKey() === 'custom_document'
+            || in_array($definition['office'] ?? null, ['registrar', 'guidance', 'admin', 'program'], true)) {
+            $catalog['image'] = [
+                'label' => 'Image',
+                'description' => 'A private PNG or JPEG image.',
+                'default_w' => 40,
+                'default_h' => 30,
+                'default_props' => ['alt' => '', 'fit' => 'contain'],
+                'inspector_fields' => ['alt', 'fit'],
+            ];
+        }
+
+        return $catalog;
+    }
+
     private function pdfIframe(string $pdfBytes): string
     {
         return '<iframe title="Document preview" src="data:application/pdf;base64,'.base64_encode($pdfBytes).'" style="width:100%;height:100%;border:0"></iframe>';
@@ -1274,38 +2111,55 @@ class ReportTemplateController extends Controller
 
     /**
      * @param  list<string>  $allowedLeaves
+     * @param  array<string, mixed>  $placeholderCatalog
      * @return array<string, list<array{placeholder: string, description: string, label?: string, example?: string, aliases?: list<string>}|string>>
      */
-    private function placeholderGroups(DocumentSurfaceInterface $surface, array $allowedLeaves): array
-    {
-        $groups = ['institution' => [], 'summary' => [], 'applicant' => [], 'table_rows' => [], 'signatories' => []];
-        $catalog = $surface->placeholderCatalog();
-        $all = is_array($catalog['all'] ?? null) ? $catalog['all'] : [];
+    private function placeholderGroups(
+        DocumentSurfaceInterface $surface,
+        array $allowedLeaves,
+        DocumentFieldPolicy $policy,
+        int $fieldPolicyVersion,
+        array $placeholderCatalog,
+    ): array {
+        $groups = [
+            'institution' => [],
+            'summary' => [],
+            'applicant' => [],
+            'table_rows' => [],
+            'signatories' => [],
+            'other' => [],
+        ];
+        $all = is_array($placeholderCatalog['all'] ?? null)
+            ? $placeholderCatalog['all']
+            : [];
         $institution = ['institution_name', 'institution_code', 'academic_cycle', 'report_date'];
         $summary = ['cutoff_score', 'total_examinees', 'total_passed', 'passing_rate', 'target_quota', 'accepted_count', 'remaining_slots', 'fill_rate'];
         $signatories = ['prepared_by', 'reviewed_by', 'verified_by', 'approved_by'];
 
         foreach ($all as $key => $label) {
-            if (! is_string($key)) {
-                if (! is_string($label)) {
-                    continue;
-                }
-                $key = $label;
-                $description = $label;
-            } else {
-                $description = is_string($label) ? $label : $key;
+            $reference = is_string($key) ? $key : (is_string($label) ? $label : '');
+            if (
+                $reference === ''
+                || ! $this->isReferenceAllowed($surface, $reference, $allowedLeaves, $policy, $fieldPolicyVersion)
+            ) {
+                continue;
             }
 
-            $group = str_contains($key, '.')
+            $description = is_string($key) && is_string($label)
+                ? $label
+                : Str::headline($reference);
+            $group = str_contains($reference, '.')
                 ? 'table_rows'
-                : (in_array($key, $institution, true)
+                : (in_array($reference, $institution, true)
                     ? 'institution'
-                    : (in_array($key, $summary, true)
+                    : (in_array($reference, $summary, true)
                         ? 'summary'
-                        : (in_array($key, $signatories, true) ? 'signatories' : null)));
-            if ($group !== null) {
-                $groups[$group][] = ['placeholder' => $key, 'description' => $description];
-            }
+                        : (in_array($reference, $signatories, true) ? 'signatories' : 'other')));
+            $groups[$group][] = [
+                'placeholder' => $reference,
+                'label' => $description,
+                'description' => $description,
+            ];
         }
 
         if (in_array('last_school_enrolled', $allowedLeaves, true)) {
@@ -1345,12 +2199,18 @@ class ReportTemplateController extends Controller
             ];
         }
 
-        $groups['Pagination'] = [
-            ['placeholder' => 'page_i', 'description' => 'Current page number (1-based)'],
-            ['placeholder' => 'page_all', 'description' => 'Total page count of the document'],
-            ['placeholder' => 'pg_i', 'description' => 'Current page number alias (ISPSC QAD-F032a)'],
-            ['placeholder' => 'pg_all', 'description' => 'Total page count alias (ISPSC QAD-F032a)'],
-        ];
+        $pagination = [];
+        foreach ([
+            'page_i' => 'Current page number (1-based)',
+            'page_all' => 'Total page count of the document',
+            'pg_i' => 'Current page number alias (ISPSC QAD-F032a)',
+            'pg_all' => 'Total page count alias (ISPSC QAD-F032a)',
+        ] as $reference => $description) {
+            if ($this->isReferenceAllowed($surface, $reference, $allowedLeaves, $policy, $fieldPolicyVersion)) {
+                $pagination[] = ['placeholder' => $reference, 'description' => $description];
+            }
+        }
+        $groups['Pagination'] = $pagination;
 
         return $groups;
     }
@@ -1359,62 +2219,401 @@ class ReportTemplateController extends Controller
      * @param  list<string>  $allowedLeaves
      * @return array<string, mixed>
      */
-    private function placeholderCatalogFor(DocumentSurfaceInterface $surface, array $allowedLeaves): array
-    {
+    private function placeholderCatalogFor(
+        DocumentSurfaceInterface $surface,
+        array $allowedLeaves,
+        DocumentFieldPolicy $policy,
+        int $fieldPolicyVersion,
+    ): array {
         $catalog = $surface->placeholderCatalog();
-        $studentOnly = [
-            'last_school_enrolled',
-            'last_school_short',
-            'school_short',
-            'strand_or_prev_course',
-            'strand_or_prev_course_short',
-            'history_short',
-        ];
 
-        $policy = app(DocumentFieldPolicy::class);
         foreach (['required', 'recommended', 'all'] as $key) {
             if (! is_array($catalog[$key] ?? null)) {
                 continue;
             }
+
             $catalog[$key] = array_filter(
                 $catalog[$key],
-                function (mixed $value) use ($allowedLeaves, $studentOnly, $policy): bool {
-                    $reference = is_string($value) ? $value : '';
-                    if (! in_array($reference, $studentOnly, true)) {
-                        return true;
-                    }
-                    $canonical = $policy->canonicalReferenceLeafId($reference);
+                function (mixed $value, int|string $index) use (
+                    $surface,
+                    $allowedLeaves,
+                    $policy,
+                    $fieldPolicyVersion,
+                ): bool {
+                    $reference = is_string($index) ? $index : (is_string($value) ? $value : '');
 
-                    return $canonical !== null && in_array($canonical, $allowedLeaves, true);
+                    return $reference !== ''
+                        && $this->isReferenceAllowed($surface, $reference, $allowedLeaves, $policy, $fieldPolicyVersion);
                 },
+                ARRAY_FILTER_USE_BOTH,
             );
         }
+
         if (is_array($catalog['aliases'] ?? null)) {
             $catalog['aliases'] = array_filter(
                 $catalog['aliases'],
-                static fn (mixed $canonical): bool => is_string($canonical)
-                    && in_array($canonical, $allowedLeaves, true),
+                function (mixed $canonical, int|string $alias) use (
+                    $surface,
+                    $allowedLeaves,
+                    $policy,
+                    $fieldPolicyVersion,
+                ): bool {
+                    return is_string($alias)
+                        && is_string($canonical)
+                        && $this->isReferenceAllowed($surface, $alias, $allowedLeaves, $policy, $fieldPolicyVersion);
+                },
+                ARRAY_FILTER_USE_BOTH,
             );
         }
 
         return $catalog;
     }
 
+    /** @param list<string> $allowedLeaves */
+    private function isReferenceAllowed(
+        DocumentSurfaceInterface $surface,
+        string $reference,
+        array $allowedLeaves,
+        DocumentFieldPolicy $policy,
+        int $fieldPolicyVersion,
+    ): bool {
+        $permissionLeaf = $policy->canonicalReferenceLeafIdForSurface(
+            $surface,
+            $reference,
+            $fieldPolicyVersion,
+        );
+
+        return $permissionLeaf !== null && in_array($permissionLeaf, $allowedLeaves, true);
+    }
+
+    /**
+     * @param  list<string>  $allowedLeaves
+     * @param  array<string, mixed>  $placeholderCatalog
+     * @param  array<string, mixed>  $placeholderGroups
+     * @param  array<string, mixed>  $sampleContext
+     * @return array{
+     *     schema_version: int,
+     *     branches: list<array{
+     *         number: int,
+     *         id: string,
+     *         label: string,
+     *         description?: string,
+     *         leaves: list<array{id: string, label: string, kind: string, description?: string, data_group: string, example?: string, score_scale?: string}>
+     *     }>,
+     *     reference_aliases: array<string, string>,
+     *     datasets: list<array{
+     *         key: string,
+     *         label: string,
+     *         field_id: string,
+     *         columns: list<array{key: string, label: string, example?: string}>,
+     *         example_row: array<string, string>
+     *     }>
+     * }
+     */
+    private function masterDataCatalogFor(
+        DocumentSurfaceInterface $surface,
+        array $allowedLeaves,
+        DocumentFieldPolicy $policy,
+        array $placeholderCatalog,
+        array $placeholderGroups,
+        array $sampleContext,
+    ): array {
+        $allowedLeafIds = array_fill_keys($allowedLeaves, true);
+        $fieldDetails = [];
+
+        foreach ($placeholderGroups as $group) {
+            if (! is_array($group)) {
+                continue;
+            }
+
+            foreach ($group as $detail) {
+                if (! is_array($detail) || ! is_string($detail['placeholder'] ?? null)) {
+                    continue;
+                }
+
+                $fieldDetails[$detail['placeholder']] = $detail;
+                foreach ($detail['aliases'] ?? [] as $alias) {
+                    if (is_string($alias)) {
+                        $fieldDetails[$alias] = $detail;
+                    }
+                }
+            }
+        }
+
+        $branches = [];
+        foreach (MasterDataFieldCatalog::branches() as $branch) {
+            $leaves = [];
+            foreach ($branch['leaves'] as $leaf) {
+                if (! isset($allowedLeafIds[$leaf['id']])) {
+                    continue;
+                }
+
+                $detail = $fieldDetails[$leaf['id']] ?? [];
+                $description = $leaf['description'] ?? $detail['description'] ?? null;
+                if (is_string($description) && $description !== $leaf['label'] && $description !== $leaf['id']) {
+                    $leaf['description'] = $description;
+                }
+
+                $leaf['data_group'] = $branch['label'];
+                $example = SurfaceDocumentFieldCatalog::sanitizeExample(
+                    $detail['example'] ?? $sampleContext[$leaf['id']] ?? null,
+                );
+                unset($leaf['example']);
+                if ($example !== null) {
+                    $leaf['example'] = $example;
+                }
+
+                $leaves[] = $leaf;
+            }
+
+            if ($leaves !== []) {
+                $branches[] = [
+                    ...$branch,
+                    'leaves' => $leaves,
+                ];
+            }
+        }
+
+        $allReferences = is_array($placeholderCatalog['all'] ?? null)
+            ? $placeholderCatalog['all']
+            : [];
+        $references = [];
+        $referenceAliases = [];
+        foreach ($allReferences as $key => $value) {
+            $reference = is_string($key) ? $key : (is_string($value) ? $value : '');
+            if ($reference === '') {
+                continue;
+            }
+
+            $references[$reference] = is_string($key) && is_string($value) ? $value : null;
+            $canonical = $policy->canonicalReferenceLeafId($reference);
+            if ($canonical !== null && isset($allowedLeafIds[$canonical])) {
+                $referenceAliases[$reference] = $canonical;
+            }
+        }
+
+        foreach ($placeholderCatalog['aliases'] ?? [] as $alias => $canonical) {
+            if (is_string($alias) && is_string($canonical) && isset($allowedLeafIds[$canonical])) {
+                $referenceAliases[$alias] = $canonical;
+            }
+        }
+
+        $datasets = [];
+        foreach ($surface->repeatingRegions() as $repeatKey) {
+            $fieldId = $policy->canonicalReferenceLeafId($repeatKey);
+            if ($fieldId === null || ! isset($allowedLeafIds[$fieldId])) {
+                continue;
+            }
+
+            $columns = [];
+            $prefix = $repeatKey.'.';
+            foreach ($references as $reference => $label) {
+                if (! str_starts_with($reference, $prefix)) {
+                    continue;
+                }
+
+                $columnKey = substr($reference, strlen($prefix));
+                $canonical = $policy->canonicalReferenceLeafId($reference);
+                if ($columnKey === '' || $canonical === null || ! isset($allowedLeafIds[$canonical])) {
+                    continue;
+                }
+
+                $columns[] = [
+                    'key' => $columnKey,
+                    'label' => $label ?? Str::headline($columnKey),
+                ];
+            }
+
+            if ($columns === []) {
+                continue;
+            }
+
+            $sampleRows = $sampleContext[$repeatKey] ?? [];
+            $sampleRow = is_array($sampleRows) && is_array($sampleRows[0] ?? null)
+                ? $sampleRows[0]
+                : [];
+            $exampleRow = [];
+            foreach ($columns as &$column) {
+                $example = SurfaceDocumentFieldCatalog::sanitizeExample($sampleRow[$column['key']] ?? null);
+                if ($example !== null) {
+                    $column['example'] = $example;
+                    $exampleRow[$column['key']] = $example;
+                }
+            }
+            unset($column);
+
+            $datasets[] = [
+                'key' => $repeatKey,
+                'label' => Str::headline($repeatKey),
+                'field_id' => $fieldId,
+                'columns' => $columns,
+                'example_row' => $exampleRow,
+            ];
+        }
+
+        return [
+            'schema_version' => MasterDataFieldCatalog::SCHEMA_VERSION,
+            'branches' => $branches,
+            'reference_aliases' => $referenceAliases,
+            'datasets' => $datasets,
+        ];
+    }
+
     /**
      * @param  list<string>  $allowedLeaves
      * @return array<string, mixed>
      */
-    private function sampleContextFor(DocumentSurfaceInterface $surface, array $allowedLeaves): array
-    {
+    private function sampleContextFor(
+        DocumentSurfaceInterface $surface,
+        array $allowedLeaves,
+        DocumentFieldPolicy $policy,
+        int $fieldPolicyVersion = 1,
+    ): array {
         $context = $surface->sampleContext();
-        if (! in_array('last_school_enrolled', $allowedLeaves, true)) {
-            return $context;
+        if (in_array('last_school_enrolled', $allowedLeaves, true)) {
+            $context = array_replace(
+                $context,
+                TemplateShortValue::fields('Ilocos Sur College', 'Humanities and Social Sciences'),
+                [
+                    'strand' => 'Humanities and Social Sciences',
+                    'strand_or_prev_course' => 'Humanities and Social Sciences',
+                ],
+            );
         }
 
-        return array_replace($context, TemplateShortValue::fields('Ilocos Sur College', 'Humanities and Social Sciences'), [
-            'strand' => 'Humanities and Social Sciences',
-            'strand_or_prev_course' => 'Humanities and Social Sciences',
+        $context = array_replace($context, [
+            'page_i' => '1',
+            'page_all' => '2',
+            'pg_i' => '1',
+            'pg_all' => '2',
         ]);
+        $allowedLookup = array_fill_keys($allowedLeaves, true);
+
+        return array_filter(
+            $context,
+            static function (mixed $value, int|string $reference) use (
+                $allowedLookup,
+                $policy,
+                $surface,
+                $fieldPolicyVersion,
+            ): bool {
+                if (! is_string($reference)) {
+                    return false;
+                }
+
+                $canonical = $policy->canonicalReferenceLeafIdForSurface(
+                    $surface,
+                    $reference,
+                    $fieldPolicyVersion,
+                );
+
+                return $canonical !== null && isset($allowedLookup[$canonical]);
+            },
+            ARRAY_FILTER_USE_BOTH,
+        );
+    }
+
+    /**
+     * Let the renderer fill pagination markers from the generated PDF.
+     *
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>
+     */
+    private function htmlPreviewContext(array $context): array
+    {
+        unset($context['page_i'], $context['page_all'], $context['pg_i'], $context['pg_all']);
+
+        return $context;
+    }
+
+    /**
+     * @param  array<string, mixed>  $sampleContext
+     * @param  list<array<string, mixed>>  $repeatingRegions
+     */
+    private function assertDocxActivationOutput(
+        string $sourcePath,
+        mixed $expectedChecksum,
+        array $sampleContext,
+        DocumentSurfaceInterface $surface,
+        DocxTemplateFiller $docxFiller,
+        LibreOfficeConverter $converter,
+    ): void {
+        $actualChecksum = is_file($sourcePath) ? hash_file('sha256', $sourcePath) : false;
+        if (
+            ! is_string($expectedChecksum)
+            || $expectedChecksum === ''
+            || ! is_string($actualChecksum)
+            || ! hash_equals($expectedChecksum, $actualChecksum)
+        ) {
+            throw ValidationException::withMessages([
+                'is_active' => 'The Word source is missing or no longer matches its saved checksum.',
+            ]);
+        }
+
+        $failure = $this->docxActivationFailure(
+            $sourcePath,
+            $sampleContext,
+            $surface->repeatingRegions(),
+            $docxFiller,
+            $converter,
+        );
+        if ($failure !== null) {
+            throw ValidationException::withMessages(['is_active' => $failure['message']]);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $sampleContext
+     * @param  list<array<string, mixed>>  $repeatingRegions
+     * @return array{error: string, message: string, status: int}|null
+     */
+    private function docxActivationFailure(
+        string $sourcePath,
+        array $sampleContext,
+        array $repeatingRegions,
+        DocxTemplateFiller $docxFiller,
+        LibreOfficeConverter $converter,
+    ): ?array {
+        if (! $converter->isAvailable()) {
+            return [
+                'error' => 'conversion_unavailable',
+                'message' => 'Activation is unavailable because the Word-to-PDF converter is not installed or ready. The saved draft is unchanged; retry after conversion is available.',
+                'status' => 503,
+            ];
+        }
+
+        try {
+            $filledPath = $docxFiller->fill($sourcePath, $sampleContext, $repeatingRegions);
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return [
+                'error' => 'docx_fill_failed',
+                'message' => 'The Word document could not be filled with its authorized field contract. The draft remains unchanged; correct the source and retry activation.',
+                'status' => 422,
+            ];
+        }
+
+        try {
+            $pdfBytes = $converter->convertToPdf($filledPath);
+            if (! str_starts_with($pdfBytes, '%PDF-')) {
+                throw new \RuntimeException('LibreOffice returned an invalid PDF document.');
+            }
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return [
+                'error' => 'conversion_failed',
+                'message' => 'The DOCX could not be converted to PDF for activation. The saved draft and active template are unchanged; correct the source or retry conversion.',
+                'status' => 422,
+            ];
+        } finally {
+            if (is_file($filledPath)) {
+                unlink($filledPath);
+            }
+        }
+
+        return null;
     }
 
     /**

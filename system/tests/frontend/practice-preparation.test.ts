@@ -90,7 +90,7 @@ describe('protected practice preparation', () => {
         await fireEvent.click(view.getByRole('button', { name: 'Prepare Student practice' }));
         await view.findByRole('dialog');
         expect(JSON.parse(fetcher.mock.calls[2][1].body).booklet_version_id).toBe(9);
-        await fireEvent.click(view.getByRole('button', { name: 'Cancel', exact: true }));
+        await fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
         expect(fetcher).toHaveBeenCalledTimes(3);
     });
 
@@ -102,7 +102,7 @@ describe('protected practice preparation', () => {
         const dialog = await view.findByRole('dialog');
         await waitFor(() => expect(document.activeElement).toBe(dialog));
         expect(view.getByText('Fresh student cases')).toBeTruthy();
-        await fireEvent.click(view.getByRole('button', { name: 'Cancel', exact: true }));
+        await fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
         await waitFor(() => expect(view.queryByRole('dialog')).toBeNull());
         expect(fetcher).toHaveBeenCalledTimes(2);
         expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({ purpose: 'research', scenario: 'student', action: 'prepare' });
@@ -136,7 +136,7 @@ describe('protected practice preparation', () => {
         await view.findByText('The selected set changed. Refresh details.');
         expect((view.getByRole('button', { name: 'Confirm prepare' }) as HTMLButtonElement).disabled).toBe(true);
         expect(view.queryByRole('button', { name: 'Retry same operation' })).toBeNull();
-        await fireEvent.click(view.getByRole('button', { name: 'Cancel', exact: true }));
+        await fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
         expect(view.getByRole('button', { name: 'Prepare Student practice' })).toBeTruthy();
         expect(fetcher).toHaveBeenCalledTimes(3);
     });
@@ -174,7 +174,7 @@ describe('protected practice preparation', () => {
         await tick();
         if (action === 'pair') await fireEvent.click(view.getByText('Paired case exchange'));
         if (action === 'time' || action === 'reminder') await fireEvent.click(view.getByText('Session timing and reminders'));
-        await fireEvent.click(view.getByRole('button', { name: `Review ${action}`, exact: true }));
+        await fireEvent.click(view.getByRole('button', { name: `Review ${action}` }));
         await view.findByRole('button', { name: `Confirm ${action}` });
         const body = JSON.parse(fetcher.mock.calls[0][1].body);
         expect(body).toEqual({
@@ -182,31 +182,31 @@ describe('protected practice preparation', () => {
             ...(action === 'time' ? { session_id: 'session-owned', preset: '1h-reminder' } : {}),
             ...(action === 'reminder' ? { session_id: 'session-owned', window: '1h' } : {}),
         });
-        await fireEvent.click(view.getByRole('button', { name: 'Cancel', exact: true }));
+        await fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
         expect(fetcher).toHaveBeenCalledTimes(1);
     });
 
     it('keeps one bounded demo activity and resets its selection on workflow change', async () => {
         const step = (key: string, title: string) => ({ key, title, actor: 'Registrar', before: 'Check scope', actions: ['Review the record'], expected: 'Record reviewed', next_actor: 'Guidance' });
         const view = render(DemoGuide, { can_control: false, workflows: [{ key: 'application-review', title: 'Applications', steps: [step('first', 'Review application'), step('second', 'Review correction')] }, { key: 'enrollment-verification', title: 'Enrollment', steps: [step('handoff', 'Review eligibility')] }] });
-        expect((view.getByRole('button', { name: 'Previous', exact: true }) as HTMLButtonElement).disabled).toBe(true);
-        expect(view.getByRole('button', { name: 'Before', exact: true }).getAttribute('aria-pressed')).toBe('true');
+        expect((view.getByRole('button', { name: 'Previous' }) as HTMLButtonElement).disabled).toBe(true);
+        expect(view.getByRole('button', { name: 'Before' }).getAttribute('aria-pressed')).toBe('true');
         expect(view.queryByText('Review the record')).toBeNull();
-        await fireEvent.click(view.getByRole('button', { name: 'Steps', exact: true }));
+        await fireEvent.click(view.getByRole('button', { name: 'Steps' }));
         expect(view.getByText('Review the record')).toBeTruthy();
         expect(view.queryByText('Record reviewed')).toBeNull();
-        await fireEvent.click(view.getByRole('button', { name: 'After', exact: true }));
+        await fireEvent.click(view.getByRole('button', { name: 'After' }));
         expect(view.getByText('Record reviewed')).toBeTruthy();
         expect(view.queryByText('Review the record')).toBeNull();
-        await fireEvent.click(view.getByRole('button', { name: 'Next', exact: true }));
+        await fireEvent.click(view.getByRole('button', { name: 'Next' }));
         expect(view.getByRole('heading', { name: 'Review correction' })).toBeTruthy();
         await fireEvent.change(view.getByLabelText('Choose a workflow'), { target: { value: 'enrollment-verification' } });
         expect(view.getByRole('heading', { name: 'Review eligibility' })).toBeTruthy();
         expect(view.queryByRole('heading', { name: 'Review correction' })).toBeNull();
-        expect((view.getByRole('button', { name: 'Previous', exact: true }) as HTMLButtonElement).disabled).toBe(true);
-        expect((view.getByRole('button', { name: 'Next', exact: true }) as HTMLButtonElement).disabled).toBe(true);
+        expect((view.getByRole('button', { name: 'Previous' }) as HTMLButtonElement).disabled).toBe(true);
+        expect((view.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled).toBe(true);
         expect(view.queryByRole('button', { name: 'Prepare this workflow' })).toBeNull();
-        expect(view.getByRole('button', { name: 'Before', exact: true }).getAttribute('aria-pressed')).toBe('true');
+        expect(view.getByRole('button', { name: 'Before' }).getAttribute('aria-pressed')).toBe('true');
     });
 
     it('loads researcher preparation for the selected role without replacing its canonical reference', async () => {

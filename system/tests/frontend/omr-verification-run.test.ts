@@ -50,7 +50,6 @@ function baseRun(overrides: Partial<RunStatusPayload> = {}): RunStatusPayload {
         digital_verification_current:
             mode === 'digital' && status === RUN_STATUS_PASSED,
         plan: {
-            plan_hash: 'h',
             plan_version: 'v1',
             challenge_code: null,
             expected_vector_hash: null,
@@ -1518,18 +1517,10 @@ describe('challengeRecovery and recovery checkpoint states', () => {
 
 describe('verification poller lifecycle races', () => {
     it('does not publish a late response after stop', async () => {
-        let resolveResponse:
-            | ((response: {
-                  ok: boolean;
-                  json: () => Promise<unknown>;
-              }) => void)
-            | null = null;
-        const response = new Promise<{
+        const { promise: response, resolve: resolveResponse } = Promise.withResolvers<{
             ok: boolean;
             json: () => Promise<unknown>;
-        }>((resolve) => {
-            resolveResponse = resolve;
-        });
+        }>();
         const onStatus = vi.fn();
         const onError = vi.fn();
         const poller = createVerificationPoller({
@@ -1543,7 +1534,7 @@ describe('verification poller lifecycle races', () => {
         poller.start();
         expect(poller.isRunning()).toBe(true);
         poller.stop();
-        resolveResponse?.({
+        resolveResponse({
             ok: false,
             json: async () => ({ status: RUN_STATUS_FAILED }),
         });

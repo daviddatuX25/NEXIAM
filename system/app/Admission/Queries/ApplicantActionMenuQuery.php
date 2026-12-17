@@ -6,6 +6,7 @@ use App\Assessment\Support\GradingRoster;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
 use App\Consultation\Services\JitsiMediaAdapter;
+use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\ProgramPool;
 use App\Models\Admission\ProgramSelection;
@@ -17,7 +18,9 @@ use App\Models\Release\ResultDocument;
 use App\Models\User;
 use App\ProgramHead\Support\ProtectedViewGuard;
 use App\Scheduling\Queries\SchedulingWaitlistQuery;
+use App\Testing\PracticeWorkspace;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 final class ApplicantActionMenuQuery
 {
@@ -55,7 +58,7 @@ final class ApplicantActionMenuQuery
                 return $query;
             }
             if ($this->authorizer->allows($actor, CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE)) {
-                return $query->where('status', AdmissionAttempt::STATUS_ACCEPTED);
+                return $query->whereExamEligible();
             }
             if ($this->authorizer->allows($actor, CapabilityCatalog::GUIDANCE_CONSULTATION_PLAN)) {
                 return $query->where('status', AdmissionAttempt::STATUS_ACCEPTED)->where(function (Builder $planning): void {
@@ -165,22 +168,298 @@ final class ApplicantActionMenuQuery
      */
     public function projection(AdmissionAttempt $attempt, User $actor, array $context = []): array
     {
-        $destinations = $this->for($attempt, $actor, $context);
-        if ($destinations === []) {
-            return [
-                'scan_result' => ['state' => 'no_destination', 'message' => 'No applicant destination is available in your current scope.'],
-                'destinations' => [], 'default_destination' => null, 'requires_choice' => false,
-            ];
+        $connection = DB::connection();
+        $driver = $connection->getDriverName();
+        $hasOuterTransaction = $connection->transactionLevel() > 0;
+        $consistentSnapshotAvailable = $driver === 'sqlite'
+            || (! $hasOuterTransaction && in_array($driver, ['mysql', 'pgsql'], true));
+
+        $auditContext = $consistentSnapshotAvailable
+            ? $this->auditClearanceSuggestionAccess($attempt, $actor)
+            : null;
+
+        if ($driver === 'mysql' && ! $hasOuterTransaction) {
+            $connection->statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+            $connection->statement('SET TRANSACTION READ ONLY');
         }
-        $priority = max(array_column($destinations, 'priority'));
-        $defaults = array_values(array_filter($destinations, static fn (array $destination): bool => $destination['priority'] === $priority));
-        $default = $priority > 0 && count($defaults) === 1 ? $defaults[0] : null;
+
+        return $connection->transaction(function () use ($attempt, $actor, $context, $connection, $driver, $hasOuterTransaction, $consistentSnapshotAvailable, $auditContext): array {
+            if ($driver === 'pgsql' && ! $hasOuterTransaction) {
+                $connection->statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+            }
+
+            $currentAttempt = AdmissionAttempt::query()->find($attempt->getKey());
+            $destinations = $currentAttempt === null ? [] : $this->for($currentAttempt, $actor, $context);
+            if ($currentAttempt === null || $destinations === []) {
+                return [
+                    'scan_result' => ['state' => 'no_destination', 'message' => 'No applicant destination is available in your current scope.'],
+                    'destinations' => [], 'requires_choice' => false,
+                    'suggested_destination_key' => null,
+                ];
+            }
+
+            return [
+                'scan_result' => ['state' => 'resolved', 'message' => 'Applicant resolved.'],
+                'scanned_attempt' => ['id' => $currentAttempt->id, 'reference_code' => $currentAttempt->reference_code, 'name' => $currentAttempt->identity?->fullName() ?? $currentAttempt->reference_code],
+                'destinations' => $destinations,
+                'requires_choice' => true,
+                'suggested_destination_key' => $consistentSnapshotAvailable
+                    ? $this->suggestedDestinationKey($currentAttempt, $actor, $destinations, $context, $auditContext)
+                    : null,
+            ];
+        });
+    }
+
+    private function auditClearanceSuggestionAccess(AdmissionAttempt $attempt, User $actor): ?array
+    {
+        $freshActor = $actor->fresh();
+        if ($freshActor === null || $freshActor->actorScope()->office !== 'registrar') {
+            return null;
+        }
+
+        $scope = $freshActor->actorScope();
+        $authorized = $this->authorizer->decideFresh($freshActor, CapabilityCatalog::REGISTRAR_ENROLLMENT_ELIGIBILITY, [
+            'office' => 'registrar',
+            'institution_id' => (int) $attempt->institution_id,
+        ])->allowed;
+        if (! $authorized || ! $this->visibleAttempts($freshActor)->whereKey($attempt->getKey())->exists()) {
+            return null;
+        }
+
+        $current = AdmissionAttempt::query()->forWorkspace()
+            ->whereKey($attempt->getKey())
+            ->where('institution_id', $scope->institutionId)
+            ->where('status', AdmissionAttempt::STATUS_ACCEPTED)
+            ->whereNull('archived_at')
+            ->whereHas('academicCycle', fn (Builder $cycle) => $cycle
+                ->where('institution_id', $scope->institutionId)
+                ->where('code', $scope->activeCycleCode)
+                ->where('is_active', true))
+            ->first();
+        if ($current === null) {
+            return null;
+        }
+
+        app(RecordAuditEvent::class)->handle('registrar.eligibility_lookup', [
+            'attempt_id' => $current->id,
+            'reference_code' => $current->reference_code,
+        ], (string) $freshActor->id);
 
         return [
-            'scan_result' => ['state' => 'resolved', 'message' => 'Applicant resolved.'],
-            'scanned_attempt' => ['id' => $attempt->id, 'reference_code' => $attempt->reference_code, 'name' => $attempt->identity?->fullName() ?? $attempt->reference_code],
-            'destinations' => $destinations, 'default_destination' => $default, 'requires_choice' => $default === null,
+            'actor' => (string) $freshActor->getKey(),
+            'attempt' => (string) $current->getKey(),
+            'institution' => (string) $current->institution_id,
+            'cycle' => (string) $current->academic_cycle_id,
+            'workspace' => app(PracticeWorkspace::class)->currentId(),
         ];
+    }
+
+    /**
+     * Resolve only field-level facts whose lifecycle is supported here.
+     * Destination ranking remains independent and is never treated as progress.
+     *
+     * @param  list<array{key: string, label: string, url: string, group: string, priority: int, kind?: string}>  $destinations
+     * @param  array<string, mixed>  $context
+     */
+    private function suggestedDestinationKey(AdmissionAttempt $attempt, User $actor, array $destinations, array $context, ?array $auditContext): ?string
+    {
+        $freshActor = $actor->fresh();
+        if ($freshActor === null || ! $this->visibleAttempts($freshActor)->whereKey($attempt->getKey())->exists()) {
+            return null;
+        }
+
+        $currentAttempt = AdmissionAttempt::query()->whereKey($attempt->getKey())->first();
+        if ($currentAttempt === null
+            || (int) $currentAttempt->institution_id !== (int) $attempt->institution_id
+            || (int) $currentAttempt->academic_cycle_id !== (int) $attempt->academic_cycle_id) {
+            return null;
+        }
+
+        if ($currentAttempt->archived_at !== null
+            || in_array($currentAttempt->status, [AdmissionAttempt::STATUS_DISMISSED, AdmissionAttempt::STATUS_ARCHIVED], true)) {
+            return null;
+        }
+
+        $keys = array_column($destinations, 'key');
+        if ($this->authorizer->allows($freshActor, CapabilityCatalog::REGISTRAR_APPLICATIONS_VIEW)
+            && in_array('application_facts', $keys, true)
+            && in_array($currentAttempt->status, [
+                AdmissionAttempt::STATUS_PENDING,
+                AdmissionAttempt::STATUS_NEEDS_CORRECTION,
+            ], true)) {
+            $scope = $freshActor->actorScope();
+            $isCurrentCycle = $scope->activeCycleCode !== null
+                && $currentAttempt->academicCycle()
+                    ->where('institution_id', $scope->institutionId)
+                    ->where('code', $scope->activeCycleCode)
+                    ->where('is_active', true)
+                    ->exists();
+
+            return $isCurrentCycle ? 'application_facts' : null;
+        }
+
+        $office = $freshActor->actorScope()->office;
+        if ($office === 'registrar') {
+            if ($auditContext !== [
+                'actor' => (string) $freshActor->getKey(),
+                'attempt' => (string) $currentAttempt->getKey(),
+                'institution' => (string) $currentAttempt->institution_id,
+                'cycle' => (string) $currentAttempt->academic_cycle_id,
+                'workspace' => app(PracticeWorkspace::class)->currentId(),
+            ]) {
+                return null;
+            }
+            $candidates = app(RegistrarProgressCandidates::class)->candidates($currentAttempt, $freshActor, $destinations);
+        } elseif ($office === 'guidance') {
+            $exam = $this->guidanceExamSuggestion($currentAttempt, $freshActor, $keys, $context);
+            $release = $this->guidanceReleaseSuggestion($currentAttempt, $freshActor, $keys, $context);
+            $other = app(GuidanceProgressCandidates::class)->candidates($currentAttempt, $freshActor, $keys);
+            if ($exam === null || $release === null || $other === null) {
+                return null;
+            }
+            $candidates = [...$exam, ...$release, ...$other];
+        } elseif ($office === 'program') {
+            $programKeys = isset($context['program_code'])
+                ? array_values(array_filter($keys, fn (string $key): bool => $key === 'program_record_'.$context['program_code']))
+                : $keys;
+            $candidates = app(AcademicProgressCandidates::class)->candidates($currentAttempt, $freshActor, $programKeys);
+        } else {
+            return null;
+        }
+
+        if ($candidates === null) {
+            return null;
+        }
+        $candidates = array_values(array_unique($candidates));
+
+        return count($candidates) === 1 && in_array($candidates[0], $keys, true) ? $candidates[0] : null;
+    }
+
+    /**
+     * @param  list<string>  $destinationKeys
+     */
+    private function guidanceExamSuggestion(AdmissionAttempt $attempt, User $actor, array $destinationKeys, array $context): ?array
+    {
+        if (! $this->authorizer->decideFresh($actor, CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE, [
+            'office' => 'guidance',
+            'institution_id' => (int) $attempt->institution_id,
+        ])->allowed) {
+            return [];
+        }
+
+        $assignments = $attempt->examAssignments()->active()
+            ->whereHas('examSession', fn (Builder $session) => $session
+                ->where('academic_cycle_id', $attempt->academic_cycle_id)
+                ->whereHas('academicCycle', fn (Builder $cycle) => $cycle
+                    ->where('institution_id', $attempt->institution_id)))
+            ->when(isset($context['exam_session_id']), fn ($query) => $query
+                ->where('exam_session_id', $context['exam_session_id']))
+            ->with('examSession')
+            ->get();
+
+        if ($assignments->isEmpty()) {
+            if (isset($context['exam_session_id']) || ! in_array('exam_waitlist', $destinationKeys, true)) {
+                return [];
+            }
+            $pool = app(SchedulingWaitlistQuery::class)->forDomain(
+                'exam', (int) $attempt->institution_id, (int) $attempt->academic_cycle_id,
+                ['readiness' => 'ready', 'pool_search' => $attempt->reference_code, 'focus_attempt_id' => $attempt->getKey()],
+                null, true,
+            );
+
+            return collect($pool['applicants']['data'] ?? [])->contains(
+                fn (array $applicant): bool => (int) ($applicant['attempt_id'] ?? 0) === (int) $attempt->getKey()
+            ) ? ['exam_waitlist'] : null;
+        }
+
+        if ($assignments->count() !== 1) {
+            return null;
+        }
+
+        $assignment = $assignments->first();
+        $session = $assignment?->examSession;
+        if ($assignment === null || $session === null) {
+            return null;
+        }
+
+        if ($session->status === ExamSession::STATUS_COMPLETED) {
+            return [];
+        }
+        $key = match ($session->status) {
+            ExamSession::STATUS_PUBLISHED => 'exam_assignment_'.$assignment->getKey(),
+            ExamSession::STATUS_IN_PROGRESS => 'exam_monitoring_'.$assignment->getKey(),
+            default => null,
+        };
+
+        return $key !== null && in_array($key, $destinationKeys, true) ? [$key] : null;
+    }
+
+    /**
+     * @param  list<string>  $destinationKeys
+     */
+    private function guidanceReleaseSuggestion(AdmissionAttempt $attempt, User $actor, array $destinationKeys, array $context): ?array
+    {
+        if (! $this->authorizer->decideFresh($actor, CapabilityCatalog::GUIDANCE_CONSULTATION_PLAN, [
+            'office' => 'guidance',
+            'institution_id' => (int) $attempt->institution_id,
+        ])->allowed) {
+            return [];
+        }
+
+        $appointments = $attempt->consultationAssignments()
+            ->where('status', 'assigned')
+            ->whereHas('consultationSession', fn (Builder $session) => $session
+                ->where('status', '!=', 'cancelled')
+                ->where('academic_cycle_id', $attempt->academic_cycle_id)
+                ->whereHas('academicCycle', fn (Builder $cycle) => $cycle
+                    ->where('institution_id', $attempt->institution_id)))
+            ->when(isset($context['consultation_session_id']), fn ($query) => $query
+                ->where('consultation_session_id', $context['consultation_session_id']))
+            ->with('consultationSession')
+            ->get();
+
+        if ($appointments->count() === 1) {
+            $appointment = $appointments->first();
+            if ($appointment?->consultationSession?->status !== 'published'
+                && $appointment?->consultationSession?->status !== 'in_progress') {
+                return null;
+            }
+            $key = 'release_appointment_'.$appointment->getKey();
+
+            return in_array($key, $destinationKeys, true) ? [$key] : null;
+        }
+
+        if ($appointments->isNotEmpty()) {
+            return null;
+        }
+        if (! in_array('release_waitlist', $destinationKeys, true)) {
+            return [];
+        }
+
+        return $this->consultationWaitlistContains($attempt) ? ['release_waitlist'] : [];
+    }
+
+    private function consultationWaitlistContains(AdmissionAttempt $attempt): bool
+    {
+        if ($attempt->status !== AdmissionAttempt::STATUS_ACCEPTED) {
+            return false;
+        }
+
+        $pool = app(SchedulingWaitlistQuery::class)->forDomain(
+            'consultation',
+            (int) $attempt->institution_id,
+            (int) $attempt->academic_cycle_id,
+            [
+                'readiness' => 'ready',
+                'pool_search' => $attempt->reference_code,
+                'focus_attempt_id' => $attempt->getKey(),
+            ],
+            null,
+            true,
+        );
+
+        return collect($pool['applicants']['data'] ?? [])
+            ->contains(fn (array $applicant): bool => (int) ($applicant['attempt_id'] ?? 0) === (int) $attempt->getKey());
     }
 
     /** @param array<string, mixed> $context */
@@ -235,10 +514,10 @@ final class ApplicantActionMenuQuery
             }
         }
         if ($canOmr && $eligible->isNotEmpty()) {
-            $add('omr', 'Open OMR session discovery', 'scoring.omr.scanner', ['applicant_number' => $attempt->reference_code], 'Scoring', 0);
+            $add('omr', 'Open OMR session discovery', 'grading.omr.scanner', ['applicant_number' => $attempt->reference_code], 'Scoring', 0);
         }
         $hasBlockingAssignment = $attempt->examAssignments()->blockingScheduling()->exists();
-        if ($canSchedule && $attempt->status === AdmissionAttempt::STATUS_ACCEPTED && ! $hasBlockingAssignment) {
+        if ($canSchedule && $attempt->isExamEligible() && ! $hasBlockingAssignment) {
             $add('exam_waitlist', 'Schedule examination', 'exams.sessions.waitlist', ['academic_cycle_id' => $attempt->academic_cycle_id, 'focus_attempt_id' => $attempt->id, 'applicant_navigation' => 1], 'Examination', 20);
             if (! $attempt->examAssignments()->active()->exists()) {
                 $add('direct_assessment', 'Prepare Direct Assessment', 'exams.direct-assessment.create', ['focus_attempt_id' => $attempt->id], 'Examination', 0);
@@ -268,7 +547,8 @@ final class ApplicantActionMenuQuery
                 }
             }
         }
-        if ($this->authorizer->allows($actor, CapabilityCatalog::GUIDANCE_CONSULTATION_DECIDE)) {
+        if (config('jitsi.online_consultation_enabled', false)
+            && $this->authorizer->allows($actor, CapabilityCatalog::GUIDANCE_CONSULTATION_DECIDE)) {
             $encounters = ConsultationEncounter::query()->where('admission_attempt_id', $attempt->id)
                 ->where('counselor_user_id', $actor->id)->where('medium', 'online')
                 ->whereIn('status', ['invited', 'waiting', 'in_progress'])->get();

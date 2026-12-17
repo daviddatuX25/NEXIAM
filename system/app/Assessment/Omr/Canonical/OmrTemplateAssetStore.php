@@ -38,14 +38,15 @@ final class OmrTemplateAssetStore
         $path = sprintf('omr-canonical/drafts/%d/%s%s%s-%s%s', $draft->id, $kind, $this->evidenceRoleSuffix($kind, $metadata), $pageSuffix, $sha256, $extension);
 
         return DB::transaction(function () use ($draft, $kind, $bytes, $mime, $pageNo, $metadata, $sha256, $disk, $path): OmrTemplateAsset {
-            Storage::disk($disk)->put($path, $bytes);
-
             $existing = OmrTemplateAsset::query()
                 ->where('authoring_draft_id', $draft->id)
                 ->where('kind', $kind)
                 ->where('sha256', $sha256)
                 ->where('page_no', $pageNo)
                 ->first();
+            if (! Storage::disk($existing?->disk ?? $disk)->put($existing?->path ?? $path, $bytes)) {
+                throw new RuntimeException('asset_write_failed');
+            }
             if ($existing !== null) {
                 if ($metadata !== [] && $metadata !== (array) $existing->metadata) {
                     DB::table('omr_template_assets')
@@ -100,7 +101,9 @@ final class OmrTemplateAssetStore
             throw new RuntimeException('asset_integrity_failure');
         }
         $path = sprintf('omr-canonical/versions/%d/%s', $version->id, basename($asset->path));
-        Storage::disk($asset->disk)->put($path, $bytes);
+        if (! Storage::disk($asset->disk)->put($path, $bytes)) {
+            throw new RuntimeException('asset_write_failed');
+        }
 
         return OmrTemplateAsset::query()->create([
             'template_version_id' => $version->id,
@@ -138,7 +141,9 @@ final class OmrTemplateAssetStore
         $path = sprintf('omr-canonical/versions/%d/run-%s%s-%s%s', $version->id, $kind, $this->evidenceRoleSuffix($kind, $metadata), $sha256, $extension);
 
         return DB::transaction(function () use ($version, $kind, $bytes, $mime, $pageNo, $metadata, $sha256, $disk, $path): OmrTemplateAsset {
-            Storage::disk($disk)->put($path, $bytes);
+            if (! Storage::disk($disk)->put($path, $bytes)) {
+                throw new RuntimeException('asset_write_failed');
+            }
 
             $existing = OmrTemplateAsset::query()
                 ->where('disk', $disk)

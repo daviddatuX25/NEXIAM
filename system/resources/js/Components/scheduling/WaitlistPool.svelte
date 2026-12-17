@@ -8,6 +8,7 @@
   import { Checkbox } from '@/Components/ui/checkbox';
   import { applySearchFocus } from '@/lib/search-focus';
   import { formatDate } from '@/lib/date-utils';
+  import { displayApplicationNumber } from '@/lib/application-number';
   import {
     ChevronLeft,
     ChevronRight,
@@ -168,7 +169,7 @@
 
 <div class="space-y-4 {className}">
   <!-- Readiness Selector -->
-  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3" data-tour={`${domain === 'exam' ? 'exam' : 'consultation'}-waitlist-scope`} data-tour-spotlight>
     <div
       class="inline-flex rounded-xl p-1 bg-muted/40 border border-border/60 self-start"
       role="group"
@@ -237,6 +238,7 @@
   {/if}
 
   <!-- Toolbar with Search, Program, and SortDropdown -->
+  <div data-tour={`${domain === 'exam' ? 'exam' : 'consultation'}-waitlist-pool`} data-tour-spotlight>
   <FilterToolbar
     bind:search={searchInputDraft}
     searchPlaceholder="Search applicant name, email, reference…"
@@ -286,6 +288,7 @@
       </div>
     {/snippet}
   </FilterToolbar>
+  </div>
 
   <!-- Bulk Action Bar -->
   {#if selectedIds.length > 0}
@@ -333,7 +336,7 @@
               />
             </th>
           {/if}
-          <th class="p-3">NOA / Reference</th>
+          <th class="p-3">Application No.</th>
           <th class="p-3">Applicant</th>
           <th class="p-3">1st Choice Course</th>
           <th class="p-3">Accepted / Submitted</th>
@@ -369,7 +372,7 @@
                 </td>
               {/if}
               <td class="p-3 font-mono font-semibold text-foreground">
-                {row.reference_code}
+                {displayApplicationNumber(row.reference_code)}
               </td>
               <td class="p-3">
                 <div class="font-medium text-foreground">{row.full_name}</div>

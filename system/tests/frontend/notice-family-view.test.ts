@@ -73,7 +73,7 @@ it('renders retained built-in history as inert text and keeps email authoring in
     const archive = render(FamilyStudio, { props: {
         family: { id: 3, name: 'Session Completed', slug: 'session-completed', active_version: 1, authoring_mode: 'builtin', supports_pdf: false },
         authoring_mode: 'builtin', domain: 'examination', can_edit: true, back_url: '/setup/notifications/examination',
-        read_only: true, builtin_inspection: { kind: 'version', version: 1, title: 'Historical title', body: '<img src=x onerror=alert(1)> archived copy' },
+        builtin_inspection: { kind: 'version', version: 1, title: 'Historical title', body: '<img src=x onerror=alert(1)> archived copy' },
         endpoints: {}, versions: [],
     } });
     const archiveSection = archive.getByRole('region', { name: 'Protected historical inspection' });

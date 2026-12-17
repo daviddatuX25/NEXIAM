@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Staffing\Actions\CreateStaffAccount;
+use App\Staffing\Data\StaffIdentityData;
 use App\Staffing\Support\StaffTargetManagementScope;
 use Illuminate\Support\Str;
 
@@ -11,7 +12,7 @@ it('reloads actor grants before allowing a target management decision', function
     $actor = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
     $target = app(CreateStaffAccount::class)->handle(
         $hr,
-        'Scope Target Support',
+        new StaffIdentityData('Scope', 'Target', 'Support', null, null),
         Str::lower(Str::random(16)).'@example.test',
         ['guidance_support_staff'],
         'guidance',

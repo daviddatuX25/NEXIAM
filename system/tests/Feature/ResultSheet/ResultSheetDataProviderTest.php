@@ -18,6 +18,186 @@ use Database\Seeders\FoundationalScoringSeeder;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
+test('result sheet provider normalizes scalar GWA and displays only mapped new-applicant SHS history canonically', function (): void {
+    $fixture = finalizedScoredFixture($this);
+    $attempt = $fixture['attempts'][0];
+    $attempt->forceFill([
+        'gwa' => '94.17',
+        'payload' => [
+            'gwa_meta' => [
+                'normalized' => 94.17,
+                'raw_value' => 3.5,
+                'scale' => 'gpa_4_highest',
+            ],
+        ],
+        'applicant_type' => 'new',
+        'strand' => 'Science, Technology, Engineering, and Mathematics (STEM) (Strengthened SHS elective cluster)',
+    ])->save();
+
+    $data = app(ResultSheetDataProvider::class)->forAttempt($attempt->fresh());
+
+    expect($data['gwa'])->toBe('94.17')
+        ->and($data['gwa_original'])->toBe('3.50')
+        ->and($data['gwa_scale'])->toBe('4.00 best')
+        ->and($data['gwa_display'])->toBe('94.17 (3.50 · 4.00 best)')
+        ->and($data['strand'])->toBe('STEM')
+        ->and($data['strand_or_prev_course'])->toBe('Science, Technology, Engineering, and Mathematics (STEM) (Strengthened SHS elective cluster)');
+
+    $attempt->forceFill(['applicant_type' => 'transferee'])->save();
+    $transfereeData = app(ResultSheetDataProvider::class)->forAttempt($attempt->fresh());
+    expect($transfereeData['strand'])->toBe('Science, Technology, Engineering, and Mathematics (STEM) (Strengthened SHS elective cluster)');
+});
+
+test('live history aliases render canonically only for new applicants without rewriting saved history or GWA', function (): void {
+    $fixture = finalizedScoredFixture($this);
+    $attempt = $fixture['attempts'][0];
+    $provider = app(ResultSheetDataProvider::class);
+    $placeholders = app(ResultSheetPlaceholderService::class);
+    $histories = [
+        ['General Academic Strand (legacy SHS strand)', 'GAS', true],
+        ['Academic Track (legacy K–12)', 'ACADEMIC', true],
+        ['Academic Track (Strengthened SHS)', 'ACADEMIC', true],
+        ['Technical Professional Track (TechPro)', 'TECHPRO', true],
+        ['TechPro Track', 'TECHPRO', true],
+        ['Technical-Vocational-Livelihood Track (legacy K–12)', 'TVL', true],
+        ['Technical Vocational Livelihood', 'TVL', true],
+        ['Information and Communications Technology', 'TVL-ICT', true],
+        ['Bachelor of Science in Computer Engineering', 'BSCpE', true],
+        ['Unlisted historical study program', 'UHSP', false],
+        ['ict', 'ICT', false],
+    ];
+    $payload = ['gwa_meta' => ['normalized' => 94.17, 'raw_value' => 3.5, 'scale' => 'gpa_4_highest']];
+
+    foreach ($histories as [$raw, $short, $mapped]) {
+        foreach (['new', 'transferee'] as $type) {
+            $attempt->forceFill([
+                'applicant_type' => $type,
+                'strand' => $raw,
+                'gwa' => '94.17',
+                'payload' => $payload,
+            ])->save();
+            $data = $provider->forAttempt($attempt->fresh());
+            $display = $type === 'new' && $mapped ? $short : $raw;
+
+            expect($data['strand'])->toBe($display)
+                ->and($data['strand_or_prev_course'])->toBe($raw)
+                ->and($data['strand_or_prev_course_short'])->toBe($short)
+                ->and($data['history_short'])->toBe($short)
+                ->and($data['gwa'])->toBe('94.17')
+                ->and($data['gwa_original'])->toBe('3.50')
+                ->and($data['gwa_scale'])->toBe('4.00 best')
+                ->and($data['gwa_display'])->toBe('94.17 (3.50 · 4.00 best)');
+
+            $html = $placeholders->renderRaw(
+                '<p>{{strand}} / {{strand_or_prev_course}} / {{gwa}}</p>',
+                $placeholders->buildReplacements([$data]),
+            );
+            expect($html)->toBe('<p>'.$display.' / '.$raw.' / 94.17</p>')
+                ->and($attempt->fresh()->strand)->toBe($raw)
+                ->and($attempt->fresh()->payload)->toBe($payload);
+        }
+    }
+});
+test('result sheets use only an exactly attributable recorded SHS acronym', function (): void {
+    $fixture = finalizedScoredFixture($this);
+    $attempt = $fixture['attempts'][0];
+    $originalText = 'Distinct catalog strand label';
+    $attempt->forceFill([
+        'applicant_type' => 'new',
+        'strand' => $originalText,
+        'education_catalog_entry_id' => 501,
+        'education_catalog_entry_version' => 4,
+        'education_catalog_choice' => 'listed',
+        'education_catalog_snapshot' => [
+            'id' => 501,
+            'version' => 4,
+            'label' => $originalText,
+            'acronym' => 'TVL-ICT',
+            'category' => 'strands',
+        ],
+    ])->save();
+
+    $data = app(ResultSheetDataProvider::class)->forAttempt($attempt->fresh());
+    $replacements = app(ResultSheetPlaceholderService::class)->buildReplacements([$data]);
+
+    expect($data['strand'])->toBe('TVL-ICT')
+        ->and($data['strand_or_prev_course'])->toBe($originalText)
+        ->and($data['strand_or_prev_course_short'])->toBe('TVL-ICT')
+        ->and($data['history_short'])->toBe('TVL-ICT')
+        ->and($replacements['strand_or_prev_course_short'])->toBe('TVL-ICT')
+        ->and($replacements['history_short'])->toBe('TVL-ICT')
+        ->and($attempt->fresh()->strand)->toBe($originalText);
+});
+
+test('catalog rollout does not infer acronyms from unattributed or mismatched history', function (): void {
+    config(['education_catalogs.intake_enabled' => true]);
+    $fixture = finalizedScoredFixture($this);
+    $attempt = $fixture['attempts'][0];
+    $text = 'Humanities and Social Sciences';
+    $attempt->forceFill([
+        'applicant_type' => 'new',
+        'strand' => $text,
+        'education_catalog_entry_id' => 501,
+        'education_catalog_entry_version' => 4,
+        'education_catalog_choice' => 'listed',
+        'education_catalog_snapshot' => [
+            'id' => 502,
+            'version' => 4,
+            'label' => $text,
+            'acronym' => 'HUMSS',
+            'category' => 'strands',
+        ],
+    ])->save();
+
+    $data = app(ResultSheetDataProvider::class)->forAttempt($attempt->fresh());
+    $replacements = app(ResultSheetPlaceholderService::class)->buildReplacements([$data]);
+
+    expect($data['strand'])->toBe($text)
+        ->and($data['strand_or_prev_course'])->toBe($text)
+        ->and($data['strand_or_prev_course_short'])->toBe($text)
+        ->and($data['history_short'])->toBe($text)
+        ->and($replacements['strand_or_prev_course_short'])->toBe($text)
+        ->and($replacements['history_short'])->toBe($text);
+});
+test('recorded SHS catalog acronyms never relabel transferee or ALS course text', function (): void {
+    $fixture = finalizedScoredFixture($this);
+    $attempt = $fixture['attempts'][0];
+    $originalText = 'Synthetic previous-course text';
+    foreach (['transferee', 'als'] as $applicantType) {
+        $attempt->forceFill([
+            'applicant_type' => $applicantType,
+            'strand' => $originalText,
+            'education_catalog_entry_id' => 501,
+            'education_catalog_entry_version' => 4,
+            'education_catalog_choice' => 'listed',
+            'education_catalog_snapshot' => [
+                'id' => 501,
+                'version' => 4,
+                'label' => $originalText,
+                'acronym' => 'STEM',
+                'category' => 'strands',
+            ],
+        ])->save();
+        $data = app(ResultSheetDataProvider::class)->forAttempt($attempt->fresh());
+
+        expect($data['strand'])->toBe($originalText)
+            ->and($data['strand_or_prev_course'])->toBe($originalText)
+            ->and($attempt->fresh()->strand)->toBe($originalText);
+    }
+});
+
+test('result sheet provider keeps nullable historical GWA output blank', function (): void {
+    $fixture = finalizedScoredFixture($this);
+    $attempt = $fixture['attempts'][0];
+    $attempt->forceFill(['gwa' => null, 'payload' => []])->save();
+
+    $data = app(ResultSheetDataProvider::class)->forAttempt($attempt->fresh());
+
+    expect($data['gwa'])->toBe('')
+        ->and($data['gwa_original'])->toBe('')
+        ->and($data['gwa_display'])->toBe('');
+});
+
 function finalizedScoredFixture(TestCase $test, int $count = 1): array
 {
     $fixture = buildGradingFixture($test, applicantCount: $count);

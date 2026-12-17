@@ -1,0 +1,24 @@
+# Candidate replacement for the maintenance Caddyfile only after separate approval.
+# Preserve the existing HTTPS site hostname and its mounted Caddy data/config volumes.
+# Before activation, explicitly connect maintenance Caddy to
+# nexiam-icat-production_web-private (reserved ingress address 172.31.240.4).
+# The only configured upstream is the private production web service at 172.31.240.2:8080.
+{
+    admin off
+}
+
+icat.ispsctagudin.online {
+    reverse_proxy 172.31.240.2:8080 {
+        # Discard client-supplied forwarding claims, then set the direct peer facts.
+        header_up -Forwarded
+        header_up -X-Forwarded-Port
+        header_up -X-Forwarded-Prefix
+        header_up -X-Forwarded-Server
+        header_up -X-Forwarded-Ssl
+        header_up Host {host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Host {host}
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Real-IP {remote_host}
+    }
+}

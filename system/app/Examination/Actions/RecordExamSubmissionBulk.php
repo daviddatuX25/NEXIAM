@@ -3,12 +3,14 @@
 namespace App\Examination\Actions;
 
 use App\Foundation\Actions\RecordAuditEvent;
+use App\Models\Admission\AdmissionAttempt;
 use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamAttendanceRecord;
 use App\Models\Examination\ExamSession;
 use App\Models\Examination\ExamSessionLogisticsPlan;
 use App\Models\Examination\ExamSessionMaterialSnapshot;
 use App\Models\Examination\ExamSubmissionRecord;
+use App\Models\Foundation\ApplicationWindow;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +28,12 @@ class RecordExamSubmissionBulk
     public function handle(ExamSession $session, User $actor, string $batchKey): Collection
     {
         return DB::transaction(function () use ($session, $actor, $batchKey): Collection {
+            $lockedWindows = ApplicationWindow::query()
+                ->where('academic_cycle_id', (int) $session->academic_cycle_id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
             $session = ExamSession::query()->lockForUpdate()->findOrFail($session->id);
 
             if (! in_array($session->status, [ExamSession::STATUS_PUBLISHED, ExamSession::STATUS_IN_PROGRESS], true)) {
@@ -52,8 +60,28 @@ class RecordExamSubmissionBulk
                 ->with(['activeSeatAllocation', 'activeLogisticsSeatAllocation'])
                 ->orderBy('id')->lockForUpdate()->get();
 
+            $attemptIds = $assignments->pluck('admission_attempt_id')->unique()->sort()->values()->all();
+            $attempts = $attemptIds === []
+                ? collect()
+                : AdmissionAttempt::query()
+                    ->whereIn('id', $attemptIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
             $records = collect();
             foreach ($assignments as $assignment) {
+                $attempt = $attempts->get($assignment->admission_attempt_id);
+                if ($attempt === null) {
+                    continue;
+                }
+                if ($attempt->application_window_id !== null && $lockedWindows->has($attempt->application_window_id)) {
+                    $attempt->setRelation('applicationWindow', $lockedWindows->get($attempt->application_window_id));
+                }
+                if (! $attempt->canContinueExistingExamSitting($assignment)) {
+                    continue;
+                }
                 $childKey = hash('sha256', "{$batchKey}:{$assignment->id}");
                 $existing = ExamSubmissionRecord::query()->where('idempotency_key', $childKey)->first();
                 if ($existing !== null) {

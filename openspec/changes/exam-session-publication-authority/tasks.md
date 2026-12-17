@@ -1,0 +1,12 @@
+## 1. Shared preflight and final Action authority
+
+- [x] 1.1 Create `App\Examination\Support\ExamSessionPublishPreflight` with ordered non-mutating readiness checks (`draft`, `room_active`, `schedule_valid`, `has_assignments`, `materials_selected`, `booklet_usable`, `seating_arrangement_compatible`, `required_sets_available`, `roster_within_desk_capacity`) and deterministic SHA-256 `roster_material_fingerprint` calculation.
+- [x] 1.2 Remove the both-null material bypass in `App\Examination\Actions\PublishExamSession`, lock `ExamSession`, ordered active `ExamAssignment` rows, `Room`, `OmrQuestionBookletVersion`, `OmrAnswerSheetTemplateVersion`, and `SeatingArrangement` inside `DB::transaction`, enforce all preflight invariants plus optional `?string $expectedFingerprint = null`, and guarantee zero partial writes on failure.
+- [x] 1.3 Update `ExamSessionPresenter`, `ExamSessionProjection`, and `ExamSessionPublishHandler` to delegate readiness, block reasons, proposal checks, and `roster_material_fingerprint` verification to `ExamSessionPublishPreflight`.
+
+## 2. Deterministic seeds and focused verification
+
+- [x] 2.1 Add `Database\Seeders\ExamPublicationAuthorityDemoSeeder` (registered in `DatabaseSeeder` after `CohortDistributionDemoSeeder`) to seed the Action-backed publish-ready draft `EX-PUB-READY` and upgrade `EX-DIST-003` through `PublishExamSession` while preserving `EX-DIST-002` as the incomplete draft negative fixture and keeping the 10 cohort candidates unassigned.
+- [x] 2.2 Add `attachPublishReadyExamMaterials` helper in `system/tests/Support/E2Helpers.php` and update `XiamExamSessionAssistantTest.php` and `AdmissionFlowTest.php` so positive publish flows use material-ready sessions and Xiam missing-material proposals are proven to fail closed with the shared preflight reason.
+- [x] 2.3 Create `system/tests/Feature/Examination/ExamSessionPublishAuthorityTest.php` covering positive material-routed publication, missing booklet/arrangement, draft booklet, unusable answer sheet, incompatible arrangement, missing required Set, over-capacity roster, stale session version, stale roster/material fingerprint rejection with zero partial writes, seeded `EX-PUB-READY`/`EX-DIST-002`/`EX-DIST-003` invariants, and human presenter vs Xiam handler vs Action parity.
+- [x] 2.4 Record credentials, seed/reset commands, expected fixture states, and feature URLs in `HANDOFF.md`.

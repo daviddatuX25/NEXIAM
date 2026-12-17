@@ -1,0 +1,9 @@
+direction: down
+rooms: {shape: sql_table; id: bigint {constraint: primary_key}; institution_id: bigint {constraint: foreign_key}; building_name: string; room_number: string; simple_capacity: integer; is_active: boolean}
+exam_sessions: {shape: sql_table; id: bigint {constraint: primary_key}; room_id: bigint {constraint: foreign_key}; academic_cycle_id: bigint; session_code: string; session_date: date; start_time: time; end_time: time; session_status: string}
+exam_assignments: {shape: sql_table; id: bigint {constraint: primary_key}; exam_session_id: bigint {constraint: foreign_key}; admission_attempt_id: bigint {constraint: foreign_key}; seat_number: integer; assignment_status: string}
+exam_attendance_records: {shape: sql_table; id: bigint {constraint: primary_key}; exam_assignment_id: bigint {constraint: foreign_key}; attendance_status: string; marked_by_user_id: bigint; marked_at: timestamp}
+rooms.id -> exam_sessions.room_id: "1 : * hosts"
+exam_sessions.id -> exam_assignments.exam_session_id: "1 : *"
+exam_assignments.id -> exam_attendance_records.exam_assignment_id: "source sketch shows 1 : 1"
+# academic_cycle_id, admission_attempt_id, and marked_by_user_id are displayed without matching entities in this domain block.

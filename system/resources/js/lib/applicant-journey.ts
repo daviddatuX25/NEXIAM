@@ -8,14 +8,14 @@ export const JOURNEY_STATUS_APPEARANCE: Record<JourneyStatus, {
 }> = {
   done: {
     label: 'Completed',
-    nodeClass: 'border-primary bg-primary text-primary-foreground',
-    iconClass: 'text-primary-foreground',
+    nodeClass: 'border-pine bg-pine text-pine-foreground',
+    iconClass: 'text-pine-foreground',
     pulse: false,
   },
   current: {
     label: 'Current step',
-    nodeClass: 'border-primary bg-primary/10 text-primary ring-4 ring-primary/10',
-    iconClass: 'text-primary',
+    nodeClass: 'border-crimson bg-crimson-soft text-crimson ring-4 ring-crimson/15',
+    iconClass: 'text-crimson',
     pulse: true,
   },
   action: {

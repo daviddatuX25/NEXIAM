@@ -23,6 +23,13 @@
         prepareXiamThinkingArtwork,
     } from '@/Components/kit/Xiam/XiamAvatar.svelte';
     import XiamProposalCard from '@/Components/kit/Xiam/XiamProposalCard.svelte';
+    import XiamSessionCollection from '@/Components/kit/Xiam/XiamSessionCollection.svelte';
+    import XiamOpeningHelp from '@/Components/kit/Xiam/XiamOpeningHelp.svelte';
+    import {
+        decodeXiamSessionCollection,
+        decodeXiamOpeningHelp,
+    } from '@/lib/xiam-session-collection';
+    import { createXiamLocalDraft } from '@/lib/xiam-local-draft';
     import { normalizeXiamNavigation } from '@/lib/xiam-navigation.js';
     import XiamThinkingCard from '@/Components/kit/Xiam/XiamThinkingCard.svelte';
     import {
@@ -105,6 +112,174 @@
     let historyStatus = $state('idle');
     let usageGeneration = 0;
     let lastResetRefresh = '';
+    let openingHelp = $state(null);
+    let pendingCollection = $state(null);
+    let expandedCollection = $state(null);
+    let collectionActionError = $state('');
+    let collectionErrorId = $state(null);
+    let collectionActionGeneration = 0;
+    let draftLoaded = $state(false);
+    let draftStore = null;
+    let draftKeyId = '';
+    let draftSavedInput = $state('');
+    let draftSaving = $state(false);
+    let draftError = $state('');
+    let draftFailedText = '';
+    let draftFlight = null;
+    let draftGeneration = 0;
+    let draftDisposed = false;
+    let draftScope = '';
+
+    function draftScopeStamp() {
+        return `${page.props?.auth?.user?.id ?? ''}|${page.props?.auth?.staff_inactivity_generation ?? ''}|${session?.surface?.key ?? ''}`;
+    }
+
+    async function restoreLocalDraft(key, expectedInput) {
+        if (!key || key.version !== 1 || (draftStore && draftKeyId === key.id)) return;
+        const scope = draftScopeStamp();
+        const generation = ++draftGeneration;
+        draftStore?.clear();
+        const store = createXiamLocalDraft(key, scope);
+        const restored = await store.load();
+        if (draftDisposed || scope !== draftScopeStamp() || generation !== draftGeneration) return;
+        draftStore = store;
+        draftKeyId = key.id;
+        draftSavedInput = restored ?? '';
+        if (restored !== null && input === expectedInput) input = restored;
+        draftLoaded = true;
+        draftError = '';
+    }
+
+    function clearLocalDraft() {
+        draftGeneration += 1;
+        draftStore?.clear();
+        draftSavedInput = '';
+        draftError = '';
+    }
+
+    function persistDraft(text) {
+        if (draftFlight || !draftStore) return draftFlight;
+        const scope = draftScopeStamp();
+        const generation = draftGeneration;
+        draftSaving = true;
+        draftFlight = draftStore
+            .save(text)
+            .then((saved) => {
+                if (draftDisposed || scope !== draftScopeStamp() || generation !== draftGeneration) return;
+                if (!saved) throw new Error('local_draft_unavailable');
+                draftSavedInput = text;
+                draftError = '';
+            })
+            .catch(() => {
+                if (draftDisposed || scope !== draftScopeStamp() || generation !== draftGeneration) return;
+                draftFailedText = text;
+                draftError = 'Your draft could not be saved on this device. Keep this tab open or copy your text.';
+            })
+            .finally(() => {
+                draftSaving = false;
+                draftFlight = null;
+            });
+        return draftFlight;
+    }
+
+    async function flushDraft(text) {
+        if (!draftLoaded) return;
+        if (draftFlight) await draftFlight;
+        if (text !== draftSavedInput && !draftError) await persistDraft(text);
+    }
+
+    function fillReadDraft(prompt) {
+        if (composerUnavailable || preferenceLoading) return;
+        if (!input.includes(prompt)) input = input.trim() ? `${input}\n\n${prompt}` : prompt;
+        void tick().then(() => detailsRoot?.querySelector('textarea')?.focus());
+    }
+
+    function mergeCollection(messageId, value) {
+        const collection = decodeXiamSessionCollection(value);
+        if (!collection) return;
+        updateMessage(messageId, (message) => {
+            if (message.run_id !== collection.run_id) return message;
+            return {
+                ...message,
+                collections: [
+                    ...(message.collections ?? []).filter((item) => item.id !== collection.id),
+                    collection,
+                ],
+            };
+        });
+    }
+
+    async function readCollectionRow(collection, row, action) {
+        if (composerUnavailable || preferenceLoading || pendingCollection !== null || !row.actions.includes(action)) return;
+        const conversationId = loadedConversationId ?? session?.conversation?.id;
+        if (!conversationId) return;
+        const generation = ++collectionActionGeneration;
+        historyRequestEpoch += 1;
+        const stamp = preferenceScopeStamp();
+        const epoch = modeContextEpoch;
+        const previousDraft = input;
+        const turnGeneration = latestTurnGeneration;
+        const actionElement = document.activeElement;
+        let draftFilled = false;
+        collectionErrorId = collection.id;
+        pendingCollection = { id: collection.id, rowId: row.id };
+        expandedCollection = null;
+        collectionActionError = '';
+        try {
+            const snapshot = await fetchXiamSnapshot(conversationId);
+            if (
+                generation !== collectionActionGeneration ||
+                stamp !== preferenceScopeStamp() ||
+                epoch !== modeContextEpoch ||
+                turnGeneration !== latestTurnGeneration ||
+                snapshot.context_epoch !== epoch ||
+                snapshot.conversation_id !== conversationId ||
+                conversationId !== (loadedConversationId ?? session?.conversation?.id)
+            ) return;
+            historyRequestEpoch += 1;
+            historyStatus = 'loaded';
+            const current = (snapshot.messages ?? [])
+                .filter((message) => message.run_id === collection.run_id)
+                .flatMap((message) => message.collections ?? [])
+                .map(decodeXiamSessionCollection)
+                .find((item) => item?.id === collection.id && item.run_id === collection.run_id);
+            const currentRow = current?.rows.find((item) => item.id === row.id && item.actions.includes(action));
+            messages = messages.map((message) => ({
+                ...message,
+                collections: (message.collections ?? []).map((item) =>
+                    item.id === collection.id ? (current ?? { ...item, rows: [], returned_count: 0 }) : item,
+                ),
+            }));
+            if (!currentRow) {
+                collectionActionError = 'This session is no longer available in your current scope. Ask for a fresh list or use the ordinary workspace.';
+                return;
+            }
+            if (action === 'view_facts') {
+                expandedCollection = { id: current.id, rowId: currentRow.id };
+            } else if (input === previousDraft) {
+                draftFilled = true;
+                fillReadDraft(`Tell me about exam session ${currentRow.code} (session ID ${currentRow.id}).`);
+            } else {
+                collectionActionError = 'Your draft changed while access was checked. It has been kept; choose Ask again when ready.';
+            }
+        } catch {
+            if (generation === collectionActionGeneration && stamp === preferenceScopeStamp()) {
+                if (historyStatus === 'loading') historyStatus = 'error';
+                collectionActionError = 'Session access could not be checked. Your draft is unchanged; try again.';
+            }
+        } finally {
+            if (generation === collectionActionGeneration) {
+                pendingCollection = null;
+                if (!draftFilled && stamp === preferenceScopeStamp()) {
+                    void tick().then(() => {
+                        if (document.activeElement !== document.body) return;
+                        if (actionElement?.isConnected) actionElement.focus();
+                        else detailsRoot?.querySelector('textarea')?.focus();
+                    });
+                }
+            }
+        }
+    }
 
     const avatarDims = $derived(computeAvatarDimensions(innerWidth));
     const avatarSpriteSize = $derived(avatarDims.spriteSize);
@@ -205,6 +380,9 @@
     let interaction = $state('inquiry');
     let input = $state('');
     let messages = $state([]);
+    const initialHistoryLoading = $derived(
+        historyStatus === 'loading' && messages.length === 0,
+    );
     let gate = $state(null);
     let citationOpen = $state(null);
     let avatarEvent = $state({ emotion: 'idle', generation: 1, mood: 'idle' });
@@ -265,6 +443,17 @@
         launcherPosition = getPersistedPosition();
         updateLauncherPosition();
         window.addEventListener('resize', handleViewportChange);
+        const protectUnsentDraft = (event) => {
+            if (
+                draftLoaded &&
+                input &&
+                (draftSaving || input !== draftSavedInput)
+            ) {
+                event.preventDefault();
+                event.returnValue = '';
+            }
+        };
+        window.addEventListener('beforeunload', protectUnsentDraft);
         window.addEventListener('orientationchange', handleViewportChange);
 
         function handleOpenXiamChat(event) {
@@ -302,6 +491,7 @@
         window.addEventListener('nexiam:open-xiam-chat', handleOpenXiamChat);
 
         return () => {
+            window.removeEventListener('beforeunload', protectUnsentDraft);
             window.removeEventListener('resize', handleViewportChange);
             window.removeEventListener('orientationchange', handleViewportChange);
             window.removeEventListener('nexiam:open-xiam-chat', handleOpenXiamChat);
@@ -329,6 +519,9 @@
         if (avatarGraceTimer !== null) clearTimeout(avatarGraceTimer);
         if (typewriterInterval !== null) clearInterval(typewriterInterval);
         abortController?.abort();
+        draftDisposed = true;
+        draftStore?.dispose();
+        draftGeneration += 1;
     });
 
     const latestAssistantId = $derived.by(() => {
@@ -349,8 +542,25 @@
         ),
     );
 
+    function stripMoodMarkup(content, includeIncompleteSuffix = false) {
+        if (typeof content !== 'string' || !content) return '';
+        let cleaned = content
+            .replace(
+                /^(?:[ \t]*(?:<!--|<)\s*xiam:mood\s*=\s*(?:(["'])[a-zA-Z0-9_-]+\1|[a-zA-Z0-9_-]+)\s*(?:-->|\/>|>)[ \t]*(?:\r?\n)?)+/gi,
+                '',
+            )
+            .replace(
+                /(?:<!--|<)\s*xiam:mood\s*=\s*(?:(["'])[a-zA-Z0-9_-]+\1|[a-zA-Z0-9_-]+)\s*(?:-->|\/>|>)/gi,
+                '',
+            );
+        if (includeIncompleteSuffix) {
+            cleaned = cleaned.replace(/(?:<!--?|<)\s*xiam(?::mood[^\n>]*)?$/gi, '');
+        }
+        return cleaned;
+    }
+
     function formatMessageMarkdown(content) {
-        return content
+        return stripMoodMarkup(content, true)
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
@@ -927,6 +1137,10 @@
             setAvatar(emotion, extra);
             return;
         }
+        if (type === 'data-xiam-collection') {
+            mergeCollection(id, asObject(data).collection);
+            return;
+        }
         if (type === 'data-xiam-navigation') {
             updateMessage(id, (message) => ({
                 ...message,
@@ -1010,6 +1224,11 @@
     function applyEvent(event, targetId, includeText = true) {
         const type = textValue(event.type);
         const payload = asObject(event.payload);
+        if (type === 'assistant.collection') {
+            const collection = decodeXiamSessionCollection(payload.collection);
+            if (collection?.run_id === event.run_id) mergeCollection(targetId, collection);
+            return;
+        }
         if (type === 'run.started') {
             if (includeText)
                 setAvatar('thinking', {
@@ -1181,11 +1400,26 @@
 
     function applySnapshotEvents(events, targetId, includeText = true) {
         if (!Array.isArray(events)) return;
+        const targetRunId = targetId == null
+            ? null
+            : messages.find((message) => message.id === targetId)?.run_id;
+        let targetByRun = null;
+        if (targetId == null) {
+            targetByRun = new Map();
+            for (const message of messages) {
+                if (message.role === 'assistant') {
+                    targetByRun.set(message.run_id ?? message.id, message.id);
+                }
+            }
+        }
         for (const event of events) {
+            const ownerId = targetId ?? targetByRun.get(event.run_id);
+            if (!ownerId) continue;
+            if (targetId != null && targetRunId !== event.run_id) continue;
             const sequence = Number(event.seq ?? 0);
             if (sequence > 0 && seenEventSeq.has(sequence)) continue;
             if (sequence > 0) seenEventSeq.add(sequence);
-            applyEvent(event, targetId, includeText);
+            applyEvent(event, ownerId, includeText);
         }
     }
 
@@ -1217,14 +1451,22 @@
                       ...messageTemplate(
                           id,
                           message.role,
-                          message.content ?? '',
+                          stripMoodMarkup(message.content ?? ''),
                       ),
                       ...old,
                       run_id: message.run_id ?? old?.run_id ?? null,
-                      content: textValue(message.content, old?.content ?? ''),
+                      content: stripMoodMarkup(
+                          textValue(message.content, old?.content ?? ''),
+                      ),
                       citations: Array.isArray(message.citations)
                           ? message.citations.map(citationFrom)
                           : (old?.citations ?? []),
+                      collections: (Array.isArray(message.collections)
+                          ? message.collections
+                          : []
+                      )
+                          .map(decodeXiamSessionCollection)
+                          .filter(Boolean),
                       navigation: Object.hasOwn(message, 'navigation')
                           ? normalizeXiamNavigation(message.navigation)
                           : (old?.navigation ?? []),
@@ -1291,6 +1533,7 @@
         } else {
             interaction = serverInteractionModes[0]?.key ?? 'inquiry';
         }
+        openingHelp = decodeXiamOpeningHelp(view.help);
         if (usageGeneration === expectedUsageGeneration) {
             applyUsageView(view.usage);
         }
@@ -1330,7 +1573,9 @@
         const generation = ++modeRequestGeneration;
         const scopeStamp = preferenceScopeStamp();
         const expectedUsageGeneration = usageGeneration;
+        const expectedDraftInput = input;
         modeFeedback = '';
+        openingHelp = null;
         preferenceLoading = true;
         try {
             const view = await fetchXiamMode();
@@ -1346,9 +1591,13 @@
                 generation,
                 scopeStamp,
             );
+            if (view.draft_key) {
+                await restoreLocalDraft(view.draft_key, expectedDraftInput);
+            }
             modeError = '';
             return true;
         } catch {
+            if (generation === modeRequestGeneration) openingHelp = null;
             return false;
         } finally {
             if (generation === modeRequestGeneration) preferenceLoading = false;
@@ -1498,10 +1747,7 @@
                 snapshot.events.length > 0 &&
                 messages.length > 0
             ) {
-                const targetId =
-                    latestAssistantId ?? `history-${conversationId}`;
-                ensureMessage(targetId);
-                applySnapshotEvents(snapshot.events, targetId, false);
+                applySnapshotEvents(snapshot.events, null, false);
             }
             for (const snapProposal of snapshot.proposals ?? []) {
                 const propId = textValue(
@@ -1633,6 +1879,7 @@
                 snapshot?.conversation_id === accepted.conversation_id &&
                 snapshot?.run?.id === accepted.run_id
             ) {
+                historyStatus = 'loaded';
                 applyUsageView(snapshot.usage);
                 if (typeof snapshot.context_epoch === 'string') {
                     modeContextEpoch = snapshot.context_epoch;
@@ -1650,11 +1897,14 @@
     }
 
     async function send() {
+        const draftText = input;
+        const turnDraftScope = draftScopeStamp();
         const text = input.trim();
         if (
             !text ||
             busy ||
             modePending ||
+            initialHistoryLoading ||
             preferenceLoading ||
             !allowedModes.includes(interaction)
         )
@@ -1666,7 +1916,14 @@
             void refreshModeView();
             return;
         }
+        if (draftLoaded) {
+            busy = true;
+            await flushDraft(input);
+            busy = false;
+        }
+        if (draftDisposed || turnDraftScope !== draftScopeStamp()) return;
         const turnGeneration = ++latestTurnGeneration;
+        historyRequestEpoch += 1;
         const turnPreferenceStamp = preferenceScopeStamp();
         const turnUsageScopeStamp = usageScopeStamp();
         modeFeedback = '';
@@ -1757,6 +2014,7 @@
                 steps: [],
             },
         ];
+        let turnAccepted = false;
         try {
             await prepareXiamThinkingArtwork();
             const accepted = await submitXiamTurn({
@@ -1764,6 +2022,12 @@
                 pagePackKey: session.page_pack?.key ?? null,
                 pagePackVersion: session.page_pack?.version ?? null,
             });
+            turnAccepted = true;
+            updateMessage(targetId, (message) => ({
+                ...message,
+                run_id: accepted.run_id,
+            }));
+            if (turnDraftScope === draftScopeStamp() && draftLoaded) clearLocalDraft();
             if (
                 turnGeneration === latestTurnGeneration &&
                 turnUsageScopeStamp === usageScopeStamp()
@@ -1809,6 +2073,9 @@
                     citations: Array.isArray(assistant.citations)
                         ? assistant.citations.map(citationFrom)
                         : message.citations,
+                    collections: (assistant.collections ?? [])
+                        .map(decodeXiamSessionCollection)
+                        .filter((item) => item?.run_id === accepted.run_id),
                     streamCompleted: true,
                 }));
                 queueTypewriter();
@@ -1878,6 +2145,15 @@
             });
             scheduleAvatarIdleGrace(2800);
         } finally {
+            if (
+                !turnAccepted &&
+                !draftDisposed &&
+                turnGeneration === latestTurnGeneration &&
+                turnDraftScope === draftScopeStamp() &&
+                input === ''
+            ) {
+                input = draftText;
+            }
             abortController = null;
             busy = false;
             statusText = null;
@@ -1974,6 +2250,8 @@
         try {
             const result = await clearXiamConversation();
             historyRequestEpoch += 1;
+            clearLocalDraft();
+            input = '';
             clearedSessionConvId = session?.conversation?.id ?? null;
             loadedConversationId = result.conversation_id ?? null;
             if (typeof result.context_epoch === 'string') {
@@ -2043,6 +2321,15 @@
     function handleDetailsToggle(event) {
         expanded = event.currentTarget.open;
         if (expanded) {
+            const conversationId =
+                loadedConversationId ?? session?.conversation?.id;
+            if (
+                conversationId &&
+                (historyStatus === 'error' ||
+                    messages.some((message) => message.collections?.length))
+            ) {
+                void loadServerHistory(conversationId);
+            }
             if (userInitiatedOpen) {
                 userInitiatedOpen = false;
                 const isBusyOrTyping = busy || Boolean(typewriterInterval);
@@ -2123,6 +2410,26 @@
         } catch {
             // Expansion is a local presentation preference only.
         }
+    });
+    $effect(() => {
+        const scope = draftScopeStamp();
+        if (draftScope && draftScope !== scope) {
+            clearLocalDraft();
+            draftLoaded = false;
+            draftStore = null;
+            draftKeyId = '';
+            draftError = '';
+            input = '';
+        }
+        draftScope = scope;
+    });
+
+    $effect(() => {
+        const text = input;
+        if (draftError && text !== draftFailedText) draftError = '';
+        if (!draftLoaded || draftSaving || busy || draftError || text === draftSavedInput) return;
+        const timer = setTimeout(() => void persistDraft(text), 400);
+        return () => clearTimeout(timer);
     });
 
     $effect(() => {
@@ -2360,6 +2667,16 @@
                                     onscroll={handleScroll}
                                     class="relative min-h-0 flex-1 [scrollbar-gutter:stable] space-y-3 overflow-y-auto overscroll-contain bg-[radial-gradient(ellipse_65%_45%_at_12%_100%,oklch(0.88_0.06_145_/_0.20),transparent_55%)] p-3 pb-4 [overflow-anchor:none] sm:p-5 sm:pb-6 dark:bg-[radial-gradient(ellipse_65%_45%_at_12%_100%,oklch(0.35_0.05_145_/_0.15),transparent_55%)]"
                                 >
+                                    {#if historyStatus === 'error'}
+                                        <p class="text-destructive p-3 text-[14px]" role="alert">
+                                            Your conversation could not be restored. Your draft is unchanged. {#if messages.length}Retained messages may be outdated.{/if}
+                                            Close and reopen Xiam to retry.
+                                        </p>
+                                    {:else if historyStatus === 'loading' && messages.length}
+                                        <p class="text-muted-foreground p-3 text-[14px]" role="status">
+                                            Refreshing retained conversation…
+                                        </p>
+                                    {/if}
                                     {#if session?.availability === 'suspended'}
                                         <div
                                             class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-center text-xs text-amber-700 dark:text-amber-300"
@@ -2378,12 +2695,28 @@
                                             remain available.
                                         </div>
                                     {:else if messages.length === 0}
-                                        <div
-                                            class="border-border text-muted-foreground rounded-xl border border-dashed p-4 text-center text-xs"
-                                        >
-                                            Ask Xiam about this page to start a
-                                            grounded turn.
-                                        </div>
+                                        {#if historyStatus === 'loading' || preferenceLoading}
+                                            <p class="text-muted-foreground p-3 text-[14px]" role="status">
+                                                Restoring your conversation and current availability…
+                                            </p>
+                                        {:else if historyStatus === 'error'}
+                                            <p class="text-muted-foreground p-3 text-[14px]">
+                                                Use the ordinary page controls while conversation recovery is unavailable.
+                                            </p>
+                                        {:else}
+                                            <div
+                                                class="border-border text-muted-foreground rounded-xl border border-dashed p-4 text-center text-[14px]"
+                                            >
+                                                Use the ordinary page controls, or type your question.
+                                            </div>
+                                        {/if}
+                                        {#if historyStatus === 'loaded' && openingHelp?.starters.length && !modeError}
+                                            <XiamOpeningHelp
+                                                starters={openingHelp.starters}
+                                                onChoose={fillReadDraft}
+                                                disabled={composerUnavailable}
+                                            />
+                                        {/if}
                                         {#if historyStatus === 'loaded'}
                                             <aside
                                                 class="text-foreground w-full rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-left text-xs leading-relaxed"
@@ -2512,6 +2845,17 @@
                                                     </div>
                                                 {/if}
 
+                                                {#each message.collections ?? [] as collection (collection.id)}
+                                                    <XiamSessionCollection
+                                                        {collection}
+                                                        expandedRowId={expandedCollection?.id === collection.id ? expandedCollection.rowId : null}
+                                                        pendingRowId={pendingCollection?.id === collection.id ? pendingCollection.rowId : null}
+                                                        actionError={collectionErrorId === collection.id ? collectionActionError : ''}
+                                                        disabled={composerUnavailable || preferenceLoading}
+                                                        onView={(value, row) => readCollectionRow(value, row, 'view_facts')}
+                                                        onAsk={(value, row) => readCollectionRow(value, row, 'ask')}
+                                                    />
+                                                {/each}
                                                 {#if message.diffRows.length}
                                                     <div
                                                         class="border-border bg-card overflow-x-auto rounded-xl border p-3 shadow-xs"
@@ -2840,6 +3184,23 @@
                                         </div>
                                     </div>
                                 </div>
+                                {#if draftError}
+                                    <p
+                                        class="text-destructive bg-card px-3 py-2 text-[12px]"
+                                        role="alert"
+                                    >
+                                        {draftError}
+                                    </p>
+                                {:else if draftLoaded && input}
+                                    <p
+                                        class="text-muted-foreground bg-card px-3 pt-1 text-[12px]"
+                                        role="status"
+                                    >
+                                        {draftSaving || input !== draftSavedInput
+                                            ? 'Saving draft on this device…'
+                                            : 'Draft saved in this tab for up to 15 minutes.'}
+                                    </p>
+                                {/if}
 
                                 <div
                                     class="border-border bg-card z-30 flex shrink-0 items-center gap-2 border-t p-2.5"
@@ -2856,16 +3217,19 @@
                                                 ? 'Xiam allowance exhausted for this period'
                                                 : 'Ask Xiam or propose an operational change…'}
                                             aria-label="Ask Xiam"
-                                            disabled={composerUnavailable}
+                                            disabled={composerUnavailable ||
+                                                preferenceLoading ||
+                                                initialHistoryLoading}
                                             onkeydown={onKeydown}></textarea>
                                         <button
                                             type="button"
                                             class="bg-primary text-primary-foreground inline-flex size-8 shrink-0 items-center justify-center rounded-xl shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                                             aria-label="Send message"
+                                            onclick={send}
                                             disabled={composerUnavailable ||
                                                 preferenceLoading ||
+                                                initialHistoryLoading ||
                                                 !input.trim()}
-                                            onclick={() => void send()}
                                         >
                                             <Send class="size-3.5" />
                                         </button>

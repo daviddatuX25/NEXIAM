@@ -14,51 +14,48 @@ type ApplicantPrintWindow = EventTarget & {
 };
 
 function createPrintDocument({ hasQrCodes = true, qrCodeCount = 2 } = {}) {
-  const printWindow = new EventTarget() as ApplicantPrintWindow;
-  printWindow.location = { href: 'about:blank' };
-  printWindow.focus = vi.fn();
-  printWindow.print = vi.fn();
+  const documentRef = document;
+  const iframe = documentRef.createElement('iframe');
+  const printDocument = documentRef.implementation.createHTMLDocument();
+  const printWindow: ApplicantPrintWindow = Object.assign(new EventTarget(), {
+    location: { href: 'about:blank' },
+    focus: vi.fn(),
+    print: vi.fn(),
+  });
+  const printable = printDocument.createElement('main');
+  printable.setAttribute('data-applicant-qr-print', '');
+  if (hasQrCodes) {
+    for (let index = 0; index < qrCodeCount; index++) {
+      printable.append(printDocument.createElement('svg'));
+    }
+  }
+  printDocument.body.append(printable);
 
-  const printable = {
-    childElementCount: hasQrCodes ? qrCodeCount : 0,
-  };
-  const printBody = { childElementCount: 1 };
-  const printDocument = {
-    body: printBody,
-    fonts: { ready: Promise.resolve() },
-    images: [],
-    querySelector: vi.fn(() => hasQrCodes ? printable : null),
-  };
-
-  const events = new Map<string, EventListener>();
+  Object.defineProperty(iframe, 'contentWindow', {
+    configurable: true,
+    value: printWindow,
+  });
+  Object.defineProperty(iframe, 'contentDocument', {
+    configurable: true,
+    value: printDocument,
+  });
   let src = '';
-  const iframe = {
-    style: {} as CSSStyleDeclaration,
-    tabIndex: -1,
-    contentWindow: printWindow,
-    contentDocument: printDocument,
-    setAttribute: vi.fn(),
-    addEventListener: vi.fn((type: string, listener: EventListener) => events.set(type, listener)),
-    removeEventListener: vi.fn((type: string) => events.delete(type)),
-    remove: vi.fn(),
-    get src() {
-      return src;
-    },
-    set src(value: string) {
+  Object.defineProperty(iframe, 'src', {
+    configurable: true,
+    get: () => src,
+    set: (value: string) => {
       src = value;
       printWindow.location.href = value;
-      queueMicrotask(() => events.get('load')?.(new Event('load')));
+      queueMicrotask(() => iframe.dispatchEvent(new Event('load')));
     },
-  };
+  });
+  vi.spyOn(documentRef, 'createElement').mockReturnValue(iframe);
+  vi.spyOn(iframe, 'remove');
 
   return {
     iframe,
     printWindow,
     printDocument,
-    documentRef: {
-      createElement: vi.fn(() => iframe),
-      body: { append: vi.fn(() => events.get('load')?.(new Event('load'))) },
-    },
     dispatchAfterPrint: () => printWindow.dispatchEvent(new Event('afterprint')),
   };
 }
@@ -66,15 +63,8 @@ function createPrintDocument({ hasQrCodes = true, qrCodeCount = 2 } = {}) {
 describe('applicant QR print helper', () => {
   it('loads the authenticated embedded document in a hidden same-origin iframe and prints after assets are ready', async () => {
     const fixture = createPrintDocument();
-    const windowRef = {
-      location: { href: 'https://nexiam.test/applicant/qr' },
-      setTimeout: vi.fn(() => 1),
-      clearTimeout: vi.fn(),
-    };
-
     await printApplicantQr('/applicant/qr/print?attempt=7', {
-      documentRef: fixture.documentRef as unknown as Document,
-      windowRef: windowRef as unknown as Window,
+      documentRef: document,
     });
 
     expect(new URL(fixture.iframe.src).searchParams.get('embedded')).toBe('1');
@@ -89,15 +79,9 @@ describe('applicant QR print helper', () => {
 
   it('prints a valid Registrar-owned custom template with one QR code', async () => {
     const fixture = createPrintDocument({ qrCodeCount: 1 });
-    const windowRef = {
-      location: { href: 'https://nexiam.test/applicant/qr' },
-      setTimeout: vi.fn(() => 1),
-      clearTimeout: vi.fn(),
-    };
 
     await printApplicantQr('/applicant/qr/print', {
-      documentRef: fixture.documentRef as unknown as Document,
-      windowRef: windowRef as unknown as Window,
+      documentRef: document,
     });
 
     expect(fixture.printWindow.print).toHaveBeenCalledOnce();
@@ -107,15 +91,8 @@ describe('applicant QR print helper', () => {
 
   it('rejects incomplete printable content and removes the iframe without invoking print', async () => {
     const fixture = createPrintDocument({ hasQrCodes: false });
-    const windowRef = {
-      location: { href: 'https://nexiam.test/applicant/qr' },
-      setTimeout: vi.fn(() => 1),
-      clearTimeout: vi.fn(),
-    };
-
     await expect(printApplicantQr('/applicant/qr/print', {
-      documentRef: fixture.documentRef as unknown as Document,
-      windowRef: windowRef as unknown as Window,
+      documentRef: document,
     })).rejects.toThrow('approved QR document is incomplete');
 
     expect(fixture.printWindow.print).not.toHaveBeenCalled();
@@ -123,18 +100,18 @@ describe('applicant QR print helper', () => {
   });
 
   it('downloads the PDF through a same-origin download link without navigating or opening a tab', () => {
-    const link = { href: '', download: '', hidden: false, click: vi.fn(), remove: vi.fn() };
-    const documentRef = { createElement: vi.fn(() => link), body: { append: vi.fn() } };
+    const documentRef = document;
+    const link = documentRef.createElement('a');
+    vi.spyOn(documentRef, 'createElement').mockReturnValue(link);
+    const click = vi.spyOn(link, 'click');
+    const remove = vi.spyOn(link, 'remove');
 
-    downloadApplicantQrPdf('/applicant/qr/print?attempt=7', {
-      documentRef: documentRef as unknown as Document,
-      windowRef: { location: { href: 'https://nexiam.test/applicant/qr' } } as unknown as Window,
-    });
+    downloadApplicantQrPdf('/applicant/qr/print?attempt=7', { documentRef });
 
     expect(new URL(link.href).searchParams.get('attempt')).toBe('7');
     expect(new URL(link.href).searchParams.get('format')).toBe('pdf');
     expect(link.download).toBe('my-qr-pass.pdf');
-    expect(link.click).toHaveBeenCalledOnce();
-    expect(link.remove).toHaveBeenCalledOnce();
+    expect(click).toHaveBeenCalledOnce();
+    expect(remove).toHaveBeenCalledOnce();
   });
 });

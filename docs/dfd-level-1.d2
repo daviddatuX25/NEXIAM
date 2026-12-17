@@ -1,0 +1,102 @@
+# DFD Level 1 — Admission Testing & Consultation Waterfall
+# Compact, High-Legibility Flow for Portrait Presentation
+direction: down
+
+classes: {
+  entity: {
+    shape: rectangle
+    width: 250
+    height: 75
+    style: {
+      fill: "#f8fafc"
+      stroke: "#1e293b"
+      stroke-width: 3
+      border-radius: 6
+      bold: true
+      font-size: 20
+    }
+  }
+  process: {
+    shape: circle
+    width: 210
+    height: 210
+    style: {
+      fill: "#f0f9ff"
+      stroke: "#0284c7"
+      stroke-width: 3
+      bold: true
+      font-size: 18
+    }
+  }
+  datastore: {
+    shape: rectangle
+    width: 260
+    height: 75
+    style: {
+      fill: "#fefce8"
+      stroke: "#ca8a04"
+      stroke-width: 3
+      border-radius: 4
+      font-size: 18
+      bold: true
+    }
+  }
+}
+
+# External Stakeholders
+applicant: "Applicant" { class: entity }
+registrar: "Registrar Personnel" { class: entity }
+guidance: "Guidance Counselor" { class: entity }
+proctor: "Proctor" { class: entity }
+program_head: "Program Head" { class: entity }
+
+# 5 Core Process Stations
+p1: "1.0\nIntake &\nRegistration" { class: process }
+p2: "2.0\nExam Scheduling\n& Slot Booking" { class: process }
+p3: "3.0\nScoring &\nOMR Reading" { class: process }
+p4: "4.0\nConsultation &\nAdmission Support" { class: process }
+p5: "5.0\nResult Release\n& Clearance" { class: process }
+
+# 5 Data Stores
+d1: "[D1] Applications Store" { class: datastore }
+d2: "[D2] Exam Schedules Store" { class: datastore }
+d3: "[D3] Test Scores Store" { class: datastore }
+d4: "[D4] Consultation & Quotas" { class: datastore }
+d5: "[D5] Released Results Store" { class: datastore }
+
+# Station 1
+applicant -> p1: "Application Data & Grades" { style: { stroke-width: 2; font-size: 18; bold: true } }
+p1 -> d1: "Save Intake Profile" { style: { stroke-width: 2; font-size: 18; bold: true } }
+p1 -> applicant: "Private Access Key" { style: { stroke-width: 2; font-size: 18; bold: true } }
+registrar -> p1: "Intake Acceptance" { style: { stroke-width: 2; font-size: 18; bold: true } }
+
+# Station 2
+d1 -> p2: "Accepted Applicants" { style: { stroke-width: 2; font-size: 18; bold: true } }
+guidance -> p2: "Exam Sessions & Rooms" { style: { stroke-width: 2; font-size: 18; bold: true } }
+applicant -> p2: "Slot Reservation" { style: { stroke-width: 2; font-size: 18; bold: true } }
+p2 -> d2: "Record Room Rosters" { style: { stroke-width: 2; font-size: 18; bold: true } }
+p2 -> applicant: "Exam Schedule Slip" { style: { stroke-width: 2; font-size: 18; bold: true } }
+p2 -> proctor: "Room Roster" { style: { stroke-width: 2; font-size: 18; bold: true } }
+
+# Station 3
+proctor -> p3: "Attendance & Sheets" { style: { stroke-width: 2; font-size: 18; bold: true } }
+guidance -> p3: "Scanned Answer Sheets" { style: { stroke-width: 2; font-size: 18; bold: true } }
+d2 -> p3: "Session Examinee List" { style: { stroke-width: 2; font-size: 18; bold: true } }
+p3 -> d3: "Save Verified Scores" { style: { stroke-width: 2; font-size: 18; bold: true } }
+p3 -> guidance: "Low-Confidence Flags" { style: { stroke-width: 2; font-size: 18; bold: true } }
+
+# Station 4
+d3 -> p4: "Aptitude Scores" { style: { stroke-width: 2; font-size: 18; bold: true } }
+program_head -> p4: "Quota Limits & Remarks" { style: { stroke-width: 3; font-size: 18; bold: true } }
+p4 -> guidance: "Aptitude Patterns & Quotas" { style: { stroke-width: 2; font-size: 18; bold: true } }
+guidance -> p4: "Targeted Student Referral" { style: { stroke-width: 2; font-size: 18; bold: true } }
+p4 -> d4: "Save Advisement Decisions" { style: { stroke-width: 2; font-size: 18; bold: true } }
+p4 -> program_head: "Pre-Enrollment Candidate Roster" { style: { stroke-width: 3; font-size: 18; bold: true } }
+
+# Station 5
+d3 -> p5: "Approved Scores" { style: { stroke-width: 2; font-size: 18; bold: true } }
+d4 -> p5: "Verified Advised Status" { style: { stroke-width: 2; font-size: 18; bold: true } }
+guidance -> p5: "Release Authorization" { style: { stroke-width: 2; font-size: 18; bold: true } }
+p5 -> d5: "Archive Release Record" { style: { stroke-width: 2; font-size: 18; bold: true } }
+p5 -> applicant: "Official Result Slip" { style: { stroke-width: 2; font-size: 18; bold: true } }
+p5 -> registrar: "Enrollment Clearance" { style: { stroke: "#16a34a"; stroke-width: 3; font-size: 18; bold: true } }

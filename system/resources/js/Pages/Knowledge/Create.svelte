@@ -5,6 +5,7 @@
      */
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
     import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
+    import CommunicationsGuideTrigger from '@/Components/kit/Walkthrough/CommunicationsGuideTrigger.svelte';
     import { Button } from '@/Components/ui/button';
     import { Input } from '@/Components/ui/input';
     import { Label } from '@/Components/ui/label';
@@ -17,11 +18,8 @@
         Bot,
         Clock,
         Eye,
-        FileText,
         Globe,
-        HelpCircle,
         Lock,
-        Plus,
         Shield,
         Sparkles,
     } from 'lucide-svelte';
@@ -29,43 +27,41 @@
     let {
         page_state = 'ready',
         audiences = [],
-        source_types = [],
         current_office = null,
-        governingPolicies = [],
-        defaults = {},
         message = null,
+        is_edit = false,
+        source = null,
+        version = null,
+        workspace = 'faqs',
+        routes = {},
     } = $props();
 
-    const urlParams =
-        typeof window !== 'undefined'
-            ? new URLSearchParams(window.location.search)
-            : null;
-    const initialType =
-        urlParams?.get('type') === 'faq' ? 'public_faq' : 'institution_policy';
-
+    const sourceClass = workspace === 'faqs' ? 'public_faq' : 'institution_policy';
     const form = useForm({
-        source_class: initialType,
-        audience:
-            initialType === 'public_faq'
-                ? 'staff_and_applicant_inquiry'
-                : 'staff_only',
-        title: '',
-        question: '',
-        answer: '',
-        category: defaults.category ?? 'campus',
-        governing_policy_id: '',
+        source_class: sourceClass,
+        audience: is_edit || workspace === 'faqs'
+            ? 'staff_and_applicant_inquiry'
+            : 'staff_only',
+        title: source?.title ?? '',
+        question: version?.question ?? '',
+        answer: version?.answer ?? '',
+        category: 'campus',
         body_text: '',
+        version_id: version?.id ?? '',
     });
 
     const page = usePage();
     const flashStatus = $derived(page.props.flash?.status ?? null);
     const flashError = $derived(page.props.flash?.error ?? null);
 
-    const isFaq = $derived(form.source_class === 'public_faq');
+    const isFaq = $derived(workspace === 'faqs');
     const isAdminOffice = $derived(current_office === 'admin');
     const owningOffice = $derived(officeLabel(current_office));
     const canSubmit = $derived(
-        Boolean(current_office) && form.title.trim() !== '',
+        Boolean(current_office) &&
+            (is_edit
+                ? form.question.trim() !== '' && form.answer.trim() !== ''
+                : form.title.trim() !== ''),
     );
 
     function officeLabel(office) {
@@ -76,80 +72,83 @@
         return String(office);
     }
 
-    function selectType(type) {
-        form.source_class = type;
-        if (type === 'public_faq') {
-            form.audience = 'staff_and_applicant_inquiry';
-        } else {
-            form.audience = 'staff_only';
-        }
+    function sourceUrl(template, id) {
+        return template?.replace('__SOURCE__', encodeURIComponent(String(id))) ?? '#';
     }
 
     function submit(event) {
         event.preventDefault();
         if (!canSubmit) return;
+        if (is_edit) {
+            form.transform((data) => ({
+                version_id: data.version_id,
+                question: data.question,
+                answer: data.answer,
+            }));
+            form.put(sourceUrl(routes.update, source.id));
+            return;
+        }
         form.transform((data) => {
             const shared = {
-                source_class: data.source_class,
+                source_class: sourceClass,
                 audience: data.audience,
                 title: data.title,
             };
 
-            return data.source_class === 'public_faq'
+            return isFaq
                 ? {
                       ...shared,
                       question: data.question,
                       answer: data.answer,
                       category: data.category,
-                      ...(data.governing_policy_id
-                          ? {
-                                governing_policy_id:
-                                    data.governing_policy_id,
-                            }
-                          : {}),
                   }
                 : { ...shared, body_text: data.body_text };
         });
-        form.post('/knowledge');
+        form.post(routes.store);
     }
 
-    const breadcrumbs = [
+    const workspaceTitle = $derived(isFaq ? 'FAQs' : 'Internal procedures');
+    const breadcrumbs = $derived([
         { label: 'Communications & Support' },
-        { label: 'FAQs', href: '/knowledge' },
-        { label: isFaq ? 'New FAQ' : 'New Procedure' },
-    ];
+        { label: workspaceTitle, href: routes.index },
+        { label: is_edit ? 'Edit FAQ' : isFaq ? 'New FAQ' : 'New Procedure' },
+    ]);
 </script>
 
 <svelte:head>
-    <title>{isFaq ? 'New FAQ' : 'New Procedure'} · NEXIAM</title>
+    <title>{is_edit ? 'Edit FAQ' : isFaq ? 'New FAQ' : 'New Procedure'} · NEXIAM</title>
 </svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="mx-auto max-w-7xl min-w-0 space-y-6 p-4 sm:p-6 lg:p-8">
+    <div class="min-w-0 space-y-4" data-xiam-surface={isFaq ? 'page:Knowledge/Create' : 'page:Knowledge/Internal/Create'}>
         <!-- Header with Back Button -->
-        <div class="border-border/70 flex items-center gap-3 border-b pb-4">
-            <Link href="/knowledge">
-                <Button
-                    variant="outline"
-                    size="sm"
-                    class="h-9 gap-1.5 text-xs font-medium"
-                >
-                    <ArrowLeft class="size-3.5" />
-                    FAQs
+        <div class="border-border/70 flex flex-wrap items-center gap-3 border-b pb-4">
+            <Link href={routes.index}>
+                <Button variant="outline" size="sm" class="min-h-11 gap-2 text-sm font-medium">
+                    <ArrowLeft class="size-4" />
+                    {workspaceTitle}
                 </Button>
             </Link>
             <div class="bg-border/80 h-4 w-px"></div>
-            <span class="text-muted-foreground text-xs"
-                >Draft authoring workspace</span
-            >
+            <span class="text-muted-foreground text-sm">Draft authoring</span>
         </div>
 
         <PageHeaderBar
-            title={isFaq ? 'Author Official FAQ' : 'Author Internal Procedure'}
-            description={isFaq
-                ? 'Draft an explanatory question and verified answer for review. Intended audience does not enable applicant AI retrieval.'
-                : 'Draft a genuine internal staff procedure. Publish canonical public policies through Communications → Public policies.'}
-        />
+            title={is_edit
+                ? 'Edit FAQ'
+                : isFaq
+                  ? 'Author Official FAQ'
+                  : 'Author Internal Procedure'}
+            description={is_edit
+                ? 'Your changes create a new draft version for extraction and review. Existing versions and governance metadata remain unchanged.'
+                : isFaq
+                  ? 'Draft an explanatory question and verified answer for review. Intended audience does not enable applicant AI retrieval.'
+                  : 'Draft a genuine internal staff procedure. Publish canonical public policies through Communications → Public policies.'}
+        >
+            {#snippet actions()}
+                <CommunicationsGuideTrigger />
+            {/snippet}
+        </PageHeaderBar>
 
         {#if flashStatus}
             <p
@@ -192,8 +191,11 @@
             <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
                 <!-- Main Authoring Form (7 cols) -->
                 <form
+                    data-tour="knowledge-authoring-form"
+                    data-tour-spotlight
+                    data-walkthrough-dirty={form.isDirty ? 'true' : 'false'}
                     onsubmit={submit}
-                    class="border-border/80 bg-card space-y-6 rounded-2xl border p-5 shadow-xs sm:p-6 lg:col-span-7"
+                    class="border-border/80 bg-card space-y-6 rounded-xl border p-5 shadow-xs sm:p-6 lg:col-span-7"
                 >
                     {#if Object.keys(form.errors ?? {}).length > 0}
                         <div
@@ -201,10 +203,10 @@
                             class="border-destructive/40 bg-destructive/10 text-destructive flex items-center gap-2 rounded-xl border px-4 py-3 text-xs sm:text-sm"
                         >
                             <AlertCircle class="size-4 shrink-0" />
-                            <span
-                                >Please review the highlighted validation errors
-                                below.</span
-                            >
+                            <span>
+                                {form.errors.version_id ??
+                                    'Please review the highlighted validation errors below.'}
+                            </span>
                         </div>
                     {/if}
 
@@ -222,89 +224,29 @@
                         </div>
                     {/if}
 
-                    <!-- Tactile Item Type Switcher -->
-                    <div class="space-y-2">
-                        <Label
-                            class="text-muted-foreground font-mono text-xs font-bold tracking-wider uppercase"
-                            >Source Classification</Label
-                        >
-                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <button
-                                type="button"
-                                class={`flex flex-col items-start gap-1.5 rounded-xl border p-4 text-left transition-all ${!isFaq ? 'border-sky-500 bg-sky-500/5 shadow-xs ring-1 ring-sky-500/30' : 'border-border bg-card hover:bg-muted/40'}`}
-                                onclick={() => selectType('institution_policy')}
-                            >
-                                <div
-                                    class="flex w-full items-center justify-between"
-                                >
-                                    <div
-                                        class="text-foreground flex items-center gap-2 text-sm font-semibold"
-                                    >
-                                        <FileText
-                                            class="size-4 text-sky-600 dark:text-sky-400"
-                                        />
-                                        <span>Internal Procedure</span>
-                                    </div>
-                                    {#if !isFaq}
-                                        <span
-                                            class="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-700 uppercase dark:text-sky-300"
-                                            >Selected</span
-                                        >
-                                    {/if}
-                                </div>
-                                <p class="text-muted-foreground text-xs">
-                                    Internal staff instructions, not public
-                                    policies, cutoffs, or quotas.
-                                </p>
-                            </button>
-
-                            <button
-                                type="button"
-                                class={`flex flex-col items-start gap-1.5 rounded-xl border p-4 text-left transition-all ${isFaq ? 'border-purple-500 bg-purple-500/5 shadow-xs ring-1 ring-purple-500/30' : 'border-border bg-card hover:bg-muted/40'}`}
-                                onclick={() => selectType('public_faq')}
-                            >
-                                <div
-                                    class="flex w-full items-center justify-between"
-                                >
-                                    <div
-                                        class="text-foreground flex items-center gap-2 text-sm font-semibold"
-                                    >
-                                        <HelpCircle
-                                            class="size-4 text-purple-600 dark:text-purple-400"
-                                        />
-                                        <span>Official FAQ</span>
-                                    </div>
-                                    {#if isFaq}
-                                        <span
-                                            class="rounded bg-purple-500/20 px-1.5 py-0.5 text-[10px] font-bold text-purple-700 uppercase dark:text-purple-300"
-                                            >Selected</span
-                                        >
-                                    {/if}
-                                </div>
-                                <p class="text-muted-foreground text-xs">
-                                    Reviewed explanatory questions and answers;
-                                    applicant retrieval is separately gated.
-                                </p>
-                            </button>
-                        </div>
-                    </div>
-
                     <!-- Document Title -->
                     <div class="space-y-1.5">
-                        <Label for="title" class="text-xs font-semibold"
+                        <Label
+                            for={is_edit ? undefined : 'title'}
+                            class="text-xs font-semibold"
                             >{isFaq
                                 ? 'FAQ Topic / Working Title'
                                 : 'Procedure Title'}</Label
                         >
-                        <Input
-                            id="title"
-                            bind:value={form.title}
-                            placeholder={isFaq
-                                ? 'e.g. Document Submission FAQ'
-                                : 'e.g. Registrar Document Verification Procedure'}
-                            required
-                            class="min-h-10 text-sm"
-                        />
+                        {#if is_edit}
+                            <p class="text-foreground text-sm font-medium">{form.title}</p>
+                            <p class="text-muted-foreground text-xs">FAQ title and governance metadata are protected during content edits.</p>
+                        {:else}
+                            <Input
+                                id="title"
+                                bind:value={form.title}
+                                placeholder={isFaq
+                                    ? 'e.g. Document Submission FAQ'
+                                    : 'e.g. Registrar Document Verification Procedure'}
+                                required
+                                class="min-h-10 text-sm"
+                            />
+                        {/if}
                         {#if form.errors?.title}
                             <p class="text-destructive mt-1 text-xs">
                                 {form.errors.title}
@@ -312,6 +254,7 @@
                         {/if}
                     </div>
                     {#if isFaq}
+                        {#if !is_edit}
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div class="space-y-1.5">
                                 <Label for="category" class="text-xs font-semibold">
@@ -339,42 +282,12 @@
                                     </p>
                                 {/if}
                             </div>
-                            {#if Array.isArray(governingPolicies) && governingPolicies.length > 0}
-                                <div class="space-y-1.5">
-                                    <Label
-                                        for="governing_policy_id"
-                                        class="text-xs font-semibold"
-                                    >
-                                        Governing Public Policy
-                                        <span class="text-muted-foreground font-normal">(optional)</span>
-                                    </Label>
-                                    <select
-                                        id="governing_policy_id"
-                                        bind:value={form.governing_policy_id}
-                                        class="border-input bg-background ring-offset-background focus-visible:ring-ring min-h-10 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-                                    >
-                                        <option value="">No linked policy</option>
-                                        {#each governingPolicies as policy (policy.id)}
-                                            <option value={policy.id}>
-                                                {policy.title}
-                                                {#if policy.revision_label}
-                                                    · {policy.revision_label}
-                                                {/if}
-                                            </option>
-                                        {/each}
-                                    </select>
-                                    {#if form.errors?.governing_policy_id}
-                                        <p class="text-destructive text-xs">
-                                            {form.errors.governing_policy_id}
-                                        </p>
-                                    {/if}
-                                </div>
-                            {/if}
                         </div>
+                        {/if}
                     {/if}
 
 
-                    <!-- Target Audience -->
+                    {#if !is_edit}
                     <div class="space-y-2">
                         <Label class="text-xs font-semibold"
                             >Intended Audience (not an AI access grant)</Label
@@ -438,6 +351,7 @@
                         {/if}
                     </div>
 
+                    {/if}
                     <!-- Dynamic Content Fields -->
                     {#if isFaq}
                         <div class="space-y-1.5">
@@ -503,18 +417,23 @@
                         class="border-border/60 flex items-center gap-3 border-t pt-3"
                     >
                         <Button
+                            data-tour="content-save-draft"
+                            data-tour-spotlight
                             type="submit"
-                            class="min-h-10 gap-2 px-5 font-medium shadow-xs"
+                            class="min-h-11 gap-2 px-5 font-medium shadow-xs"
                             disabled={form.processing || !canSubmit}
                         >
-                            <Plus class="size-4" />
-                            {form.processing
-                                ? 'Saving draft…'
-                                : isFaq
-                                  ? 'Save FAQ draft'
-                                  : 'Save procedure draft'}
+                            {#if form.processing}
+                                Saving draft…
+                            {:else if is_edit}
+                                Save new FAQ draft
+                            {:else if isFaq}
+                                Save FAQ draft
+                            {:else}
+                                Save procedure draft
+                            {/if}
                         </Button>
-                        <Link href="/knowledge">
+                        <Link href={routes.index}>
                             <Button
                                 type="button"
                                 variant="outline"
@@ -525,7 +444,7 @@
                 </form>
 
                 <!-- Right Side: Live RAG & Grounding Preview (5 cols) -->
-                <div class="space-y-5 lg:col-span-5">
+                <div class="space-y-5 lg:col-span-5" data-tour="knowledge-grounding-preview" data-tour-spotlight>
                     <div
                         class="border-border/80 bg-card space-y-4 rounded-2xl border p-5 shadow-xs"
                     >
@@ -610,23 +529,15 @@
                         </div>
 
                         <!-- Assistant Grounding Note -->
-                        <div
-                            class="bg-primary/5 border-primary/20 text-muted-foreground space-y-1.5 rounded-xl border p-3 text-xs"
-                        >
-                            <div
-                                class="text-primary flex items-center gap-1.5 text-[11px] font-semibold"
-                            >
-                                <Bot class="size-3.5" />
-                                <span>Assistant Grounding Pipeline</span>
-                            </div>
-                            <p class="text-[11px] leading-relaxed">
-                                Saving creates an unapproved Draft version. The
-                                background queue extracts canonical SHA-256
-                                digests and seals review fixtures. An
-                                independent supervisor must verify and sign off
-                                before this source can be cited.
+                        <details class="border-border/60 rounded-lg border px-3">
+                            <summary class="text-foreground flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
+                                <Bot class="size-4" />
+                                Review and citation process
+                            </summary>
+                            <p class="text-muted-foreground pb-3 text-xs leading-relaxed">
+                                Saving creates an unapproved Draft version. The background queue extracts canonical SHA-256 digests and seals review fixtures. An independent supervisor must verify and sign off before this source can be cited.
                             </p>
-                        </div>
+                        </details>
                     </div>
                 </div>
             </div>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Setup;
 
 use App\Authorization\CapabilityAuthorizer;
+use App\Authorization\CapabilityCatalog;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Setup\Concerns\HasSetupCapabilities;
@@ -13,11 +14,15 @@ use App\Models\Foundation\Institution;
 use App\Models\Foundation\Room;
 use App\Models\StaffProfile;
 use App\Models\User;
+use App\Staffing\Support\StaffAuthorityFence;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class DepartmentController extends Controller
 {
@@ -70,36 +75,48 @@ class DepartmentController extends Controller
         StoreDepartmentRequest $request,
         CapabilityAuthorizer $authorizer,
         RecordAuditEvent $audit,
+        StaffAuthorityFence $authorityFence,
     ): RedirectResponse {
-        $this->requireProgramSetup($authorizer, $request);
+        $validated = $request->validated();
+        $deanUserId = ($validated['dean_user_id'] ?? null) === null ? null : (int) $validated['dean_user_id'];
+        $targets = $this->deanTargetsForFence([$deanUserId]);
 
-        $institution = Institution::current();
-        $deanUserId = $request->validated('dean_user_id') ?: null;
+        return DB::transaction(function () use ($request, $authorizer, $audit, $authorityFence, $validated, $deanUserId, $targets): RedirectResponse {
+            $actor = $request->user();
+            abort_unless($actor instanceof User, 403);
+            $fenced = $authorityFence->lock($actor, $targets);
+            $freshActor = $fenced['actor'];
+            $institutionId = $fenced['institution_id'];
+            $this->authorizeProgramSetup($authorizer, $freshActor, $institutionId);
+            $dean = $this->fencedTarget($fenced['targets'], $deanUserId);
+            $this->assertDeanCanBeAssigned($dean, $institutionId);
 
-        $department = Department::query()->create([
-            'institution_id' => $institution->id,
-            'code' => strtoupper($request->validated('code')),
-            'name' => $request->validated('name'),
-            'dean_user_id' => $deanUserId,
-            'is_active' => (bool) ($request->validated('is_active') ?? true),
-        ]);
+            $code = strtoupper((string) $validated['code']);
+            if (Department::query()->where('institution_id', $institutionId)->where('code', $code)->exists()) {
+                throw ValidationException::withMessages(['code' => 'This department code is already in use in the institution.']);
+            }
 
-        if ($deanUserId !== null) {
-            StaffProfile::query()
-                ->where('institution_id', $institution->id)
-                ->where('status', StaffProfile::STATUS_ACTIVE)
-                ->where('user_id', $deanUserId)
-                ->update(['department_id' => $department->id]);
-        }
+            $department = Department::query()->create([
+                'institution_id' => $institutionId,
+                'code' => $code,
+                'name' => $validated['name'],
+                'dean_user_id' => $deanUserId,
+                'is_active' => (bool) ($validated['is_active'] ?? true),
+            ]);
 
-        $audit->handle('setup.department_upserted', [
-            'department_id' => $department->id,
-            'code' => $department->code,
-            'dean_user_id' => $department->dean_user_id,
-            'is_active' => $department->is_active,
-        ], (string) $request->user()->id);
+            if ($dean !== null) {
+                $dean->staffProfile->forceFill(['department_id' => $department->id])->save();
+            }
 
-        return back()->with('status', "College / Department {$department->code} created.");
+            $audit->handle('setup.department_upserted', [
+                'department_id' => $department->id,
+                'code' => $department->code,
+                'dean_user_id' => $department->dean_user_id,
+                'is_active' => $department->is_active,
+            ], (string) $freshActor->id);
+
+            return back()->with('status', "College / Department {$department->code} created.");
+        });
     }
 
     public function update(
@@ -107,51 +124,68 @@ class DepartmentController extends Controller
         Department $department,
         CapabilityAuthorizer $authorizer,
         RecordAuditEvent $audit,
+        StaffAuthorityFence $authorityFence,
     ): RedirectResponse {
-        $this->requireProgramSetup($authorizer, $request);
         $this->requireCurrentInstitution($department);
+        $validated = $request->validated();
+        $previousDeanId = $department->dean_user_id === null ? null : (int) $department->dean_user_id;
+        $newDeanId = ($validated['dean_user_id'] ?? null) === null ? null : (int) $validated['dean_user_id'];
+        $targets = $this->deanTargetsForFence([$previousDeanId, $newDeanId]);
 
-        $previousDeanId = $department->dean_user_id;
-        $newDeanId = $request->validated('dean_user_id') ?: null;
+        return DB::transaction(function () use ($request, $department, $authorizer, $audit, $authorityFence, $validated, $previousDeanId, $newDeanId, $targets): RedirectResponse {
+            $actor = $request->user();
+            abort_unless($actor instanceof User, 403);
+            $fenced = $authorityFence->lock($actor, $targets);
+            $freshActor = $fenced['actor'];
+            $institutionId = $fenced['institution_id'];
+            abort_unless((int) $department->institution_id === $institutionId, 404);
+            $this->authorizeProgramSetup($authorizer, $freshActor, $institutionId);
 
-        $updates = [
-            'name' => $request->validated('name'),
-            'dean_user_id' => $newDeanId,
-            'is_active' => (bool) $request->validated('is_active'),
-        ];
-        if (Schema::hasColumn('departments', 'office_room_id')
-            && array_key_exists('office_room_id', $request->validated())) {
-            $updates['office_room_id'] = $request->validated('office_room_id') ?: null;
-        }
-        $department->update($updates);
-
-        // If dean changed, update staff profile
-        if ($previousDeanId !== $newDeanId) {
-            if ($previousDeanId !== null) {
-                StaffProfile::query()
-                    ->where('institution_id', (int) Institution::current()->id)
-                    ->where('user_id', $previousDeanId)
-                    ->where('department_id', $department->id)
-                    ->update(['department_id' => null]);
+            $lockedDepartment = Department::query()
+                ->whereKey($department->getKey())
+                ->where('institution_id', $institutionId)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $lockedPreviousDeanId = $lockedDepartment->dean_user_id === null ? null : (int) $lockedDepartment->dean_user_id;
+            if ($lockedPreviousDeanId !== $previousDeanId) {
+                throw new ConflictHttpException('The department Dean assignment changed. Refresh and review the current assignment.');
             }
-            if ($newDeanId !== null) {
-                StaffProfile::query()
-                    ->where('institution_id', (int) Institution::current()->id)
-                    ->where('status', StaffProfile::STATUS_ACTIVE)
-                    ->where('user_id', $newDeanId)
-                    ->update(['department_id' => $department->id]);
+
+            $previousDean = $this->fencedTarget($fenced['targets'], $previousDeanId);
+            $newDean = $this->fencedTarget($fenced['targets'], $newDeanId);
+            $this->assertDeanCanBeAssigned($newDean, $institutionId);
+
+            $updates = [
+                'name' => $validated['name'],
+                'dean_user_id' => $newDeanId,
+                'is_active' => (bool) $validated['is_active'],
+            ];
+            if (Schema::hasColumn('departments', 'office_room_id')
+                && array_key_exists('office_room_id', $validated)) {
+                $updates['office_room_id'] = $validated['office_room_id'] ?: null;
             }
-        }
+            $lockedDepartment->forceFill($updates)->save();
 
-        $audit->handle('setup.department_upserted', [
-            'department_id' => $department->id,
-            'code' => $department->code,
-            'dean_user_id' => $department->dean_user_id,
-            'office_room_id' => $department->office_room_id,
-            'is_active' => $department->is_active,
-        ], (string) $request->user()->id);
+            if ($previousDeanId !== $newDeanId) {
+                $previousProfile = $previousDean?->staffProfile;
+                if ($previousProfile !== null && (int) $previousProfile->department_id === (int) $lockedDepartment->id) {
+                    $previousProfile->forceFill(['department_id' => null])->save();
+                }
+                if ($newDean !== null) {
+                    $newDean->staffProfile->forceFill(['department_id' => $lockedDepartment->id])->save();
+                }
+            }
 
-        return back()->with('status', "Department {$department->code} updated.");
+            $audit->handle('setup.department_upserted', [
+                'department_id' => $lockedDepartment->id,
+                'code' => $lockedDepartment->code,
+                'dean_user_id' => $lockedDepartment->dean_user_id,
+                'office_room_id' => $lockedDepartment->office_room_id,
+                'is_active' => $lockedDepartment->is_active,
+            ], (string) $freshActor->id);
+
+            return back()->with('status', "Department {$lockedDepartment->code} updated.");
+        });
     }
 
     public function toggleActive(
@@ -159,25 +193,107 @@ class DepartmentController extends Controller
         CapabilityAuthorizer $authorizer,
         RecordAuditEvent $audit,
         Request $request,
+        StaffAuthorityFence $authorityFence,
     ): RedirectResponse {
-        $this->requireProgramSetup($authorizer, $request);
         $this->requireCurrentInstitution($department);
+        $currentDeanId = $department->dean_user_id === null ? null : (int) $department->dean_user_id;
+        $wasActive = (bool) $department->is_active;
+        $targets = $this->deanTargetsForFence([$currentDeanId]);
 
-        $department->update([
-            'is_active' => ! $department->is_active,
-        ]);
+        return DB::transaction(function () use ($department, $authorizer, $audit, $request, $authorityFence, $currentDeanId, $wasActive, $targets): RedirectResponse {
+            $actor = $request->user();
+            abort_unless($actor instanceof User, 403);
+            $fenced = $authorityFence->lock($actor, $targets);
+            $freshActor = $fenced['actor'];
+            $institutionId = $fenced['institution_id'];
+            abort_unless((int) $department->institution_id === $institutionId, 404);
+            $this->authorizeProgramSetup($authorizer, $freshActor, $institutionId);
 
-        $audit->handle('setup.department_status_toggled', [
-            'department_id' => $department->id,
-            'code' => $department->code,
-            'is_active' => $department->is_active,
-        ], (string) $request->user()->id);
+            $lockedDepartment = Department::query()
+                ->whereKey($department->getKey())
+                ->where('institution_id', $institutionId)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $lockedDeanId = $lockedDepartment->dean_user_id === null ? null : (int) $lockedDepartment->dean_user_id;
+            if ($lockedDeanId !== $currentDeanId || (bool) $lockedDepartment->is_active !== $wasActive) {
+                throw new ConflictHttpException('The department changed. Refresh and review the current status.');
+            }
 
-        return back()->with('status', "Department {$department->code} status updated.");
+            $lockedDepartment->forceFill(['is_active' => ! $lockedDepartment->is_active])->save();
+            $audit->handle('setup.department_status_toggled', [
+                'department_id' => $lockedDepartment->id,
+                'code' => $lockedDepartment->code,
+                'is_active' => $lockedDepartment->is_active,
+            ], (string) $freshActor->id);
+
+            return back()->with('status', "Department {$lockedDepartment->code} status updated.");
+        });
     }
 
     private function requireCurrentInstitution(Department $department): void
     {
         abort_unless((int) $department->institution_id === (int) Institution::current()->id, 404);
+    }
+
+    private function authorizeProgramSetup(CapabilityAuthorizer $authorizer, User $actor, int $institutionId): void
+    {
+        abort_unless($authorizer->decideFresh(
+            $actor,
+            CapabilityCatalog::SETUP_PROGRAMS_MANAGE,
+            ['institution_id' => $institutionId],
+        )->allowed, 403);
+    }
+
+    /**
+     * @param  list<int|null>  $deanUserIds
+     * @return list<User>
+     */
+    private function deanTargetsForFence(array $deanUserIds): array
+    {
+        $targetIds = array_values(array_unique(array_filter(
+            array_map(static fn (?int $id): int => (int) ($id ?? 0), $deanUserIds),
+            static fn (int $id): bool => $id > 0,
+        )));
+        if ($targetIds === []) {
+            return [];
+        }
+
+        $targets = User::query()->whereIn('id', $targetIds)->get();
+        if ($targets->count() !== count($targetIds)) {
+            throw ValidationException::withMessages(['dean_user_id' => 'The selected Dean is no longer available.']);
+        }
+
+        return $targets->all();
+    }
+
+    /**
+     * @param  list<User>  $targets
+     */
+    private function fencedTarget(array $targets, ?int $targetId): ?User
+    {
+        if ($targetId === null) {
+            return null;
+        }
+
+        foreach ($targets as $target) {
+            if ((int) $target->getKey() === $targetId) {
+                return $target;
+            }
+        }
+
+        throw ValidationException::withMessages(['dean_user_id' => 'The selected Dean is no longer available.']);
+    }
+
+    private function assertDeanCanBeAssigned(?User $dean, int $institutionId): void
+    {
+        if ($dean === null) {
+            return;
+        }
+
+        $profile = $dean->staffProfile;
+        if ($profile === null || ! $profile->isActive() || $profile->deactivated_at !== null
+            || (int) $profile->institution_id !== $institutionId) {
+            throw ValidationException::withMessages(['dean_user_id' => 'Select an active staff member in this institution.']);
+        }
     }
 }

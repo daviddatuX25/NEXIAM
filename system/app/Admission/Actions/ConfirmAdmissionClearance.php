@@ -18,8 +18,8 @@ use App\Notifications\NotificationRecipients;
 use App\Notifications\Policies\AdmissionNotificationPolicy;
 use App\Notifications\Templates\AdmissionClearanceNotificationTemplate;
 use App\Notifications\Templates\AdmissionExaminationNoticeContext;
-use App\Scheduling\AssignmentPlanningMutex;
 use Illuminate\Support\Facades\DB;
+use App\Scheduling\AssignmentPlanningMutex;
 use RuntimeException;
 
 class ConfirmAdmissionClearance

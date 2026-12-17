@@ -7,8 +7,8 @@ namespace App\Http\Controllers\Communications;
 use App\Communications\Queries\AnnouncementQuery;
 use App\Communications\Queries\PublicPolicyQuery;
 use App\Http\Controllers\Controller;
-use App\Models\Foundation\Institution;
 use App\Models\Foundation\Program;
+use App\Models\Foundation\Institution;
 use Inertia\Inertia;
 use Inertia\Response;
 

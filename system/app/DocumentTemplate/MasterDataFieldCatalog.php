@@ -4,7 +4,7 @@ namespace App\DocumentTemplate;
 
 final class MasterDataFieldCatalog
 {
-    public const SCHEMA_VERSION = 1;
+    public const SCHEMA_VERSION = 2;
 
     /**
      * @var list<array{
@@ -12,7 +12,7 @@ final class MasterDataFieldCatalog
      *     id: string,
      *     label: string,
      *     description?: string,
-     *     leaves: list<array{id: string, label: string, kind: string, score_scale?: string}>
+     *     leaves: list<array{id: string, label: string, kind: string, description?: string, data_group?: string, example?: string, score_scale?: string, surface_keys?: list<string>}>
      * }>
      */
     public const BRANCHES = [
@@ -42,7 +42,7 @@ final class MasterDataFieldCatalog
                 ['id' => 'academic_cycle_name', 'label' => 'Academic cycle name', 'kind' => 'field'],
                 ['id' => 'school_year', 'label' => 'School year', 'kind' => 'field'],
                 ['id' => 'semester', 'label' => 'Semester', 'kind' => 'field'],
-                ['id' => 'program_code', 'label' => 'Program code', 'kind' => 'field'],
+                ['id' => 'program_code', 'label' => 'Program code', 'kind' => 'field', 'description' => 'For one-applicant output, the latest clearance-receipt program code when present; otherwise the saved preferred program or first choice. Course applied code is separate.'],
                 ['id' => 'program_name', 'label' => 'Program name', 'kind' => 'field'],
                 ['id' => 'department_code', 'label' => 'Department code', 'kind' => 'field'],
                 ['id' => 'quota_capacity', 'label' => 'Quota capacity', 'kind' => 'field'],
@@ -56,17 +56,17 @@ final class MasterDataFieldCatalog
             'id' => 'applicant_profile',
             'label' => 'Applicant Profile',
             'leaves' => [
-                ['id' => 'reference_code', 'label' => 'Reference code', 'kind' => 'field'],
+                ['id' => 'reference_code', 'label' => 'Application number', 'kind' => 'field', 'description' => 'Application number assigned to this admission attempt.'],
                 ['id' => 'examinee_number', 'label' => 'Examinee number (5-digit)', 'kind' => 'field'],
                 ['id' => 'sequence_number', 'label' => 'Sequence number (compact)', 'kind' => 'field'],
-                ['id' => 'applicant_name', 'label' => 'Applicant name', 'kind' => 'field'],
+                ['id' => 'applicant_name', 'label' => 'Applicant name', 'kind' => 'field', 'description' => 'For one-applicant output, given and family names from the linked identity; falls back to the application number when blank. Aggregate values follow the report projection.'],
                 ['id' => 'email', 'label' => 'Email', 'kind' => 'field'],
                 ['id' => 'contact_number', 'label' => 'Contact number', 'kind' => 'field'],
-                ['id' => 'last_school_enrolled', 'label' => 'Last school — full name', 'kind' => 'field'],
+                ['id' => 'last_school_enrolled', 'label' => 'Last school — full name', 'kind' => 'field', 'description' => 'Original school name saved on the admission attempt.'],
                 ['id' => 'last_school_short', 'label' => 'Last school — abbreviation', 'kind' => 'field', 'description' => 'Example: Ilocos Sur College → ISC. Known abbreviation, otherwise generated initials.'],
-                ['id' => 'strand_or_prev_course', 'label' => 'Strand / previous course — full text', 'kind' => 'field'],
+                ['id' => 'strand_or_prev_course', 'label' => 'Strand / previous course — full text', 'kind' => 'field', 'description' => 'Text saved in the admission attempt strand field.'],
                 ['id' => 'strand_or_prev_course_short', 'label' => 'Strand / previous course — abbreviation', 'kind' => 'field', 'description' => 'Example: Humanities and Social Sciences → HUMSS. Known abbreviation, otherwise generated initials.'],
-                ['id' => 'shs_strand', 'label' => 'Senior high school strand', 'kind' => 'field'],
+                ['id' => 'shs_strand', 'label' => 'Senior high school strand', 'kind' => 'field', 'description' => 'Uses the saved strand field; this projection does not normalize it separately by applicant type.'],
                 ['id' => 'gpa_or_gwa', 'label' => 'GPA / GWA', 'kind' => 'field'],
                 ['id' => 'first_choice_program_name', 'label' => 'First-choice program', 'kind' => 'field'],
                 ['id' => 'assigned_or_qualified_program_name', 'label' => 'Assigned or qualified program', 'kind' => 'field'],
@@ -126,7 +126,7 @@ final class MasterDataFieldCatalog
         [
             'number' => 7,
             'id' => 'guidance_consultation',
-            'label' => 'Guidance Consultation',
+            'label' => 'Release of Results & Guidance Advising',
             'leaves' => [
                 ['id' => 'top_recommended_program_1', 'label' => 'Top recommended program', 'kind' => 'field'],
                 ['id' => 'match_score_1', 'label' => 'Program match score', 'kind' => 'field'],
@@ -134,7 +134,70 @@ final class MasterDataFieldCatalog
                 ['id' => 'counselor_name', 'label' => 'Counselor name', 'kind' => 'field'],
                 ['id' => 'endorsed_program_name', 'label' => 'Endorsed program', 'kind' => 'field'],
                 ['id' => 'department_interview_status', 'label' => 'Department interview status', 'kind' => 'field'],
-                ['id' => 'consultation_or_placement_roster', 'label' => 'Consultation or placement roster', 'kind' => 'repeater'],
+                ['id' => 'release_session_code', 'label' => 'Release Day session code', 'kind' => 'field', 'description' => 'Code of the scheduled Release Day session.'],
+                ['id' => 'release_date', 'label' => 'Release Day appointment date', 'kind' => 'field', 'description' => 'Scheduled date of the Release Day session or appointment.'],
+                ['id' => 'release_time_window', 'label' => 'Release Day time window', 'kind' => 'field', 'description' => 'Scheduled time of the Release Day session or appointment.'],
+                ['id' => 'release_room_name', 'label' => 'Release Day venue / room', 'kind' => 'field', 'description' => 'Assigned room or venue for the Release Day session.'],
+                ['id' => 'release_appointment_status', 'label' => 'Release Day appointment status', 'kind' => 'field', 'description' => 'Current appointment status (Assigned, Consulted, Cancelled, or Unscheduled). Distinct from result issuance.'],
+                ['id' => 'result_readiness_status', 'label' => 'Result document readiness', 'kind' => 'field', 'description' => 'Whether the official result sheet is Ready, Draft, or Not Prepared.'],
+                ['id' => 'result_issued_status', 'label' => 'Official result issuance status', 'kind' => 'field', 'description' => 'Whether the official result has been issued to the applicant (Issued or Not Issued).'],
+                ['id' => 'result_issued_at', 'label' => 'Official result issued at', 'kind' => 'field', 'description' => 'Timestamp when the current official result release was issued.'],
+                ['id' => 'consultation_or_placement_roster', 'label' => 'Consultation or placement roster', 'kind' => 'repeater', 'description' => 'Repeating rows of Release Day session appointments, advising decisions, and result issuance statuses.'],
+            ],
+        ],
+        [
+            'number' => 8,
+            'id' => 'surface_specific_data',
+            'label' => 'Surface-specific Report Data',
+            'description' => 'Permission categories for exact bindings declared by a fixed document surface; raw field identities remain surface-specific.',
+            'leaves' => [
+                [
+                    'id' => 'icat_application_form_data',
+                    'label' => 'ICAT official application form data',
+                    'kind' => 'field',
+                    'description' => 'Permission category for approved Form 1a/1b scalar bindings only.',
+                    'surface_keys' => ['icat_application_form'],
+                ],
+                [
+                    'id' => 'surface_report_metric',
+                    'label' => 'Surface report metric',
+                    'kind' => 'field',
+                    'description' => 'Permission category only. The displayed value keeps its exact surface binding and meaning.',
+                    'surface_keys' => [
+                        'admission_slip', 'clearance_slip', 'course_quota_qualifiers',
+                        'applications_census', 'feeder_high_school_origin', 'daily_admissions_logbook',
+                        'passing_report', 'exam_attendance', 'session_attendance_sheet',
+                        'room_utilization', 'score_distribution', 'institutional_executive_summary',
+                        'staff_accomplishment_report', 'staff_voucher_slip', 'college_program_quota_summary',
+                    ],
+                ],
+                [
+                    'id' => 'surface_report_rows',
+                    'label' => 'Surface report rows',
+                    'kind' => 'repeater',
+                    'description' => 'Permission category only. Dataset identity and supported columns remain surface-specific.',
+                    'surface_keys' => [
+                        'course_quota_qualifiers', 'applications_census', 'feeder_high_school_origin',
+                        'daily_admissions_logbook', 'passing_report', 'exam_attendance',
+                        'session_attendance_sheet', 'room_utilization', 'score_distribution',
+                        'institutional_executive_summary', 'staff_accomplishment_report',
+                        'college_program_quota_summary',
+                    ],
+                ],
+                [
+                    'id' => 'surface_report_image',
+                    'label' => 'Surface verification image',
+                    'kind' => 'image',
+                    'description' => 'Permission category only. The surface binding identifies the QR/image value and its source.',
+                    'surface_keys' => ['admission_slip', 'clearance_slip', 'institutional_executive_summary', 'staff_voucher_slip'],
+                ],
+                [
+                    'id' => 'staff_voucher_data',
+                    'label' => 'Staff voucher information',
+                    'kind' => 'field',
+                    'description' => 'Staff voucher values; authoring and output require the dedicated HR capability.',
+                    'surface_keys' => ['staff_voucher_slip'],
+                ],
             ],
         ],
     ];
@@ -147,7 +210,7 @@ final class MasterDataFieldCatalog
      *         id: string,
      *         label: string,
      *         description?: string,
-     *         leaves: list<array{id: string, label: string, kind: string, score_scale?: string}>
+     *         leaves: list<array{id: string, label: string, kind: string, description?: string, data_group?: string, example?: string, score_scale?: string, surface_keys?: list<string>}>
      *     }>
      * }
      */
@@ -165,7 +228,7 @@ final class MasterDataFieldCatalog
      *     id: string,
      *     label: string,
      *     description?: string,
-     *     leaves: list<array{id: string, label: string, kind: string, score_scale?: string}>
+     *     leaves: list<array{id: string, label: string, kind: string, description?: string, data_group?: string, example?: string, score_scale?: string, surface_keys?: list<string>}>
      * }>
      */
     public static function branches(): array
@@ -200,7 +263,7 @@ final class MasterDataFieldCatalog
     }
 
     /**
-     * @return array{id: string, label: string, kind: string, score_scale?: string, branch_id: string, branch_number: int}|null
+     * @return array{id: string, label: string, kind: string, description?: string, data_group?: string, example?: string, score_scale?: string, surface_keys?: list<string>, branch_id: string, branch_number: int}|null
      */
     public static function findLeaf(string $leafId): ?array
     {

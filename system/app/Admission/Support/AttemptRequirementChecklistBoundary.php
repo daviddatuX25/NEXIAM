@@ -34,7 +34,7 @@ final class AttemptRequirementChecklistBoundary
         if ($profile === null
             || ! $profile->isActive()
             || $profile->deactivated_at !== null
-            || $profile->office !== 'registrar'
+            || ($profile->office !== 'registrar' && ! $freshActor->isInstitutionalSuperadmin())
             || (int) $profile->institution_id !== (int) $freshAttempt->institution_id
             || $cycle === null
             || (int) $cycle->institution_id !== (int) $freshAttempt->institution_id

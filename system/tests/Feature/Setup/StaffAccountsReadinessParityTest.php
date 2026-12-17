@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Setup\Definitions\StaffAccountsDefinition;
 use App\Setup\Queries\ComputeSetupReadinessQuery;
 use App\Staffing\Actions\CreateStaffAccount;
+use App\Staffing\Data\StaffIdentityData;
 use App\Staffing\Queries\StaffAccountReadiness;
 use Illuminate\Support\Str;
 
@@ -81,7 +82,7 @@ it('keeps awaiting setup non-blocking when cycle coverage is current', function 
     $createStaff = app(CreateStaffAccount::class);
     $head = $createStaff->handle(
         $actor,
-        'Readiness Current Head',
+        new StaffIdentityData('Readiness', 'Current', 'Head', null, null),
         Str::lower(Str::random(16)).'@example.test',
         ['program_head'],
         'program',
@@ -90,7 +91,7 @@ it('keeps awaiting setup non-blocking when cycle coverage is current', function 
     );
     $dean = $createStaff->handle(
         $actor,
-        'Readiness Current Dean',
+        new StaffIdentityData('Readiness', 'Current', 'Dean', null, null),
         Str::lower(Str::random(16)).'@example.test',
         ['program_head'],
         'program',
@@ -146,7 +147,7 @@ it('keeps current and stale cycle summaries in parity and reports every diagnost
     $createStaff = app(CreateStaffAccount::class);
     $staleHead = $createStaff->handle(
         $actor,
-        'Readiness Stale Head',
+        new StaffIdentityData('Readiness', 'Stale', 'Head', null, null),
         Str::lower(Str::random(16)).'@example.test',
         ['program_head'],
         'program',
@@ -157,7 +158,7 @@ it('keeps current and stale cycle summaries in parity and reports every diagnost
     foreach (['Readiness Conflict Head One', 'Readiness Conflict Head Two'] as $name) {
         $createStaff->handle(
             $actor,
-            $name,
+            new StaffIdentityData('Readiness', 'Conflict', 'Head One', null, null),
             Str::lower(Str::random(16)).'@example.test',
             ['program_head'],
             'program',

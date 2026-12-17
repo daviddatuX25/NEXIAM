@@ -24,9 +24,10 @@
 <svelte:head><title>Create Seating Arrangement · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/SeatingArrangements/Create">
         <PageHeaderBar
             title="Create Seating Arrangement"
+            tourKey="page:Setup/SeatingArrangements/Create"
             description="Design a reusable grid-based desk pattern and assign it to compatible examination rooms."
         />
         <SeatingArrangementForm

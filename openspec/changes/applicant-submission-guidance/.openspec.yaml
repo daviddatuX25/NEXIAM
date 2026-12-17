@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-10-07
+goal: Remove duplicate public identity/intake labels and show track-specific,
+  current Registrar requirements without implying physical verification or
+  guaranteed scheduling.

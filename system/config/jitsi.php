@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'online_consultation_enabled' => (bool) env('ONLINE_CONSULTATION_ENABLED', false),
     'domain' => env('JITSI_DOMAIN'),
     'origin' => env('JITSI_ORIGIN'),
     'app_id' => env('JITSI_APP_ID'),

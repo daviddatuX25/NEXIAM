@@ -1,22 +1,17 @@
 <script>
     /**
      * Registrar applications queue — action visibility follows legacy Index + GF-06:
-     *
-     * | status            | list primary actions                          |
-     * | pending           | Accept · Dismiss                              |
-     * | needs_correction  | Accept · Dismiss (awaiting applicant fix)     |
-     * | dismissed         | Revert to pending                             |
-     * | archived          | Revert to pending                             |
-     * | accepted          | (no decide actions on list; slip later)       |
-     *
-     * Not on list: Archive (retention, never peer of Accept/Dismiss),
-     * Request correction / in-place Correct (detail journey — D-074).
-     * "Flag" was a mistaken label for CorrectAdmissionAttempt.
+     * Status meanings and action eligibility remain domain-owned below.
+     * The list keeps Review as its only primary action; row operations and
+     * print-template selection are available from the contextual overflow menu.
+     * Archive remains a retention operation; correction remains a detail journey.
      */
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
     import E2PageState from './E2PageState.svelte';
     import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
     import HeaderActions from '@/Components/kit/HeaderActions.svelte';
+    import EntityRowActions from '@/Components/kit/EntityRowActions.svelte';
+    import CardCorner from '@/Components/kit/CardCorner.svelte';
     import SortDropdown from '@/Components/kit/SortDropdown.svelte';
     import BulkActionBar from '@/Components/kit/BulkActionBar.svelte';
     import ActiveFilterChips from '@/Components/kit/ActiveFilterChips.svelte';
@@ -33,14 +28,14 @@
     import { Textarea } from '@/Components/ui/textarea';
     import { Link, router, useForm } from '@inertiajs/svelte';
     import { formatDate, formatDateTime } from '@/lib/date-utils.js';
+    import { displayApplicationNumber } from '@/lib/application-number';
     import {
+        ChevronDown,
         CheckCircle2,
         CheckCheck,
+        Filter,
         FileWarning,
-        XCircle,
-        RotateCcw,
         GraduationCap,
-        PanelRightOpen,
         Upload,
         UserPlus,
         Search,
@@ -48,6 +43,8 @@
         ArrowDown,
         ArrowUpDown,
         Eye,
+        Printer,
+        RotateCcw,
     } from 'lucide-svelte';
     import ContextualImportModal from '@/Components/Ingestion/ContextualImportModal.svelte';
     import { sound } from '@/lib/sound.js';
@@ -63,6 +60,10 @@
     let {
         page_state = 'ready',
         attempts,
+        cycle_policy = {
+            exam_scheduling_requires_acceptance: true,
+            direct_to_exam_enabled: false,
+        },
         filters = {},
         statuses = [],
         cycles = [],
@@ -87,7 +88,7 @@
     const defaultSortOptions = [
         { value: 'created_at', label: 'Date Applied' },
         { value: 'name', label: 'Applicant Name' },
-        { value: 'reference_code', label: 'Reference No.' },
+        { value: 'reference_code', label: 'Application No.' },
         { value: 'status', label: 'Status' },
         { value: 'preferred_program_code', label: 'Program' },
     ];
@@ -110,20 +111,19 @@
     let bulkCorrecting = $state(false);
     let searchFocused = $state(false);
     let mobileFiltersOpen = $state(false);
-    let previewAttempt = $state(null);
-    let previewDialogOpen = $state(false);
+ 
 
-    function showPreview(attempt) {
-        previewAttempt = attempt;
-        previewDialogOpen = true;
-    }
-
-    const statusShortcuts = [
-        { value: 'pending', label: 'Pending' },
+    const statusShortcuts = $derived([
+        {
+            value: 'pending',
+            label: cycle_policy?.direct_to_exam_enabled
+                ? 'Direct-to-Exam (Docs Pending)'
+                : 'Pending',
+        },
         { value: 'needs_correction', label: 'Needs Correction' },
         { value: 'accepted', label: 'Accepted' },
         { value: 'dismissed', label: 'Dismissed' },
-    ];
+    ]);
 
     const applicantSuggestions = $derived.by(() => {
         const query = filterSearch.trim().toLocaleLowerCase();
@@ -187,6 +187,7 @@
     }
 
     function handleSortChange({ sort: nextSort, dir: nextDir }) {
+        clearTimeout(debounceTimer);
         filterSort = nextSort;
         filterDir = nextDir;
         applyFilters({ sort: nextSort, dir: nextDir });
@@ -199,6 +200,7 @@
             return;
         }
         clearTimeout(debounceTimer);
+        if (value === (filters.search ?? '')) return;
         debounceTimer = setTimeout(() => applyFilters({ search: value }), 300);
     });
 
@@ -259,23 +261,30 @@
                 : null,
         ].filter(Boolean),
     );
+    const activeSecondaryFilterCount = $derived(
+        [filterStatus, filterCycle].filter(Boolean).length,
+    );
     const activeFilterCount = $derived(chips.length);
-    function statusVariant(status) {
+    function statusTone(status) {
         switch (status) {
             case 'accepted':
-                return 'default';
+                return 'success';
             case 'pending':
-                return 'secondary';
             case 'needs_correction':
-                return 'outline';
+                return 'warning';
             case 'dismissed':
-                return 'destructive';
+                return 'danger';
+            case 'archived':
+                return 'muted';
             default:
-                return 'secondary';
+                return 'muted';
         }
     }
 
-    function statusLabel(status) {
+    function statusLabel(status, row = null) {
+        if (status === 'pending' && (row?.exam_scheduling_requires_acceptance === false || cycle_policy?.direct_to_exam_enabled)) {
+            return 'Direct-to-Exam · Docs Pending';
+        }
         return statuses.find((s) => s.value === status)?.label ?? status;
     }
 
@@ -512,6 +521,59 @@
             0
         );
     }
+    function rowActionItems(attempt, templates, openTemplate) {
+        const items = [];
+
+        if (capabilities.accept && canDecide(attempt)) {
+            items.push({
+                label: 'Accept',
+                icon: CheckCircle2,
+                onclick: () => accept(attempt),
+            });
+
+            if (
+                capabilities.verify_documents &&
+                hasUnverifiedDocuments(attempt)
+            ) {
+                items.push({
+                    label: 'Accept & verify all documents',
+                    icon: CheckCheck,
+                    onclick: () => acceptAndVerify(attempt),
+                });
+            }
+        }
+
+        if (capabilities.dismiss && attempt.status === 'pending') {
+            items.push({
+                label: 'Dismiss',
+                icon: FileWarning,
+                destructive: true,
+                onclick: () => dismiss(attempt),
+            });
+        }
+
+        if (
+            capabilities.accept &&
+            capabilities.correct &&
+            canRevert(attempt)
+        ) {
+            items.push({
+                label: 'Reopen',
+                icon: RotateCcw,
+                onclick: () => reopen(attempt),
+            });
+        }
+
+        for (const template of templates) {
+            items.push({
+                label: `Print ${template.name}`,
+                icon: Printer,
+                onclick: () => openTemplate(template),
+            });
+        }
+
+        return items;
+    }
 
     function dismiss(attempt) {
         const reason = window.prompt('Dismissal reason (required):');
@@ -538,104 +600,39 @@
 </script>
 
 {#snippet rowControls(attempt, dense = true)}
-    <div
-        class="flex flex-nowrap items-center justify-end gap-1.5 whitespace-nowrap"
+    <PrintDocumentsSlot
+        slotKey="admissions_registry_bulk"
+        attemptIds={[attempt.id]}
+        autoStart={true}
+        compact={true}
     >
-        <Link href={`/admissions/${attempt.id}`} class="inline-flex shrink-0">
-            <Button
-                size="sm"
-                variant="outline"
-                class="min-h-[44px] shrink-0 px-2.5 text-xs font-semibold whitespace-nowrap md:min-h-[36px]"
-            >
-                <PanelRightOpen class="mr-1.5 h-3.5 w-3.5 shrink-0" />
-                Review
-            </Button>
-        </Link>
-        <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            class="min-h-[44px] min-w-[44px] shrink-0 md:size-9 md:min-h-[36px] md:min-w-[36px]"
-            aria-label={`Quick preview for ${attempt.applicant_name}`}
-            title="Quick preview"
-            onclick={() => showPreview(attempt)}
-        >
-            <Eye class="size-4 shrink-0" />
-        </Button>
-        {#if capabilities.accept && canDecide(attempt)}
-            <Button
-                size="sm"
-                variant="ghost"
-                class="min-h-[44px] shrink-0 px-2.5 text-xs font-semibold whitespace-nowrap text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 md:min-h-[36px] dark:text-emerald-400 dark:hover:bg-emerald-950/40"
-                onclick={() => accept(attempt)}
-            >
-                <CheckCircle2 class="mr-1.5 h-3.5 w-3.5 shrink-0" />
-                Accept
-            </Button>
-            {#if capabilities.verify_documents && hasUnverifiedDocuments(attempt)}
-                <Button
-                    size="sm"
-                    variant="ghost"
-                    class="min-h-[44px] shrink-0 px-2.5 text-xs font-semibold whitespace-nowrap text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 md:min-h-[36px] dark:text-emerald-400 dark:hover:bg-emerald-950/40"
-                    title="Accept application and verify all document requirements"
-                    onclick={() => acceptAndVerify(attempt)}
-                >
-                    <CheckCheck class="mr-1.5 h-3.5 w-3.5 shrink-0" />
-                    Accept & verify all documents
-                </Button>
-            {/if}
-        {/if}
-        {#if capabilities.dismiss && canDecide(attempt)}
-            <Button
-                size="sm"
-                variant="ghost"
-                class="text-destructive hover:bg-destructive/5 min-h-[44px] shrink-0 px-2.5 text-xs font-semibold whitespace-nowrap md:min-h-[36px]"
-                onclick={() => dismiss(attempt)}
-            >
-                <XCircle class="mr-1.5 h-3.5 w-3.5 shrink-0" />
-                Dismiss
-            </Button>
-        {/if}
-        {#if capabilities.accept && canRevert(attempt)}
-            <Button
-                size="sm"
-                variant="outline"
-                class="min-h-[44px] shrink-0 px-2.5 text-xs font-semibold whitespace-nowrap md:min-h-[36px]"
-                onclick={() => reopen(attempt)}
-            >
-                <RotateCcw class="mr-1.5 h-3.5 w-3.5 shrink-0" />
-                Reopen
-            </Button>
-        {/if}
-        {#if attempt.status === 'accepted'}
-            <span
-                class="text-muted-foreground shrink-0 px-1 text-xs font-medium whitespace-nowrap"
-                >In pipeline</span
-            >
-        {/if}
-        <div class="inline-flex shrink-0">
-            <PrintDocumentsSlot
-                slotKey="admissions_registry_bulk"
-                attemptIds={[attempt.id]}
-                autoStart={true}
-                compact={true}
-                buttonVariant="ghost"
-                buttonSize="sm"
-                class="min-h-[44px] shrink-0 whitespace-nowrap md:min-h-[36px]"
+        {#snippet children({ templates, openTemplate })}
+            <EntityRowActions
+                primaryAction={{
+                    label: 'Review',
+                    href: `/admissions/${attempt.id}`,
+                    icon: false,
+                }}
+                overflowItems={rowActionItems(attempt, templates, openTemplate)}
+                {dense}
+                comfortable={true}
+                triggerLabel={`More actions for ${attempt.applicant_name} (${displayApplicationNumber(attempt.reference_code)})`}
             />
-        </div>
-    </div>
+        {/snippet}
+    </PrintDocumentsSlot>
 {/snippet}
 
 <svelte:head><title>Admissions</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-4">
+    <div class="min-w-0 space-y-4" data-xiam-surface="page:Admission/Index">
         <PageHeaderBar
             title="Applications"
             description="Review admissions applications, process approvals, and manage applicant records, corrections, and credentials."
+            tourKey="page:Admission/Index"
         >
             {#snippet actions()}
+                <div class="flex flex-wrap items-center gap-2" data-tour="admission-header-actions" data-tour-spotlight>
                 <HeaderActions>
                     {#snippet primaryAction()}
                         {#if can_create_applicant || capabilities.correct}
@@ -665,6 +662,7 @@
                         {/if}
                     {/snippet}
                 </HeaderActions>
+                </div>
             {/snippet}
         </PageHeaderBar>
 
@@ -672,17 +670,22 @@
 
         {#if page_state !== 'denied'}
             <div
-                class="bg-background/80 sticky top-0 z-20 space-y-3 py-2 backdrop-blur-md md:flex md:items-center md:gap-2"
+                class="bg-background/80 sticky top-0 z-20 space-y-3 py-2 backdrop-blur-md md:flex md:flex-wrap md:items-center md:gap-2 md:space-y-0"
+                data-tour="admission-filter-toolbar"
+                data-tour-spotlight
             >
-                <div class="relative min-w-0 flex-1 md:min-w-[280px]">
+                <div class="flex flex-1 min-w-0 flex-wrap items-center gap-2 md:basis-[280px] md:min-w-[min(100%,280px)]">
+                    <div class="relative min-w-[min(100%,12rem)] flex-[1_1_12rem] md:min-w-0">
                     <Search
                         class="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2"
                     />
                     <Input
+                        id="admission-search"
+                        type="search"
                         bind:value={filterSearch}
                         onfocus={() => (searchFocused = true)}
                         onblur={() => (searchFocused = false)}
-                        placeholder="Search applicants, email, or reference…"
+                        placeholder="Search applicants, email, or application number…"
                         aria-label="Search applicants"
                         class="h-11 min-h-[44px] w-full rounded-xl pr-10 pl-10"
                     />
@@ -693,8 +696,10 @@
                             size="icon"
                             class="absolute top-1/2 right-1.5 min-h-[44px] min-w-[44px] -translate-y-1/2"
                             aria-label="Clear search"
+                            onpointerdown={(event) => event.preventDefault()}
                             onclick={() => {
                                 filterSearch = '';
+                                clearTimeout(debounceTimer);
                                 applyFilters({ search: '' });
                             }}
                         >
@@ -771,7 +776,7 @@
                                                             >
                                                             <span
                                                                 class="text-muted-foreground block truncate font-mono text-xs"
-                                                                >{applicant.reference_code}
+                                                                >{displayApplicationNumber(applicant.reference_code)}
                                                                 · {applicant.contact_email}</span
                                                             >
                                                         </span>
@@ -795,23 +800,29 @@
                             </div>
                         </div>
                     {/if}
-                </div>
-
-                <div class="flex items-center justify-between gap-2 md:hidden">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="min-h-[44px] w-full justify-center"
-                        aria-expanded={mobileFiltersOpen}
-                        aria-controls="admission-mobile-filters"
-                        onclick={() => (mobileFiltersOpen = !mobileFiltersOpen)}
-                    >
-                        Filters ({activeFilterCount}) ▾
-                    </Button>
+                    </div>
+                    <div class="shrink-0 md:hidden">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="min-h-[44px] min-w-[44px] gap-1.5 px-2.5"
+                            aria-expanded={mobileFiltersOpen}
+                            aria-controls="admission-mobile-filters"
+                            aria-label={activeSecondaryFilterCount > 0 ? `Filters (${activeSecondaryFilterCount} active)` : 'Filters'}
+                            onclick={() => (mobileFiltersOpen = !mobileFiltersOpen)}
+                        >
+                            <Filter class="size-4 text-muted-foreground" aria-hidden="true" />
+                            <span class="sr-only">Filters</span>
+                            <span class="inline-flex items-center justify-center rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums {activeSecondaryFilterCount > 0 ? 'bg-primary/15 text-primary' : 'text-muted-foreground'}">
+                                {activeSecondaryFilterCount}
+                            </span>
+                            <ChevronDown class="size-3.5 text-muted-foreground transition-transform {mobileFiltersOpen ? 'rotate-180' : ''}" aria-hidden="true" />
+                        </Button>
+                    </div>
                 </div>
                 <div
                     id="admission-mobile-filters"
-                    class={`${mobileFiltersOpen ? 'grid' : 'hidden'} border-border/60 bg-muted/20 grid-cols-1 gap-2 rounded-lg border p-3 md:flex md:flex-wrap md:items-center md:justify-end md:rounded-none md:border-0 md:bg-transparent md:p-0`}
+                    class={`${mobileFiltersOpen ? 'grid' : 'hidden'} border-border/60 bg-muted/20 min-w-0 max-w-full grid-cols-1 gap-2 rounded-lg border p-3 md:flex md:flex-[1_1_44rem] md:flex-wrap md:items-center md:justify-end md:rounded-none md:border-0 md:bg-transparent md:p-0`}
                 >
                     <Select.Root
                         type="single"
@@ -823,7 +834,7 @@
                     >
                         <Select.Trigger
                             aria-label="Filter by status"
-                            class="min-h-[44px] w-full min-w-0 sm:w-[190px] md:h-9 md:min-h-9"
+                            class="min-h-[44px] w-full min-w-0 sm:w-[min(100%,190px)]"
                         >
                             {filterStatus
                                 ? statuses.find(
@@ -854,7 +865,7 @@
                     >
                         <Select.Trigger
                             aria-label="Filter by academic year and semester"
-                            class="min-h-[44px] w-full min-w-0 sm:w-[250px] md:h-9 md:min-h-9"
+                            class="min-h-[44px] w-full min-w-0 sm:w-[min(100%,250px)]"
                         >
                             {filterCycle
                                 ? cycles.find(
@@ -886,7 +897,7 @@
                     <Button
                         type="button"
                         variant="outline"
-                        class="min-h-[44px] px-4 md:min-h-9 md:text-xs"
+                        class="min-h-[44px] px-4 md:text-xs"
                         onclick={clearAllFilters}
                     >
                         Reset
@@ -900,6 +911,7 @@
                 onClearAll={clearAllFilters}
             />
 
+            <div data-tour="admission-queue-container" data-tour-spotlight>
             {#if rows.length === 0}
                 <p
                     class="border-border text-muted-foreground rounded-lg border border-dashed p-8 text-center text-sm"
@@ -947,7 +959,7 @@
                                             onclick={() =>
                                                 sortByColumn('reference_code')}
                                         >
-                                            NOA / Reference
+                                            Application No.
                                             {#if filterSort === 'reference_code'}
                                                 {#if filterDir === 'asc'}<ArrowUp
                                                         class="size-4"
@@ -1123,7 +1135,7 @@
                                                 href={`/admissions/${attempt.id}`}
                                                 class="hover:underline"
                                             >
-                                                {attempt.reference_code}
+                                                {displayApplicationNumber(attempt.reference_code)}
                                             </Link>
                                         </Table.Cell>
                                         <Table.Cell class="px-3 py-2.5">
@@ -1166,22 +1178,26 @@
                                         </Table.Cell>
                                         <Table.Cell class="px-3 py-2.5">
                                             <Badge
-                                                variant={statusVariant(
+                                                variant={statusTone(
                                                     attempt.status,
                                                 )}
-                                                class="shrink-0 font-mono text-[10px] font-bold capitalize"
+                                                appearance="status"
                                             >
-                                                {statusLabel(attempt.status)}
+                                                {statusLabel(attempt.status, attempt)}
                                             </Badge>
                                             {#if attempt.document_summary}
                                                 <Link
                                                     href={`/admissions/${attempt.id}`}
-                                                    class="text-primary mt-1 block text-xs hover:underline"
+                                                    class="text-primary mt-1 block text-sm hover:underline"
                                                     aria-label={`Review documents for ${attempt.applicant_name}`}
                                                 >
-                                                    {attempt.document_summary
-                                                        .mandatory_pending_count}
-                                                    mandatory documents pending
+                                                    <Badge
+                                                        variant="warning"
+                                                        appearance="status"
+                                                    >
+                                                        {attempt.document_summary.mandatory_pending_count}
+                                                        mandatory documents pending
+                                                    </Badge>
                                                 </Link>
                                             {/if}
                                         </Table.Cell>
@@ -1226,8 +1242,9 @@
                         >
                             {#each rows as attempt (attempt.id)}
                                 <li
-                                    class="craft-card-depth group flex min-w-0 flex-col justify-between gap-3.5 p-5"
+                                    class="craft-card-depth group relative isolate flex min-w-0 flex-col justify-between gap-3.5 p-5"
                                 >
+                                    <CardCorner icon={GraduationCap} />
                                     <div class="min-w-0 space-y-3">
                                         <div
                                             class="border-border/50 flex min-w-0 items-start justify-between gap-2.5 border-b pb-2.5"
@@ -1277,17 +1294,17 @@
                                                     <p
                                                         class="text-muted-foreground font-mono text-xs break-all"
                                                     >
-                                                        {attempt.reference_code}
+                                                        {displayApplicationNumber(attempt.reference_code)}
                                                     </p>
                                                 </div>
                                             </div>
                                             <Badge
-                                                variant={statusVariant(
+                                                variant={statusTone(
                                                     attempt.status,
                                                 )}
-                                                class="shrink-0 font-mono text-[10px] font-bold capitalize"
+                                                appearance="status"
                                             >
-                                                {statusLabel(attempt.status)}
+                                                {statusLabel(attempt.status, attempt)}
                                             </Badge>
                                         </div>
 
@@ -1353,174 +1370,42 @@
                                         {#if attempt.document_summary}
                                             <Link
                                                 href={`/admissions/${attempt.id}`}
-                                                class="border-border/50 flex min-h-11 items-center justify-between gap-2 border-t pt-2 text-xs hover:underline"
+                                                class="border-border/50 flex min-h-11 items-center justify-between gap-2 border-t pt-2 text-sm hover:underline"
+                                                aria-label={`Review documents for ${attempt.applicant_name}`}
                                             >
-                                                <span
-                                                    >{attempt.document_summary
-                                                        .status ===
+                                                <span class="text-amber-800 font-medium dark:text-amber-200">
+                                                    {attempt.document_summary.status ===
                                                     'uninitialized'
                                                         ? 'Checklist not initialized'
-                                                        : attempt
-                                                                .document_summary
-                                                                .status ===
+                                                        : attempt.document_summary.status ===
                                                             'stale'
                                                           ? 'Checklist needs review'
-                                                          : attempt
-                                                                  .document_summary
-                                                                  .status ===
+                                                          : attempt.document_summary.status ===
                                                               'unknown_track'
                                                             ? 'Track needs Registrar review'
-                                                            : `${attempt.document_summary.deficient_count + attempt.document_summary.missing_count} documents to review`}</span
+                                                            : `${attempt.document_summary.deficient_count + attempt.document_summary.missing_count} documents to review`}
+                                                </span>
+                                                <Badge
+                                                    variant="warning"
+                                                    appearance="status"
                                                 >
-                                                <Badge variant="secondary"
-                                                    >{attempt.document_summary
-                                                        .mandatory_pending_count}
-                                                    mandatory pending</Badge
-                                                >
+                                                    {attempt.document_summary.mandatory_pending_count}
+                                                    mandatory documents pending
+                                                </Badge>
                                             </Link>
                                         {/if}
 
                                         {#if attempt.status === 'needs_correction'}
                                             <div
-                                                class="rounded border border-amber-500/20 bg-amber-500/10 p-2 font-sans text-[11px] text-amber-700 dark:text-amber-400"
+                                                class="rounded border border-amber-500/20 bg-amber-500/10 p-2 font-sans text-sm text-amber-800 dark:text-amber-200"
                                             >
                                                 Awaiting applicant correction
                                             </div>
                                         {/if}
                                     </div>
 
-                                    <div
-                                        class="border-border/40 flex flex-col gap-2.5 border-t pt-3"
-                                    >
-                                        <div
-                                            class="flex items-center justify-between gap-2"
-                                        >
-                                            <div
-                                                class="flex min-w-[130px] flex-1 items-center gap-1.5"
-                                            >
-                                                <Link
-                                                    href={`/admissions/${attempt.id}`}
-                                                    class="min-w-0 flex-1"
-                                                >
-                                                    <Button
-                                                        variant="default"
-                                                        size="sm"
-                                                        class="min-h-10 w-full gap-1.5 px-3 font-sans text-xs font-semibold shadow-sm"
-                                                    >
-                                                        <PanelRightOpen
-                                                            class="size-3.5 shrink-0"
-                                                        />
-                                                        <span class="truncate"
-                                                            >Review</span
-                                                        >
-                                                    </Button>
-                                                </Link>
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="icon"
-                                                    class="size-10 min-h-10 min-w-10 shrink-0"
-                                                    aria-label={`Quick preview for ${attempt.applicant_name}`}
-                                                    title="Quick preview"
-                                                    onclick={() =>
-                                                        showPreview(attempt)}
-                                                >
-                                                    <Eye
-                                                        class="size-4 shrink-0"
-                                                    />
-                                                </Button>
-                                            </div>
-
-                                            <div
-                                                class="flex shrink-0 items-center gap-1.5"
-                                            >
-                                                {#if attempt.status === 'accepted'}
-                                                    <span
-                                                        class="text-muted-foreground shrink-0 px-1 font-mono text-[11px]"
-                                                        >In pipeline</span
-                                                    >
-                                                {/if}
-                                                <div class="shrink-0">
-                                                    <PrintDocumentsSlot
-                                                        slotKey="admissions_registry_bulk"
-                                                        attemptIds={[
-                                                            attempt.id,
-                                                        ]}
-                                                        autoStart={true}
-                                                        compact={true}
-                                                        buttonVariant="outline"
-                                                        buttonSize="sm"
-                                                        class="min-h-10 shrink-0"
-                                                    />
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        {#if (capabilities.accept && canDecide(attempt)) || (capabilities.dismiss && canDecide(attempt)) || (capabilities.accept && canRevert(attempt))}
-                                            <div
-                                                class="border-border/30 flex flex-wrap items-center gap-1.5 border-t pt-2.5"
-                                            >
-                                                {#if capabilities.accept && canDecide(attempt)}
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        class="min-h-10 shrink-0 px-2.5 text-xs font-semibold whitespace-nowrap text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
-                                                        onclick={() =>
-                                                            accept(attempt)}
-                                                    >
-                                                        <CheckCircle2
-                                                            class="mr-1 h-3.5 w-3.5 shrink-0"
-                                                        />
-                                                        Accept
-                                                    </Button>
-                                                    {#if capabilities.verify_documents && hasUnverifiedDocuments(attempt)}
-                                                        <Button
-                                                            size="sm"
-                                                            variant="outline"
-                                                            class="min-h-10 shrink-0 border-emerald-600/30 px-2.5 text-xs font-semibold whitespace-nowrap text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
-                                                            title="Accept application and verify all document requirements"
-                                                            onclick={() =>
-                                                                acceptAndVerify(
-                                                                    attempt,
-                                                                )}
-                                                        >
-                                                            <CheckCheck
-                                                                class="mr-1 h-3.5 w-3.5 shrink-0"
-                                                            />
-                                                            Accept & verify all documents
-                                                        </Button>
-                                                    {/if}
-                                                {/if}
-                                                {#if capabilities.dismiss && canDecide(attempt)}
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        class="text-destructive hover:bg-destructive/5 ml-auto min-h-10 shrink-0 px-2.5 text-xs font-semibold whitespace-nowrap"
-                                                        onclick={() =>
-                                                            dismiss(attempt)}
-                                                    >
-                                                        <XCircle
-                                                            class="mr-1 h-3.5 w-3.5 shrink-0"
-                                                        />
-                                                        Dismiss
-                                                    </Button>
-                                                {/if}
-                                                {#if capabilities.accept && canRevert(attempt)}
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        class="min-h-10 shrink-0 px-2.5 text-xs font-semibold whitespace-nowrap"
-                                                        onclick={() =>
-                                                            reopen(attempt)}
-                                                    >
-                                                        <RotateCcw
-                                                            class="mr-1 h-3.5 w-3.5 shrink-0"
-                                                        />
-                                                        Reopen
-                                                    </Button>
-                                                {/if}
-                                            </div>
-                                        {/if}
+                                    <div class="border-border/40 flex justify-end border-t pt-3">
+                                        {@render rowControls(attempt, true)}
                                     </div>
                                 </li>
                             {/each}
@@ -1583,6 +1468,7 @@
                     {/snippet}
                 </BulkActionBar>
             {/if}
+            </div>
         {/if}
         {#if can_import_applicants}
             <ContextualImportModal
@@ -1617,7 +1503,7 @@
                         <li class="flex justify-between gap-3">
                             <span>{applicant.name}</span><span
                                 class="text-muted-foreground shrink-0"
-                                >{applicant.reference_code}</span
+                                >{displayApplicationNumber(applicant.reference_code)}</span
                             >
                         </li>
                     {/each}
@@ -1661,7 +1547,7 @@
                         <li class="flex justify-between gap-3">
                             <span>{applicant.name}</span><span
                                 class="text-muted-foreground shrink-0"
-                                >{applicant.reference_code}</span
+                                >{displayApplicationNumber(applicant.reference_code)}</span
                             >
                         </li>
                     {/each}
@@ -1849,95 +1735,6 @@
                         </Button>
                     </Dialog.Footer>
                 </form>
-            </Dialog.Content>
-        </Dialog.Root>
-        <Dialog.Root bind:open={previewDialogOpen}>
-            <Dialog.Content class="sm:max-w-lg">
-                {#if previewAttempt}
-                    <Dialog.Header>
-                        <Dialog.Title>Applicant preview</Dialog.Title>
-                        <Dialog.Description>
-                            A quick summary of this admission application.
-                        </Dialog.Description>
-                    </Dialog.Header>
-                    <div class="space-y-4">
-                        <div
-                            class="border-border bg-muted/30 flex items-center gap-3 rounded-xl border p-4"
-                        >
-                            <div
-                                class="bg-primary/10 text-primary flex size-12 shrink-0 items-center justify-center rounded-full font-semibold"
-                            >
-                                {initials(previewAttempt.applicant_name)}
-                            </div>
-                            <div class="min-w-0 flex-1">
-                                <p class="truncate font-semibold">
-                                    {previewAttempt.applicant_name}
-                                </p>
-                                <p
-                                    class="text-muted-foreground truncate text-sm"
-                                >
-                                    {previewAttempt.contact_email}
-                                </p>
-                            </div>
-                            <Badge
-                                variant={statusVariant(previewAttempt.status)}
-                                class="shrink-0 capitalize"
-                            >
-                                {statusLabel(previewAttempt.status)}
-                            </Badge>
-                        </div>
-                        <dl class="grid gap-3 text-sm sm:grid-cols-2">
-                            <div>
-                                <dt
-                                    class="text-muted-foreground text-xs font-medium"
-                                >
-                                    Reference code
-                                </dt>
-                                <dd class="mt-1 font-mono font-medium">
-                                    {previewAttempt.reference_code}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt
-                                    class="text-muted-foreground text-xs font-medium"
-                                >
-                                    Program
-                                </dt>
-                                <dd class="mt-1 font-medium">
-                                    {previewAttempt.preferred_program_code ??
-                                        '—'}
-                                </dd>
-                            </div>
-                            <div class="sm:col-span-2">
-                                <dt
-                                    class="text-muted-foreground text-xs font-medium"
-                                >
-                                    Date submitted
-                                </dt>
-                                <dd class="mt-1">
-                                    {formatDateTime(
-                                        previewAttempt.submitted_at,
-                                    )}
-                                </dd>
-                            </div>
-                        </dl>
-                    </div>
-                    <Dialog.Footer>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="min-h-[44px]"
-                            onclick={() => (previewDialogOpen = false)}
-                        >
-                            Close
-                        </Button>
-                        <Link href={`/admissions/${previewAttempt.id}`}>
-                            <Button type="button" class="min-h-[44px]">
-                                Open application
-                            </Button>
-                        </Link>
-                    </Dialog.Footer>
-                {/if}
             </Dialog.Content>
         </Dialog.Root>
     </div>

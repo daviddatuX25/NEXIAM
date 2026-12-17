@@ -6,6 +6,7 @@
     import * as Card from '@/Components/ui/card';
     import { useForm } from '@inertiajs/svelte';
     import { KeyRound, TicketCheck } from 'lucide-svelte';
+    import ManualPageGuideTrigger from '@/Components/kit/Walkthrough/ManualPageGuideTrigger.svelte';
 
     const form = useForm({ reference: '', fallback: '', token: '' });
     let fragmentLoaded = false;
@@ -41,11 +42,15 @@
 </svelte:head>
 
 <GuestLayout>
+    <div data-xiam-surface="page:Staff/Activate">
     <Card.Root
         variant="glass"
         class="border-border/60 border shadow-xl backdrop-blur-xl"
     >
         <Card.Header class="text-center">
+            <div class="flex justify-end">
+                <ManualPageGuideTrigger tourKey="page:Staff/Activate" label="Activate Staff Account guide" location="at the top of the card" />
+            </div>
             <div
                 class="bg-primary/10 text-primary mx-auto mb-2 flex size-12 items-center justify-center rounded-full"
             >
@@ -60,7 +65,7 @@
             </Card.Description>
         </Card.Header>
         <Card.Content>
-            <form onsubmit={submit} class="space-y-4">
+            <form onsubmit={submit} data-walkthrough-dirty={form.isDirty || form.processing ? 'true' : 'false'} class="space-y-4">
                 <div class="space-y-2">
                     <Label for="voucher-reference">Voucher reference</Label>
                     <Input
@@ -137,4 +142,5 @@
             </div>
         </Card.Footer>
     </Card.Root>
+    </div>
 </GuestLayout>

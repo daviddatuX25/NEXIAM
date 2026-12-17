@@ -77,7 +77,7 @@ class ReconsiderAdmissionAttempt
                         'reference_code' => $attempt->reference_code,
                         'prior_status' => $priorStatus,
                         'reason' => $reason,
-                        'exam_eligible' => false,
+                        'exam_eligible' => $attempt->isExamEligible(),
                         'active_assignment_count' => $assignmentCount,
                         'assignments_preserved' => true,
                     ], (string) $actor->id);

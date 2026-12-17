@@ -271,3 +271,30 @@ test('pre-application inquiry transactionally marries to the applicant attempt o
             ->where('inquiries.0.subject', 'Document Requirements (Form 138, PSA, TOR)')
         );
 });
+
+test('pre-application modal and inquiry creation stay enabled in production even before office clerks accept invitations', function (): void {
+    seedE2Foundation();
+    $environment = app()->environment();
+    try {
+        app()->instance('env', 'production');
+
+        $modal = $this->getJson(route('public.inquiries.modal'))
+            ->assertOk()
+            ->assertJsonPath('inquiry_state.available', true)
+            ->assertJsonCount(2, 'inquiry_state.destinations');
+
+        $deviceToken = (string) $modal->json('device_token');
+        $this->withHeader(ApplicantOfficeInquiryAccess::DEVICE_HEADER, $deviceToken)
+            ->postJson(route('public.inquiries.store'), [
+                'office' => 'registrar',
+                'subject' => 'Production pre-application question',
+                'body' => 'Can I submit an inquiry before Registrar staff invitations finish?',
+                'idempotency_key' => (string) Str::uuid(),
+            ])
+            ->assertOk()
+            ->assertJsonPath('office', 'registrar')
+            ->assertJsonPath('status', 'open');
+    } finally {
+        app()->instance('env', $environment);
+    }
+});

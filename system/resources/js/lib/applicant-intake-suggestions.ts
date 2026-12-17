@@ -2,6 +2,7 @@ export interface ApplicantIntakeSuggestion {
     key: string;
     label: string;
     aliases: string[];
+    address?: string | null;
 }
 
 const ignoredInitialWords: Record<string, true> = {

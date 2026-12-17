@@ -2,7 +2,10 @@
 
 namespace App\Admission\Queries;
 
+use App\Admission\Support\AdmissionEducationFields;
 use App\Admission\Support\AttemptProgramFacts;
+use App\Authorization\CapabilityAuthorizer;
+use App\Authorization\CapabilityCatalog;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\AdmissionDocumentCorrectionRequest;
 use App\Models\Communications\PublicPolicyRevision;
@@ -19,8 +22,9 @@ final class ShowAdmissionAttemptQuery
     public function handle(AdmissionAttempt $attempt, ?User $staffActor = null): array
     {
         $attempt->loadMissing([
-            'identity:id,first_name,middle_name,last_name,suffix,birthdate,sex,email,phone',
+            'identity:id,first_name,middle_name,last_name,suffix,birthdate,sex,email,phone,lrn,place_of_birth,citizenship,religion,campus_preference_1,campus_preference_2',
             'academicCycle:id,code,name',
+            'applicationWindow:id,academic_cycle_id,exam_scheduling_requires_acceptance',
             'gradeValues:id,admission_attempt_id,field_code,value',
             'privacyPolicy:id,title',
         ]);
@@ -36,11 +40,31 @@ final class ShowAdmissionAttemptQuery
             $identity?->last_name,
             $identity?->suffix,
         ])));
+        $canViewDeclarations = false;
+        if ($staffActor !== null) {
+            $authorizer = app(CapabilityAuthorizer::class);
+            $canViewDeclarations = $authorizer->decideFresh(
+                $staffActor,
+                CapabilityCatalog::REGISTRAR_APPLICATIONS_VIEW,
+                [
+                    'office' => 'registrar',
+                    'institution_id' => (int) $attempt->institution_id,
+                ],
+            )->allowed;
+        }
+        $declarations = $canViewDeclarations ? [
+            'indigenous_peoples_status' => $attempt->indigenous_peoples_status?->value ?? $attempt->indigenous_peoples_status,
+            'cultural_minority_group' => $attempt->cultural_minority_group,
+            'pwd_status' => $attempt->pwd_status?->value ?? $attempt->pwd_status,
+            'solo_parent_status' => $attempt->solo_parent_status?->value ?? $attempt->solo_parent_status,
+            'four_ps_status' => $attempt->four_ps_status?->value ?? $attempt->four_ps_status,
+        ] : null;
 
         return [
             'id' => $attempt->id,
             'reference_code' => $attempt->reference_code,
             'status' => $attempt->status,
+            'exam_scheduling_requires_acceptance' => $attempt->requiresAcceptanceForExamScheduling(),
             'version' => $attempt->version,
             'applicant_name' => $name !== '' ? $name : 'Unknown',
             'identity' => [
@@ -52,12 +76,31 @@ final class ShowAdmissionAttemptQuery
                 'sex' => $identity?->sex,
                 'email' => $identity?->email,
                 'phone' => $identity?->phone,
+                'lrn' => $identity?->lrn,
+                'place_of_birth' => $identity?->place_of_birth,
+                'citizenship' => $identity?->citizenship,
+                'religion' => $identity?->religion,
+                'campus_preference_1' => $identity?->campus_preference_1,
+                'campus_preference_2' => $identity?->campus_preference_2,
             ],
+            'lrn' => $attempt->lrn,
+            'place_of_birth' => $attempt->place_of_birth,
+            'citizenship' => $attempt->citizenship,
+            'religion' => $attempt->religion,
+            'campus_preference_1' => $attempt->campus_preference_1,
+            'campus_preference_2' => $attempt->campus_preference_2,
             'contact_email' => $attempt->contact_email ?? $identity?->email,
             'contact_phone' => $attempt->contact_phone ?? $identity?->phone,
             'applicant_type' => $attempt->applicant_type,
             'last_school_enrolled' => $attempt->last_school_enrolled,
             'strand' => $attempt->strand,
+            ...$attempt->only(AdmissionEducationFields::NEW_FIELDS),
+            ...$attempt->only([
+                'education_catalog_entry_id',
+                'education_catalog_entry_version',
+                'education_catalog_choice',
+                'education_catalog_snapshot',
+            ]),
             'program_preferences' => array_values(array_filter([
                 $attempt->program_preference_1_code,
                 $attempt->program_preference_2_code,
@@ -71,6 +114,12 @@ final class ShowAdmissionAttemptQuery
                 'province' => $attempt->province,
                 'zip_code' => $attempt->zip_code,
             ],
+            'indigenous_peoples_status' => $declarations['indigenous_peoples_status'] ?? null,
+            'cultural_minority_group' => $declarations['cultural_minority_group'] ?? null,
+            'pwd_status' => $declarations['pwd_status'] ?? null,
+            'solo_parent_status' => $declarations['solo_parent_status'] ?? null,
+            'four_ps_status' => $declarations['four_ps_status'] ?? null,
+            'declarations' => $declarations,
             'dismissal_reason' => $attempt->dismissal_reason,
             'cycle' => [
                 'code' => $attempt->academicCycle?->code,

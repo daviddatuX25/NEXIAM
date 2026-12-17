@@ -130,10 +130,11 @@ type CapturedResponse = {
     body_sha256: string | null;
     body_bytes: number | null;
     body_file: string | null;
+    pdf_file?: string | null;
+    pdf_sha256?: string | null;
+    pdf_bytes?: number | null;
+    embedder_html?: boolean;
     parsed_json?: Record<string, unknown>;
-    pdf_file?: string;
-    pdf_sha256?: string;
-    pdf_bytes?: number;
     error?: string;
 };
 
@@ -441,7 +442,14 @@ function createCapture(page: Page, fixtureCase: FixtureCase, caseDir: string, ba
             body_bytes: null,
             body_file: null,
         };
-        const statusTimelineRecord = isStatus
+        const statusTimelineRecord: {
+            at: string;
+            request_id: number;
+            http_status: number;
+            content_type: string;
+            job_status: unknown;
+            safe_error: unknown;
+        } | null = isStatus
             ? {
                 at: record.response_at,
                 request_id: record.request_id,
@@ -451,7 +459,6 @@ function createCapture(page: Page, fixtureCase: FixtureCase, caseDir: string, ba
                 safe_error: null,
             }
             : null;
-        if (statusTimelineRecord) printStatusTimeline.push(statusTimelineRecord);
         try {
             const body = await Promise.race([
                 response.body(),
@@ -1107,7 +1114,8 @@ async function inspectResultWordRequester(context: BrowserContext, fixtureCase: 
         .sort((left, right) => left.request_id - right.request_id)
         .at(-1) ?? null;
     const snapshotPath = path.join(attemptDir, 'print-job-snapshot.json');
-    const snapshot = await readOnlySnapshot(fixtureCase, jobId, snapshotPath).catch((error) => ({ error: String(error) }));
+    const snapshot: Record<string, unknown> = await readOnlySnapshot(fixtureCase, jobId, snapshotPath)
+        .catch((error): Record<string, unknown> => ({ error: String(error) }));
     const job = typeof snapshot.print_job === 'object' && snapshot.print_job !== null
         ? snapshot.print_job as Record<string, unknown>
         : null;

@@ -34,7 +34,6 @@ use App\Models\Foundation\AptitudeArea;
 use App\Models\Foundation\Institution;
 use App\Models\User;
 use Illuminate\Filesystem\Filesystem;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -48,24 +47,10 @@ function prepareTestKitAcceptanceFixtureEnvironment(): void
     $connection = (string) config('database.default');
     $database = config("database.connections.{$connection}.database");
     $driver = (string) config("database.connections.{$connection}.driver");
-    $safeDedicatedOmrCameraPostgres = $driver === 'pgsql'
-        && $database === 'nexiam_omr_assisted_verify_20261019_a4c8'
-        && defined('OMR_CAMERA_POSTGRES_ACCEPTANCE_DATABASE')
-        && constant('OMR_CAMERA_POSTGRES_ACCEPTANCE_DATABASE') === 'nexiam_omr_assisted_verify_20261019_a4c8'
-        && getenv('APP_ENV') === 'testing'
-        && getenv('DB_CONNECTION') === 'pgsql'
-        && getenv('DB_DATABASE') === 'nexiam_omr_assisted_verify_20261019_a4c8'
-        && getenv('DB_URL') === ''
-        && getenv('NEXIAM_TEST_PIN_SQLITE') === '0'
-        && config('database.default') === 'pgsql'
-        && (string) config('database.connections.pgsql.database') === 'nexiam_omr_assisted_verify_20261019_a4c8'
-        && (string) config('database.connections.pgsql.url') === ''
-        && (string) DB::connection()->scalar('SELECT current_database()') === 'nexiam_omr_assisted_verify_20261019_a4c8';
     $safeDatabase = ($driver === 'sqlite' && $database === ':memory:')
-        || ($driver === 'pgsql' && is_string($database) && str_starts_with($database, 'nexiam_test_kit_acceptance_'))
-        || $safeDedicatedOmrCameraPostgres;
+        || ($driver === 'pgsql' && is_string($database) && str_starts_with($database, 'nexiam_test_kit_acceptance_'));
     if (! $safeDatabase) {
-        throw new RuntimeException('Test-kit acceptance fixtures require SQLite :memory:, a nexiam_test_kit_acceptance_* PostgreSQL database, or the exact guarded OMR camera PostgreSQL acceptance database.');
+        throw new RuntimeException('Test-kit acceptance fixtures require SQLite :memory: or a nexiam_test_kit_acceptance_* PostgreSQL database.');
     }
 
     if ($root === null) {
@@ -93,11 +78,10 @@ function testKitAcceptanceFixture(User $actor, Institution $institution, bool $a
 {
     require_once __DIR__.'/PhysicalChallengeHelpers.php';
     prepareTestKitAcceptanceFixtureEnvironment();
-    if (! in_array($scenario, ['native', 'opaque-swapped', 'optional-attachment'], true)) {
+    if (! in_array($scenario, ['native', 'opaque-swapped'], true)) {
         throw new RuntimeException('Unknown synthetic acceptance fixture scenario.');
     }
     $opaqueSwapped = $scenario === 'opaque-swapped';
-    $optionalAttachment = $scenario === 'optional-attachment';
     $suffix = Str::upper(Str::random(8));
     $area = AptitudeArea::query()->updateOrCreate(
         ['code' => 'LOGIC'],
@@ -149,9 +133,7 @@ function testKitAcceptanceFixture(User $actor, Institution $institution, bool $a
                     ? 'repository-artifact:tests/Fixtures/TestKit/two-item-count-opaque-swapped-v1.json; AI-authored synthetic software-only procedure, not an institutional source'
                     : 'repository-artifact:tests/Fixtures/TestKit/two-item-count-native-v1.json; this is a synthetic software procedure, not an institutional source',
                 'permitted_use_reference' => 'Synthetic software acceptance only; no institutional source or rights claim',
-                'material_requirement' => $optionalAttachment
-                    ? TestInstrumentVersion::MATERIAL_REQUIREMENT_NO_PAPER
-                    : TestInstrumentVersion::MATERIAL_REQUIREMENT_PAPER_BACKED,
+                'material_requirement' => TestInstrumentVersion::MATERIAL_REQUIREMENT_PAPER_BACKED,
                 'administration_procedure_reference' => $opaqueSwapped
                     ? 'Synthetic software acceptance procedure: physical slot KAPPA is LOGIC_Q_2→formal item 2/token::cobalt; slot OMEGA is LOGIC_Q_1→formal item 1/token::amber; one point per exact match; no institutional or publisher procedure is represented.'
                     : 'Synthetic software acceptance procedure: one page, fixed Set A, LOGIC_Q_1=A and LOGIC_Q_2=B, one point per exact match; no institutional or publisher procedure is represented.',
@@ -182,13 +164,11 @@ function testKitAcceptanceFixture(User $actor, Institution $institution, bool $a
                 'construct_aptitude_area_id' => (int) $area->id,
                 'input_codes' => [],
                 'input_contract_json' => [
-                    'allowed_sources' => $optionalAttachment ? ['manual', 'import'] : ['import', 'manual', 'omr'],
-                    'required_resources' => $optionalAttachment ? [] : ['answer_sheet', 'booklet_form', 'key'],
-                    'source_requirements' => array_fill_keys($optionalAttachment ? ['manual', 'import'] : ['import', 'manual', 'omr'], [
+                    'allowed_sources' => ['import', 'manual', 'omr'],
+                    'required_resources' => ['answer_sheet', 'booklet_form', 'key'],
+                    'source_requirements' => array_fill_keys(['import', 'manual', 'omr'], [
                         'unit' => 'count',
-                        'identity_requirements' => $optionalAttachment
-                            ? ['administration', 'metric']
-                            : ['administration', 'answer_sheet', 'booklet_form', 'key', 'metric'],
+                        'identity_requirements' => ['administration', 'answer_sheet', 'booklet_form', 'key', 'metric'],
                     ]),
                 ],
             ]],

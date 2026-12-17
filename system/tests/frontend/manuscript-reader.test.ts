@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
-import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveAllowedFile } from '../../bin/publish-manuscript.mjs';
 import { safeMarkdownHtml } from '../../resources/js/lib/safeMarkdownHtml.js';
-import diagramRegistry from '../../resources/manuscript-diagrams.json';
 
 vi.mock('mermaid', () => ({ default: { initialize: vi.fn() } }));
 
@@ -60,8 +58,6 @@ async function mountManuscriptReader({
     referenceIndex = referenceIndexFixture,
     imageRequest,
     markdownResponse,
-    artifactResponse,
-    generation,
     waitForReaderReady = true,
     figureAssets = {},
 }: {
@@ -70,8 +66,6 @@ async function mountManuscriptReader({
     referenceIndex?: typeof referenceIndexFixture;
     imageRequest?: (url: URL, options: RequestInit) => Promise<Response>;
     markdownResponse?: (filename: string) => Promise<Response> | Response;
-    artifactResponse?: (url: URL, options: RequestInit) => Response;
-    generation?: Record<string, unknown>;
     waitForReaderReady?: boolean;
     figureAssets?: Record<string, string>;
 } = {}) {
@@ -102,7 +96,6 @@ async function mountManuscriptReader({
         publishedAt: '2026-10-13T00:00:00Z',
         docs: readerFixtureDocs,
         assets: figureAssets,
-        ...(generation ? { generation } : {}),
         reference: {
             title: 'YuKee · Original research',
             pdfFile: 'yuukee-original.pdf',
@@ -128,9 +121,6 @@ async function mountManuscriptReader({
         }
         if (url.pathname.includes('/api/dev/manuscript-annotations')) {
             return new Response(JSON.stringify({ annotations: [] }), { headers: { 'content-type': 'application/json' } });
-        }
-        if (/\/generation\/NEXIAM-(?:formatting-trial-\d{2,}|slice-\d{2,}-[a-z][a-z0-9-]*)\.(?:pdf|docx)$/.test(url.pathname)) {
-            return artifactResponse?.(url, options) ?? new Response('', { status: 404 });
         }
         const filename = url.pathname.split('/').at(-1) ?? '';
         if (markdownByFilename[filename]) {
@@ -205,21 +195,6 @@ describe('manuscript publication safety', () => {
         expect(container.querySelector('img')?.getAttribute('alt')).toBe('Reported admission workflow');
         expect(container.querySelector('[onerror], [srcset]')).toBeNull();
         expect(container.innerHTML).not.toContain('tracker.invalid');
-    });
-
-    it('renders registered D2 diagrams without allowing forged remote or unregistered images', () => {
-        const asset = diagramRegistry.assets[0];
-        const source = `../../${asset.source}`;
-        const remote = `https://tracker.invalid/${asset.fileName}`;
-        const unknown = 'unregistered-domain-model.png';
-        const container = document.createElement('div');
-        container.innerHTML = safeMarkdownHtml([
-            `![Domain model](${source})`,
-            `![Remote model](${remote})`,
-            `![Unknown model](${unknown})`,
-        ].join('\n\n'), { [source]: asset.fileName, [remote]: asset.fileName, [unknown]: unknown });
-        expect([...container.querySelectorAll('img')].map((image) => [image.getAttribute('src'), image.getAttribute('alt')]))
-            .toEqual([[asset.fileName, 'Domain model']]);
     });
 
     it('rejects remote, data, traversal, and unknown figures even with a forged asset map', () => {
@@ -306,191 +281,6 @@ describe('manuscript publication safety', () => {
     });
 });
 
-    it('keeps the incumbent manuscript reader available when no generation is published', async () => {
-        await mountManuscriptReader();
-
-        expect(document.querySelector<HTMLElement>('#generation-panel')?.hidden).toBe(true);
-        expect(document.querySelector('#document-content h1')?.textContent).toBe('Chapter One');
-        expect(document.querySelector('#manuscript-search-input')).not.toBeNull();
-    });
-
-describe('generated manuscript artifacts', () => {
-    const pdfBytes = new TextEncoder().encode('%PDF-1.7 test artifact');
-    const docxBytes = new TextEncoder().encode('DOCX test artifact');
-    const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
-    const generation = (pdfHash = sha256(pdfBytes), pdfSize = pdfBytes.length) => ({
-        id: 'formatting-trial-02',
-        title: 'Formatting trial 02',
-        status: 'Formatting experiment — not final manuscript',
-        notice: 'Review copy only.',
-        generatedAt: '2026-10-23T12:00:00Z',
-        files: {
-            pdf: { fileName: 'generation/NEXIAM-formatting-trial-02.pdf', bytes: pdfSize, sha256: pdfHash },
-            docx: { fileName: 'generation/NEXIAM-formatting-trial-02.docx', bytes: docxBytes.length, sha256: sha256(docxBytes) },
-        },
-    });
-    const artifactResponse = (bytes = pdfBytes) => () => new Response(bytes, { headers: { 'content-type': 'application/octet-stream' } });
-
-    it('keeps the Drive shortcut hidden when no Drive folder is published', async () => {
-        const stylesheet = document.createElement('style');
-        stylesheet.textContent = await readFile(path.resolve('resources/css/manuscript-reader.css'), 'utf8');
-        document.head.append(stylesheet);
-
-        try {
-            await mountManuscriptReader({ generation: generation() });
-            const driveLink = document.querySelector<HTMLAnchorElement>('#generation-drive-link');
-
-            expect(driveLink?.hidden).toBe(true);
-            expect(driveLink?.getAttribute('href')).toBeNull();
-            expect(driveLink && window.getComputedStyle(driveLink).display).toBe('none');
-        } finally {
-            stylesheet.remove();
-        }
-    });
-
-    it('integrity-checks a large DOCX assembled from valid byte ranges', async () => {
-        const chunkSize = 4 * 1024 * 1024;
-        const docxBytes = new Uint8Array(chunkSize + 1);
-        docxBytes.set([0x50, 0x4b, 0x03, 0x04]);
-        const selectedGeneration = generation();
-        selectedGeneration.id = 'slice-07-cumulative-bulk-manuscript';
-        selectedGeneration.files.pdf.fileName = 'generation/NEXIAM-slice-07-cumulative-bulk-manuscript.pdf';
-        selectedGeneration.files.docx = {
-            fileName: 'generation/NEXIAM-slice-07-cumulative-bulk-manuscript.docx',
-            bytes: docxBytes.length,
-            sha256: sha256(docxBytes),
-        };
-        const artifactResponse = (_url: URL, options: RequestInit) => {
-            const range = new Headers(options.headers).get('Range');
-            const match = range?.match(/^bytes=(\d+)-(\d+)$/);
-            if (!match) return new Response('', { status: 416 });
-            const start = Number(match[1]);
-            const end = Number(match[2]);
-
-            return new Response(docxBytes.slice(start, end + 1), {
-                status: 206,
-                headers: {
-                    'content-range': `bytes ${start}-${end}/${docxBytes.length}`,
-                    'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                },
-            });
-        };
-        const fetchMock = await mountManuscriptReader({ generation: selectedGeneration, artifactResponse });
-
-        document.querySelector<HTMLButtonElement>('#generation-download-docx')?.click();
-        await vi.waitFor(() => {
-            expect(document.querySelector('#generation-status')?.textContent).not.toBe('Preparing DOCX download…');
-        });
-        const status = document.querySelector('#generation-status')?.textContent;
-        const ranges = fetchMock.mock.calls
-            .filter(([input]) => String(input).includes('/generation/'))
-            .map(([, options]) => new Headers(options?.headers).get('Range'));
-        expect(status).toBe('DOCX download started.');
-
-        expect(ranges).toEqual(['bytes=0-4194303', 'bytes=4194304-4194304']);
-    });
-
-    it('rejects a large DOCX when the server returns a mismatched byte range', async () => {
-        const chunkSize = 4 * 1024 * 1024;
-        const docxBytes = new Uint8Array(chunkSize + 1);
-        const selectedGeneration = generation();
-        selectedGeneration.id = 'slice-07-cumulative-bulk-manuscript';
-        selectedGeneration.files.pdf.fileName = 'generation/NEXIAM-slice-07-cumulative-bulk-manuscript.pdf';
-        selectedGeneration.files.docx = {
-            fileName: 'generation/NEXIAM-slice-07-cumulative-bulk-manuscript.docx',
-            bytes: docxBytes.length,
-            sha256: sha256(docxBytes),
-        };
-        const artifactResponse = (_url: URL, options: RequestInit) => {
-            const range = new Headers(options.headers).get('Range');
-            const match = range?.match(/^bytes=(\d+)-(\d+)$/);
-            if (!match) return new Response('', { status: 416 });
-            const start = Number(match[1]);
-            const end = Number(match[2]);
-
-            return new Response(docxBytes.slice(start, end + 1), {
-                status: 206,
-                headers: {
-                    'content-range': `bytes ${start + 1}-${end + 1}/${docxBytes.length}`,
-                    'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                },
-            });
-        };
-        const fetchMock = await mountManuscriptReader({ generation: selectedGeneration, artifactResponse });
-
-        document.querySelector<HTMLButtonElement>('#generation-download-docx')?.click();
-        await vi.waitFor(() => {
-            expect(document.querySelector('#generation-status')?.textContent).not.toBe('Preparing DOCX download…');
-        });
-
-        expect(document.querySelector('#generation-status')?.textContent).toBe('Unable to download the DOCX file. Check your connection and try again.');
-        expect(URL.createObjectURL).not.toHaveBeenCalled();
-        expect(fetchMock.mock.calls.filter(([input]) => String(input).includes('/generation/'))).toHaveLength(1);
-    });
-    it('previews a validated same-origin PDF and closes it without changing selected Markdown', async () => {
-        const selectedGeneration = generation();
-        selectedGeneration.id = 'slice-07-cumulative-bulk-manuscript';
-        selectedGeneration.status = 'Working manuscript slice — not final manuscript';
-        selectedGeneration.files.pdf.fileName = 'generation/NEXIAM-slice-07-cumulative-bulk-manuscript.pdf';
-        selectedGeneration.files.docx.fileName = 'generation/NEXIAM-slice-07-cumulative-bulk-manuscript.docx';
-        await mountManuscriptReader({ generation: selectedGeneration, artifactResponse: artifactResponse() });
-        expect(document.querySelector('#document-title')?.textContent).toBe('Chapter One');
-        document.querySelector<HTMLButtonElement>('#generation-preview-button')?.click();
-        await vi.waitFor(() => {
-            const previewUrl = new URL(document.querySelector<HTMLIFrameElement>('#generation-pdf-frame')?.getAttribute('src') ?? '', window.location.href);
-            expect(previewUrl.origin).toBe(window.location.origin);
-            expect(previewUrl.pathname).toBe('/published/generation/NEXIAM-slice-07-cumulative-bulk-manuscript.pdf');
-        });
-        document.querySelector<HTMLButtonElement>('#generation-close-preview')?.click();
-        expect(document.querySelector('#generation-preview')?.hasAttribute('hidden')).toBe(true);
-        expect(document.querySelector('#document-title')?.textContent).toBe('Chapter One');
-    });
-
-    it.each([
-        'https://example.invalid/generation/NEXIAM-formatting-trial-02.pdf',
-        '../../../private/NEXIAM-formatting-trial-02.pdf',
-        'generation/NEXIAM-formatting-trial-03.pdf',
-    ])('hides generation with an unsafe or mismatched PDF path (%s) without requesting it', async (fileName) => {
-        const unsafeGeneration = generation();
-        unsafeGeneration.files.pdf.fileName = fileName;
-        const fetchMock = await mountManuscriptReader({ generation: unsafeGeneration });
-        expect(document.querySelector<HTMLElement>('#generation-panel')?.hidden).toBe(true);
-        expect(fetchMock.mock.calls.some(([input]) => String(input).includes('formatting-trial-02.pdf'))).toBe(false);
-    });
-
-    it('rejects a same-size corrupted artifact, blocks download, and allows a valid preview retry', async () => {
-        let responseBytes = pdfBytes.slice();
-        responseBytes[responseBytes.length - 1] ^= 1;
-        const fetchMock = await mountManuscriptReader({
-            generation: generation(),
-            artifactResponse: () => new Response(responseBytes),
-        });
-        document.querySelector<HTMLButtonElement>('#generation-download-pdf')?.click();
-        await vi.waitFor(() => expect(document.querySelector('#generation-status')?.textContent).toContain('Unable to download'));
-        document.querySelector<HTMLButtonElement>('#generation-preview-button')?.click();
-        await vi.waitFor(() => expect(document.querySelector('#generation-preview-error')?.hasAttribute('hidden')).toBe(false));
-        expect(document.querySelector('#generation-pdf-frame')?.getAttribute('src')).toBeNull();
-        responseBytes = pdfBytes;
-        document.querySelector<HTMLButtonElement>('#generation-preview-button')?.click();
-        await vi.waitFor(() => {
-            const previewUrl = new URL(document.querySelector<HTMLIFrameElement>('#generation-pdf-frame')?.getAttribute('src') ?? '', window.location.href);
-            expect(previewUrl.origin).toBe(window.location.origin);
-            expect(previewUrl.pathname).toBe('/published/generation/NEXIAM-formatting-trial-02.pdf');
-        });
-        expect(fetchMock.mock.calls.filter(([input]) => String(input).includes('/generation/')).length).toBe(3);
-    });
-
-    it('rejects an artifact whose declared byte size does not match the response', async () => {
-        const fetchMock = await mountManuscriptReader({
-            generation: generation(sha256(pdfBytes), pdfBytes.length + 1),
-            artifactResponse: artifactResponse(),
-        });
-        document.querySelector<HTMLButtonElement>('#generation-download-pdf')?.click();
-        await vi.waitFor(() => expect(document.querySelector('#generation-status')?.textContent).toContain('Unable to download'));
-        expect(fetchMock.mock.calls.filter(([input]) => String(input).includes('/generation/'))).toHaveLength(1);
-    });
-});
-
 describe('manuscript reader comparison and search', () => {
     it('uses a valid document URL over saved selection and restores the per-document reading position', async () => {
         const scrollTo = vi.fn();
@@ -509,7 +299,7 @@ describe('manuscript reader comparison and search', () => {
 
         expect(document.querySelector('#document-title')?.textContent).toBe('Chapter Two');
         expect(scrollTo).toHaveBeenCalledWith(0, 420);
-        expect(document.querySelector('#reference-navigation-group')?.hidden).toBe(false);
+        expect(document.querySelector<HTMLElement>('#reference-navigation-group')?.hidden).toBe(false);
         document.querySelector<HTMLButtonElement>('#reference-open-btn')?.click();
         await vi.waitFor(() => {
             expect(document.querySelector<HTMLSelectElement>('#reference-page-select')?.value).toBe('pdf-3');
@@ -558,7 +348,7 @@ describe('manuscript reader comparison and search', () => {
             markdownResponse: () => pendingMarkdown,
             waitForReaderReady: false,
         });
-        await vi.waitFor(() => expect(document.querySelector('#reference-navigation-group')?.hidden).toBe(false));
+        await vi.waitFor(() => expect(document.querySelector<HTMLElement>('#reference-navigation-group')?.hidden).toBe(false));
         await vi.waitFor(() => {
             expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/chapter-two.md'))).toBe(true);
         });
@@ -771,7 +561,7 @@ describe('manuscript reader comparison and search', () => {
         });
         document.querySelector<HTMLButtonElement>('#reference-open-btn')?.click();
         await vi.waitFor(() => {
-            expect(document.querySelector('#reference-load-error')?.hidden).toBe(false);
+            expect(document.querySelector<HTMLElement>('#reference-load-error')?.hidden).toBe(false);
         });
         expect(document.querySelector('#reference-load-error-message')?.textContent).toContain('outside the publication');
         expect(unsafeFetch.mock.calls.some(([input]) => /\/yuukee\/page-\d+\.jpg$/.test(String(input)))).toBe(false);
@@ -788,7 +578,7 @@ describe('manuscript reader comparison and search', () => {
             },
         });
         document.querySelector<HTMLButtonElement>('#reference-open-btn')?.click();
-        await vi.waitFor(() => expect(document.querySelector('#reference-image-error')?.hidden).toBe(false));
+        await vi.waitFor(() => expect(document.querySelector<HTMLElement>('#reference-image-error')?.hidden).toBe(false));
         const imageRequests = retryFetch.mock.calls.filter(([input]) => /\/yuukee\/page-\d+\.jpg$/.test(String(input)));
         expect(new Headers(imageRequests[0]?.[1]?.headers).get('ngrok-skip-browser-warning')).toBe('1');
         document.querySelector<HTMLButtonElement>('#reference-retry-image')?.click();

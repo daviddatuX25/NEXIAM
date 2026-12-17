@@ -35,6 +35,24 @@ describe('ApplicantBirthdateInput', () => {
         expect(input).toHaveProperty('value', '09-25-2003');
     });
 
+    it('uses native validity for MM-DD-YYYY including a valid leap day', async () => {
+        const view = render(ApplicantBirthdateInput, {
+            props: { id: 'birthdate', value: '' },
+        });
+        const input = view.getByRole('textbox', {
+            name: /birthdate/i,
+        }) as HTMLInputElement;
+
+        await fireEvent.input(input, { target: { value: '02-29-2008' } });
+        expect(input.value).toBe('02-29-2008');
+        expect(input.checkValidity()).toBe(true);
+
+        await fireEvent.input(input, { target: { value: '13-29-2008' } });
+        expect(input.value).toBe('13-29-2008');
+        expect(input.checkValidity()).toBe(false);
+    });
+
+
     it('associates format and validation feedback with the required input', () => {
         const view = render(ApplicantBirthdateInput, {
             props: {
@@ -57,4 +75,5 @@ describe('ApplicantBirthdateInput', () => {
             'valid birthdate',
         );
     });
+
 });

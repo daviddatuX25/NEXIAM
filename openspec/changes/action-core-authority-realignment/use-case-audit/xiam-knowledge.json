@@ -1,0 +1,305 @@
+{
+  "domain": "xiam-knowledge",
+  "prefix": "XIA",
+  "use_cases": [
+    {
+      "id": "UC-XIA-001",
+      "title": "Govern policy and FAQ text lifecycle",
+      "route_ids": ["R0181", "R0182", "R0183", "R0184", "R0187", "R0399", "R0400", "R0401", "R0402", "R0405"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Knowledge/KnowledgeSourceController.php:32-134,215-285",
+        "system/app/Ai/Knowledge/Actions/CreateKnowledgeDraft.php:15-123",
+        "system/app/Ai/Knowledge/Actions/StartKnowledgeExtraction.php:12-35",
+        "system/app/Ai/Knowledge/KnowledgeSourceAccess.php:23-73,108-177,231-284",
+        "system/app/Ai/Knowledge/KnowledgeLifecycle.php:21-49",
+        "system/app/Jobs/Ai/ExtractKnowledgeVersionJob.php:11-50"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Ai/XiamKnowledgeGovernanceTest.php:278-343"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Knowledge lifecycle Action audit, idempotency and outbox completeness is not demonstrated.",
+        "No PDF candidate-input/extraction path is implemented; extraction job is a fake-safe local sanitizer, not a live parser/provider.",
+        "Supersede/new-version creation behavior and all controller dependencies were not exhaustively reviewed."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-XIA-002",
+      "title": "Establish cross-office scope and collect independent approvals",
+      "route_ids": ["R0185", "R0186", "R0403", "R0404"],
+      "source_evidence": [
+        "system/app/Ai/Knowledge/Actions/EstablishCrossOfficeKnowledgeScope.php:12-49",
+        "system/app/Ai/Knowledge/Actions/ApproveKnowledgeSourceVersion.php:16-100",
+        "system/app/Ai/Knowledge/KnowledgeSourceAccess.php:86-106,129-215",
+        "system/app/Http/Controllers/Knowledge/KnowledgeSourceController.php:136-174"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Ai/XiamKnowledgeGovernanceTest.php:344-381"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "No live two-office approval scenario observed.",
+        "Lifecycle audit/outbox and concurrent approval runtime proof not established."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-XIA-003",
+      "title": "Approve, publish, index, revoke, and reconcile knowledge",
+      "route_ids": ["R0185", "R0188", "R0189", "R0403", "R0406", "R0407"],
+      "source_evidence": [
+        "system/app/Ai/Knowledge/KnowledgeLifecycle.php:51-181",
+        "system/app/Ai/Knowledge/Actions/ApproveKnowledgeSourceVersion.php:27-100",
+        "system/app/Ai/Knowledge/Actions/PublishKnowledgeSourceVersion.php:25-72",
+        "system/app/Ai/Knowledge/Actions/RevokeKnowledgeSourceVersion.php:20-49",
+        "system/app/Jobs/Ai/IndexKnowledgeVersionJob.php:13-93",
+        "system/app/Ai/Knowledge/GroundingRouter.php:70-132"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Ai/XiamKnowledgeGovernanceTest.php:19-275,306-437",
+        "system/tests/Feature/Ai/XiamPolicyInquiryRagTest.php:43-123,171-261"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "No independently observed concurrent publish/revoke/index race.",
+        "Index failure recovery is source/test evidence only; no worker run observed.",
+        "Ordinary lifecycle audit, idempotency and outbox requirements remain unresolved in the owning handoff."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-XIA-004",
+      "title": "Read, resume, and clear actor-scoped conversation history",
+      "route_ids": ["R0527", "R0528", "R0529"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Xiam/XiamConversationController.php:21-147",
+        "system/app/Ai/Conversation/XiamConversationSnapshotQuery.php:29-163",
+        "system/app/Ai/Conversation/ContextEpochService.php:77-179",
+        "openspec/changes/xiam-assistant-architecture-reset/specs/xiam-assistant-architecture-reset/spec.md:59-67,113-120"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Ai/XiamApplicantInquiryTest.php:165-193"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "No stream reconnect/browser recovery scenario was observed in this audit.",
+        "Clear segments conversation and invalidates pending proposals/grants; it is not evidence of cancelling an already-running provider request."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-XIA-005",
+      "title": "Submit Inquiry or Assistant turn, ground, and process run",
+      "route_ids": ["R0533", "R0536"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Xiam/XiamTurnController.php:13-75",
+        "system/app/Http/Controllers/Xiam/XiamRunController.php:14-19",
+        "system/app/Ai/Conversation/TurnSubmitter.php:39-197",
+        "system/app/Ai/Gateway/ToolPolicyGate.php:15-119",
+        "system/app/Ai/Knowledge/GroundingRouter.php:46-154,178-207",
+        "system/app/Ai/Orchestration/ProcessXiamRun.php:34-237,279-357",
+        "system/app/Jobs/Ai/ProcessXiamRunJob.php:10-29",
+        "system/app/Ai/Policy/UsageBudgetService.php:20-77,120-215",
+        "system/app/Ai/Policy/EmergencyStop.php:15-35"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Ai/XiamPolicyInquiryRagTest.php:43-169,263-390",
+        "system/tests/Feature/Ai/XiamApplicantInquiryTest.php:29-163",
+        "system/tests/Feature/Ai/XiamAssistantGatewayTest.php:337-405",
+        "system/tests/Feature/Ai/XiamFullSetupAndOperationsChatEvalTest.php:86-354"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "ToolPolicyGate models read-only Inquiry and propose-capable Assistant envelopes, but inspected TurnSubmitter persists mode=assistant and turn HTTP input has no explicit mode. Server-side preference binding from handoff was not traced end-to-end.",
+        "Five structured grounding classes are unbacked; applicant indexed-corpus retrieval is closed pending central policy and scoped retrieval authority.",
+        "The spec requires minimized, field-allowlisted provider projections and body-free telemetry, but provider request builder/projection adapters were not completely inspected; contract is not implementation/runtime proof.",
+        "No live provider behavior, production monetary budget, provider price/currency enforcement, or unknown-usage reconciliation run is observed. Usage meter counts asks.",
+        "Job uniqueness/retry is inspected, but worker lease expiry/reclaim and safe crash recovery are not established."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-XIA-006",
+      "title": "Start bounded skill and create exact proposal",
+      "route_ids": ["R0534", "R0535"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Xiam/XiamSkillController.php:20-155",
+        "system/app/Ai/Skills/SkillEngine.php:20-219",
+        "system/app/Ai/Skills/SkillToolInvoker.php:40-220",
+        "system/app/Ai/Proposals/ProposalService.php:55-202",
+        "openspec/changes/xiam-assistant-architecture-reset/specs/xiam-assistant-architecture-reset/spec.md:5-38"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Ai/ApplicantChooseSlotSkillTest.php:81-213,295-310",
+        "system/tests/Feature/Ai/XiamAssistantGatewayTest.php:132-240,569-680",
+        "system/tests/Feature/Ai/XiamFullSetupAndOperationsChatEvalTest.php:86-354"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Only registered bounded skills and reviewed assistant catalog entries are supported; this does not establish all domain use cases as assistant-capable.",
+        "Domain Action behavior, resource scope, receipt, audit, and concurrency vary by owning domain and are not replaced by proposal evidence."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-XIA-007",
+      "title": "Confirm, cancel, or invalidate exact-action proposal",
+      "route_ids": ["R0531", "R0532"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Xiam/XiamProposalController.php:19-114",
+        "system/app/Ai/Proposals/ProposalService.php:208-625,627-653,737-839",
+        "system/app/Ai/Conversation/ContextEpochService.php:77-179",
+        "openspec/changes/xiam-assistant-architecture-reset/specs/xiam-assistant-architecture-reset/spec.md:22-38,124-131"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Ai/XiamAssistantGatewayTest.php:482-568,569-680,681-904",
+        "system/tests/Feature/Ai/ApplicantChooseSlotSkillTest.php:200-213"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Service proposal receipt is atomic in its confirmation transaction, but equivalent Action-owned receipt atomicity/recovery is not established across every domain tool.",
+        "No independently run concurrent confirm or live human confirmation scenario is observed here.",
+        "Proposal cancellation only transitions pending proposals; it does not imply rollback/cancellation of a claimed or committed domain Action."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-XIA-008",
+      "title": "Review AI control center and change institutional stop/tool exposure",
+      "route_ids": ["R0247", "R0248", "R0249", "R0530"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/AiControlCenterController.php:30-238,240-329",
+        "system/app/Http/Controllers/Xiam/XiamRunController.php:21-39",
+        "system/app/Ai/Policy/EmergencyStop.php:15-35"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Ai/AiControlCenterTest.php:22-210"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "R0530 is explicitly local/testing-only and must not be presented as a production operator control.",
+        "Control-center ask counts are not monetary spend or token-to-currency calculations; no production monetary enforcement is approved or implemented.",
+        "Central applicant inquiry policy writer and external provider health proof are not established."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    }
+  ],
+  "route_coverage": [
+    {"route_id":"R0181","use_case_ids":["UC-XIA-001"],"classification":"source_reviewed","reason":"Knowledge catalog index; legacy route alias of canonical setup policy catalog."},
+    {"route_id":"R0182","use_case_ids":["UC-XIA-001"],"classification":"source_reviewed","reason":"Create draft and initiate extraction."},
+    {"route_id":"R0183","use_case_ids":["UC-XIA-001"],"classification":"source_reviewed","reason":"Create page requires manage authority."},
+    {"route_id":"R0184","use_case_ids":["UC-XIA-001"],"classification":"source_reviewed","reason":"Scoped source detail Query."},
+    {"route_id":"R0185","use_case_ids":["UC-XIA-002","UC-XIA-003"],"classification":"source_reviewed","reason":"Approval validates independent actor and exact version; shared route alias."},
+    {"route_id":"R0186","use_case_ids":["UC-XIA-002"],"classification":"source_reviewed","reason":"Head-established cross-office scope transition."},
+    {"route_id":"R0187","use_case_ids":["UC-XIA-001"],"classification":"source_reviewed","reason":"Latest draft extraction request."},
+    {"route_id":"R0188","use_case_ids":["UC-XIA-003"],"classification":"source_reviewed","reason":"Approved version publication and index dispatch."},
+    {"route_id":"R0189","use_case_ids":["UC-XIA-003"],"classification":"source_reviewed","reason":"Revoke version and synchronously deny retrieval."},
+    {"route_id":"R0247","use_case_ids":["UC-XIA-008"],"classification":"source_reviewed","reason":"Setup-gated AI control-center projection."},
+    {"route_id":"R0248","use_case_ids":["UC-XIA-008"],"classification":"source_reviewed","reason":"Institutional emergency-stop toggle and grant revocation."},
+    {"route_id":"R0249","use_case_ids":["UC-XIA-008"],"classification":"source_reviewed","reason":"Toggle registered tool exposure without granting domain capability."},
+    {"route_id":"R0399","use_case_ids":["UC-XIA-001"],"classification":"source_reviewed","reason":"Canonical setup policy index shares knowledge catalog handler."},
+    {"route_id":"R0400","use_case_ids":["UC-XIA-001"],"classification":"source_reviewed","reason":"Canonical setup policy store shares draft handler."},
+    {"route_id":"R0401","use_case_ids":["UC-XIA-001"],"classification":"source_reviewed","reason":"Canonical setup policy create page."},
+    {"route_id":"R0402","use_case_ids":["UC-XIA-001"],"classification":"source_reviewed","reason":"Canonical setup policy detail page."},
+    {"route_id":"R0403","use_case_ids":["UC-XIA-002","UC-XIA-003"],"classification":"source_reviewed","reason":"Canonical setup approval route."},
+    {"route_id":"R0404","use_case_ids":["UC-XIA-002"],"classification":"source_reviewed","reason":"Canonical cross-office scope route."},
+    {"route_id":"R0405","use_case_ids":["UC-XIA-001"],"classification":"source_reviewed","reason":"Canonical latest-version extraction route."},
+    {"route_id":"R0406","use_case_ids":["UC-XIA-003"],"classification":"source_reviewed","reason":"Canonical publication route."},
+    {"route_id":"R0407","use_case_ids":["UC-XIA-003"],"classification":"source_reviewed","reason":"Canonical revocation route."},
+    {"route_id":"R0527","use_case_ids":["UC-XIA-004"],"classification":"source_reviewed","reason":"Clear/segment conversation, invalidate pending proposals and revoke prior grants."},
+    {"route_id":"R0528","use_case_ids":["UC-XIA-004"],"classification":"source_reviewed","reason":"Actor-authorized conversation snapshot."},
+    {"route_id":"R0529","use_case_ids":["UC-XIA-004"],"classification":"source_reviewed","reason":"Authorized resumable cursor SSE stream."},
+    {"route_id":"R0530","use_case_ids":["UC-XIA-008"],"classification":"source_reviewed","reason":"Local/testing-only emergency-stop seam, not production control."},
+    {"route_id":"R0531","use_case_ids":["UC-XIA-007"],"classification":"source_reviewed","reason":"Creator cancel of pending proposal only."},
+    {"route_id":"R0532","use_case_ids":["UC-XIA-007"],"classification":"source_reviewed","reason":"Freshly authorized exact-action proposal confirmation."},
+    {"route_id":"R0533","use_case_ids":["UC-XIA-005"],"classification":"source_reviewed","reason":"Actor-scoped run cancellation request."},
+    {"route_id":"R0534","use_case_ids":["UC-XIA-006"],"classification":"source_reviewed","reason":"Invoke tool under grant allowlist and cursor."},
+    {"route_id":"R0535","use_case_ids":["UC-XIA-006"],"classification":"source_reviewed","reason":"Start registered skill with surface and actor checks."},
+    {"route_id":"R0536","use_case_ids":["UC-XIA-005"],"classification":"source_reviewed","reason":"Minimize, persist and queue or inline-process authenticated turn."}
+  ],
+  "non_http_entrypoints": [
+    {"id":"JOB-KNOWLEDGE-EXTRACT-VERSION","source":"system/app/Jobs/Ai/ExtractKnowledgeVersionJob.php:14-50","use_case_ids":["UC-XIA-001"],"evidence":"source_reviewed","scope_limit":"Fake-safe local sanitizer only; no external extraction/provider."},
+    {"id":"JOB-KNOWLEDGE-INDEX-VERSION","source":"system/app/Jobs/Ai/IndexKnowledgeVersionJob.php:13-93","use_case_ids":["UC-XIA-003"],"evidence":"source_reviewed","scope_limit":"Indexes FAQ/policy text only and no-ops unless version remains indexing; no worker run observed."},
+    {"id":"JOB-XIAM-PROCESS-RUN","source":"system/app/Jobs/Ai/ProcessXiamRunJob.php:10-29","use_case_ids":["UC-XIA-005"],"evidence":"source_reviewed","scope_limit":"Unique by run ID with three tries; no queue drain, lease/reclaim or provider execution observed."},
+    {"id":"INLINE-XIAM-PROCESS-RUN","source":"system/app/Ai/Conversation/TurnSubmitter.php:187-195","use_case_ids":["UC-XIA-005"],"evidence":"source_reviewed","scope_limit":"Inline processing is testing, sync queue, or explicit config path."},
+    {"id":"JOB-USAGE-STALE-RECONCILIATION","source":"system/routes/console.php:7; system/app/Jobs/Ai/ReconcileXiamUsageJob.php:9-17","use_case_ids":["UC-XIA-005"],"evidence":"source_reviewed","scope_limit":"Runs hourly and marks stale reservations unknown; no monetary settlement or provider charge inference."},
+    {"id":"CLI-XIAM-EVALUATION","source":"system/app/Console/Commands/Ai/EvaluateXiamScenariosCommand.php:28-110","use_case_ids":["UC-XIA-005"],"evidence":"source_reviewed","scope_limit":"Local/testing only; requires --live, explicit opt-in, isolated DB, permitted provider endpoint and explicit active staff actor. Not run."},
+    {"id":"USAGE-UNKNOWN-RECONCILIATION","source":"system/app/Ai/Policy/UsageBudgetService.php:175-215","use_case_ids":["UC-XIA-005"],"evidence":"source_reviewed","scope_limit":"The hourly stale reservation caller is listed separately; no monetary settlement or provider charge inference."}
+  ],
+  "handoffs": [
+    {"from":"UC-XIA-001","to_domain":"admissions/examination/scoring/consultation/setup","condition":"Question needs canonical institutional or operational facts rather than separately approved text.","contract":"openspec/changes/xiam-assistant-architecture-reset/specs/xiam-assistant-architecture-reset/spec.md:41-55,219-224","gap":"Structured source classes are not all backed by authorized live Queries; owning domain audits must verify their Query contracts."},
+    {"from":"UC-XIA-003","to_domain":"xiam-knowledge","condition":"Published approved FAQ/policy text is requested through grounding.","contract":"system/app/Ai/Knowledge/GroundingRouter.php:70-132,178-207","gap":"Applicant FAQ retrieval stays closed pending central inquiry policy and trusted institution-scoped retrieval scope."},
+    {"from":"UC-XIA-006","to_domain":"owning domain Action/Query","condition":"Assistant tool creates a proposal or executes an authorized read.","contract":"docs/project-context.md:21-29; system/app/Ai/Proposals/ProposalService.php:493-559","gap":"Action transaction, receipt, audit and replay semantics are specific to each domain and not guaranteed by proposal ledger alone."},
+    {"from":"UC-XIA-005","to_domain":"privacy/provider operations","condition":"Minimized turn and authorized evidence are projected to configured provider.","contract":"openspec/changes/xiam-assistant-architecture-reset/specs/xiam-assistant-architecture-reset/spec.md:136-173,283-298","gap":"Privacy-owner approval, provider behavior, approved tariffs/currency/FX and production spend enforcement remain unverified or unavailable."},
+    {"from":"UC-XIA-007","to_domain":"setup governance","condition":"Confirmation is gated by institution emergency stop and registered tool exposure.","contract":"system/app/Http/Controllers/Setup/AiControlCenterController.php:240-329","gap":"Central applicant inquiry settings do not have an approved backend writer; local testing stop endpoint is not production authority."}
+  ],
+  "inspected_files": [
+    "openspec/changes/action-core-authority-realignment/use-case-audit/AUDIT-PROTOCOL.md",
+    "openspec/changes/action-core-authority-realignment/use-case-audit/xiam-knowledge-routes.json",
+    "openspec/changes/action-core-authority-realignment/use-case-audit/route-snapshot.json",
+    "openspec/changes/xiam-assistant-architecture-reset/specs/xiam-assistant-architecture-reset/spec.md",
+    "openspec/changes/xiam-assistant-architecture-reset/HANDOFF.md",
+    "docs/project-context.md",
+    "docs/GREENFIELD-MASTER-REFERENCE.md",
+    "docs/legacy-reference/02-feature-replication-catalog.md",
+    "docs/legacy-reference/08-e2-connected-slice-trace.md",
+    "docs/legacy-reference/04-ui-ux-observed-baseline.md",
+    "system/app/Http/Controllers/Knowledge/KnowledgeSourceController.php",
+    "system/app/Ai/Knowledge/KnowledgeSourceAccess.php",
+    "system/app/Ai/Knowledge/KnowledgeLifecycle.php",
+    "system/app/Ai/Knowledge/Actions/CreateKnowledgeDraft.php",
+    "system/app/Ai/Knowledge/Actions/EstablishCrossOfficeKnowledgeScope.php",
+    "system/app/Ai/Knowledge/Actions/StartKnowledgeExtraction.php",
+    "system/app/Ai/Knowledge/Actions/ApproveKnowledgeSourceVersion.php",
+    "system/app/Ai/Knowledge/Actions/PublishKnowledgeSourceVersion.php",
+    "system/app/Ai/Knowledge/Actions/RevokeKnowledgeSourceVersion.php",
+    "system/app/Jobs/Ai/ExtractKnowledgeVersionJob.php",
+    "system/app/Jobs/Ai/IndexKnowledgeVersionJob.php",
+    "system/app/Ai/Knowledge/GroundingRouter.php",
+    "system/app/Http/Controllers/Setup/AiControlCenterController.php",
+    "system/app/Http/Controllers/Xiam/XiamConversationController.php",
+    "system/app/Http/Controllers/Xiam/XiamProposalController.php",
+    "system/app/Http/Controllers/Xiam/XiamRunController.php",
+    "system/app/Http/Controllers/Xiam/XiamSkillController.php",
+    "system/app/Http/Controllers/Xiam/XiamTurnController.php",
+    "system/app/Ai/Conversation/TurnSubmitter.php",
+    "system/app/Ai/Conversation/ContextEpochService.php",
+    "system/app/Ai/Conversation/XiamConversationSnapshotQuery.php",
+    "system/app/Ai/Gateway/ToolPolicyGate.php",
+    "system/app/Ai/Skills/SkillEngine.php",
+    "system/app/Ai/Skills/SkillToolInvoker.php",
+    "system/app/Ai/Proposals/ProposalService.php",
+    "system/app/Ai/Orchestration/ProcessXiamRun.php",
+    "system/app/Jobs/Ai/ProcessXiamRunJob.php",
+    "system/app/Ai/Policy/UsageBudgetService.php",
+    "system/app/Ai/Policy/EmergencyStop.php",
+    "system/routes/console.php",
+    "system/app/Jobs/Ai/ReconcileXiamUsageJob.php",
+    "system/app/Console/Commands/Ai/EvaluateXiamScenariosCommand.php",
+    "system/tests/Feature/Ai/XiamKnowledgeGovernanceTest.php",
+    "system/tests/Feature/Ai/XiamPolicyInquiryRagTest.php",
+    "system/tests/Feature/Ai/XiamApplicantInquiryTest.php",
+    "system/tests/Feature/Ai/XiamAssistantGatewayTest.php",
+    "system/tests/Feature/Ai/AiControlCenterTest.php",
+    "system/tests/Feature/Ai/XiamFullSetupAndOperationsChatEvalTest.php"
+  ],
+  "uninspected_dependencies": [
+    "Full route middleware and route definitions beyond assigned route snapshot; all FormRequest and policy implementations were not read in complete source.",
+    "Knowledge catalog/detail Query implementations, index adapter/schema/migrations, publication digest internals, and all controller transitive dependencies.",
+    "All AssistantToolCatalog definitions, handlers, domain Actions/Queries and each owning domain's authorization/transaction/audit/idempotency implementation.",
+    "Full provider adapters, external provider configuration, application exception/logging/telemetry paths, frontend conversation and proposal components.",
+    "Queue backend leases, worker crash recovery, live provider and physical browser flows; scheduled stale usage sweep caller is inspected in system/routes/console.php:7 but scheduler execution is not observed.",
+    "Legacy knowledge and chat controller/page behavior and complete legacy dispositions; legacy source used only as project evidence where referenced by current contracts."
+  ],
+  "limitations": [
+    "The artifact maps 31 assigned routes from the captured 536-entry runtime route snapshot; route mapping does not imply complete code review or runtime validation and does not prove all possible use cases.",
+    "Static public files and conditional production-only routes are additional boundaries outside the captured local route snapshot.",
+    "All live runtime_evidence arrays are empty. Existing tests are inspected source assertions, not current test results.",
+    "Fake-backed tests establish deterministic application integration only, not provider truth, applicant production availability, or live model behavior.",
+    "The Inquiry versus Assistant policy envelope is separate, but audited TurnSubmitter persists mode=assistant and inspected turn request contains no mode; server-preference binding remains a material gap.",
+    "No claim of production readiness, live-provider success, spend-cap enforcement, exhaustive domain Action receipt safety, or exhaustive dependency review."
+  ],
+  "diagram_count": 2
+}

@@ -39,6 +39,9 @@ final readonly class RestoreProgramBenchmarkDraftRevision
             $lockedProgram = Program::query()->whereKey($program->id)->lockForUpdate()->firstOrFail();
             $this->authorization->authorize($actor, CapabilityCatalog::ADMISSION_BENCHMARK_DRAFT_EDIT, $lockedProgram, $lockedCycle, true);
             $draft = AdmissionBenchmarkDraft::query()->where('program_id', $lockedProgram->id)->where('academic_cycle_id', $lockedCycle->id)->lockForUpdate()->firstOrFail();
+            if (($draft->draft_protocol ?? 'legacy') !== 'legacy') {
+                throw new RuntimeException('This benchmark draft uses a different version protocol; restore is unavailable here.');
+            }
             $revision = AdmissionBenchmarkRevision::query()->whereKey($source->id)->where('draft_id', $draft->id)->firstOrFail();
             $payload = ['source_revision_id' => $revision->id, 'expected_version' => $expectedVersion, 'reason' => $reason];
             $operation = $this->idempotency->claim($actor, 'benchmark.draft.restore', (string) $draft->id, $payload, $idempotencyKey);
@@ -52,6 +55,9 @@ final readonly class RestoreProgramBenchmarkDraftRevision
             $base = $baseId === null ? null : AdmissionBenchmarkSet::query()->with('features')->findOrFail($baseId);
             if ($base === null || (int) $draft->base_benchmark_set_id !== (int) $base->id || ! hash_equals((string) $draft->feature_schema_digest, (string) $base->schema_sha256)) {
                 throw new RuntimeException('Published benchmark base or schema changed; restore is no longer valid.');
+            }
+            if (! hash_equals((string) $revision->feature_schema_digest, (string) $draft->feature_schema_digest)) {
+                throw new RuntimeException('The selected revision uses a different schema; restore is unavailable.');
             }
             BenchmarkRangeAuthoring::assertCanonical($revision->content, $base->features->pluck('logical_type', 'feature_key')->all());
             $current = $draft->currentRevision();

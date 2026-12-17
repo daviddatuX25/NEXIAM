@@ -103,6 +103,20 @@ class ConsultationSessionController extends Controller
         }
 
         $payload = $this->listQuery->forScheduling($request);
+        $canPrepareCmi = $authorizer->decideFresh($request->user(), CapabilityCatalog::GUIDANCE_CONSULTATION_PLAN, [
+            'institution_id' => $institutionId,
+            'office' => 'guidance',
+        ])->allowed;
+        $payload['sessions'] = $payload['sessions']->map(function (array $row) use ($canPrepareCmi): array {
+            $sessionCanPrepareCmi = $canPrepareCmi
+                && ($row['academic_cycle']['is_active'] ?? false) === true
+                && ! in_array($row['status'] ?? null, [
+                    ConsultationSession::STATUS_COMPLETED,
+                    ConsultationSession::STATUS_CANCELLED,
+                ], true);
+
+            return [...$row, 'can_prepare_cmi' => $sessionCanPrepareCmi];
+        });
 
         $activeCycleId = $payload['filters']['academic_cycle_id'] ?? AcademicCycle::active()?->id;
         $distribution = [
@@ -798,8 +812,8 @@ class ConsultationSessionController extends Controller
             $this->authorizer->authorize($request->user(), CapabilityCatalog::GUIDANCE_CONSULTATION_PLAN, $scope);
         }
 
-        if ($session->status !== ConsultationSession::STATUS_DRAFT || $session->booking_mode !== ConsultationSession::BOOKING_STAFF_ONLY) {
-            return back()->withErrors(['auto_assign' => 'Auto-assign toggle is only available for draft staff-only Release Day sessions.'])->with('page_state', 'conflict');
+        if ($session->status !== ConsultationSession::STATUS_DRAFT) {
+            return back()->withErrors(['auto_assign' => 'Auto-assign toggle is only available for draft Release Day sessions.'])->with('page_state', 'conflict');
         }
 
         try {
@@ -808,8 +822,8 @@ class ConsultationSessionController extends Controller
                 (int) $session->academic_cycle_id,
                 function () use ($request, $session): void {
                     $locked = ConsultationSession::query()->lockForUpdate()->findOrFail($session->id);
-                    if ($locked->status !== ConsultationSession::STATUS_DRAFT || $locked->booking_mode !== ConsultationSession::BOOKING_STAFF_ONLY) {
-                        throw new RuntimeException('Auto-assign toggle is only available for draft staff-only sessions.');
+                    if ($locked->status !== ConsultationSession::STATUS_DRAFT) {
+                        throw new RuntimeException('Auto-assign toggle is only available for draft sessions.');
                     }
 
                     $targetState = $request->has('auto_assign_enabled')

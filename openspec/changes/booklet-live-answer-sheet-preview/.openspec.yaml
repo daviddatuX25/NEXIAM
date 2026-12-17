@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-09-30
+goal: Give Booklet authors an accurate live shaded preview of the selected
+  immutable Answer Sheet and make Single Set A the default with explicit
+  multi-set opt-in.

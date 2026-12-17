@@ -35,8 +35,8 @@ class DatabaseSeeder extends Seeder
     /**
      * Clean, reset-ready ISPSC Tagudin campus baseline (venues, staff,
      * colleges/programs, public program profiles, official ICAT Word result
-     * sheet, policies/FAQs, and active TK-ICAT-2026 Test Kit without sample
-     * applicant sessions).
+     * sheet, policies/FAQs, recovered ICAT draft and an unready named Kit
+     * when no Kit exists, without sample applicant sessions).
      *
      * @return list<class-string<Seeder>>
      */
@@ -88,16 +88,7 @@ class DatabaseSeeder extends Seeder
             IntakeRequirementSeeder::class,
             ApplicationSuggestionListSeeder::class,
             JourneyFixtureSeeder::class,
-            OmrCanonicalDemoSeeder::class,
-            OmrDemoSeeder::class,
-            SecureBookletDemoSeeder::class,
-            ExamMaterialRoutingDemoSeeder::class,
-            OmrDiagnosticDemoSeeder::class,
-            AdmissionSupportDemoSeeder::class,
-            ConsultationDemoSeeder::class,
-            MonitoringDemoSeeder::class,
             CohortDistributionDemoSeeder::class,
-            ExamPublicationAuthorityDemoSeeder::class,
             KnowledgeGovernanceDemoSeeder::class,
             ApplicantOfficeInquiryDemoSeeder::class,
             PublicHomepageSeeder::class,
@@ -106,8 +97,40 @@ class DatabaseSeeder extends Seeder
         ];
     }
 
+    /**
+     * @return list<class-string<Seeder>>
+     */
+    public static function defaultSeeders(): array
+    {
+        return [
+            ReferenceCatalogSeeder::class,
+            RoomSeatingProfileSeeder::class,
+            CapabilityCatalogSeeder::class,
+            StaffIdentitySeeder::class,
+            DepartmentSeeder::class,
+            DepartmentOfficeLocationSeeder::class,
+            ProgramQuotaSeeder::class,
+            StaffProfileErgonomicsDemoSeeder::class,
+            PublicIntakeConsentDemoSeeder::class,
+            ReportTemplateSeeder::class,
+            ResultSheetTemplateSeeder::class,
+            IntakeRequirementSeeder::class,
+            ApplicationSuggestionListSeeder::class,
+            JourneyFixtureSeeder::class,
+            ApplicantOfficeInquiryDemoSeeder::class,
+            CommunicationTemplateSeeder::class,
+            IcatRealMaterialsSeeder::class,
+        ];
+    }
+
     public function run(?array $seeders = null): void
     {
+        $seeders ??= self::defaultSeeders();
+
+        if (in_array(IcatRealMaterialsSeeder::class, $seeders, true)) {
+            IcatRealMaterialsSeeder::validateSources();
+        }
+
         $institution = Institution::query()->updateOrCreate(
             ['code' => 'SYN-INST-001'],
             ['name' => (string) config('public-site.institution.name', 'Ilocos Sur Polytechnic State College')],
@@ -126,37 +149,14 @@ class DatabaseSeeder extends Seeder
             ],
         );
 
-        $this->call($seeders ?? [
-            ReferenceCatalogSeeder::class,
-            RoomSeatingProfileSeeder::class,
-            CapabilityCatalogSeeder::class,
-            StaffIdentitySeeder::class,
-            DepartmentSeeder::class,
-            DepartmentOfficeLocationSeeder::class,
-            ProgramQuotaSeeder::class,
-            StaffProfileErgonomicsDemoSeeder::class,
-            PublicIntakeConsentDemoSeeder::class,
-            ReportTemplateSeeder::class,
-            ResultSheetTemplateSeeder::class,
-            IntakeRequirementSeeder::class,
-            ApplicationSuggestionListSeeder::class,
-            JourneyFixtureSeeder::class,
-            OmrCanonicalDemoSeeder::class,
-            OmrDemoSeeder::class,
-            SecureBookletDemoSeeder::class,
-            ExamMaterialRoutingDemoSeeder::class,
-            OmrDiagnosticDemoSeeder::class,
-            ApplicantOfficeInquiryDemoSeeder::class,
-            CommunicationTemplateSeeder::class,
-            IcatRealMaterialsSeeder::class,
-        ]);
+        $this->call($seeders);
 
         app(RecordAuditEvent::class)->handle('foundation.seed_applied', [
             'institution_code' => 'SYN-INST-001',
             'cycle_code' => 'SYN-CYCLE-2026',
             'staff_seeded' => true,
             'reference_catalogs_seeded' => true,
-            'journey_fixture_seeded' => true,
+            'journey_fixture_seeded' => in_array(JourneyFixtureSeeder::class, $seeders, true),
         ], 'seeder');
     }
 }

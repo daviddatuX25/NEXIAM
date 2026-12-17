@@ -6,6 +6,7 @@
 
     let {
         open = false,
+        intake = false,
         sheets = [],
         scannedCount = 0,
         totalCount = 0,
@@ -19,6 +20,7 @@
         onDiscardSheet,
     }: {
         open?: boolean;
+        intake?: boolean;
         sheets?: OmrWorkbenchSheet[];
         scannedCount?: number;
         totalCount?: number;
@@ -149,10 +151,10 @@
             </button>
             <header class="border-border/70 flex shrink-0 items-start justify-between gap-4 border-b px-5 py-4 sm:px-6">
                 <div class="min-w-0">
-                    <h2 id="omr-batch-queue-title" class="text-lg font-semibold tracking-tight sm:text-xl">Batch Progress &amp; Queue ({scannedCount} of {totalCount || scannedCount} Scanned)</h2>
-                    <p class="text-muted-foreground mt-1 text-sm">Review flagged sheets before finalizing this batch.</p>
+                    <h2 id="omr-batch-queue-title" class="text-lg font-semibold tracking-tight sm:text-xl">{intake ? `Intake Queue (${scannedCount})` : `Batch Progress & Queue (${scannedCount} of ${totalCount || scannedCount} Scanned)`}</h2>
+                    <p class="text-muted-foreground mt-1 text-sm">{intake ? 'Resolve the paper and session before opening its review workbench.' : 'Review flagged sheets before finalizing this batch.'}</p>
                 </div>
-                <button type="button" class="border-border hover:bg-muted inline-flex size-9 shrink-0 items-center justify-center rounded-full border transition-colors" onclick={() => onClose?.()} aria-label="Close batch queue">
+                <button type="button" class="border-border hover:bg-muted inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border transition-colors" onclick={() => onClose?.()} aria-label="Close batch queue">
                     <X class="size-4" aria-hidden="true" />
                 </button>
             </header>
@@ -170,7 +172,7 @@
 
                 <nav class="border-border/70 mt-5 flex gap-1 border-b" aria-label="Filter batch sheets">
                     {#each [{ id: 'all', label: 'All', count: sheets.length }, { id: 'needs_review', label: 'Needs Review', count: flaggedCount }, { id: 'clean', label: 'Clean', count: cleanCount }] as tab (tab.id)}
-                        <button type="button" class={`border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${filter === tab.id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`} aria-pressed={filter === tab.id} onclick={() => (filter = tab.id as QueueFilter)}>
+                        <button type="button" class={`min-h-11 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${filter === tab.id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`} aria-pressed={filter === tab.id} onclick={() => (filter = tab.id as QueueFilter)}>
                             {tab.label} <span class="ml-1 font-mono text-xs">{tab.count}</span>
                         </button>
                     {/each}
@@ -228,7 +230,7 @@
                                         type="button"
                                         class="text-primary min-h-11 text-xs font-semibold hover:underline"
                                         onclick={() => selectSheet(sheet)}
-                                    >Review</button>
+                                    >{intake ? 'Open intake details' : 'Review'}</button>
                                 </div>
                             </li>
                         {/each}
@@ -238,18 +240,22 @@
                 {/if}
             </div>
 
-            <footer class="border-border/70 bg-card/95 shrink-0 space-y-2 border-t px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
-                <button type="button" class="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50" onclick={() => onOpenTriage?.()} disabled={flaggedCount === 0}>
-                    <Zap class="size-4" aria-hidden="true" />
-                    Open Rapid Triage Grid ({flaggedCount} Flagged)
-                </button>
-                {#if canCommit}
-                    <button type="button" class="border-border bg-card hover:bg-muted inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors" onclick={() => onCommit?.()}>
-                        <Check class="size-4" aria-hidden="true" />
-                        Commit &amp; Finalize Batch
-                    </button>
-                {/if}
-            </footer>
+            {#if onOpenTriage || canCommit}
+                <footer class="border-border/70 bg-card/95 shrink-0 space-y-2 border-t px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
+                    {#if onOpenTriage}
+                        <button type="button" class="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50" onclick={() => onOpenTriage?.()} disabled={flaggedCount === 0}>
+                            <Zap class="size-4" aria-hidden="true" />
+                            Open Rapid Triage Grid ({flaggedCount} Flagged)
+                        </button>
+                    {/if}
+                    {#if canCommit && onCommit}
+                        <button type="button" class="border-border bg-card hover:bg-muted inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors" onclick={() => onCommit?.()}>
+                            <Check class="size-4" aria-hidden="true" />
+                            Commit &amp; Finalize Batch
+                        </button>
+                    {/if}
+                </footer>
+            {/if}
         </section>
     </div>
 {/if}

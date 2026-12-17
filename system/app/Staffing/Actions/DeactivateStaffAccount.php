@@ -11,6 +11,7 @@ use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Auth\StaffAuthenticationState;
 use App\Models\StaffProfile;
 use App\Models\User;
+use App\Staffing\Support\StaffAuthorityFence;
 use App\Staffing\Support\StaffTargetManagementScope;
 use App\Staffing\Support\UsableHrAdministratorPool;
 use Illuminate\Support\Facades\DB;
@@ -23,33 +24,23 @@ class DeactivateStaffAccount
         private readonly CapabilityAuthorizer $authorizer,
         private readonly StaffTargetManagementScope $targetScope,
         private readonly UsableHrAdministratorPool $hrAdministratorPool,
+        private readonly StaffAuthorityFence $authorityFence,
+        private readonly RevokeInstitutionalSetupDelegation $revokeSetupDelegation,
         private readonly RecordAuditEvent $recordAuditEvent,
         private readonly InvalidateStaffAuthentication $invalidateStaffAuthentication,
     ) {}
 
     public function handle(User $actor, User $target): User
     {
-        $institutionId = (int) ($actor->staffProfile?->institution_id ?? 0);
-        if ($institutionId < 1) {
-            throw new RuntimeException('Actor institution scope is invalid.');
-        }
-
         $actorId = (int) $actor->id;
         $targetId = (int) $target->id;
 
-        return DB::transaction(function () use ($actorId, $institutionId, $targetId): User {
-            $this->hrAdministratorPool->lockInstitution($institutionId);
+        return DB::transaction(function () use ($actor, $target, $actorId, $targetId): User {
+            $fence = $this->authorityFence->lock($actor, [$target]);
+            $lockedActor = $fence['actor'];
+            $lockedTarget = $fence['targets'][0];
+            $institutionId = $fence['institution_id'];
 
-            $lockedActor = User::query()
-                ->whereKey($actorId)
-                ->with(['roles', 'staffProfile'])
-                ->lockForUpdate()
-                ->firstOrFail();
-            $actorProfile = $lockedActor->staffProfile()->lockForUpdate()->first();
-            $lockedActor->setRelation('staffProfile', $actorProfile);
-            if (! $actorProfile?->isActive() || (int) $actorProfile->institution_id !== $institutionId) {
-                throw new RuntimeException('Actor is no longer active in this institution.');
-            }
             if (! $this->canManagePersonnelFresh($lockedActor, $institutionId)) {
                 throw new RuntimeException('Actor personnel authority has been revoked.');
             }
@@ -57,12 +48,7 @@ class DeactivateStaffAccount
                 throw new RuntimeException('Cannot deactivate your own account.');
             }
 
-            $lockedTarget = User::query()
-                ->whereKey($targetId)
-                ->with('roles')
-                ->lockForUpdate()
-                ->firstOrFail();
-            $profile = $lockedTarget->staffProfile()->lockForUpdate()->first();
+            $profile = $lockedTarget->staffProfile;
             $state = StaffAuthenticationState::query()
                 ->where('user_id', $lockedTarget->id)
                 ->lockForUpdate()
@@ -88,7 +74,7 @@ class DeactivateStaffAccount
                 ]);
                 $this->invalidateStaffAuthentication->handle($lockedTarget, $state);
             }
-            app(RevokeInstitutionalSetupDelegation::class)->revokeForLifecycleChange($lockedTarget, $lockedActor, 'Account deactivated.');
+            $this->revokeSetupDelegation->revokeForLifecycleChange($lockedTarget, $lockedActor, 'Account deactivated.');
 
             $delegatedTaCapabilities = CapabilityCatalog::delegatedTestAdministratorCapabilities();
             $hasDelegatedTaPermissions = false;

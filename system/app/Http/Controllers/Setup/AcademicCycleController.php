@@ -59,6 +59,7 @@ class AcademicCycleController extends Controller
                 'label' => $cycle->staffLabel(),
                 'is_active' => $cycle->is_active,
                 'application_window' => $cycle->applicationWindowLabel(),
+                'exam_scheduling_requires_acceptance' => $cycle->primaryWindow()?->requiresAcceptanceForExamScheduling() ?? true,
             ]);
 
         return Inertia::render('Setup/Cycles', [
@@ -108,6 +109,9 @@ class AcademicCycleController extends Controller
                 'is_active' => $cycle->is_active,
                 'application_start_date' => $window?->opens_at?->toDateString() ?? $cycle->opens_on?->toDateString(),
                 'application_end_date' => $window?->closes_at?->toDateString() ?? $cycle->closes_on?->toDateString(),
+                'exam_scheduling_requires_acceptance' => $window?->requiresAcceptanceForExamScheduling() ?? true,
+                'window_id' => $window?->id,
+                'window_version' => (int) ($window?->version ?? 1),
             ],
             'capabilities' => $this->capabilities($authorizer, $request),
         ]);

@@ -1,0 +1,24 @@
+{
+  "source_docx": "/home/user/Projects/NEXIAM/manuscript/exports/docx-engineering/NEXIAM-slice-01-background.docx",
+  "source_docx_sha256": "a3680f20a0f8286e6f5abc35e25802d7c908e9370d0a608258679c52a9730119",
+  "content_source": "/home/user/Projects/NEXIAM/manuscript/sections/01_chapter_1_introduction/01_2_conceptual_framework.md",
+  "content_sha256": "9c4f7964207ff7695a9667af79eb46250566638b28765e172ecdd905469d015b",
+  "output_docx": "/home/user/Projects/NEXIAM/manuscript/exports/docx-engineering/NEXIAM-slice-02-conceptual-framework.docx",
+  "output_sha256": "ff065492c123a75261813dc4f2fdbe75e2d5e73bc5be78e0747a5534dcb2656a",
+  "section": "1.2 Conceptual Framework of the Study",
+  "old_paragraphs_replaced": 3,
+  "current_paragraphs_inserted": 4,
+  "retained_mermaid_source_block": 1,
+  "retained_native_ipo_group": 1,
+  "retained_ipo_caption": "Figure 1. IPO Diagram",
+  "changed_package_parts": [
+    "word/document.xml"
+  ],
+  "protected_ipos_caption_drawing_and_other_body_content_preserved": true,
+  "all_non_document_parts_byte_identical": true,
+  "representation_only_changes": [
+    "Inline Markdown bold emphasis on the process title transferred to Word bold runs."
+  ],
+  "remaining_sections": "Retained from input; not claimed migrated or research-validated.",
+  "rendering_status": "DOCX/package checks only; inspect the generated PDF before publication."
+}

@@ -13,11 +13,31 @@
   import * as Table from '@/Components/ui/table';
   import { Link, router } from '@inertiajs/svelte';
   import { Plus, Pencil, Pause, Play } from 'lucide-svelte';
+  import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+  import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+  import { resolveSetupCyclesGuide } from '@/lib/walkthrough/tours/setup-cycles';
 
   let { cycles = [], application_calendar = null, opening_alerts_visible = false } = $props();
 
   let viewMode = $state('responsive');
   const hasActive = $derived((cycles ?? []).some((ay) => ay.is_active));
+  let guideOpen = $state(false);
+  let pendingCycleId = $state(null);
+  const guideDefinition = $derived(resolveSetupCyclesGuide({
+    cycleCount: cycles.length,
+    activeCycleCount: cycles.filter((cycle) => cycle.is_active).length,
+  }));
+
+  function setCycleActive(ay) {
+    if (pendingCycleId !== null) return;
+    pendingCycleId = ay.id;
+    const action = ay.is_active ? 'deactivate' : 'activate';
+    router.post(`/setup/cycles/${ay.id}/${action}`, {}, {
+      onFinish: () => {
+        pendingCycleId = null;
+      },
+    });
+  }
 
   const breadcrumbs = [
     { label: 'Setup', href: '/setup' },
@@ -28,20 +48,32 @@
 <svelte:head><title>Academic Years · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-6 p-4 sm:p-6">
-    <PageHeaderBar
-      title="Academic Years"
-      description="Manage institutional academic years and semesters, configure application windows, and set the active admissions cycle."
-    >
+  <div
+    class="min-w-0 space-y-6 p-4 sm:p-6"
+    data-xiam-surface="page:Setup/Cycles"
+    data-walkthrough-blocker={pendingCycleId !== null ? 'true' : 'false'}
+  >
+      <PageHeaderBar
+        description="Manage institutional academic years and semesters, configure application windows, and set the active admissions cycle."
+      >
+        {#snippet title()}
+          <div class="flex items-center gap-2">
+            <h1 id="setup-cycles-overview" class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">Academic Years</h1>
+            <TourTriggerGlyph tourKey={guideDefinition.id} revision={guideDefinition.revision} location="beside the page heading" onclick={() => (guideOpen = true)} />
+          </div>
+        {/snippet}
       {#snippet actions()}
-        <Link href="/setup/cycles/create">
-          <Button class="min-h-10 gap-2">
-            <Plus class="size-4" />
-            Add academic year
-          </Button>
-        </Link>
+        <div data-tour="setup-cycles-actions" data-tour-spotlight>
+          <Link href="/setup/cycles/create">
+            <Button class="min-h-10 gap-2">
+              <Plus class="size-4" />
+              Add academic year
+            </Button>
+          </Link>
+        </div>
       {/snippet}
     </PageHeaderBar>
+    <XiamNpcDialog tourKey={guideDefinition.id} pageKey="page:Setup/Cycles" definition={guideDefinition} bind:open={guideOpen} />
 
     {#if !hasActive}
       <div
@@ -51,7 +83,8 @@
       </div>
     {/if}
 
-    <SwitchableListView bind:viewMode overflow="auto">
+    <div data-tour="setup-cycles-list" data-tour-spotlight>
+      <SwitchableListView bind:viewMode overflow="auto">
       {#snippet table()}
         <Table.Root class="w-full min-w-[640px] text-sm">
           <Table.Header class="bg-muted/40 border-b border-border">
@@ -84,10 +117,8 @@
                       {
                         label: ay.is_active ? 'Deactivate' : 'Activate',
                         icon: ay.is_active ? Pause : Play,
-                        onclick: () =>
-                          ay.is_active
-                            ? router.post(`/setup/cycles/${ay.id}/deactivate`)
-                            : router.post(`/setup/cycles/${ay.id}/activate`),
+                        disabled: pendingCycleId !== null,
+                        onclick: () => setCycleActive(ay),
                       },
                     ]}
                     dense={true}
@@ -134,10 +165,8 @@
                     variant="outline"
                     size="sm"
                     class="min-h-10 flex-1 font-semibold"
-                    onclick={() =>
-                      ay.is_active
-                        ? router.post(`/setup/cycles/${ay.id}/deactivate`)
-                        : router.post(`/setup/cycles/${ay.id}/activate`)}
+                    disabled={pendingCycleId !== null}
+                    onclick={() => setCycleActive(ay)}
                   >
                     {#if ay.is_active}
                       <Pause class="mr-1.5 size-3.5" />
@@ -156,6 +185,9 @@
         {/if}
       {/snippet}
     </SwitchableListView>
-    <AcademicCycleCalendar calendar={application_calendar} {opening_alerts_visible} />
+    </div>
+    <div data-tour="setup-cycles-calendar" data-tour-spotlight>
+      <AcademicCycleCalendar calendar={application_calendar} {opening_alerts_visible} />
+    </div>
   </div>
 </StaffLayout>

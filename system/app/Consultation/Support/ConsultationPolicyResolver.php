@@ -11,6 +11,10 @@ final class ConsultationPolicyResolver
 {
     public function isOnlineEnabled(int $institutionId, int $academicCycleId): bool
     {
+        if (! $this->deploymentAllowsOnline()) {
+            return false;
+        }
+
         $policy = ConsultationPolicy::query()
             ->where('institution_id', $institutionId)
             ->where('academic_cycle_id', $academicCycleId)
@@ -21,7 +25,7 @@ final class ConsultationPolicyResolver
 
     public function permitsEncounter(int $institutionId, int $academicCycleId, ?int $pinnedVersion): bool
     {
-        if ($pinnedVersion === null) {
+        if (! $this->deploymentAllowsOnline() || $pinnedVersion === null) {
             return false;
         }
 
@@ -33,6 +37,11 @@ final class ConsultationPolicyResolver
         return $policy === null
             ? $pinnedVersion === 0
             : $policy->allowsOnlineConsultation();
+    }
+
+    private function deploymentAllowsOnline(): bool
+    {
+        return (bool) config('jitsi.online_consultation_enabled', false);
     }
 
     public function forCycle(AcademicCycle $cycle): ConsultationPolicy

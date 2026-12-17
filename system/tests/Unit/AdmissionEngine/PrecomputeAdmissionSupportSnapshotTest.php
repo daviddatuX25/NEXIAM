@@ -1,7 +1,22 @@
 <?php
 
+use App\AdmissionEngine\Actions\PrecomputeAdmissionSupportSnapshot;
+use App\AdmissionEngine\AdmissionEngineRegistry;
+use App\AdmissionEngine\Contracts\AdmissionEngineProvider;
+use App\AdmissionEngine\DTOs\AdmissionInputPayload;
+use App\AdmissionEngine\DTOs\EngineEvaluationResult;
 use App\AdmissionEngine\DTOs\ProgramCompatibilityItem;
 use App\AdmissionEngine\Jobs\PrecomputeApplicantCmiJob;
+use App\Consultation\Support\ConsultationScoreProjection;
+use App\Models\Admission\AdmissionAttempt;
+use App\Models\Admission\AdmissionBenchmarkActivation;
+use App\Models\Admission\AdmissionBenchmarkSet;
+use App\Models\Admission\AdmissionSupportSnapshot;
+use App\Models\Foundation\AcademicCycle;
+use App\Models\Foundation\Institution;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 
 test('program compatibility item accepts and preserves float precision', function (): void {
     $item = new ProgramCompatibilityItem(

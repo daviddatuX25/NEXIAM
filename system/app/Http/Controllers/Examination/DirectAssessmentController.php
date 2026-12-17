@@ -43,7 +43,7 @@ final class DirectAssessmentController extends Controller
             : AdmissionAttempt::query()->forWorkspace()
                 ->where('institution_id', $institution->id)
                 ->where('academic_cycle_id', $cycle->id)
-                ->where('status', AdmissionAttempt::STATUS_ACCEPTED)
+                ->whereExamEligible()
                 ->whereDoesntHave('examAssignments', fn ($query) => $query->where('status', ExamAssignment::STATUS_ASSIGNED))
                 ->with('identity:id,first_name,middle_name,last_name,suffix')
                 ->orderBy('id')

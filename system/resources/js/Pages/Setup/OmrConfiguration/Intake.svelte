@@ -14,8 +14,9 @@
     let templateFile = $state(null);
     let configFile = $state(null);
     let manifestFile = $state(null);
-    let referenceFiles = $state([]);
+    let referenceFiles = $state(null);
     let saving = $state(false);
+    const dirty = $derived(Boolean(templateCode.trim() || templateFile?.length || configFile?.length || manifestFile?.length || referenceFiles?.length));
 
     const breadcrumbs = [
         { label: 'Setup', href: '/setup' },
@@ -25,13 +26,25 @@
 </script>
 
 <StaffLayout>
+    <div
+        class="min-w-0"
+        data-xiam-surface="page:Setup/OmrConfiguration/Intake"
+        data-walkthrough-dirty={dirty ? 'true' : 'false'}
+        data-walkthrough-blocker={saving ? 'true' : 'false'}
+    >
+    <div data-tour="omr-bundle-intake-header" data-tour-spotlight>
     <PageHeaderBar
         title="Register Native Bundle"
+        tourKey="page:Setup/OmrConfiguration/Intake"
+        context={{ dirty, saving, hasError: Boolean(saveError), hasStatus: Boolean(status) }}
         description="Upload a verified OMRChecker package containing template definitions, configuration, reference assets, and manifest."
         {breadcrumbs}
     />
+    </div>
 
-    <div class="min-w-0 w-full max-w-5xl space-y-6 p-4 sm:p-6">
+    <div
+        class="min-w-0 w-full max-w-5xl space-y-6 p-4 sm:p-6"
+    >
         {#if status}<p class="rounded bg-green-50 p-3 text-sm text-green-800">
                 {status}
             </p>{/if}
@@ -41,7 +54,7 @@
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(18rem,0.8fr)] items-start">
             <div class="border-border bg-card space-y-5 rounded-xl border p-6 shadow-xs">
                 <div class="space-y-1 border-b border-border pb-3">
-                    <h2 class="text-sm font-semibold text-foreground">Package Files</h2>
+                    <h2 class="text-sm font-semibold text-foreground" data-tour="omr-bundle-package-files" data-tour-spotlight>Package Files</h2>
                     <p class="text-xs text-muted-foreground">Select the verified OMRChecker asset bundle files</p>
                 </div>
         <form
@@ -123,7 +136,7 @@
         </form>
             </div>
 
-            <div class="border-border bg-card space-y-5 rounded-xl border p-6 shadow-xs">
+            <div class="border-border bg-card space-y-5 rounded-xl border p-6 shadow-xs" data-tour="omr-bundle-structure" data-tour-spotlight>
                 <div class="space-y-1 border-b border-border pb-3">
                     <h3 class="font-semibold text-sm text-foreground">Bundle Structure</h3>
                     <p class="text-xs text-muted-foreground">Native OMRChecker package guide</p>
@@ -153,5 +166,6 @@
                 </div>
             </div>
         </div>
+    </div>
     </div>
 </StaffLayout>

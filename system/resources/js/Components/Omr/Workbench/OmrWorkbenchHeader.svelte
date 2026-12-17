@@ -1,10 +1,7 @@
 <script lang="ts">
     import { Link } from '@inertiajs/svelte';
-    import { ArrowLeft, Camera, FileText, Layers, LayoutGrid, Settings } from 'lucide-svelte';
-    import type {
-        OmrWorkbenchCommand,
-        OmrWorkbenchProjection,
-    } from '@/lib/omrWorkbench';
+    import { ArrowLeft, Camera, FileText, Layers, LayoutGrid, Settings, Wrench } from 'lucide-svelte';
+    import type { OmrWorkbenchProjection } from '@/lib/omrWorkbench';
 
     type ValueRecord = Record<string, unknown>;
 
@@ -16,11 +13,13 @@
         onStageViewChange,
         onBack,
         sessionTitle,
+        sheetLabel,
         onSettings,
         onShortcuts,
         onRestart,
-        onComplete,
         onOpenGuide,
+        reviewToolsExpanded = false,
+        onToggleReviewTools,
     }: {
         projection: OmrWorkbenchProjection;
         sheetsCount?: number;
@@ -29,17 +28,14 @@
         onStageViewChange?: (view: 'camera' | 'queue' | 'review' | 'triage') => void;
         onBack?: () => void;
         sessionTitle?: string;
+        sheetLabel?: string;
         onSettings?: () => void;
         onShortcuts?: () => void;
         onRestart?: () => void;
-        onComplete?: (command: CompletionCommand) => void;
         onOpenGuide?: () => void | Promise<void>;
+        reviewToolsExpanded?: boolean;
+        onToggleReviewTools?: () => void;
     } = $props();
-
-    type CompletionCommand = Extract<
-        OmrWorkbenchCommand,
-        'production_complete' | 'diagnostic_compare' | 'diagnostic_complete'
-    >;
 
     function asRecord(value: unknown): ValueRecord {
         return value !== null && typeof value === 'object'
@@ -67,61 +63,71 @@
                   'OMR scoring workbench')),
     );
     const isDiagnostic = $derived(projection.execution_kind === 'diagnostic');
+    const isIntake = $derived(
+        projection.execution_kind === 'production' && context.intake === true,
+    );
     const backHref = $derived(
-        isDiagnostic
-            ? (textValue(context.materials_url) ??
-              textValue(context.back_url) ??
-              '/setup/exam-materials/test-kits')
-            : (textValue(context.session_url) ??
-              textValue(context.back_url) ??
-              (textValue(context.session_id)
-                  ? `/grading/sessions/${encodeURIComponent(textValue(context.session_id) ?? '')}`
-                  : '/grading')),
+        isIntake
+            ? '/scoring'
+            : isDiagnostic
+              ? (textValue(context.materials_url) ??
+                textValue(context.back_url) ??
+                '/setup/exam-materials/test-kits')
+              : (textValue(context.session_url) ??
+                textValue(context.back_url) ??
+                (textValue(context.session_id)
+                    ? `/grading/sessions/${encodeURIComponent(textValue(context.session_id) ?? '')}`
+                    : '/grading')),
     );
-    const completeCommand = $derived(
-        projection.commands.find(
-            (command): command is CompletionCommand =>
-                command === 'production_complete' ||
-                command === 'diagnostic_compare' ||
-                command === 'diagnostic_complete',
-        ) ?? null,
-    );
-    const backLabel = $derived(isDiagnostic ? 'Exit Run' : 'Exit Session');
     const stageTabs = $derived([
         { view: 'camera' as const, label: 'Camera', icon: Camera },
-        { view: 'queue' as const, label: `Scans Queue (${sheetsCount})`, icon: LayoutGrid },
+        { view: 'queue' as const, label: `Queue (${sheetsCount})`, icon: LayoutGrid },
         { view: 'review' as const, label: 'Review', icon: FileText },
         { view: 'triage' as const, label: 'Rapid Triage', icon: Layers },
-    ]);
+    ].filter((tab) => !isIntake || tab.view === 'camera' || tab.view === 'queue'));
+    const backLabel = $derived(
+        activeStageView === 'camera' ? (isIntake ? 'Back to Scoring' : isDiagnostic ? 'Exit Run' : 'Exit Session') :
+        activeStageView === 'queue' ? 'Back to Camera' : 'Back to Queue',
+    );
+    const stageTitle = $derived(
+        activeStageView === 'camera' ? contextTitle :
+        activeStageView === 'queue' ? 'Queue' :
+        activeStageView === 'review' ? (sheetLabel ?? 'Review sheet') : 'Rapid Triage',
+    );
+    const stageBack = $derived(
+        activeStageView === 'camera' ? onBack :
+        activeStageView === 'queue' ? () => onStageViewChange?.('camera') :
+        () => onStageViewChange?.('queue'),
+    );
+    const stageBackHref = $derived(activeStageView === 'camera' ? backHref : '#');
 
-    function complete(): void {
-        if (completeCommand) {
-            onComplete?.(completeCommand);
-        }
+    function toggleTools(): void {
+        onToggleReviewTools?.();
     }
 
 </script>
+
 
 <header
     class="sticky top-0 z-40 flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card/95 px-3 py-1.5 text-xs text-foreground backdrop-blur-sm sm:min-h-12 sm:px-5 sm:py-2"
     data-omr-workbench-header
 >
     <div class="grid min-w-0 flex-1 grid-cols-[44px_minmax(0,1fr)] items-center gap-x-2 gap-y-1 sm:flex sm:gap-x-3">
-        {#if onBack}
+        {#if activeStageView !== 'camera' || onBack}
             <button
                 type="button"
                 class="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground sm:min-h-0 sm:min-w-0 sm:justify-start"
-                aria-label={`Back to ${backLabel}`}
-                onclick={onBack}
+                aria-label={activeStageView === 'camera' ? (isIntake ? backLabel : `Back to ${backLabel}`) : backLabel}
+                onclick={stageBack}
             >
                 <ArrowLeft class="size-4" aria-hidden="true" />
                 <span class="hidden sm:inline">{backLabel}</span>
             </button>
         {:else}
             <Link
-                href={backHref}
+                href={stageBackHref}
                 class="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground sm:min-h-0 sm:min-w-0 sm:justify-start"
-                aria-label={`Back to ${backLabel}`}
+                aria-label={isIntake ? backLabel : `Back to ${backLabel}`}
             >
                 <ArrowLeft class="size-4" aria-hidden="true" />
                 <span class="hidden sm:inline">{backLabel}</span>
@@ -130,9 +136,9 @@
         <h1
             class="min-w-0 truncate font-sans text-xs font-semibold tracking-tight text-foreground sm:max-w-64 sm:text-sm"
             data-omr-context-title
-            title={contextTitle}
+            title={stageTitle}
         >
-            {contextTitle}
+            {stageTitle}
         </h1>
         <nav class="hidden min-w-0 items-center gap-1 overflow-x-auto md:flex" aria-label="OMR stages" role="tablist">
             {#each stageTabs as tab}
@@ -183,14 +189,16 @@
                 Shading Guide
             </button>
         {/if}
-
-        {#if completeCommand}
+        {#if activeStageView === 'review' && onToggleReviewTools}
             <button
                 type="button"
-                class="min-h-11 rounded-md border border-emerald-700/50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/10 sm:min-h-0 dark:text-emerald-300"
-                onclick={complete}
+                class="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-border/60 px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:min-h-8"
+                aria-expanded={reviewToolsExpanded}
+                aria-label="Tools"
+                onclick={toggleTools}
             >
-                Complete
+                <Wrench class="size-4" aria-hidden="true" />
+                <span class="hidden sm:inline">Tools</span>
             </button>
         {/if}
         <button

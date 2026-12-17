@@ -54,7 +54,7 @@ final class StaffPresenceProjection
         $currentSessionHash = hash_hmac('sha256', $request->session()->getId(), (string) config('app.key'));
 
         $classified = (clone $base)->get()->map(function (object $row) use ($now, $actorOffice, $currentSessionHash): array {
-            $lastActive = Carbon::parse($row->last_active_at);
+            $lastActive = Carbon::parse($row->last_active_at, 'UTC');
             $age = max(0, $now->getTimestamp() - $lastActive->getTimestamp());
             $validActor = $row->profile_status === 'active'
                 && (int) $row->profile_institution_id === (int) $row->institution_id
@@ -82,10 +82,10 @@ final class StaffPresenceProjection
                 'os' => (string) $row->os,
                 'current_path' => $row->current_path,
                 'workspace_area' => $row->workspace_area,
-                'logged_in_at' => $row->logged_in_at,
-                'first_observed_at' => $row->first_observed_at,
-                'last_active_at' => $row->last_active_at,
-                'ended_at' => $row->ended_at,
+                'logged_in_at' => $row->logged_in_at === null ? null : Carbon::parse($row->logged_in_at, 'UTC')->utc()->toIso8601String(),
+                'first_observed_at' => Carbon::parse($row->first_observed_at, 'UTC')->utc()->toIso8601String(),
+                'last_active_at' => $lastActive->copy()->utc()->toIso8601String(),
+                'ended_at' => $row->ended_at === null ? null : Carbon::parse($row->ended_at, 'UTC')->utc()->toIso8601String(),
                 'status' => $status,
                 'ip_address' => $actorOffice === 'admin' ? $ip : $this->maskIp($ip),
             ];

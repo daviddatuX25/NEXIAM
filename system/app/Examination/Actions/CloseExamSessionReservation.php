@@ -33,7 +33,6 @@ class CloseExamSessionReservation
             }
             $session->update([
                 'booking_mode' => ExamSession::BOOKING_STAFF_ONLY,
-                'auto_assign_enabled' => false,
                 'reservation_closed_at' => now(),
                 'version' => $session->version + 1,
             ]);

@@ -108,10 +108,10 @@ class ExamSessionDetailQuery
 
         $available = AdmissionAttempt::query()->forPracticeSet($session->practice_fixture_set_id)
             ->with('identity')
-            ->where('status', AdmissionAttempt::STATUS_ACCEPTED)
+            ->whereExamEligible()
             ->where('academic_cycle_id', $session->academic_cycle_id)
             ->whereDoesntHave('examAssignments', fn ($q) => $q->blockingScheduling())
-            ->orderBy('accepted_at', 'asc')
+            ->orderByRaw('COALESCE(accepted_at, created_at) ASC')
             ->orderBy('id', 'asc')
             ->limit(500)
             ->get()

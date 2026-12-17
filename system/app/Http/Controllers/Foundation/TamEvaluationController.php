@@ -14,14 +14,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class TamEvaluationController extends Controller
 {
     /**
-     * Target sample size based on Slovin formula (N=890, e=0.05 => n=276).
-     * Surcharge oversampling (290-305+) is encouraged to ensure >= 276 valid responses after screening.
+     * Target sample size based on Slovin formula (N=700, e=0.05 => n=255).
      */
-    public const int TARGET_SAMPLE_SIZE = 276;
-
-    public const int SURCHARGE_SAMPLE_TARGET = 290;
-
-    public const int POPULATION_SIZE = 890;
+    public const int TARGET_SAMPLE_SIZE = 255;
 
     /**
      * Show the public TAM evaluation instrument for First-Year College Students.
@@ -29,58 +24,15 @@ class TamEvaluationController extends Controller
     public function create(Request $request): View
     {
         TamEvaluation::ensureTableExists();
+
         $submitted = $request->boolean('submitted');
-
         $totalCount = TamEvaluation::count();
-        $targetSample = self::TARGET_SAMPLE_SIZE;
-
-        $casCount = TamEvaluation::where('department', 'CAS')->count();
-        $cbmeCount = TamEvaluation::where('department', 'CBME')->count();
-        $cteCount = TamEvaluation::where('department', 'CTE')->count();
-
-        // Target milestone allocations: 50% CAS, 25% CBME, 25% CTE
-        $casTarget = (int) round($targetSample * 0.50); // 138
-        $cbmeTarget = (int) round($targetSample * 0.25); // 69
-        $cteTarget = (int) round($targetSample * 0.25); // 69
-
-        $departmentStats = [
-            'CAS' => [
-                'name' => 'College of Arts and Sciences (CAS)',
-                'short' => 'CAS',
-                'quota_percent' => '50%',
-                'target' => $casTarget,
-                'count' => $casCount,
-                'percent' => $casTarget > 0 ? min(100, round(($casCount / $casTarget) * 100)) : 0,
-                'color' => '#2563eb',
-            ],
-            'CBME' => [
-                'name' => 'College of Business Management & Entrepreneurship (CBME)',
-                'short' => 'CBME',
-                'quota_percent' => '25%',
-                'target' => $cbmeTarget,
-                'count' => $cbmeCount,
-                'percent' => $cbmeTarget > 0 ? min(100, round(($cbmeCount / $cbmeTarget) * 100)) : 0,
-                'color' => '#059669',
-            ],
-            'CTE' => [
-                'name' => 'College of Teacher Education (CTE)',
-                'short' => 'CTE',
-                'quota_percent' => '25%',
-                'target' => $cteTarget,
-                'count' => $cteCount,
-                'percent' => $cteTarget > 0 ? min(100, round(($cteCount / $cteTarget) * 100)) : 0,
-                'color' => '#d97706',
-            ],
-        ];
 
         return view('tam.first-years', [
             'submitted' => $submitted,
             'totalCount' => $totalCount,
-            'targetSample' => $targetSample,
-            'surchargeTarget' => self::SURCHARGE_SAMPLE_TARGET,
-            'populationSize' => self::POPULATION_SIZE,
+            'targetSample' => self::TARGET_SAMPLE_SIZE,
             'departments' => TamEvaluation::DEPARTMENTS,
-            'departmentStats' => $departmentStats,
             'defaultDate' => date('Y-m-d'),
         ]);
     }
@@ -90,12 +42,17 @@ class TamEvaluationController extends Controller
      */
     public function store(Request $request): JsonResponse|RedirectResponse
     {
+        $pauseFile = config('tam.collection_pause_file');
+        if (is_string($pauseFile) && $pauseFile !== '' && is_file($pauseFile)) {
+            abort(503, 'TAM questionnaire submissions are temporarily paused while the service is updated. Please try again later.');
+        }
+
         TamEvaluation::ensureTableExists();
 
         $validated = $request->validate([
             'evaluator_role' => ['nullable', 'string', 'max:100'],
             'evaluation_date' => ['nullable', 'date'],
-            'evaluator_name' => ['nullable', 'string', 'max:255'],
+            'evaluator_name' => ['required', 'string', 'max:255'],
             'department' => ['nullable', 'string', 'max:100'],
             'academic_program' => ['nullable', 'string', 'max:255'],
             'video_watched_confirmed' => ['nullable'],
@@ -123,7 +80,7 @@ class TamEvaluationController extends Controller
         $record = TamEvaluation::create([
             'evaluator_role' => $request->input('evaluator_role', 'First-Year College Student'),
             'evaluation_date' => $validated['evaluation_date'] ?? date('Y-m-d'),
-            'evaluator_name' => $validated['evaluator_name'] ?? null,
+            'evaluator_name' => $validated['evaluator_name'],
             'department' => $validated['department'] ?? null,
             'academic_program' => $validated['academic_program'] ?? null,
             'video_watched_confirmed' => $watchedConfirmed,
@@ -168,8 +125,7 @@ class TamEvaluationController extends Controller
         $totalResponses = $evaluations->count();
         $targetSample = self::TARGET_SAMPLE_SIZE;
         $progressPercent = $targetSample > 0 ? min(100, round(($totalResponses / $targetSample) * 100, 1)) : 0;
-        $surchargeTarget = self::SURCHARGE_SAMPLE_TARGET;
-        $surchargeProgressPercent = $surchargeTarget > 0 ? min(100, round(($totalResponses / $surchargeTarget) * 100, 1)) : 0;
+
         $definitions = TamEvaluation::itemDefinitions();
         $itemStats = [];
         $puTotals = [];
@@ -225,10 +181,7 @@ class TamEvaluationController extends Controller
         $summary = [
             'total_responses' => $totalResponses,
             'target_sample' => $targetSample,
-            'surcharge_target' => $surchargeTarget,
-            'population_total' => self::POPULATION_SIZE,
             'progress_percent' => $progressPercent,
-            'surcharge_progress_percent' => $surchargeProgressPercent,
             'pu_mean' => $overallPuMean,
             'pu_sd' => $this->calculateStandardDeviation($puTotals),
             'pu_interpretation' => $this->verbalInterpretation($overallPuMean),
@@ -255,7 +208,7 @@ class TamEvaluationController extends Controller
             'itemStats' => $itemStats,
             'evaluations' => $evaluations,
             'definitions' => $definitions,
-            'adminKey' => $request->query('key'),
+            'adminKey' => $this->providedAdminKey($request),
         ]);
     }
 
@@ -363,7 +316,7 @@ class TamEvaluationController extends Controller
             ]);
         }
 
-        $key = $request->input('key') ?? $request->query('key');
+        $key = $this->providedAdminKey($request);
 
         return redirect()->route('tam.responses.index', array_filter(['key' => $key]))
             ->with('status', 'All TAM evaluation responses have been successfully cleared. The database is clean.');
@@ -405,24 +358,36 @@ class TamEvaluationController extends Controller
         };
     }
 
-    /**
-     * Verify whether the requester has permission to inspect TAM management data.
-     */
     protected function authorizeAdminAccess(Request $request): void
     {
-        // Allowed if logged-in user is authenticated staff
-        if ($request->user() !== null) {
+        $providedKey = $this->providedAdminKey($request);
+        if (! is_string($providedKey) || $providedKey === '') {
+            abort(403, 'Unauthorized access to TAM evaluation management.');
+        }
+
+        $configuredKey = config('tam.admin_key');
+        if (is_string($configuredKey) && strlen($configuredKey) >= 32 && hash_equals($configuredKey, $providedKey)) {
             return;
         }
 
-        // Allowed if valid TAM admin key is provided in query or header
-        $configuredKey = config('app.tam_admin_key') ?? env('TAM_ADMIN_KEY', 'nexiam-tam-research-2026');
-        $providedKey = $request->input('key') ?? $request->query('key') ?? $request->header('X-TAM-Admin-Key');
-
-        if ($configuredKey !== null && $configuredKey !== '' && $providedKey === $configuredKey) {
-            return;
+        $keyFile = config('tam.admin_key_file');
+        if (is_string($keyFile) && $keyFile !== '' && is_file($keyFile) && is_readable($keyFile)) {
+            $fileKey = file_get_contents($keyFile);
+            if (is_string($fileKey)) {
+                $fileKey = rtrim($fileKey, "\r\n");
+                if (strlen($fileKey) >= 32 && hash_equals($fileKey, $providedKey)) {
+                    return;
+                }
+            }
         }
 
-        abort(403, 'Unauthorized access to TAM Evaluation responses. Please sign in as staff or provide a valid research access key.');
+        abort(403, 'Unauthorized access to TAM evaluation management.');
+    }
+
+    protected function providedAdminKey(Request $request): ?string
+    {
+        $key = $request->input('key') ?? $request->query('key') ?? $request->header('X-TAM-Admin-Key');
+
+        return is_string($key) ? $key : null;
     }
 }

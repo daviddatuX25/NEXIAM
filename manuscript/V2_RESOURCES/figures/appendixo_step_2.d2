@@ -1,0 +1,10 @@
+direction: down
+style.font-size: 20
+guidance: {label: "GUIDANCE OFFICE\nDefine session date, room + simple capacity"; shape: rectangle}
+platform: {label: "NEXIAM PLATFORM\nValidate room limits; create exam batch"; shape: rectangle}
+assign: {label: "GUIDANCE OFFICE\nAssign eligible applicants to session"; shape: rectangle}
+roster: {label: "NEXIAM PLATFORM\nLink examinee roster; assign seat numbers"; shape: rectangle}
+publish: {label: "GUIDANCE OFFICE\nPublish exam session"; shape: rectangle}
+lock: {label: "NEXIAM PLATFORM\nLock session roster; emit schedule notice"; shape: rectangle}
+applicant: {label: "APPLICANT\nCheck portal; download digital exam pass"; shape: rectangle}
+guidance -> platform -> assign -> roster -> publish -> lock -> applicant

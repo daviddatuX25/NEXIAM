@@ -7,6 +7,7 @@ use App\Authorization\CapabilityCatalog;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\User;
 use App\Staffing\Support\EligibleTaRecipients;
+use App\Staffing\Support\StaffAuthorityFence;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Spatie\Permission\PermissionRegistrar;
@@ -17,6 +18,7 @@ class GrantTestAdministratorCapabilities
         private readonly CapabilityAuthorizer $authorizer,
         private readonly EligibleTaRecipients $eligible,
         private readonly RecordAuditEvent $recordAuditEvent,
+        private readonly StaffAuthorityFence $authorityFence,
     ) {}
 
     public function handle(User $actor, User $target): User
@@ -34,16 +36,21 @@ class GrantTestAdministratorCapabilities
         }
 
         return DB::transaction(function () use ($actor, $target): User {
-            $freshActor = User::query()->find($actor->getKey());
-            if ($freshActor === null || ! $this->authorizer->allows($freshActor, CapabilityCatalog::GUIDANCE_TA_DELEGATE)) {
+            $fenced = $this->authorityFence->lock($actor, [$target]);
+            $freshActor = $fenced['actor'];
+            $freshTarget = $fenced['targets'][0];
+            $institutionId = $fenced['institution_id'];
+
+            if ($freshActor->id === $freshTarget->id) {
+                throw new RuntimeException('ta_delegate_self_denied');
+            }
+            if (! $this->authorizer->decideFresh(
+                $freshActor,
+                CapabilityCatalog::GUIDANCE_TA_DELEGATE,
+                ['institution_id' => $institutionId],
+            )->allowed) {
                 throw new RuntimeException('ta_delegate_denied');
             }
-
-            $freshTarget = User::query()
-                ->with(['roles', 'permissions', 'staffProfile'])
-                ->whereKey($target->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
             if (! $this->eligible->isEligible($freshTarget) || ! $this->eligible->canDelegate($freshActor, $freshTarget)) {
                 throw new RuntimeException('ta_recipient_ineligible');
             }

@@ -311,27 +311,27 @@ final class OperationalQueueBadgeProvider
     private function academicReviewBadges(User $user, int $institutionId): array
     {
         $scope = $user->actorScope();
-        if ($scope->office !== 'program' || $scope->programCodes === []
-            || $scope->institutionId === null || (int) $scope->institutionId !== $institutionId || $scope->activeCycleCode === null) {
+        $isSuperadmin = $user->isInstitutionalSuperadmin();
+        $scopedProgramCodes = $user->scopedProgramCodesForAcademicSurface();
+        $reviewCycle = $user->resolvedActiveCycle();
+        if (($scope->office !== 'program' && ! $isSuperadmin) || $scopedProgramCodes === []
+            || $scope->institutionId === null || (int) $scope->institutionId !== $institutionId || $reviewCycle === null) {
             return ['badges' => [], 'watermark' => []];
         }
 
-        $reviewCycleId = AcademicCycle::query()
-            ->where('institution_id', $institutionId)
-            ->where('code', $scope->activeCycleCode)
-            ->where('is_active', true)
-            ->value('id');
-        if ($reviewCycleId === null) {
-            return ['badges' => [], 'watermark' => []];
-        }
+        $reviewCycleId = (int) $reviewCycle->id;
+        $reviewCycleCode = (string) $reviewCycle->code;
 
-        $ownedDepartmentIds = Department::query()->where('institution_id', $institutionId)
-            ->where('dean_user_id', $user->id)->where('is_active', true)->pluck('id')->all();
+        $ownedDepartmentIds = $isSuperadmin
+            ? []
+            : Department::query()->where('institution_id', $institutionId)
+                ->where('dean_user_id', $user->id)->where('is_active', true)->pluck('id')->all();
         $isDean = $ownedDepartmentIds !== [];
+        $aggregatesAcrossAllPrograms = $isDean || $isSuperadmin;
         $programs = Program::query()
             ->where('institution_id', $institutionId)
             ->where('is_active', true)
-            ->whereIn('code', array_values(array_filter($scope->programCodes, 'is_string')))
+            ->whereIn('code', array_values(array_filter($scopedProgramCodes, 'is_string')))
             ->when($isDean, fn (Builder $query) => $query->whereIn('department_id', $ownedDepartmentIds))
             ->orderBy('code')
             ->get();
@@ -344,16 +344,16 @@ final class OperationalQueueBadgeProvider
             $authorizationScope = [
                 'institution_id' => $institutionId,
                 'program' => $program->code,
-                'cycle' => $scope->activeCycleCode,
+                'cycle' => $reviewCycleCode,
             ];
             if (! $this->authorizer->decideFresh($user, CapabilityCatalog::PROGRAM_HEAD_VIEW, $authorizationScope)->allowed
                 || ! $this->authorizer->decideFresh($user, CapabilityCatalog::PROGRAM_HEAD_FOLLOW_UP_RESOLVE, $authorizationScope)->allowed) {
                 continue;
             }
 
-            $count = PendingProgramReviewQuery::countFor($program, (int) $reviewCycleId);
+            $count = PendingProgramReviewQuery::countFor($program, $reviewCycleId);
             $ownedCount += $count;
-            if (! $isDean) {
+            if (! $aggregatesAcrossAllPrograms) {
                 $key = 'my_program_'.strtolower($program->code);
                 $watermark[$key] = $count;
                 if ($count > 0) {
@@ -370,7 +370,7 @@ final class OperationalQueueBadgeProvider
             }
         }
 
-        if ($isDean && $programs->isNotEmpty()) {
+        if ($aggregatesAcrossAllPrograms && $programs->isNotEmpty()) {
             $watermark['my_programs'] = $ownedCount;
             if ($ownedCount > 0) {
                 $badges['my_programs'] = [

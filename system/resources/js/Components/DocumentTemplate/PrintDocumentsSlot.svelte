@@ -9,6 +9,7 @@
     slotKey = '',
     attemptIds = [],
     sessionId = null,
+    sessionIds = [],
     sessionKind = 'exam',
     cycleId = null,
     academicCycleId = null,
@@ -20,6 +21,9 @@
     buttonSize = 'sm',
     class: className = '',
     label = null,
+    disabled = false,
+    disabledReason = '',
+    children = null,
   } = $props();
 
   const page = usePage();
@@ -42,12 +46,14 @@
   }
 
   function openTemplateModal(tpl) {
+    if (disabled) return;
     selectedTemplate = tpl;
     dropdownOpen = false;
     modalOpen = true;
   }
 
   function toggleDropdown() {
+    if (disabled) return;
     dropdownOpen = !dropdownOpen;
   }
 
@@ -78,13 +84,17 @@
   });
 </script>
 
-{#if slotTemplates.length > 0}
+{#if children}
+  {@render children({ templates: slotTemplates, openTemplate: openTemplateModal })}
+{:else if slotTemplates.length > 0}
   {#if slotTemplates.length === 1}
     {#if compact}
       <Button
         variant={buttonVariant}
         size={buttonSize}
         class="gap-1.5 {className}"
+        disabled={disabled}
+        title={disabled ? disabledReason || undefined : undefined}
         onclick={() => openTemplateModal(slotTemplates[0])}
       >
         <Printer class="size-3.5 shrink-0" />
@@ -95,6 +105,8 @@
         variant={buttonVariant}
         size={buttonSize}
         class="gap-1.5 {className}"
+        disabled={disabled}
+        title={disabled ? disabledReason || undefined : undefined}
         onclick={() => openTemplateModal(slotTemplates[0])}
       >
         <Printer class="size-3.5 shrink-0" />
@@ -109,6 +121,8 @@
         variant={buttonVariant}
         size={buttonSize}
         class="gap-1.5"
+        disabled={disabled}
+        title={disabled ? disabledReason || undefined : undefined}
         aria-haspopup="menu"
         aria-expanded={dropdownOpen}
         onclick={toggleDropdown}
@@ -118,7 +132,7 @@
         <ChevronDown class="size-3.5 shrink-0 opacity-70" />
       </Button>
 
-      {#if dropdownOpen}
+      {#if dropdownOpen && !disabled}
         <div
           class="absolute right-0 z-50 mt-1.5 w-72 max-w-[calc(100vw-2rem)] origin-top-right rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-black/5 focus:outline-none"
           role="menu"
@@ -144,12 +158,18 @@
       {/if}
     </div>
   {/if}
+  {#if disabled && disabledReason}
+    <span class="ml-2 text-xs text-muted-foreground" role="status">{disabledReason}</span>
+  {/if}
+{/if}
+{#if children || slotTemplates.length > 0}
   <DocumentPrintManagerModal
     bind:open={modalOpen}
     template={selectedTemplate ?? slotTemplates[0]}
     templates={slotTemplates}
     {attemptIds}
     {sessionId}
+    {sessionIds}
     {sessionKind}
     {cycleId}
     academicCycleId={academicCycleId ?? cycleId}

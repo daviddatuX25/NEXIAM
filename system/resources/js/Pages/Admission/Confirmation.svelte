@@ -1,7 +1,9 @@
 <script>
     import GuestLayout from '@/Layouts/GuestLayout.svelte';
+    import RegistrarHandInReminder from '@/Components/Admission/RegistrarHandInReminder.svelte';
     import { onMount } from 'svelte';
     import { markApplicantSubmitted } from '@/lib/applicant-status.js';
+    import { displayApplicationNumber } from '@/lib/application-number';
     import { router } from '@inertiajs/svelte';
     import QRCode from 'qrcode';
     import { Button } from '@/Components/ui/button';
@@ -35,6 +37,9 @@
         access_key = null,
         credential_handoff = null,
         intake_requirements = null,
+        document_checklist = null,
+        registrar_hand_in_reminder = null,
+        document_file_outcomes = [],
         print_url = null,
         portal_entry_error = null,
     } = $props();
@@ -55,6 +60,9 @@
 
     const resolvedReferenceCode = $derived(
         reference_code ?? credential_handoff?.reference_code ?? null,
+    );
+    const resolvedApplicationNumber = $derived(
+        displayApplicationNumber(resolvedReferenceCode),
     );
     const resolvedApplicantName = $derived(
         credential_handoff?.applicant_name ?? null,
@@ -177,7 +185,7 @@
 </svelte:head>
 
 <GuestLayout maxWidth="max-w-2xl">
-    <div class="mx-auto w-full space-y-6 px-4 py-8 sm:px-6 sm:py-12">
+    <div class="mx-auto w-full space-y-6 px-4 py-8 sm:px-6 sm:py-12" data-xiam-surface="applicant-access-key-safety">
         <!-- Header Banner -->
         <div class="space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -204,8 +212,8 @@
                         >{resolvedApplicantName}</strong
                     >.
                 {/if}
-                Keep your Notice of Admission (NOA) number and Access Key to enter
-                your portal.
+                Keep your Application Number and Access Key to enter
+                your portal. Some official notices may call this the NOA Number.
             </p>
         </div>
 
@@ -213,7 +221,7 @@
         <div
             class="bg-card space-y-5 rounded-2xl border border-emerald-500/30 p-5 shadow-sm sm:p-6 dark:border-emerald-500/20"
         >
-            <!-- NOA Number -->
+            <!-- Application Number -->
             <div
                 class="border-border/60 bg-muted/30 flex flex-col gap-2 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between"
             >
@@ -221,12 +229,12 @@
                     <p
                         class="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase"
                     >
-                        Notice of Admission (NOA) No.
+                        Application Number
                     </p>
                     <p
                         class="text-foreground mt-0.5 font-mono text-2xl font-extrabold tracking-wider sm:text-3xl"
                     >
-                        {resolvedReferenceCode ?? 'Pending assignment'}
+                        {resolvedApplicationNumber ?? 'Pending assignment'}
                     </p>
                 </div>
                 {#if resolvedReferenceCode}
@@ -236,14 +244,14 @@
                         size="sm"
                         class="h-10 shrink-0 gap-1.5 text-xs font-semibold"
                         onclick={() =>
-                            copyToClipboard(resolvedReferenceCode, 'noa')}
+                            copyToClipboard(resolvedApplicationNumber, 'application_number')}
                     >
-                        {#if copiedField === 'noa'}
+                        {#if copiedField === 'application_number'}
                             <Check class="size-4 text-emerald-600" />
-                            Copied NOA
+                            Copied Application Number
                         {:else}
                             <Copy class="size-4" />
-                            Copy NOA No.
+                            Copy Application Number
                         {/if}
                     </Button>
                 {/if}
@@ -254,6 +262,7 @@
                 <div
                     class="border-border/60 bg-muted/30 flex flex-col gap-2 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between"
                     data-tour="access-key-display"
+                    data-tour-spotlight
                 >
                     <div>
                         <p
@@ -304,7 +313,7 @@
             {/if}
 
             <!-- Big Call To Action (Hero Button) -->
-            <div class="space-y-2 pt-1" data-tour="access-key-sign-in">
+            <div class="space-y-2 pt-1" data-tour="access-key-sign-in" data-tour-spotlight>
                 <Button
                     type="button"
                     class="min-h-12 w-full gap-2 rounded-xl bg-emerald-600 text-base font-bold text-white shadow-md hover:bg-emerald-500 sm:min-h-14 sm:text-lg dark:bg-emerald-500 dark:hover:bg-emerald-400"
@@ -324,17 +333,21 @@
                     </p>
                 {/if}
                 <div
-                    class="text-muted-foreground flex items-center justify-between px-1 text-xs"
+                    class="text-muted-foreground flex flex-col items-start gap-2 px-1 text-xs sm:flex-row sm:items-center sm:justify-between"
                 >
                     <span
                         >Use this secure confirmation button to open your
                         applicant portal.</span
                     >
+                    <p class="text-xs text-muted-foreground">
+                        Your secure portal includes the optional official ICAT Form 1a/1b download and instructions for completing an already-held paper form. Open the portal above; this confirmation does not expose a reference-only download.
+                    </p>
                     {#if resolvedAccessKey}
                         <button
                             type="button"
                             class="hover:text-foreground underline"
                             data-tour="access-key-save"
+                            data-tour-spotlight
                             onclick={saveOnDevice}
                         >
                             {deviceSavedNotice || 'Save key on this device'}
@@ -350,7 +363,7 @@
                 >
                     <Mail class="text-primary size-4 shrink-0" />
                     <span>
-                        We sent a copy of your NOA details to <strong
+                        We sent a copy of your application details to <strong
                             class="text-foreground font-mono"
                             >{recipientEmail}</strong
                         >.
@@ -358,6 +371,41 @@
                 </div>
             {/if}
         </div>
+        {#if document_file_outcomes.length}
+            <section
+                aria-labelledby="document-file-outcomes-heading"
+                class="border-border/80 bg-card space-y-3 rounded-xl border p-4"
+            >
+                <div class="space-y-1">
+                    <h2 id="document-file-outcomes-heading" class="text-foreground text-sm font-semibold">
+                        Optional document copies
+                    </h2>
+                    <p class="text-muted-foreground text-xs">
+                        Your application was submitted. These online-copy results do not replace in-person document review.
+                    </p>
+                </div>
+                <ul class="divide-border/60 divide-y" aria-label="Optional document copy results">
+                    {#each document_file_outcomes as outcome, index (`${outcome.label}-${index}`)}
+                        <li class="flex flex-col gap-1 py-3 first:pt-1 last:pb-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                            <div class="min-w-0 space-y-1">
+                                <p class="text-foreground break-words text-sm font-medium">{outcome.label}</p>
+                                <p class="text-muted-foreground break-words text-xs">{outcome.message}</p>
+                            </div>
+                            <span class="shrink-0 text-xs font-semibold {outcome.tone === 'success'
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : outcome.tone === 'pending'
+                                    ? 'text-amber-700 dark:text-amber-400'
+                                    : outcome.tone === 'warning'
+                                        ? 'text-destructive'
+                                        : 'text-muted-foreground'}">
+                                {outcome.status}
+                            </span>
+                        </li>
+                    {/each}
+                </ul>
+            </section>
+        {/if}
+
 
         <!-- Collapsible QR Code & Printable Slip -->
         <div class="border-border/80 bg-card rounded-xl border p-4">
@@ -369,7 +417,7 @@
             >
                 <span class="flex items-center gap-2">
                     <QrCode class="text-primary size-4" />
-                    View QR Code & Printable Slip
+                    Portal Sign-in QR & Applicant QR Pass
                 </span>
                 <ChevronDown
                     class="text-muted-foreground size-4 transition-transform duration-200 {showQrDrawer
@@ -378,8 +426,10 @@
                 />
             </button>
             <p class="text-muted-foreground mt-1 text-xs">
-                Need to open your portal on a computer or keep a printed
-                physical slip?
+                The sign-in QR opens your portal. The separate permanent
+                Applicant QR Pass helps authorized staff find your record;
+                scanning it grants no access. Printing is optional and does
+                not change your application status or exam schedule.
             </p>
 
             {#if showQrDrawer}
@@ -390,7 +440,7 @@
                                 class="text-muted-foreground flex items-center justify-between px-1 text-xs"
                             >
                                 <span class="text-foreground font-medium"
-                                    >Official Admission Slip Document</span
+                                    >Applicant QR Pass</span
                                 >
                                 <span>2 copies · Applicant & Office</span>
                             </div>
@@ -399,7 +449,7 @@
                             >
                                 <iframe
                                     src={`${print_url}${print_url.includes('?') ? '&' : '?'}embedded=1`}
-                                    title="Official Admission Slip Document Preview"
+                                    title="Applicant QR Pass preview"
                                     class="h-80 w-full border-0 bg-white"
                                     loading="lazy"
                                 ></iframe>
@@ -414,7 +464,7 @@
                             class="text-muted-foreground flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase"
                         >
                             <ShieldCheck class="text-primary size-3.5" />
-                            <span>Quick Scan Login QR</span>
+                            <span>Portal Sign-in QR</span>
                         </div>
                         {#if resolvedApplicantName}
                             <p class="text-foreground mt-1 text-sm font-bold">
@@ -428,7 +478,7 @@
                             <canvas
                                 bind:this={canvasEl}
                                 class="size-40"
-                                aria-label="Applicant login QR code"
+                                aria-label="Portal sign-in QR code"
                             ></canvas>
                         </div>
                         {#if qrError}
@@ -440,11 +490,11 @@
                                 class="border-border/50 flex justify-between border-b py-1"
                             >
                                 <span class="text-muted-foreground"
-                                    >NOA No.:</span
+                                    >Application Number:</span
                                 >
                                 <span
                                     class="text-foreground font-mono font-bold"
-                                    >{resolvedReferenceCode}</span
+                                    >{resolvedApplicationNumber}</span
                                 >
                             </div>
                             <div class="flex justify-between py-1">
@@ -463,10 +513,9 @@
 
                         <p class="text-muted-foreground mt-2 text-[10px]">
                             {#if voucherToken}
-                                Scan with a camera to use your one-time sign-in
-                                link.
+                                This one-time portal sign-in QR is valid for 24 hours.
                             {:else if resolvedAccessKey}
-                                Scan with a camera, then enter your birthdate to
+                                Scan to open the portal; enter your birthdate to
                                 sign in.
                             {:else}
                                 Scan to open applicant sign-in. Enter your saved
@@ -490,7 +539,7 @@
                             <Printer class="size-3.5" />
                             {printing
                                 ? 'Preparing print…'
-                                : 'Print Admission Slip'}
+                                : 'Print Applicant QR Pass'}
                         </Button>
                         {#if print_url}
                             <Button
@@ -502,7 +551,7 @@
                                 disabled={printing}
                             >
                                 <Download class="size-3.5" />
-                                Download PDF
+                                Download Applicant QR Pass PDF
                             </Button>
                         {/if}
                         {#if qrUrl}
@@ -547,12 +596,26 @@
                     class="text-foreground flex items-center gap-2 text-base font-semibold"
                 >
                     <FileText class="text-primary size-4" />
-                    What to Bring to Registrar Window 1
+                    Physical documents for Registrar review
                 </h2>
                 <p class="text-muted-foreground text-xs">
-                    Please prepare these physical documents for in-person
-                    review:
+                    The list below is not a receipt or verification record.
                 </p>
+                <RegistrarHandInReminder reminder={registrar_hand_in_reminder} />
+                {#if document_checklist?.status === 'current' && Array.isArray(document_checklist.items)}
+                    <section class="border-border/60 bg-muted/20 mt-4 space-y-2 rounded-lg border p-4" aria-label="Current physical document checklist">
+                        <h3 class="text-foreground text-sm font-semibold">Current physical checklist</h3>
+                        <ul class="space-y-2 text-sm">
+                            {#each document_checklist.items.filter((item) => ['document', 'container'].includes(item.item_kind)) as item (item.id)}
+                                <li class="flex flex-col gap-0.5">
+                                    <span class="font-medium">{item.label}{item.is_mandatory ? '' : ' (optional)'}</span>
+                                    <span class="text-muted-foreground">{item.latest_status === 'verified' ? 'Verified by the Registrar' : 'Not yet verified by the Registrar'}</span>
+                                    {#if item.applicant_instruction}<span class="text-muted-foreground">{item.applicant_instruction}</span>{/if}
+                                </li>
+                            {/each}
+                        </ul>
+                    </section>
+                {/if}
             </div>
 
             {#if Array.isArray(intake_requirements) && intake_requirements.length > 0}
@@ -602,8 +665,11 @@
             <p
                 class="text-muted-foreground border-border/50 border-t pt-3 text-xs"
             >
-                Your examination schedule will be posted in your portal after
-                Registrar document verification.
+                Registrar acceptance and examination-schedule publication are
+                separate steps. Check your portal for your current application
+                status and any published schedule. Bringing documents does not
+                automatically accept your application or assign an exam
+                schedule.
             </p>
         </section>
     </div>

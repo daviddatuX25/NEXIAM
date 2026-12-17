@@ -86,6 +86,18 @@
         return ['queued', 'checking', 'restoring'].includes(phase);
     }
 
+    const walkthroughBlocked = $derived.by(
+        () =>
+            busyAction !== '' ||
+            isRefreshing ||
+            showCancelConfirmation ||
+            replacementFile !== null ||
+            recoveryLedger !== null ||
+            (operation?.phase !== 'completed' &&
+                operation?.phase !== 'failed' &&
+                operation?.phase !== 'cancelled'),
+    );
+
     async function refreshStatus() {
         if (isRefreshing || !isActivePhase(operation?.phase)) return;
         isRefreshing = true;
@@ -235,14 +247,20 @@
 <svelte:head><title>Answer Sheet Import · Exam materials</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="mx-auto min-w-0 max-w-4xl space-y-6 p-4 sm:p-6">
-        <PageHeaderBar title="Import Answer Sheet" description="Check a bundle, review any issues, then restore an editable Answer Sheet draft.">
+    <div
+        class="mx-auto min-w-0 max-w-4xl space-y-6 p-4 sm:p-6"
+        data-xiam-surface="page:Setup/OmrConfiguration/Canonical/Import"
+        data-walkthrough-blocker={walkthroughBlocked ? 'true' : 'false'}
+    >
+        <div data-tour="omr-import-header" data-tour-spotlight>
+        <PageHeaderBar title="Import Answer Sheet" tourKey="page:Setup/OmrConfiguration/Canonical/Import" description="Check a bundle, review any issues, then restore an editable Answer Sheet draft." context={{ phase: operation?.phase ?? 'unknown', busy: walkthroughBlocked }}>
             {#snippet actions()}
                 <Button variant="outline" onclick={returnToSheets}>
                     <ArrowLeft class="mr-2 size-4" />Answer Sheets
                 </Button>
             {/snippet}
         </PageHeaderBar>
+        </div>
 
         <section class="border-border bg-card space-y-5 rounded-2xl border p-5 shadow-sm sm:p-6" aria-labelledby="import-status-title" aria-live="polite">
             <div class="flex flex-wrap items-start justify-between gap-4">
@@ -259,7 +277,7 @@
                         {/if}
                     </div>
                     <div class="min-w-0 space-y-1">
-                        <h1 id="import-status-title" class="text-foreground text-lg font-semibold">
+                        <h1 id="import-status-title" class="text-foreground text-lg font-semibold" data-tour="omr-import-status" data-tour-spotlight>
                             {phaseLabels[operation?.phase] || 'Answer Sheet import'}
                         </h1>
                         <p class="text-muted-foreground text-sm leading-relaxed">
@@ -367,7 +385,7 @@
             </section>
         {/if}
 
-        <section class="border-border bg-card flex flex-wrap items-center gap-2 rounded-2xl border p-4 shadow-sm sm:p-5" aria-label="Import actions">
+        <section class="border-border bg-card flex flex-wrap items-center gap-2 rounded-2xl border p-4 shadow-sm sm:p-5" aria-label="Import actions" data-tour="omr-import-actions" data-tour-spotlight>
             {#if operation?.can_confirm}
                 <Button disabled={busyAction !== ''} onclick={confirmRestore}>
                     {#if busyAction === 'confirm'}<Loader2 class="mr-2 size-4 animate-spin" />{/if}

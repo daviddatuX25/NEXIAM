@@ -14,6 +14,15 @@
 - **WHEN** the applicant requests another attempt id
 - **THEN** the server returns 403 and no record fields serialize
 
+### Requirement: Applicant reference is labeled accurately
+
+When My Application or Exam Scheduling displays the applicant's own `reference_code`, it SHALL be labeled **Applicant No.**, not **NOA No.** or **Notice of Admission No.** My Application SHALL display the reference once, not duplicate it in personal information.
+
+#### Scenario: Application reference is not mislabeled or duplicated
+- **GIVEN** the applicant's own application has a `reference_code`
+- **WHEN** the applicant opens My Application or Exam Scheduling
+- **THEN** the displayed value is labeled Applicant No.; My Application displays it once and does not label it as an NOA
+
 ### Requirement: Guidance default projects without acknowledgement
 
 The Program-choice page SHALL present a Guidance default in `pending_acknowledgement` as an active projection: `✦ set by Guidance · projection active · No action needed`, with an optional acknowledgement action. Copy SHALL NOT imply the projection is absent or invalid until acknowledged. Acknowledgement SHALL upgrade the selection to the applicant's explicit current selection using the existing shipped action (D-093; program-choice-and-quota spec).

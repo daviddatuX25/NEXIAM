@@ -1,13 +1,10 @@
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
-import diagramRegistry from '../../manuscript-diagrams.json';
 
-const figureFiles = new Set([
+const figureFiles = [
     'figure_3_1_evidence_to_process_mapping.png',
     'figure_3_2_current_state_flowchart.png',
-    'figure_activity_diagram_lifecycle.png',
-    ...diagramRegistry.assets.map(({ fileName }) => fileName).filter((fileName) => typeof fileName === 'string' && /^[A-Za-z0-9_-]+\.png$/.test(fileName)),
-]);
+];
 let imageScope = null;
 
 DOMPurify.addHook('uponSanitizeAttribute', (_node, data) => {
@@ -36,7 +33,7 @@ function approvedImageMap(approvedAssets) {
     }
     return new Map(Object.entries(approvedAssets).filter(([source, fileName]) =>
         typeof source === 'string'
-        && figureFiles.has(fileName)
+        && figureFiles.includes(fileName)
         && [fileName, `V2_RESOURCES/figures/${fileName}`, `../../V2_RESOURCES/figures/${fileName}`].includes(source)));
 }
 

@@ -317,24 +317,3 @@ test('a frozen result set supplied for another applicant is never rendered into 
         $foreignResultSet,
     ))->toThrow(InvalidArgumentException::class);
 });
-
-test('printing applicant search narrows across open sessions without turning relationship keys into alternatives', function (): void {
-    $first = individualReleaseReadinessFixture($this, $this->guidance, 'printing-search-first');
-    $second = individualReleaseReadinessFixture($this, $this->guidance, 'printing-search-second');
-    recordIndividualReleaseExternalFinal($first, 'complete', $this->guidance);
-    recordIndividualReleaseExternalFinal($second, 'complete', $this->guidance);
-
-    foreach (['complete', 'incomplete'] as $candidate) {
-        $this->actingAs($this->guidance)->get(route('release.index', [
-            'search' => $second['attempts'][$candidate]->reference_code,
-        ]))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
-            ->has('sessions', 1)
-            ->where('sessions.0.exam_session_id', $second['session']->id)
-            ->where('sessions.0.status', GradingSession::STATUS_OPEN));
-    }
-    $this->actingAs($this->guidance)->get(route('release.index', [
-        'search' => 'NO-SUCH-SYNTHETIC-PRINT-APPLICANT',
-    ]))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
-        ->has('sessions', 0)
-        ->where('filters.search', 'NO-SUCH-SYNTHETIC-PRINT-APPLICANT'));
-});

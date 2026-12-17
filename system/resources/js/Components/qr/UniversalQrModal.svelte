@@ -3,16 +3,15 @@
     import { router } from '@inertiajs/svelte';
     import { Button } from '@/Components/ui/button';
     import { Input } from '@/Components/ui/input';
-    import { Badge } from '@/Components/ui/badge';
     import {
         Dialog,
         DialogContent,
-        DialogHeader,
         DialogTitle,
         DialogDescription,
     } from '@/Components/ui/dialog';
     import { Camera, Search, ArrowRight, AlertCircle, CheckCircle2, RefreshCw } from 'lucide-svelte';
     import QrScanner from './QrScanner.svelte';
+    import ApplicantDestinationChooser from '@/Components/kit/ApplicantDestinationChooser.svelte';
 
     /**
      * @typedef {Object} Props
@@ -47,6 +46,9 @@
     let isProcessing = $state(false);
     let feedbackStatus = $state(null); // { type: 'success' | 'error', message: string } | null
     let destinationChoices = $state([]);
+    let resolvedAttempt = $state(null);
+    let suggestedDestinationKey = $state(null);
+    let hasResolvedApplicant = $state(false);
     let scannerPaused = $state(false);
 
     // Session and timer handles to prevent post-close navigation leaks
@@ -76,6 +78,9 @@
             feedbackStatus = null;
             scannerPaused = false;
             destinationChoices = [];
+            hasResolvedApplicant = false;
+            resolvedAttempt = null;
+            suggestedDestinationKey = null;
         }
     });
 
@@ -92,6 +97,9 @@
 
     function chooseAnotherCode() {
         destinationChoices = [];
+        hasResolvedApplicant = false;
+        resolvedAttempt = null;
+        suggestedDestinationKey = null;
         feedbackStatus = null;
         scannerPaused = false;
         isProcessing = false;
@@ -161,44 +169,18 @@
 
             if (data.scan_result?.state === 'resolved') {
                 onResolved(data);
-                const destinations = Array.isArray(data.destinations) ? data.destinations : [];
-                const authorizedDefault = data.default_destination
-                    ? destinations.find((destination) =>
-                        destination.key === data.default_destination.key
-                        && destination.url === data.default_destination.url)
-                    : null;
-
-                if (data.requires_choice || !authorizedDefault) {
-                    destinationChoices = destinations;
-                    feedbackStatus = {
-                        type: destinations.length > 0 ? 'success' : 'error',
-                        message: destinations.length > 0
-                            ? 'Applicant verified. Choose an authorized destination.'
-                            : 'No applicant destination is available for this account.',
-                    };
-                    isProcessing = false;
-                    scannerPaused = true;
-                    return;
-                }
-
-                feedbackStatus = { type: 'success', message: 'Applicant verified.' };
-                if (!continuous) {
-                    redirectTimer = setTimeout(() => {
-                        if (open && currentSession === modalSession) {
-                            onOpenChange(false);
-                            router.visit(authorizedDefault.url);
-                        }
-                    }, 350);
-                } else {
-                    feedbackTimer = setTimeout(() => {
-                        if (open && currentSession === modalSession) {
-                            feedbackStatus = null;
-                            scannerPaused = false;
-                            isProcessing = false;
-                            manualCode = '';
-                        }
-                    }, 1500);
-                }
+                destinationChoices = Array.isArray(data.destinations) ? data.destinations : [];
+                resolvedAttempt = data.scanned_attempt ?? null;
+                suggestedDestinationKey = typeof data.suggested_destination_key === 'string' ? data.suggested_destination_key : null;
+                hasResolvedApplicant = true;
+                feedbackStatus = {
+                    type: destinationChoices.length > 0 ? 'success' : 'error',
+                    message: destinationChoices.length > 0
+                        ? 'Applicant verified. Choose an authorized destination.'
+                        : 'No applicant destination is available for this account.',
+                };
+                isProcessing = false;
+                scannerPaused = true;
                 return;
             }
 
@@ -266,15 +248,17 @@
 
         <!-- STABLE HEIGHT MODAL BODY (Prevents layout shift when toggling between camera and manual) -->
         <div class="relative flex-1 overflow-y-auto px-5 py-4 min-h-[380px] max-h-[520px]">
-            {#if destinationChoices.length > 0}
+            {#if mode === 'redirect' && hasResolvedApplicant}
                 <div class="mx-auto w-full max-w-[440px] space-y-3">
-                    <h2 class="text-sm font-semibold text-foreground">Choose an authorized destination</h2>
-                    {#each destinationChoices as destination (destination.key + destination.url)}
-                        <button type="button" class="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-left text-sm font-medium hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onclick={() => goToDestination(destination)}>
-                            <span>{destination.label}</span><ArrowRight class="size-4 shrink-0 text-muted-foreground" />
-                        </button>
-                    {/each}
-                    <Button type="button" variant="outline" class="w-full" onclick={chooseAnotherCode}>Scan another code</Button>
+                    <ApplicantDestinationChooser
+                        attempt={resolvedAttempt}
+                        destinations={destinationChoices}
+                        {suggestedDestinationKey}
+                        onOpen={goToDestination}
+                        onCancel={() => onOpenChange(false)}
+                        onReset={chooseAnotherCode}
+                        cancelLabel="Close"
+                    />
                 </div>
             {:else if inputMode === 'camera'}
                 <!-- CAMERA SCANNER VIEW (Dead-center container) -->
@@ -345,7 +329,7 @@
                 <div class="w-full max-w-[440px] mx-auto space-y-4 py-2">
                     <div class="space-y-1.5">
                         <label for="manual-qr-entry" class="block text-xs font-semibold text-foreground">
-                            Applicant Locator or Reference Code
+                            Applicant Locator or Application Number
                         </label>
                         <Input
                             id="manual-qr-entry"
@@ -358,7 +342,7 @@
                             }}
                         />
                         <p class="text-[11px] text-muted-foreground">
-                            Type the full applicant reference number (e.g. APP-2026-00012) or signed pass locator code.
+                            Type the full application number (e.g. ICAT-TC2026-0012) or signed pass locator code.
                         </p>
                     </div>
 

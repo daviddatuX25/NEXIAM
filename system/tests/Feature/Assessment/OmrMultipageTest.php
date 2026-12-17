@@ -4,21 +4,17 @@ use App\Assessment\Actions\Omr\ActivateOmrConfiguration;
 use App\Assessment\Actions\Omr\ConfirmOmrCaptureBatch;
 use App\Assessment\Actions\Omr\CreateOmrCaptureBatch;
 use App\Assessment\Actions\Omr\ReplaceOmrSheetPage;
-use App\Assessment\Actions\Omr\RetryOmrCaptureSheet;
-use App\Assessment\Actions\Omr\RunOmrSheetAnalysis;
 use App\Assessment\Actions\Omr\SaveAuthoredBookletVersion;
 use App\Assessment\Actions\Omr\SaveAuthoredTemplateDraft;
 use App\Assessment\Actions\Omr\UploadOmrCaptureSheet;
 use App\Assessment\Omr\Layout\OmrTemplateLayoutSolver;
 use App\Models\Assessment\OmrCaptureSheet;
 use App\Models\Assessment\OmrCaptureSheetPage;
-use App\Models\Assessment\OmrCaptureSheetPageRevision;
-use App\Models\Assessment\OmrProcessingRun;
 use App\Models\Assessment\OmrTemplateBookletPair;
 use App\Models\Foundation\AptitudeArea;
-use App\Support\SensitiveAssetStore;
-use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 
 test('omr page exposes sheet and per-page image urls with both route params', function (): void {
@@ -322,7 +318,7 @@ test('captured page can be replaced before the set is enqueued with immutable hi
         ->and((int) $page->current_revision)->toBe(2)
         ->and($page->revisions()->count())->toBe(2)
         ->and(Storage::disk('sensitive')->exists($oldPath))->toBeTrue()
-        ->and(app(SensitiveAssetStore::class)->read($oldPath, $oldHmac))->toBe($original)
+        ->and(app(\App\Support\SensitiveAssetStore::class)->read($oldPath, $oldHmac))->toBe($original)
         ->and(Storage::disk('sensitive')->exists((string) $page->asset_path))->toBeTrue()
         ->and($page->currentRevision?->replacement_reason)->toBe('The original page was misframed.')
         ->and($page->crop_policy)->toBe('auto_document_quad');
@@ -352,7 +348,7 @@ test('accepted analysis page can be redone while enqueued and stale processing r
     $oldHmac = (string) $page->asset_hmac;
 
     $oldRun->forceFill([
-        'status' => OmrProcessingRun::STATUS_CLAIMED,
+        'status' => \App\Models\Assessment\OmrProcessingRun::STATUS_CLAIMED,
         'claim_token' => (string) Str::uuid(),
         'claimed_at' => now(),
         'claim_expires_at' => now()->addMinute(),
@@ -376,6 +372,7 @@ test('accepted analysis page can be redone while enqueued and stale processing r
 
     $sheet->refresh();
 
+
     $page->refresh();
     $revisionTwoRun = $page->currentProcessingRun()->firstOrFail();
     $firstReplacementPath = (string) $page->asset_path;
@@ -386,7 +383,7 @@ test('accepted analysis page can be redone while enqueued and stale processing r
         'items' => [],
     ];
     $revisionTwoRun->forceFill([
-        'status' => OmrProcessingRun::STATUS_SUCCEEDED,
+        'status' => \App\Models\Assessment\OmrProcessingRun::STATUS_SUCCEEDED,
         'claim_token' => null,
         'claim_expires_at' => null,
         'output_json' => ['outcome' => 'succeeded'],
@@ -395,9 +392,9 @@ test('accepted analysis page can be redone while enqueued and stale processing r
         'status' => OmrCaptureSheetPage::STATUS_SUCCEEDED,
         'proposal_json' => $revisionTwoProposal,
     ])->save();
-    $analysisEvent = OmrCaptureSheetPageRevision::capture(
+    $analysisEvent = \App\Models\Assessment\OmrCaptureSheetPageRevision::capture(
         $page,
-        OmrCaptureSheetPageRevision::KIND_ANALYSIS,
+        \App\Models\Assessment\OmrCaptureSheetPageRevision::KIND_ANALYSIS,
         sourceRevisionId: (int) $page->current_revision_id,
         actorUserId: (int) $guidance->id,
     );
@@ -409,7 +406,7 @@ test('accepted analysis page can be redone while enqueued and stale processing r
         'actor_id' => $guidance->id,
         'run_no' => ((int) $sheet->processingRuns()->max('run_no')) + 1,
         'run_uuid' => (string) Str::uuid(),
-        'status' => OmrProcessingRun::STATUS_CLAIMED,
+        'status' => \App\Models\Assessment\OmrProcessingRun::STATUS_CLAIMED,
         'page_no' => 1,
         'page_revision' => 2,
         'provider_name' => $revisionTwoRun->provider_name,
@@ -453,35 +450,35 @@ test('accepted analysis page can be redone while enqueued and stale processing r
     $oldRun->refresh();
     $lateRevisionTwoRun->refresh();
     $siblingRun->refresh();
-    app(RunOmrSheetAnalysis::class)->handle((int) $oldRun->id);
-    app(RunOmrSheetAnalysis::class)->handle((int) $lateRevisionTwoRun->id);
+    app(\App\Assessment\Actions\Omr\RunOmrSheetAnalysis::class)->handle((int) $oldRun->id);
+    app(\App\Assessment\Actions\Omr\RunOmrSheetAnalysis::class)->handle((int) $lateRevisionTwoRun->id);
     $oldRun->refresh();
     $lateRevisionTwoRun->refresh();
 
-    expect($oldRun->status)->toBe(OmrProcessingRun::STATUS_SUPERSEDED)
-        ->and($revisionTwoRun->fresh()->status)->toBe(OmrProcessingRun::STATUS_SUCCEEDED)
-        ->and($lateRevisionTwoRun->status)->toBe(OmrProcessingRun::STATUS_SUPERSEDED)
-        ->and($newRun->status)->toBe(OmrProcessingRun::STATUS_PENDING)
+    expect($oldRun->status)->toBe(\App\Models\Assessment\OmrProcessingRun::STATUS_SUPERSEDED)
+        ->and($revisionTwoRun->fresh()->status)->toBe(\App\Models\Assessment\OmrProcessingRun::STATUS_SUCCEEDED)
+        ->and($lateRevisionTwoRun->status)->toBe(\App\Models\Assessment\OmrProcessingRun::STATUS_SUPERSEDED)
+        ->and($newRun->status)->toBe(\App\Models\Assessment\OmrProcessingRun::STATUS_PENDING)
         ->and((int) $newRun->page_revision)->toBe(3)
         ->and((int) $page->current_revision)->toBe(3)
         ->and($page->proposal_json)->toBeNull()
         ->and((int) $siblingRun->expected_sheet_version)->toBe((int) $sheet->fresh()->version)
         ->and($revisionTwoAnalysis->proposal_json['input_hash'])->toBe((string) $revisionTwoRun->input_hash)
         ->and(Storage::disk('sensitive')->exists($oldPath))->toBeTrue()
-        ->and(app(SensitiveAssetStore::class)->read($oldPath, $oldHmac))->toBe($bytes)
+        ->and(app(\App\Support\SensitiveAssetStore::class)->read($oldPath, $oldHmac))->toBe($bytes)
         ->and(Storage::disk('sensitive')->exists($firstReplacementPath))->toBeTrue()
-        ->and(app(SensitiveAssetStore::class)->read($firstReplacementPath, $firstReplacementHmac))->toBe($bytes)
+        ->and(app(\App\Support\SensitiveAssetStore::class)->read($firstReplacementPath, $firstReplacementHmac))->toBe($bytes)
         ->and($page->currentRevision?->replacement_reason)->toBe($secondReason)
-        ->and(app(SensitiveAssetStore::class)->read((string) $page->asset_path, (string) $page->asset_hmac))->toBe($replacement);
+        ->and(app(\App\Support\SensitiveAssetStore::class)->read((string) $page->asset_path, (string) $page->asset_hmac))->toBe($replacement);
 
     $newRun->forceFill([
-        'status' => OmrProcessingRun::STATUS_TERMINAL_FAILED,
+        'status' => \App\Models\Assessment\OmrProcessingRun::STATUS_TERMINAL_FAILED,
         'diagnostic_code' => 'provider_failed',
     ])->save();
     $sheet->forceFill(['status' => OmrCaptureSheet::STATUS_NEEDS_REVIEW])->save();
-    $retryRun = app(RetryOmrCaptureSheet::class)->handle($sheet, $guidance, 1);
+    $retryRun = app(\App\Assessment\Actions\Omr\RetryOmrCaptureSheet::class)->handle($sheet, $guidance, 1);
 
-    expect($retryRun->status)->toBe(OmrProcessingRun::STATUS_PENDING)
+    expect($retryRun->status)->toBe(\App\Models\Assessment\OmrProcessingRun::STATUS_PENDING)
         ->and((int) $retryRun->page_revision)->toBe(3)
         ->and((int) $page->fresh()->currentProcessingRun?->page_revision)->toBe(3);
 });

@@ -10,6 +10,7 @@ use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamAttendanceRecord;
 use App\Models\Examination\ExamSession;
 use App\Models\Foundation\AcademicCycle;
+use App\Models\Foundation\ApplicationWindow;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -86,13 +87,23 @@ class SessionQrCheckinAction
 
         // Mark attendance as present atomically.
         return DB::transaction(function () use ($assignment, $session, $actor, $attempt, $idempotencyKey): array {
+            $lockedWindow = $attempt->application_window_id !== null
+                ? ApplicationWindow::query()->whereKey($attempt->application_window_id)->lockForUpdate()->first()
+                : null;
             $session = ExamSession::query()->lockForUpdate()->findOrFail($session->id);
             if (! $session->attendanceIsOpen()) {
                 throw new RuntimeException('Attendance requires a started session that has not closed.');
             }
+            $lockedAttempt = AdmissionAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
+            if ($lockedWindow !== null && (int) $lockedAttempt->application_window_id === (int) $lockedWindow->id) {
+                $lockedAttempt->setRelation('applicationWindow', $lockedWindow);
+            }
             $assignment = ExamAssignment::query()->lockForUpdate()->findOrFail($assignment->id);
             if ((int) $assignment->exam_session_id !== (int) $session->id || ! $assignment->isActive()) {
                 throw new RuntimeException('Attendance requires an active assignment in this session.');
+            }
+            if (! $lockedAttempt->canContinueExistingExamSitting($assignment)) {
+                throw new RuntimeException('Attendance is blocked because the applicant is no longer eligible to sit this exam.');
             }
 
             // Idempotency check.

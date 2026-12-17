@@ -301,7 +301,7 @@ function clamp(value, min, max, fallback) {
 
 export const COMPONENT_TEMPLATE_DEFAULTS = {
   header: '<section class="result-sheet-header"><h1>{{slot:title}}</h1><p>{{slot:subtitle}}</p></section>',
-  identity: '<table class="result-sheet-identity"><tbody><tr><th>Applicant No.</th><td>{{slot:value}}</td></tr><tr><th>Name</th><td>{{slot:text}}</td></tr></tbody></table>',
+  identity: '<table class="result-sheet-identity"><tbody><tr><th>Application No.</th><td>{{slot:value}}</td></tr><tr><th>Name</th><td>{{slot:text}}</td></tr></tbody></table>',
   field: '<div class="result-sheet-field"><strong>{{slot:label}}</strong> {{slot:value}}</div>',
   text: '<p class="result-sheet-text">{{slot:text}}</p>',
   note: '<p class="result-sheet-note"><em>{{slot:text}}</em></p>',

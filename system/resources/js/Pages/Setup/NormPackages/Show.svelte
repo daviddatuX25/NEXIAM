@@ -96,12 +96,19 @@
 <svelte:head><title>{norm_package.display_name} · Norm packages</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div
+        class="min-w-0 space-y-6 p-4 sm:p-6"
+        data-xiam-surface="setup-norm-packages"
+        data-walkthrough-dirty={approvalForm.isDirty || approvalForm.processing || retirementForm.isDirty || retirementForm.processing ? 'true' : 'false'}
+    >
         <PageHeaderBar
             title={norm_package.display_name}
             description={`${norm_package.code}${norm_package.version_number ? ` · Version ${norm_package.version_number}` : ''} · Confidential norm package`}
+            tourKey="setup-norm-packages"
+            context={{ page: 'show', packageStatus: norm_package?.status, isSynthetic: Boolean(norm_package?.is_synthetic), editorDirty: approvalForm.isDirty || approvalForm.processing || retirementForm.isDirty || retirementForm.processing, dialogOpen: false }}
         >
             {#snippet actions()}
+                <div class="flex flex-wrap items-center gap-2" data-tour="norm-package-actions" data-tour-spotlight>
                 {#if fromKit}
                     <a
                         href={`/setup/exam-materials/test-kits/${fromKit}/${fromVersion}`}
@@ -121,6 +128,7 @@
                         <Pencil class="h-4 w-4" />{norm_package.status === 'draft' ? 'Edit draft' : 'Create successor draft'}
                     </Button>
                 </Link>
+                </div>
             {/snippet}
         </PageHeaderBar>
 
@@ -130,7 +138,7 @@
             </div>
         {/if}
 
-        <section class="border-border bg-card rounded-xl border p-4 sm:p-6" aria-labelledby="package-details-heading">
+        <section data-tour="norm-package-details" data-tour-spotlight class="border-border bg-card rounded-xl border p-4 sm:p-6" aria-labelledby="package-details-heading">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 id="package-details-heading" class="font-semibold">Package details</h2>
                 <Badge variant={statusVariant(norm_package.status)}>{statusLabel(norm_package.status)}</Badge>
@@ -171,7 +179,7 @@
             </dl>
         </section>
 
-        <section class="space-y-4" aria-labelledby="versions-heading">
+        <section class="space-y-4" aria-labelledby="versions-heading" data-tour="norm-package-versions" data-tour-spotlight>
             <div>
                 <h2 id="versions-heading" class="text-lg font-semibold">Versions and conversion tables</h2>
                 <p class="text-muted-foreground mt-1 text-sm">

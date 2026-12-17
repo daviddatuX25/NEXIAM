@@ -57,6 +57,13 @@ const neuralInference = {
         },
     },
 };
+function resultViewCallbacks() {
+    return {
+        onAddToAdvisedPool: () => {},
+        onOpenSupplementalEvidence: () => {},
+        onOpenThread: () => {},
+    };
+}
 
 function recommendation(overrides: Record<string, unknown> = {}) {
     return {
@@ -89,6 +96,7 @@ describe('TabFmResultView', () => {
 
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 sourceKind: 'active',
                 model: {
                     status: 'evaluated',
@@ -146,7 +154,6 @@ describe('TabFmResultView', () => {
 
         render(TabFmConsultationCard, {
             props: {
-                attemptId: 91,
                 model: {
                     status: 'evaluated',
                     ...neuralInference,
@@ -168,7 +175,6 @@ describe('TabFmResultView', () => {
 
         render(TabFmConsultationCard, {
             props: {
-                attemptId: 91,
                 onAddToAdvisedPool,
                 model: {
                     status: 'unavailable',
@@ -236,6 +242,7 @@ describe('TabFmResultView', () => {
 
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 sourceKind: 'active',
                 onAddToAdvisedPool,
                 model: {
@@ -259,6 +266,7 @@ describe('TabFmResultView', () => {
     it('does not render score, rank, radar, or advice for a recorded result without current applicability', () => {
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 sourceKind: 'recorded',
                 onAddToAdvisedPool: vi.fn(),
                 model: {
@@ -282,7 +290,6 @@ describe('TabFmResultView', () => {
         const evaluatedAt = '2026-10-07T14:35:00Z';
         render(TabFmConsultationCard, {
             props: {
-                attemptId: 91,
                 model: {
                     status: 'unavailable',
                     recommendations: [],
@@ -316,7 +323,6 @@ describe('TabFmResultView', () => {
 
         render(TabFmConsultationCard, {
             props: {
-                attemptId: 91,
                 onAddToAdvisedPool,
                 model: {
                     status: 'evaluated',
@@ -336,7 +342,6 @@ describe('TabFmResultView', () => {
     it('does not render an advised-pool button when the consultation wrapper has no callback', () => {
         render(TabFmConsultationCard, {
             props: {
-                attemptId: 91,
                 model: {
                     status: 'evaluated',
                     ...neuralInference,
@@ -351,7 +356,6 @@ describe('TabFmResultView', () => {
         const onAddToAdvisedPool = vi.fn();
         render(TabFmConsultationCard, {
             props: {
-                attemptId: 91,
                 onAddToAdvisedPool,
                 model: {
                     status: 'evaluated',
@@ -374,6 +378,7 @@ describe('TabFmResultView', () => {
     it('rejects neural-shaped results when provenance version and engine version disagree', () => {
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 model: {
                     status: 'evaluated',
                     ...neuralInference,
@@ -400,6 +405,7 @@ describe('TabFmResultView', () => {
         });
         const { container } = render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 sourceKind: 'draft',
                 model: {
                     status: 'evaluated',
@@ -451,6 +457,7 @@ describe('TabFmResultView', () => {
     it('keeps valid CMI usable while a legacy-only radar payload is reported unavailable', () => {
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 model: {
                     status: 'evaluated',
                     ...neuralInference,
@@ -472,6 +479,7 @@ describe('TabFmResultView', () => {
         const onAddToAdvisedPool = vi.fn();
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 sourceKind: 'active',
                 onAddToAdvisedPool,
                 model: {
@@ -497,6 +505,7 @@ describe('TabFmResultView', () => {
     it('shows the server-authored historical recovery hold in the shared result view without presenting it as evaluated', () => {
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 sourceKind: 'active',
                 model: {
                     status: 'standby',
@@ -520,6 +529,7 @@ describe('TabFmResultView', () => {
     it('suppresses drivers, rank badges, CMI scale, and substitute scores when neural provenance is missing or invalid on an evaluated result', () => {
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 model: {
                     status: 'evaluated',
                     inference_backend: 'tabpfn_pytorch',
@@ -544,6 +554,7 @@ describe('TabFmResultView', () => {
     it('suppresses driver text, rank badges, and scores when status is unavailable even if recommendation objects are injected', () => {
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 sourceKind: 'active',
                 model: {
                     status: 'unavailable',
@@ -563,6 +574,7 @@ describe('TabFmResultView', () => {
     it('switches between Cognitive Aptitude and CHED Curriculum Alignment when toggling the view selector', async () => {
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 model: {
                     status: 'evaluated',
                     ...neuralInference,
@@ -606,9 +618,10 @@ describe('TabFmResultView', () => {
         expect(screen.queryByRole('region', { name: 'CHED Curriculum & Strand Alignment' })).toBeNull();
     });
 
-    it('evaluates transferee prior tertiary coursework without false SHS cross-strand bridging warnings and anchors fallback to applicant preferred program', () => {
+    it('uses transferee prior-college context and preferred program without SHS bridging claims when TabFM is unavailable', () => {
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 availablePrograms: [
                     { code: 'BPA', name: 'Bachelor of Public Administration' },
                     { code: 'BSIT', name: 'Bachelor of Science in Information Technology' },
@@ -647,22 +660,24 @@ describe('TabFmResultView', () => {
             },
         });
 
-        const alignmentRegion = screen.getByRole('region', { name: 'CHED Curriculum & Strand Alignment' });
-        expect(alignmentRegion.textContent).toContain('Curriculum Fit: BSIT');
-        expect(alignmentRegion.textContent).not.toContain('BPA');
-        expect(alignmentRegion.textContent).toContain('Transferee Credit');
-        expect(alignmentRegion.textContent).toContain('Prior Degree');
-        expect(alignmentRegion.textContent).toContain('Bachelor of Early Childhood Education');
-        expect(alignmentRegion.textContent).toContain('TOR Credit Equivalency');
-        expect(alignmentRegion.textContent).not.toContain('Applicant graduated from a non-aligned strand');
-        const cmoLink = within(alignmentRegion).getByRole('link', { name: /CHED CMO No\. 25, s\. 2015/i });
-        expect(cmoLink.getAttribute('target')).toBe('_blank');
+        const educationRegion = screen.getByRole('region', { name: 'Education background reference' });
+        expect(educationRegion.textContent).toContain('Education background reference: Bachelor of Science in Information Technology (BSIT)');
+        expect(educationRegion.textContent).toContain('Previous college course');
+        expect(educationRegion.textContent).toContain('Bachelor of Early Childhood Education');
+        expect(educationRegion.textContent).toContain('Selected course');
+        expect(educationRegion.textContent).not.toContain('BPA');
+        expect(educationRegion.textContent).not.toContain('Applicant graduated from a non-aligned strand');
+        expect(educationRegion.textContent).not.toContain('bridging');
+        expect(educationRegion.textContent).not.toContain('Transferee Credit');
+        expect(educationRegion.textContent).not.toContain('TOR Credit Equivalency');
+        expect(screen.queryByRole('region', { name: 'CHED Curriculum & Strand Alignment' })).toBeNull();
     });
 
     it('opens the per-program Notes & Threads modal from a ranked recommendation card and switches between Advising Notes and Threads', async () => {
         const onOpenThread = vi.fn();
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 model: {
                     status: 'evaluated',
                     evaluated: true,
@@ -745,6 +760,7 @@ describe('TabFmResultView', () => {
     it('keeps the selected program section visible when there is no program result', () => {
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 scopedProgramCode: 'BSIT',
                 model: {
                     status: 'evaluated',
@@ -762,6 +778,7 @@ describe('TabFmResultView', () => {
     it('labels recorded noncurrent analysis as history without exposing ranked results or controls', () => {
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 scopedProgramCode: 'BSIT',
                 sourceKind: 'recorded',
                 model: {
@@ -783,6 +800,7 @@ describe('TabFmResultView', () => {
     it('shows a safe not-evaluated state in scoped mode', () => {
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 scopedProgramCode: 'BSIT',
                 model: { status: 'no_analysis', evaluated: false, recommendations: [], message: 'No analysis has been produced.' },
             },
@@ -795,6 +813,7 @@ describe('TabFmResultView', () => {
     it('rebinds the result to the new selected program when scoped props change', async () => {
         const view = render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 scopedProgramCode: 'BSIT',
                 model: {
                     status: 'evaluated',
@@ -808,6 +827,7 @@ describe('TabFmResultView', () => {
         expect(screen.getByText('TABFM — BSIT')).toBeTruthy();
         await view.rerender({
             scopedProgramCode: 'BSBA',
+            ...resultViewCallbacks(),
             model: {
                 status: 'evaluated',
                 evaluated: true,
@@ -822,6 +842,7 @@ describe('TabFmResultView', () => {
     it('shows the safe unavailable state without exposing provider diagnostics', () => {
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 scopedProgramCode: 'BSIT',
                 model: {
                     status: 'unavailable',
@@ -840,6 +861,7 @@ describe('TabFmResultView', () => {
     it('renders fractional CMI match scores with two-decimal precision', () => {
         render(TabFmResultView, {
             props: {
+                ...resultViewCallbacks(),
                 sourceKind: 'active',
                 model: {
                     status: 'evaluated',

@@ -1,17 +1,30 @@
 <script>
   import ViewModeToggle from '@/Components/kit/ViewModeToggle.svelte';
+  import ExamSessionViewToggle from '@/Components/Examination/ExamSessionViewToggle.svelte';
 
   let {
     viewMode = $bindable('responsive'),
     table,
     cards,
+    calendar = null,
     controls = null,
     cardsInset = false,
   } = $props();
 
   let mode = $state(viewMode ?? 'responsive');
 
+  const calendarViewOptions = [
+    { value: 'calendar', label: 'Calendar' },
+    { value: 'responsive', label: 'Auto' },
+    { value: 'table', label: 'Table' },
+    { value: 'cards', label: 'Cards' },
+  ];
+
   function setMode(m) {
+    if (m === 'calendar' && !calendar) {
+      return;
+    }
+
     mode = m;
     try {
       viewMode = m;
@@ -29,29 +42,42 @@
       {/if}
     </div>
     <div class="ml-auto">
-      <ViewModeToggle value={mode} onchange={setMode} />
+      {#if calendar}
+        <ExamSessionViewToggle
+          value={mode}
+          options={calendarViewOptions}
+          onchange={setMode}
+        />
+      {:else}
+        <ViewModeToggle value={mode} onchange={setMode} />
+      {/if}
     </div>
   </div>
 
-  <div class="min-w-0">
+  {#if calendar && mode === 'calendar'}
+    {@render calendar()}
+  {:else}
+    <div class="min-w-0">
+      <div
+        class="w-full min-w-0 overflow-x-scroll overscroll-x-contain {mode ===
+        'cards'
+          ? 'hidden'
+          : mode === 'table'
+            ? 'block'
+            : 'hidden md:block'}"
+      >
+        {@render table()}
+      </div>
+    </div>
+
     <div
-      class="w-full min-w-0 overflow-x-scroll overscroll-x-contain {mode === 'cards'
+      class="{mode === 'table'
         ? 'hidden'
-        : mode === 'table'
+        : mode === 'cards'
           ? 'block'
-          : 'hidden md:block'}"
+          : 'block md:hidden'} min-w-0 {cardsInset ? 'p-4' : ''}"
     >
-      {@render table()}
+      {@render cards()}
     </div>
-  </div>
-
-  <div
-    class="{mode === 'table'
-      ? 'hidden'
-      : mode === 'cards'
-        ? 'block'
-        : 'block md:hidden'} min-w-0 {cardsInset ? 'p-4' : ''}"
-  >
-    {@render cards()}
-  </div>
+  {/if}
 </div>

@@ -18,7 +18,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Bus\Batch;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 /**
@@ -184,29 +183,14 @@ final class RequestResultSheetPrint
     {
         return PrintJob::query()
             ->where('artifact_type', PrintJob::ARTIFACT_RESULT_SHEET)
-            ->where('is_preview', false)
             ->whereIn('status', [PrintJob::STATUS_QUEUED, PrintJob::STATUS_RENDERING, PrintJob::STATUS_READY])
             ->orderByDesc('id')
             ->get()
             ->first(function (PrintJob $job) use ($documentIds, $copies): bool {
                 $pinned = $job->pinned_input_json ?? [];
 
-                $matches = ($pinned['document_ids'] ?? null) == $documentIds
+                return ($pinned['document_ids'] ?? null) == $documentIds
                     && (int) ($pinned['copies'] ?? 1) === $copies;
-
-                if (! $matches) {
-                    return false;
-                }
-
-                if ($job->status === PrintJob::STATUS_READY) {
-                    $manifest = is_array($job->output_manifest) ? $job->output_manifest : [];
-                    $pdfPath = $manifest['pdf']['path'] ?? $job->file_path;
-                    if ($pdfPath === null || ! Storage::disk('sensitive')->exists((string) $pdfPath)) {
-                        return false;
-                    }
-                }
-
-                return true;
             });
     }
 }

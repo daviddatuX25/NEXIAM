@@ -211,17 +211,6 @@ export function setAuthoredRange(content: TabFmContent, band: RangeBand, key: st
     return next;
 }
 
-export function setPreference(content: TabFmContent, preference: 'preferred_strands' | 'interests', value: string, checked: boolean): TabFmContent {
-    const next = cloneTabFmContent(content)!;
-    const authoring = withAuthoring(next);
-    const selected = new Set(authoring[preference] ?? []);
-    if (checked) selected.add(value);
-    else selected.delete(value);
-    authoring[preference] = [...selected];
-    next.authoring = authoring;
-    return next;
-}
-
 export function authoredRangeError(pair: RangePair | undefined): string | null {
     if (!pair) return null;
     const [from, to] = pair;
@@ -251,6 +240,7 @@ export function benchmarkStatusLabel(projection: BenchmarkStatusProjection): str
     }
     if (projection.state === 'recovery_required') return 'Historical content is available to review.';
     if (projection.state === 'schema_conflict') return 'The benchmark schema changed. Review the current programme before editing.';
+    if (projection.state === 'published_base_changed') return 'A newer published benchmark set is active. Compare and explicitly rebase the saved draft before saving. Rebase does not publish or activate.';
     if (projection.state === 'schema_unavailable') return 'The benchmark feature catalogue is unavailable for this programme and academic year.';
     if (projection.state === 'integrity_failure') return 'Benchmark integrity needs administrator review.';
     if (projection.state === 'no_content') return 'No benchmark content is saved yet.';

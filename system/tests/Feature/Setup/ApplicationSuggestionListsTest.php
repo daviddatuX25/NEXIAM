@@ -49,7 +49,7 @@ it('saves optional name-only lists and projects the saved records on public Appl
         'category' => 'schools',
         'expected_revision' => 0,
         'entries' => [
-            ['label' => ' Example   School ', 'aliases' => ['ES', ' ES ', 'Example School']],
+            ['label' => ' Example   School ', 'aliases' => ['ES', ' ES ', 'Example School'], 'address' => '  Main Street, Tagudin  '],
             ['label' => 'Name Only School'],
             ['label' => ' example school ', 'aliases' => ['Additional Alias']],
         ],
@@ -57,17 +57,148 @@ it('saves optional name-only lists and projects the saved records on public Appl
 
     expect(ApplicationSuggestionList::query()->where('institution_id', $institution->id)->firstOrFail()->entries)
         ->toBe([
-            ['label' => 'Example School', 'aliases' => ['ES', 'Additional Alias']],
+            ['label' => 'Example School', 'aliases' => ['ES', 'Additional Alias'], 'address' => 'Main Street, Tagudin'],
             ['label' => 'Name Only School', 'aliases' => []],
         ]);
     $this->get(route('apply.form'))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('intake_suggestions.schools.0.label', 'Example School')
         ->where('intake_suggestions.schools.0.aliases', ['ES', 'Additional Alias'])
+        ->where('intake_suggestions.schools.0.address', 'Main Street, Tagudin')
         ->has('intake_suggestions.shs', 0)
         ->has('intake_suggestions.programs', 0)
         ->missing('intake_suggestions.schools.0.revision')
     );
 });
+
+it('keeps saved school suggestions available when catalog intake is enabled', function (): void {
+    $staff = applicationSuggestionStaff();
+    config(['education_catalogs.intake_enabled' => false]);
+    app(SaveApplicationSuggestionList::class)->handle([
+        'category' => 'schools',
+        'expected_revision' => 0,
+        'entries' => [[
+            'label' => 'Previously maintained school',
+            'aliases' => ['PMS'],
+            'address' => 'Old Main Road',
+        ]],
+    ], $staff);
+    config(['education_catalogs.intake_enabled' => true]);
+
+    $this->actingAs($staff)->get(route('setup.application-suggestions'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('education_catalogs.enabled', true)
+        );
+    $this->actingAs($staff)->get(route('apply.form'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('intake_suggestions.schools.0.label', 'Previously maintained school')
+            ->where('intake_suggestions.schools.0.aliases', ['PMS'])
+            ->where('intake_suggestions.schools.0.address', 'Old Main Road')
+            ->where('intake_suggestions.shs', [])
+            ->where('intake_suggestions.programs', [])
+            ->has('education_catalogs')
+        );
+
+    $this->actingAs($staff)->put(route('setup.application-suggestions.update'), [
+        'category' => 'schools',
+        'expected_revision' => 0,
+        'entries' => [['label' => 'Legacy replacement']],
+    ])->assertSessionHasErrors('category');
+    expect(ApplicationSuggestionList::query()->where('category', 'schools')->firstOrFail()->entries)
+        ->toBe([['label' => 'Previously maintained school', 'aliases' => ['PMS'], 'address' => 'Old Main Road']]);
+
+    $this->actingAs($staff)->put(route('setup.application-suggestions.update'), [
+        'category' => 'cultural_groups',
+        'expected_revision' => 0,
+        'entries' => [['label' => 'Synthetic cultural group']],
+    ])->assertRedirect();
+    expect(ApplicationSuggestionList::query()->where('category', 'cultural_groups')->firstOrFail()->entries)
+        ->toBe([['label' => 'Synthetic cultural group', 'aliases' => []]]);
+});
+it('keeps public school suggestions bounded and searchable across the intake switch', function (): void {
+    config(['education_catalogs.intake_enabled' => false]);
+    $staff = applicationSuggestionStaff();
+    $entries = [];
+    foreach (range(1, 60) as $index) {
+        $entries[] = [
+            'label' => 'Synthetic School '.$index,
+            'aliases' => ['SYN'.$index],
+            'address' => 'School Road '.$index,
+        ];
+    }
+    app(SaveApplicationSuggestionList::class)->handle([
+        'category' => 'schools',
+        'expected_revision' => 0,
+        'entries' => $entries,
+    ], $staff);
+
+    $this->get(route('apply.form'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('intake_suggestions.schools', 25)
+        ->where('intake_suggestions.schools.0.label', 'Synthetic School 1')
+        ->where('intake_suggestions.schools_next_cursor', 25)
+        ->missing('intake_suggestions.schools.0.id')
+        ->missing('education_catalogs.schools.0')
+    );
+
+    config(['education_catalogs.intake_enabled' => true]);
+    $this->get(route('apply.form'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('intake_suggestions.schools', 25)
+        ->where('intake_suggestions.schools.0.label', 'Synthetic School 1')
+        ->where('intake_suggestions.schools_next_cursor', 25)
+        ->missing('education_catalogs.schools.0')
+    );
+
+    $this->get(route('apply.school-suggestions', ['search' => 'SYN44']))
+        ->assertOk()
+        ->assertJsonPath('items.0.label', 'Synthetic School 44')
+        ->assertJsonPath('items.0.aliases', ['SYN44'])
+        ->assertJsonPath('items.0.address', 'School Road 44')
+        ->assertJsonMissingPath('items.0.id');
+    $this->get(route('apply.school-suggestions', ['cursor' => 25, 'limit' => 25]))
+        ->assertOk()
+        ->assertJsonPath('items.0.label', 'Synthetic School 26')
+        ->assertJsonPath('next_cursor', 50);
+});
+it('finds label-only school initialisms through the bounded public lookup without crossing institutions', function (): void {
+    config(['education_catalogs.intake_enabled' => false]);
+    $staff = applicationSuggestionStaff();
+    $institution = Institution::current();
+    $entries = [];
+    foreach (range(1, 30) as $index) {
+        $entries[] = [
+            'label' => 'Synthetic School '.$index,
+            'aliases' => [],
+        ];
+    }
+    $entries[] = ['label' => 'Tagudin National High School', 'aliases' => []];
+    app(SaveApplicationSuggestionList::class)->handle([
+        'category' => 'schools',
+        'expected_revision' => 0,
+        'entries' => $entries,
+    ], $staff);
+    $foreignInstitution = Institution::query()->create([
+        'code' => 'SYN-INST-FOREIGN',
+        'name' => 'Foreign Institution',
+    ]);
+    ApplicationSuggestionList::query()->create([
+        'institution_id' => $foreignInstitution->id,
+        'category' => 'schools',
+        'revision' => 1,
+        'entries' => [['label' => 'Tagudin National High School', 'aliases' => []]],
+    ]);
+
+    foreach ([false, true] as $intakeEnabled) {
+        config(['education_catalogs.intake_enabled' => $intakeEnabled]);
+        $this->get(route('apply.school-suggestions', ['search' => 't.n.h.s.']))
+            ->assertOk()
+            ->assertJsonPath('items.0.label', 'Tagudin National High School')
+            ->assertJsonCount(1, 'items');
+    }
+});
+
+
+
 
 it('accepts an empty list save and rejects stale edits while allowing exact replay without duplicate audit', function (): void {
     $staff = applicationSuggestionStaff();
@@ -131,7 +262,12 @@ it('seeds missing suggestions once but preserves an intentionally empty staff li
     ApplicationSuggestionList::query()->delete();
     (new ApplicationSuggestionListSeeder)->run();
     $seededCount = ApplicationSuggestionList::query()->count();
-    expect($seededCount)->toBe(3);
+    expect($seededCount)->toBe(4)
+        ->and(ApplicationSuggestionList::query()->where('category', 'cultural_groups')->firstOrFail()->entries)
+        ->toContain(['label' => 'Kankanaey', 'aliases' => ['Kankana-ey', 'Kankanai', 'Kankanay']])
+        ->and(collect(ApplicationSuggestionList::query()->get()->pluck('entries')->flatten(1))
+            ->every(fn (array $entry): bool => ! array_key_exists('address', $entry)))
+        ->toBeTrue();
 
     $staff = User::query()->where('email', 'registrar.clerk@nexiam.test')->firstOrFail();
     $this->actingAs($staff)->put(route('setup.application-suggestions.update'), [

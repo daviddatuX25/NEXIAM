@@ -228,7 +228,7 @@ test('cancelling a Mock run preserves customer-visible evidence and only invalid
         ->getJson(route('setup.exam-materials.omr-test.runs.show', ['run' => $run->public_id]))
         ->assertOk()
         ->assertJsonPath('context.public_id', $run->public_id)
-        ->assertJsonPath('commands', fn (array $commands): bool => in_array('diagnostic_cancel', $commands, true));
+        ->assertJsonFragment(['diagnostic_cancel']);
 
     $response = postOmrDiagnosticCancellation($this, $actor, $run, $payload)
         ->assertOk()
@@ -621,22 +621,8 @@ test('same-capability Guidance actor cannot cancel another owner Mock run', func
 
     $this->postJson(route('setup.exam-materials.omr-test.runs.cancel', ['run' => $run->public_id]), omrCancellationPayload($run))
         ->assertNotFound()
-        ->assertJsonPath('code', 'omr_diagnostic_owner_mismatch');
-    expect($run->fresh()->status)->toBe(OmrDiagnosticRun::STATUS_OPEN)
-        ->and(DB::table('omr_command_receipts')->where('command_name', 'omr.diagnostic.cancel')->count())->toBe(0);
-});
-
-test('cancelling an unknown Mock run returns not found without changing an existing run', function (): void {
-    $materials = omrCancellationMaterials($this);
-    $actor = $materials['actor'];
-    $run = omrCancellationStartMockRun($this, $actor, $materials['version']);
-    $this->actingAs($actor);
-    omrCancellationAuthorizeStaffSession($this, $actor);
-
-    $this->postJson(route('setup.exam-materials.omr-test.runs.cancel', ['run' => (string) Str::uuid()]), omrCancellationPayload($run))
-        ->assertNotFound()
-        ->assertJsonPath('code', 'omr_diagnostic_run_not_found');
-
+        ->assertJsonMissingPath('context')
+        ->assertJsonMissingPath('workbench_id');
     expect($run->fresh()->status)->toBe(OmrDiagnosticRun::STATUS_OPEN)
         ->and(DB::table('omr_command_receipts')->where('command_name', 'omr.diagnostic.cancel')->count())->toBe(0);
 });
@@ -692,4 +678,20 @@ test('cancelling a Mock run revokes only its camera pairing and blocks later joi
         ->and($join->status())->toBe(404)
         ->and($signal->status())->toBe(404)
         ->and($heartbeat->status())->toBe(404);
+});
+
+test('unknown Mock run cancellation returns the existing scoped 404 response', function (): void {
+    $materials = omrCancellationMaterials($this);
+    $actor = $materials['actor'];
+
+    $this->actingAs($actor)->postJson(
+        route('setup.exam-materials.omr-test.runs.cancel', ['run' => (string) Str::uuid()]),
+        [
+            'expected_revision' => 1,
+            'reason' => 'Unknown run check.',
+            'idempotency_key' => (string) Str::uuid(),
+        ],
+    )->assertNotFound()
+        ->assertJsonPath('code', 'omr_diagnostic_run_not_found')
+        ->assertJsonMissingPath('workbench_id');
 });

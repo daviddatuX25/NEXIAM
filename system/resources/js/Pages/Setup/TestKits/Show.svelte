@@ -63,6 +63,26 @@
             selectionPreparationRevision = currentPreparationRevision;
         }
     });
+    const dirtyPreparationSelection = $derived.by(() => (
+        (selection.test_instrument_version_id ?? null) !== (preparation?.selections?.test_instrument_version_id ?? null)
+        || (selection.norm_package_version_id ?? null) !== (preparation?.selections?.norm_package_version_id ?? null)
+        || (selection.answer_sheet_draft_id ?? null) !== (preparation?.selections?.answer_sheet_draft_id ?? null)
+        || (selection.template_version_id ?? null) !== (preparation?.selections?.template_version_id ?? null)
+        || (selection.booklet_version_id ?? null) !== (preparation?.selections?.booklet_version_id ?? null)
+        || (selection.booklet_set_id ?? null) !== (preparation?.selections?.booklet_set_id ?? null)
+    ));
+    const dirtyReceipt = $derived(
+        selectedReceiptId !== String(test_kit_version?.selected_acceptance_receipt_id ?? ''),
+    );
+    const walkthroughBlocked = $derived.by(() => (
+        dirtyPreparationSelection
+        || dirtyReceipt
+        || savingPreparation
+        || discardConfirmationOpen
+        || discardingPreparation
+        || revokeReason.trim().length > 0
+        || retireReason.trim().length > 0
+    ));
 
     const breadcrumbs = $derived([
         { label: 'Setup', href: '/setup' },
@@ -333,8 +353,9 @@
 >
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/TestKits/Show" data-walkthrough-dirty={walkthroughBlocked ? 'true' : 'false'}>
         {#snippet headerActions()}
+            <div class="flex flex-wrap items-center gap-2" data-tour="setup-test-kit-actions" data-tour-spotlight>
             {#if test_kit_version}
                 <Badge variant={lifecycleVariant(versionStatus)}
                     >{lifecycleLabel}</Badge
@@ -350,11 +371,16 @@
             <Link href={actions.index ?? '/setup/exam-materials/test-kits'}>
                 <Button variant="outline">Back to Test Kits</Button>
             </Link>
+                </div>
         {/snippet}
+        <div data-tour="setup-test-kit-header" data-tour-spotlight>
         <PageHeaderBar
             title={`${test_kit.code ?? 'Test Kit'} · ${test_kit.name ?? ''}`}
+            tourKey="page:Setup/TestKits/Show"
+            context={{ kitCode: test_kit?.code, version: test_kit_version?.version_number ?? test_kit_version?.version }}
             actions={headerActions}
         />
+        </div>
 
         {#if version_history.length > 0}
             <section aria-label="Kit version inspection" class="space-y-2">
@@ -367,7 +393,7 @@
                             Number(version.id)
                                 ? 'page'
                                 : undefined}
-                            class={`inline-flex min-h-10 items-center rounded-md border px-3 py-2 text-sm ${Number(test_kit_version?.id) === Number(version.id) ? 'border-primary bg-primary/10 text-foreground font-semibold' : 'border-border bg-card text-muted-foreground hover:text-foreground'}`}
+                            class={`inline-flex min-h-[44px] min-w-[44px] items-center rounded-md border px-3 py-2 text-sm ${Number(test_kit_version?.id) === Number(version.id) ? 'border-primary bg-primary/10 text-foreground font-semibold' : 'border-border bg-card text-muted-foreground hover:text-foreground'}`}
                             >v{version.version_number} · {{
                                 candidate: 'Draft',
                                 active: 'Active',
@@ -393,6 +419,8 @@
             </p>
         {/if}
         <section
+            data-tour="setup-test-kit-readiness"
+            data-tour-spotlight
             class="border-border/80 bg-card space-y-3 rounded-2xl border p-5 shadow-xs sm:p-6"
             aria-label="Test Kit readiness"
         >
@@ -405,6 +433,7 @@
                         ready</span
                     >
                     <InfoPopover
+                        class="[&>button]:min-h-[44px] [&>button]:min-w-[44px]"
                         title="Conditional readiness checks"
                         content="Tracks only the components required by your selected Test Setup: no-paper setups require an approved Test Setup only, while paper-backed setups also require a compiled Answer Sheet, finalized Booklet, and item mapping."
                     />
@@ -441,6 +470,7 @@
                     >
                         <span>Preparing Kit</span>
                         <InfoPopover
+                        class="[&>button]:min-h-[44px] [&>button]:min-w-[44px]"
                             title="Save → Lock → Edit workflow"
                             content="Save updates this open draft preparation. Lock atomically creates a numbered, immutable Test Kit version for exam sessions and scoring. Editing a locked version opens the next draft."
                         />
@@ -508,6 +538,7 @@
                                 >
                                     <span>Test Setup</span>
                                     <InfoPopover
+                        class="[&>button]:min-h-[44px] [&>button]:min-w-[44px]"
                                         title="Scoring rules & subtest inventory"
                                         content="Links this Test Kit to an approved Test Setup (subtests, raw-score formulas, construct bindings, and percentile conversion tables)."
                                     />
@@ -538,7 +569,7 @@
                                 onchange={selectTestSetup}
                                 disabled={savingPreparation ||
                                     !actions.save_preparation}
-                                class="border-input bg-background min-h-10 w-full rounded-md border px-3 text-sm"
+                                class="border-input bg-background min-h-[44px] w-full rounded-md border px-3 text-sm"
                             >
                                 <option value=""
                                     >Select an approved Test Setup</option
@@ -566,7 +597,7 @@
                         </div>
                         {#if actions.test_setup}<Link
                                 href={actions.test_setup}
-                                class="text-primary inline-flex min-h-10 items-center text-sm font-medium underline underline-offset-4"
+                                class="text-primary inline-flex min-h-[44px] min-w-[44px] items-center text-sm font-medium underline underline-offset-4"
                                 >Configure Test Setup <span aria-hidden="true"
                                     >→</span
                                 ></Link
@@ -577,9 +608,16 @@
                         class="border-border/70 min-w-0 space-y-4 rounded-xl border p-4"
                     >
                         <header class="space-y-1">
-                            <h3 class="font-semibold">
-                                Paired paper materials
-                            </h3>
+                            <div class="flex items-center gap-1.5">
+                                <h3 class="font-semibold">
+                                    Paired paper materials
+                                </h3>
+                                <InfoPopover
+                        class="[&>button]:min-h-[44px] [&>button]:min-w-[44px]"
+                                    title="Kit selections and shared catalogs"
+                                    content="Select ready material versions here for this Kit. Answer Sheet catalog links manage shared sheets. The Booklet link opens the saved selection when present, or the catalog when none is selected; return here to select a version and save its matching."
+                                />
+                            </div>
                             <p class="text-muted-foreground text-sm">
                                 Answer Sheet and Question Booklet belong to the
                                 same Kit configuration.
@@ -640,7 +678,7 @@
                                             onchange={selectAnswerSheet}
                                             disabled={savingPreparation ||
                                                 !actions.save_preparation}
-                                            class="border-input bg-background min-h-10 w-full rounded-md border px-3 text-sm"
+                                            class="border-input bg-background min-h-[44px] w-full rounded-md border px-3 text-sm"
                                         >
                                             <option value=""
                                                 >Select a ready answer sheet</option
@@ -655,9 +693,9 @@
                                     {#if actions.answer_sheet}
                                         <Link
                                             href={actions.answer_sheet}
-                                            class="text-primary inline-flex min-h-10 items-center text-sm font-medium underline underline-offset-4"
+                                            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-[44px] min-w-[44px] items-center gap-1 self-start rounded-md px-1 text-sm underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
                                         >
-                                            Manage Answer Sheets <span
+                                            Open Answer Sheet catalog <span
                                                 aria-hidden="true">→</span
                                             >
                                         </Link>
@@ -716,7 +754,7 @@
                                             onchange={selectBooklet}
                                             disabled={savingPreparation ||
                                                 !actions.save_preparation}
-                                            class="border-input bg-background min-h-10 w-full rounded-md border px-3 text-sm"
+                                            class="border-input bg-background min-h-[44px] w-full rounded-md border px-3 text-sm"
                                         >
                                             <option value=""
                                                 >Select a finalized booklet</option
@@ -731,9 +769,9 @@
                                     {#if actions.booklet}
                                         <Link
                                             href={actions.booklet}
-                                            class="text-primary inline-flex min-h-10 items-center text-sm font-medium underline underline-offset-4"
+                                            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-[44px] min-w-[44px] items-center gap-1 self-start rounded-md px-1 text-sm underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
                                         >
-                                            Manage Question Booklets <span
+                                            {preparation?.selected?.booklet ? `Open selected Booklet · ${preparation.selected.booklet.name} · v${preparation.selected.booklet.version_number}` : 'Open Booklet catalog'} <span
                                                 aria-hidden="true">→</span
                                             >
                                         </Link>
@@ -995,7 +1033,7 @@
                     {#if actions.test_setup}
                         <Link href={actions.test_setup} class="mt-auto block">
                             <Button variant="outline" size="sm" class="w-full"
-                                >Configure Test Setup</Button
+                                >View locked Test Setup</Button
                             >
                         </Link>
                     {/if}
@@ -1006,7 +1044,14 @@
                     class="border-border/70 min-w-0 space-y-4 rounded-xl border p-4"
                 >
                     <header class="space-y-1">
-                        <h2 class="font-semibold">Paired paper materials</h2>
+                        <div class="flex items-center gap-1.5">
+                            <h2 class="font-semibold">Paired paper materials</h2>
+                            <InfoPopover
+                        class="[&>button]:min-h-[44px] [&>button]:min-w-[44px]"
+                                title="Locked selections and shared catalogs"
+                                content="This Kit version keeps its exact saved material selections. Catalog links open shared material records, not this locked configuration. Use Edit to prepare the next Kit draft."
+                            />
+                        </div>
                         <p class="text-muted-foreground text-sm">
                             Answer Sheet and Question Booklet are inspected
                             together for this exact Kit version.
@@ -1082,9 +1127,9 @@
                                     {#if actions.answer_sheet}
                                         <Link
                                             href={actions.answer_sheet}
-                                            class="text-primary text-center text-xs font-medium underline underline-offset-4"
+                                            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-[44px] min-w-[44px] items-center gap-1 self-start rounded-md px-1 text-sm underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
                                         >
-                                            Manage Answer Sheets <span
+                                            Open Answer Sheet catalog <span
                                                 aria-hidden="true">→</span
                                             >
                                         </Link>
@@ -1157,9 +1202,9 @@
                                     {#if actions.booklet}
                                         <Link
                                             href={actions.booklet}
-                                            class="text-primary text-center text-xs font-medium underline underline-offset-4"
+                                            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-[44px] min-w-[44px] items-center gap-1 self-start rounded-md px-1 text-sm underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
                                         >
-                                            Manage Question Booklets <span
+                                            Open Booklet catalog <span
                                                 aria-hidden="true">→</span
                                             >
                                         </Link>
@@ -1265,7 +1310,7 @@
                     {#if readiness.is_ready_for_activation}
                         <Button
                             onclick={activate}
-                            class="min-h-11 w-full font-semibold sm:w-auto"
+                            class="min-h-[44px] w-full font-semibold sm:w-auto"
                             >Activate Test Kit for Live Exams</Button
                         >
                     {:else}<p class="text-muted-foreground text-sm">

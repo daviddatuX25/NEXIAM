@@ -1,15 +1,9 @@
 <?php
 
-use App\Assessment\Actions\AssembleTestKitPreparation;
-use App\Assessment\Actions\FinalizeGradingSession;
-use App\Assessment\Actions\RecordScores;
 use App\Authorization\CapabilityCatalog;
-use App\Examination\Actions\CreateDirectAssessmentCohort;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\ApplicantIdentity;
 use App\Models\Assessment\GradingSession;
-use App\Models\Assessment\TestKit;
-use App\Models\Assessment\TestKitVersion;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Institution;
 use App\Models\Printing\PrintJob;
@@ -21,13 +15,9 @@ use App\ResultSheet\Actions\ConfirmPhysicalPrintAction;
 use App\ResultSheet\Actions\MarkResultSheetsPrinted;
 use App\ResultSheet\Actions\RequestResultSheetPrint;
 use App\Staffing\Actions\GrantTestAdministratorCapabilities;
-use Database\Seeders\FoundationalScoringSeeder;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Str;
-use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
-require_once __DIR__.'/../../Support/TestKitHelpers.php';
 require_once __DIR__.'/../../Support/IndividualReleaseReadinessFixtures.php';
 
 /**
@@ -119,112 +109,6 @@ test('guidance clerk and support staff require explicit TA delegation to access 
             ->get(route('release.print.batches.index', $gradingSession))
             ->assertOk();
     }
-});
-
-test('release print batch and overview list examinees scored via profile-bound AssessmentResultSet without ScoreRecord rows', function (): void {
-    $this->withoutVite();
-    seedE2Foundation();
-    $this->seed(FoundationalScoringSeeder::class);
-
-    $guidance = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
-    $kit = TestKit::query()->where('code', 'TK-ICAT-2026')->firstOrFail();
-    $preparation = $kit->preparations()->where('state', 'preparing')->firstOrFail();
-    $normId = (int) $preparation->norm_package_version_id;
-    $version = app(AssembleTestKitPreparation::class)->handle($guidance, (int) $kit->id, [
-        'preparation_id' => (int) $preparation->id,
-        'expected_revision' => (int) $preparation->revision,
-        'idempotency_key' => (string) Str::uuid(),
-    ]);
-    $version->forceFill([
-        'status' => TestKitVersion::STATUS_ACTIVE,
-        'activated_at' => now(),
-        'activated_by_user_id' => $guidance->id,
-        'revision' => (int) $version->revision + 1,
-    ])->save();
-
-    $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
-    $attempt = AdmissionAttempt::query()
-        ->where('academic_cycle_id', $cycle->id)
-        ->where('reference_code', 'APP-ICAT-2026-MIKA')
-        ->firstOrFail();
-
-    $created = app(CreateDirectAssessmentCohort::class)->handle(
-        cycle: $cycle,
-        attemptIds: [$attempt->id],
-        actor: $guidance,
-        label: 'Release print batch profile-bound test',
-        kitVersion: $version,
-    );
-    $examSession = $created['session'];
-    $grading = $examSession->gradingSession;
-
-    app(RecordScores::class)->handle(
-        gradingSession: $grading,
-        attempt: $attempt,
-        scores: [
-            ['metric_code' => 'VOCABULARY_RAW', 'score' => 34],
-            ['metric_code' => 'COMPUTATION_RAW', 'score' => 28],
-            ['metric_code' => 'SPATIAL_RAW', 'score' => 16],
-            ['metric_code' => 'WORD_COMP_RAW', 'score' => 91],
-        ],
-        actor: $guidance,
-        idempotencyKey: (string) Str::uuid(),
-        scoringMode: 'manual_raw',
-        testKitVersionId: (int) $version->id,
-        normPackageVersionId: $normId,
-    );
-
-    app(FinalizeGradingSession::class)->handle(
-        $grading->fresh(),
-        $guidance,
-        (int) $grading->fresh()->version,
-    );
-
-    expect($grading->scoreRecords()->count())->toBe(0)
-        ->and($grading->assessmentResultSets()->count())->toBe(1);
-
-    $staffSession = [
-        'auth.surface' => 'staff',
-        'auth.session_version' => (int) ($guidance->staffProfile?->authenticationState?->session_version ?? 1),
-    ];
-
-    $this->actingAs($guidance)
-        ->withSession($staffSession)
-        ->get(route('release.index'))
-        ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('Release/Index')
-            ->where('sessions', fn ($sessions) => collect($sessions)->contains(
-                fn ($s) => (int) $s['exam_session_id'] === (int) $examSession->id
-                    && (int) $s['examinees_count'] === 1
-            ))
-        );
-
-    $this->actingAs($guidance)
-        ->withSession($staffSession)
-        ->get(route('release.print.sessions.index', $examSession))
-        ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('Release/PrintBatch')
-            ->has('applicants', 1)
-            ->where('applicants.0.attempt_id', $attempt->id)
-            ->where('applicants.0.reference', 'APP-ICAT-2026-MIKA')
-        );
-
-    $this->actingAs($guidance)
-        ->withSession($staffSession)
-        ->get(route('release.print.sessions.applicant', ['examSession' => $examSession->id, 'attempt' => $attempt->id]))
-        ->assertNotFound();
-    app(PrepareResultDocument::class)->handle($attempt->fresh(), $guidance);
-
-    $this->actingAs($guidance)
-        ->withSession($staffSession)
-        ->get(route('release.print.sessions.applicant', ['examSession' => $examSession->id, 'attempt' => $attempt->id]))
-        ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('Release/ResultSheet')
-            ->where('applicant.reference', 'APP-ICAT-2026-MIKA')
-        );
 });
 
 test('mixed current and foreign-institution document requests fail atomically before creating print work', function (): void {

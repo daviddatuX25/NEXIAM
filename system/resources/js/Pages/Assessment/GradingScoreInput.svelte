@@ -11,6 +11,10 @@
   import { newIdempotencyKey } from '@/lib/utils';
   import { Clock, FileSpreadsheet, Lock, Save, SlidersHorizontal, Trash2, User } from 'lucide-svelte';
   import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.svelte';
+  import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+  import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+  import { buildGradingScoreInputGuide } from '@/lib/walkthrough/tours/operations-lifecycle-guides';
+  import { displayApplicationNumber } from '@/lib/application-number';
 
   let {
     page_state = 'ready',
@@ -46,6 +50,7 @@
   const page = usePage();
   const saveError = $derived(page.props.errors?.scores ?? '');
   let localInputError = $state('');
+  let tourOpen = $state(false);
 
   const idempotencyKey = $state(newIdempotencyKey());
   const clearCommandKey = $state(newIdempotencyKey());
@@ -181,7 +186,7 @@
   const breadcrumbs = [
     { label: 'Scoring', href: urls.hub ?? '/scoring' },
     { label: `Session ${exam.code ?? ''}`, href: urls.roster ?? `/scoring/sessions/${exam_session_id}` },
-    { label: attempt.reference_code ?? 'Applicant' },
+    { label: attempt.reference_code ? displayApplicationNumber(attempt.reference_code) : 'Applicant' },
   ];
 
   function handleSearchActivation(action) {
@@ -336,17 +341,40 @@
       },
     });
   }
+
+  const guideDefinition = $derived(
+    buildGradingScoreInputGuide({
+      pageState: page_state === 'denied' ? 'denied' : 'ready',
+      canWrite: Boolean(can_write),
+      isFinalized: Boolean(finalized || grading_status === 'finalized'),
+      isIndividualFrozen: Boolean(individual_frozen),
+      isFinalOnly: Boolean(is_final_only),
+      hasScoringProfile: Boolean(has_scoring_profile),
+    }),
+  );
 </script>
 
-<svelte:head><title>{attempt.reference_code ?? 'Applicant'} — Scores</title></svelte:head>
+<svelte:head><title>{attempt.reference_code ? displayApplicationNumber(attempt.reference_code) : 'Applicant'} — Scores</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 w-full max-w-7xl space-y-6 p-4 sm:p-6">
+  <div
+    class="min-w-0 w-full max-w-7xl space-y-6 p-4 sm:p-6"
+    data-xiam-surface="page:Assessment/GradingScoreInput"
+    data-walkthrough-blocker={saving || clearing ? 'true' : undefined}
+  >
     <div class="rounded-xl border border-border bg-card p-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex min-w-0 items-center gap-2">
           <User class="size-5 shrink-0 text-muted-foreground" />
           <h1 class="truncate text-xl font-semibold tracking-tight">{attempt.name}</h1>
+          <TourTriggerGlyph
+            tourKey={guideDefinition.id}
+            pageKey="page:Assessment/GradingScoreInput"
+            revision={guideDefinition.revision}
+            label={guideDefinition.title}
+            location="beside the examinee heading"
+            onclick={() => (tourOpen = true)}
+          />
         </div>
         <div class="flex min-w-0 flex-wrap items-center justify-end gap-2">
           {#if attempt.id}
@@ -400,7 +428,7 @@
         </div>
       </div>
       <p class="mt-2 text-sm text-muted-foreground">
-        Reference: {attempt.reference_code} · {exam.code ?? '—'} · {exam.starts_at ?? '—'} · {exam.room_name ?? '—'}
+        Application No.: {displayApplicationNumber(attempt.reference_code)} · {exam.code ?? '—'} · {exam.starts_at ?? '—'} · {exam.room_name ?? '—'}
       </p>
     </div>
 
@@ -685,7 +713,7 @@
       <Dialog.Header>
         <Dialog.Title>Clear all scores</Dialog.Title>
         <Dialog.Description>
-          This removes every aptitude area score for {attempt.name} ({attempt.reference_code}) in this grading session. Scores can be re-entered later while the session is open.
+          This removes every aptitude area score for {attempt.name} ({displayApplicationNumber(attempt.reference_code)}) in this grading session. Scores can be re-entered later while the session is open.
         </Dialog.Description>
       </Dialog.Header>
       <Dialog.Footer>
@@ -718,4 +746,12 @@
       Scores are locked for this finalized grading session.
     </div>
   {/if}
+
+  <XiamNpcDialog
+    tourKey={guideDefinition.id}
+    pageKey="page:Assessment/GradingScoreInput"
+    definition={guideDefinition}
+    canAskAi={false}
+    bind:open={tourOpen}
+  />
 </StaffLayout>

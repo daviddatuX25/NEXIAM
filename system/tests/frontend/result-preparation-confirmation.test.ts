@@ -42,17 +42,17 @@ it('prepares only explicitly confirmed eligible applicants while the grading bat
         ],
     });
 
-    expect(screen.getAllByRole('button', { name: 'Prepare', exact: true })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Prepare' })).toHaveLength(1);
     await fireEvent.click(screen.getByRole('button', { name: 'Prepare 1 eligible' }));
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(fetchRequest).not.toHaveBeenCalled();
     expect(requests.post).not.toHaveBeenCalled();
-    await fireEvent.click(screen.getByRole('button', { name: 'Cancel', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(fetchRequest).not.toHaveBeenCalled();
     expect(requests.post).not.toHaveBeenCalled();
 
     await fireEvent.click(screen.getByRole('button', { name: 'Prepare 1 eligible' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Prepare documents', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Prepare documents' }));
     await waitFor(() => expect(fetchRequest).toHaveBeenCalledTimes(1));
     expect(fetchRequest.mock.calls[0][0]).toBe('/release/11/prepare');
     expect(requests.post).not.toHaveBeenCalled();

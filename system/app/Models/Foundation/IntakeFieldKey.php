@@ -47,7 +47,7 @@ enum IntakeFieldKey: string
             self::ZipCode => 'Postal / ZIP Code',
             self::Strand => 'Senior High Strand',
             self::LastSchoolEnrolled => 'Last School Enrolled',
-            self::ApplicantType => 'Applicant Type (New / Transferee)',
+            self::ApplicantType => 'Applicant Type (New / Transferee / ALS)',
             self::CoursePreference1 => '1st Choice Program',
             self::CoursePreference2 => '2nd Choice Program',
             self::CoursePreference3 => '3rd Choice Program',

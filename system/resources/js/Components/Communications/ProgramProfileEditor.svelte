@@ -269,6 +269,7 @@
         <PageHeaderBar
             title="Edit public program profile"
             description="Update the saved description and photo gallery shown in a published program profile."
+            context={{ revision, publishedRevision, canPublish }}
         />
         <p class="border-border bg-card/70 text-muted-foreground rounded-lg border p-3 text-sm" role="status" data-testid="profile-revision-status">
             {#if revision > 0}Saved revision {revision}.{:else}No saved revision yet.{/if} {#if publishedRevision}Guests currently see published revision {publishedRevision}.{:else}No profile has been published yet.{/if}
@@ -287,6 +288,7 @@
 
         <form
             class="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(18rem,0.85fr)]"
+            data-walkthrough-dirty={isDirty || pendingAdding || isSaving || isPublishing ? 'true' : 'false'}
             onsubmit={(event) => {
                 event.preventDefault();
                 saveDraft();
@@ -781,6 +783,7 @@
                         </h2>
                         <p class="text-muted-foreground mt-1 text-sm">
                             This preview follows your current editor state. Guests see only the last explicitly published revision.
+                        </p>
                     </div>
                     <article
                         class="border-border bg-background min-w-0 overflow-hidden rounded-lg border"

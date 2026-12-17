@@ -24,6 +24,20 @@ final readonly class AdmissionNotificationPolicy
     }
 
     /**
+     * Institutional baseline policy that preserves required Portal Inbox status
+     * notifications while keeping optional applicant status emails off by default
+     * to conserve outbound transactional email quota.
+     */
+    public static function productionDefaults(): self
+    {
+        return new self(
+            version: 1,
+            applicantStatusEmailEnabled: false,
+            registrarNewSubmissionAlertEnabled: true,
+        );
+    }
+
+    /**
      * @param  array<string, mixed>|null  $policy
      */
     public static function fromStorage(?array $policy): self

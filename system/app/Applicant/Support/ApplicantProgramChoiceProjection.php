@@ -13,14 +13,12 @@ use App\Models\Foundation\Program;
 use App\Models\Foundation\ProgramQuota;
 use Illuminate\Support\Collection;
 
+
 final readonly class ApplicantProgramChoiceProjection
 {
     private const TABFM_DISCLAIMER = 'TabPFN/TabFM compatibility and fit signals are algorithmic decision support designed for qualified Guidance staff. They do not constitute an autonomous admission decision.';
 
-    public function __construct(
-        private ConsultationAdmissionSupportQuery $supportQuery,
-        private ApplicantResultAccess $resultAccess,
-    ) {}
+    public function __construct(private ConsultationAdmissionSupportQuery $supportQuery) {}
 
     /**
      * @return array{
@@ -32,11 +30,11 @@ final readonly class ApplicantProgramChoiceProjection
      */
     public function for(AdmissionAttempt $attempt): array
     {
-        $support = $this->supportQuery->for($attempt);
+        $support = $this->supportQuery->forApplicant($attempt);
         $readiness = $support['readiness'];
         $pool = $support['program_pool'];
         $selection = $readiness['selection'];
-        $resultAvailable = $this->resultAccess->forAttempt($attempt, false)['available'];
+        $resultAvailable = $support['result_available'];
         $options = array_values(array_filter(
             array_map(static fn (array $option): array => [
                 'program_code' => (string) ($option['program_code'] ?? ''),
@@ -203,7 +201,7 @@ final readonly class ApplicantProgramChoiceProjection
     }
 
     /**
-     * @param  list<array{program_code: string, program_name: string, basis: mixed}>  $options
+     * @param list<array{program_code: string, program_name: string, basis: mixed}> $options
      * @return list<array{program_code: string, program_name: string, basis: mixed}>
      */
     private function effectiveOptions(AdmissionAttempt $attempt, array $options, \Closure $quotaSnapshot, Collection $programsByCode): array

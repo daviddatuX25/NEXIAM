@@ -5,6 +5,56 @@ import { PHASE_DEFAULT_EMOTIONS, type TourDefinition } from '../../resources/js/
 import { buildAdmissionSupportTour } from '../../resources/js/lib/walkthrough/tours/admission-support';
 import { buildOmrScannerTour } from '../../resources/js/lib/walkthrough/tours/assessment-omr-camera-scanner';
 import { buildApplicantAccessKeySafetyTour } from '../../resources/js/lib/walkthrough/tours/applicant-access-key-safety';
+import { buildApplicantApplyTourContext } from '../../resources/js/lib/walkthrough/tours/applicant-apply-guide';
+
+import { buildSetupReadinessTour } from '../../resources/js/lib/walkthrough/tours/setup-readiness-hub';
+
+describe('Setup readiness walkthrough', () => {
+    const context = {
+        entityKey: 'setup-readiness',
+        safetyKey: 'current',
+        freshness: 'current' as const,
+        overallPercent: 50,
+        passedCount: 2,
+        totalCount: 4,
+        isFullyReady: false,
+        hasCriticalBlockers: true,
+        criticalBlockerCount: 1,
+        firstFailingCategoryTitle: 'Exam rooms',
+        firstFailingCategoryDestination: '/setup/rooms',
+        groupsCount: 2,
+    };
+
+    it('uses the rendered singleton summary and state-aware diagnostics guidance', () => {
+        const tour = buildSetupReadinessTour(context);
+        const joined = tour.steps.map((step) => step.text).join(' ');
+
+        expect(tour.steps.find((step) => step.id === 'readiness-summary')?.target)
+            .toEqual({ dataTour: 'setup-readiness-overview' });
+        expect(tour.steps.find((step) => step.id === 'diagnostics')?.target).toBeUndefined();
+        expect(joined).toContain('2 of 4');
+        expect(joined).toContain('Exam rooms');
+        expect(joined).toContain('View diagnostics');
+        expect(joined).not.toMatch(/100% readiness|complete confidence|fully calibrated/i);
+    });
+
+    it('describes zero-check and fully-ready states without implying authorization', () => {
+        const empty = buildSetupReadinessTour({ ...context, totalCount: 0, passedCount: 0, isFullyReady: false });
+        const ready = buildSetupReadinessTour({ ...context, passedCount: 4, totalCount: 4, isFullyReady: true });
+
+        expect(empty.steps.map((step) => step.text).join(' ')).toContain('No readiness checks');
+        expect(ready.steps.map((step) => step.text).join(' ')).toContain('All 4 checks');
+        expect(ready.steps.map((step) => step.text).join(' ')).toContain('not a guarantee');
+    });
+
+    it('uses truthful text-only guidance when context is unavailable', () => {
+        const tour = buildSetupReadinessTour();
+
+        expect(tour.steps.filter((step) => step.target).map((step) => step.target))
+            .toEqual([{ dataTour: 'setup-readiness-overview' }]);
+        expect(tour.steps.map((step) => step.text).join(' ')).toContain('checks currently available');
+    });
+});
 
 describe('Walkthrough Hierarchical Emotion Resolver', () => {
     it('prioritizes explicit step emotion over phase defaults', () => {
@@ -50,10 +100,34 @@ describe('Walkthrough Hierarchical Emotion Resolver', () => {
         expect(emotions).toContain('searching-phone');
     });
 
-    it('resolves applicant apply guide tour without a grade collection step', () => {
+    it('resolves applicant apply guide tour with truthful untargeted steps when context is missing', () => {
         const tour = getTour('applicant-apply-guide');
         expect(tour).not.toBeNull();
-        expect(tour!.steps.map((s) => s.id)).toEqual(['welcome', 'personal-identity', 'degree-preferences']);
+        expect(tour!.revision).toBe(2);
+        expect(tour!.variant).toBe('unknown');
+        expect(tour!.steps.map((s) => s.id)).toEqual(['apply-overview', 'apply-expectations']);
+        expect(tour!.steps.every((s) => s.target === null)).toBe(true);
+    });
+
+    it('resolves applicant apply guide tour for open form without a grade collection step or 3rd preference', () => {
+        const ctx = buildApplicantApplyTourContext({
+            page_state: 'ready',
+            cycle: { id: 1, name: 'AY 2026' },
+            window: { id: 2, name: 'Regular' },
+            programs: [{ code: 'BSIT' }, { code: 'BSCS' }],
+            privacy_policy: { id: 1, revision_id: 1, digest: 'a'.repeat(64) },
+        });
+        const tour = getTour('applicant-apply-guide', ctx);
+        expect(tour).not.toBeNull();
+        expect(tour!.steps.map((s) => s.id)).toEqual([
+            'welcome',
+            'personal-identity',
+            'academic-background',
+            'degree-preferences',
+        ]);
+        const joined = tour!.steps.map((s) => `${s.title} ${s.text}`).join(' ');
+        expect(joined).toMatch(/two distinct|First preference.*Second preference/i);
+        expect(joined).not.toMatch(/3rd|three/i);
     });
 
     it('resolves applicant consultation tour with advising workflow steps', () => {

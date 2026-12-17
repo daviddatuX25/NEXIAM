@@ -21,6 +21,7 @@ final class CreateApplicantOfficeInquiryRequest extends FormRequest
             'subject' => ['required', 'string', 'max:120'],
             'body' => ['required', 'string', 'max:4000'],
             'idempotency_key' => ['required', 'string', 'uuid'],
+            'predecessor_inquiry_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
         ];
     }
 

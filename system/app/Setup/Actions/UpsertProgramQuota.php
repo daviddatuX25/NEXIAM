@@ -17,10 +17,10 @@ use App\Notifications\NotificationIntent;
 use App\Notifications\NotificationIntentDispatcher;
 use App\Scheduling\AssignmentPlanningMutex;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Database\QueryException;
 use Throwable;
 
 /** Versioned and idempotent quota command. */
@@ -139,7 +139,6 @@ final class UpsertProgramQuota
                 ], (string) $actor->getKey());
 
                 $created = true;
-
                 return $change->load('programQuota.program', 'actor');
             });
         });

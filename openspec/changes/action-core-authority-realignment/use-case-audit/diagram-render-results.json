@@ -1,0 +1,388 @@
+{
+  "observed_at": "2026-10-05T02:31:11.566Z",
+  "renderer": "Installed Mermaid rendered in managed Chromium; no dependency changes",
+  "rendered_count": 38,
+  "scope": "Syntax, visible SVG nodes, actor-lane clusters, and dimensions only; not behavior validation",
+  "results": [
+    {
+      "id": "AD-IDN-01",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 24,
+      "lanes": 3,
+      "viewBox": "4 4 1464.60400390625 3591",
+      "width": 1424,
+      "height": 3491.421875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-IDN-01.svg"
+    },
+    {
+      "id": "AD-IDN-02",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 22,
+      "lanes": 3,
+      "viewBox": "4 4 1086.831787109375 2608.015625",
+      "width": 1086.828125,
+      "height": 2608,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-IDN-02.svg"
+    },
+    {
+      "id": "AD-SET-01",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 26,
+      "lanes": 3,
+      "viewBox": "4 4 727.7674560546875 3876.328125",
+      "width": 727.765625,
+      "height": 3876.296875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-SET-01.svg"
+    },
+    {
+      "id": "AD-SET-02",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 29,
+      "lanes": 4,
+      "viewBox": "4 4 1271.671875 3451.4375",
+      "width": 1271.671875,
+      "height": 3451.4375,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-SET-02.svg"
+    },
+    {
+      "id": "AD-ADM-01",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 23,
+      "lanes": 3,
+      "viewBox": "4 4 1032.7330322265625 3310.243896484375",
+      "width": 1032.71875,
+      "height": 3310.1875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-ADM-01.svg"
+    },
+    {
+      "id": "AD-ADM-02",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 16,
+      "lanes": 3,
+      "viewBox": "4 4 1901.863037109375 2259.52490234375",
+      "width": 1424,
+      "height": 1691.796875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-ADM-02.svg"
+    },
+    {
+      "id": "AD-EXM-01",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 36,
+      "lanes": 3,
+      "viewBox": "4 4 1364.81787109375 5518.078125",
+      "width": 1364.8125,
+      "height": 5518.078125,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-EXM-01.svg"
+    },
+    {
+      "id": "AD-EXM-02",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 18,
+      "lanes": 2,
+      "viewBox": "4 4 668.3703002929688 2685.078125",
+      "width": 668.359375,
+      "height": 2685.015625,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-EXM-02.svg"
+    },
+    {
+      "id": "AD-EXM-03",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 29,
+      "lanes": 5,
+      "viewBox": "4 4 894.6734619140625 4254",
+      "width": 894.671875,
+      "height": 4253.984375,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-EXM-03.svg"
+    },
+    {
+      "id": "AD-GRD-01",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 33,
+      "lanes": 3,
+      "viewBox": "4 4 1804.95703125 2576.3125",
+      "width": 1424,
+      "height": 2032.546875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-GRD-01.svg"
+    },
+    {
+      "id": "AD-GRD-02",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 19,
+      "lanes": 3,
+      "viewBox": "4 4 1048.680419921875 2197",
+      "width": 1048.671875,
+      "height": 2196.96875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-GRD-02.svg"
+    },
+    {
+      "id": "AD-OMR-01",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 14,
+      "lanes": 2,
+      "viewBox": "4 4 834.5392456054688 2788",
+      "width": 834.53125,
+      "height": 2787.96875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-OMR-01.svg"
+    },
+    {
+      "id": "AD-OMR-02",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 15,
+      "lanes": 2,
+      "viewBox": "4 4 2376.143798828125 959.4000244140625",
+      "width": 1424,
+      "height": 574.953125,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-OMR-02.svg"
+    },
+    {
+      "id": "AD-OMR-03",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 14,
+      "lanes": 2,
+      "viewBox": "4 4 2692.440673828125 724.59375",
+      "width": 1424,
+      "height": 383.21875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-OMR-03.svg"
+    },
+    {
+      "id": "AD-OMR-04",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 8,
+      "lanes": 2,
+      "viewBox": "4 4 2311.47509765625 509.75",
+      "width": 1424,
+      "height": 314.03125,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-OMR-04.svg"
+    },
+    {
+      "id": "AD-OMR-05",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 27,
+      "lanes": 2,
+      "viewBox": "4 4 1912.498046875 2921.921875",
+      "width": 1424,
+      "height": 2175.578125,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-OMR-05.svg"
+    },
+    {
+      "id": "AD-OMR-06",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 29,
+      "lanes": 2,
+      "viewBox": "4 4 2026.7882080078125 2414",
+      "width": 1424,
+      "height": 1696.046875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-OMR-06.svg"
+    },
+    {
+      "id": "AD-OMR-07",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 17,
+      "lanes": 2,
+      "viewBox": "4 4 854.3845825195312 3390",
+      "width": 854.375,
+      "height": 3389.953125,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-OMR-07.svg"
+    },
+    {
+      "id": "AD-OMR-08",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 21,
+      "lanes": 2,
+      "viewBox": "4 4 1060.4478759765625 3218",
+      "width": 1060.4375,
+      "height": 3217.96875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-OMR-08.svg"
+    },
+    {
+      "id": "AD-DOC-01",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 23,
+      "lanes": 2,
+      "viewBox": "4 4 759.0046997070312 3270",
+      "width": 759,
+      "height": 3269.96875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-DOC-01.svg"
+    },
+    {
+      "id": "AD-DOC-02",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 26,
+      "lanes": 2,
+      "viewBox": "4 4 835.2404174804688 3900",
+      "width": 835.234375,
+      "height": 3899.96875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-DOC-02.svg"
+    },
+    {
+      "id": "AD-DOC-03",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 21,
+      "lanes": 3,
+      "viewBox": "4 4 960.3404541015625 3608.984375",
+      "width": 960.328125,
+      "height": 3608.921875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-DOC-03.svg"
+    },
+    {
+      "id": "AD-CON-01",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 21,
+      "lanes": 3,
+      "viewBox": "4 4 958.75 2995",
+      "width": 958.75,
+      "height": 2995,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-CON-01.svg"
+    },
+    {
+      "id": "AD-CON-02",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 21,
+      "lanes": 3,
+      "viewBox": "4 4 649.2416381835938 3823",
+      "width": 649.234375,
+      "height": 3822.9375,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-CON-02.svg"
+    },
+    {
+      "id": "AD-CON-03",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 20,
+      "lanes": 6,
+      "viewBox": "4 4 867.326904296875 4006",
+      "width": 867.3125,
+      "height": 4005.921875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-CON-03.svg"
+    },
+    {
+      "id": "AD-SUP-01",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 24,
+      "lanes": 2,
+      "viewBox": "4 4 1193.4693603515625 3275.359375",
+      "width": 1193.46875,
+      "height": 3275.34375,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-SUP-01.svg"
+    },
+    {
+      "id": "AD-SUP-02",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 30,
+      "lanes": 3,
+      "viewBox": "4 4 1182.3634033203125 4429.203125",
+      "width": 1182.359375,
+      "height": 4429.1875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-SUP-02.svg"
+    },
+    {
+      "id": "AD-ENR-01",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 26,
+      "lanes": 2,
+      "viewBox": "-49.4765625 4 905.898193359375 4411",
+      "width": 905.890625,
+      "height": 4410.953125,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-ENR-01.svg"
+    },
+    {
+      "id": "AD-ENR-02",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 19,
+      "lanes": 2,
+      "viewBox": "4 4 659.95068359375 2872",
+      "width": 659.9375,
+      "height": 2871.9375,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-ENR-02.svg"
+    },
+    {
+      "id": "AD-COM-01",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 26,
+      "lanes": 4,
+      "viewBox": "4 4 1045.70263671875 3493",
+      "width": 1045.6875,
+      "height": 3492.9375,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-COM-01.svg"
+    },
+    {
+      "id": "AD-COM-02",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 22,
+      "lanes": 3,
+      "viewBox": "4 4 916.7609252929688 3271",
+      "width": 916.75,
+      "height": 3270.953125,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-COM-02.svg"
+    },
+    {
+      "id": "AD-COM-03",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 16,
+      "lanes": 3,
+      "viewBox": "4 4 2531.328125 783",
+      "width": 1424,
+      "height": 440.46875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-COM-03.svg"
+    },
+    {
+      "id": "AD-IMP-01",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 27,
+      "lanes": 3,
+      "viewBox": "4 4 1537.30224609375 3027",
+      "width": 1424,
+      "height": 2803.890625,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-IMP-01.svg"
+    },
+    {
+      "id": "AD-IMP-02",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 28,
+      "lanes": 3,
+      "viewBox": "4 4 1806.52099609375 3179",
+      "width": 1424,
+      "height": 2505.859375,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-IMP-02.svg"
+    },
+    {
+      "id": "AD-XIA-01",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 30,
+      "lanes": 4,
+      "viewBox": "4 4 615.0593872070312 4600",
+      "width": 615.046875,
+      "height": 4599.921875,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-XIA-01.svg"
+    },
+    {
+      "id": "AD-XIA-02",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 31,
+      "lanes": 5,
+      "viewBox": "4 4 1137.242919921875 4457.390625",
+      "width": 1137.234375,
+      "height": 4457.34375,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-XIA-02.svg"
+    },
+    {
+      "id": "AD-OPS-01",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 21,
+      "lanes": 3,
+      "viewBox": "4 4 1557.47265625 1650",
+      "width": 1424,
+      "height": 1508.59375,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-OPS-01.svg"
+    },
+    {
+      "id": "AD-OPS-02",
+      "status": "syntax_and_svg_render_ok",
+      "nodes": 14,
+      "lanes": 3,
+      "viewBox": "4 4 829.5 1714.609375",
+      "width": 829.5,
+      "height": 1714.609375,
+      "svg_path": "openspec/changes/action-core-authority-realignment/use-case-audit/diagrams/AD-OPS-02.svg"
+    }
+  ]
+}

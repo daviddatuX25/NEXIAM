@@ -246,7 +246,7 @@ test('Guidance loses practice thread visibility and reply authority when its fix
                 sex: 'male',
                 contactEmail: 'academic-review-practice-binding@example.test',
                 applicantType: 'new',
-                programPreferenceCodes: ['BSIT'],
+                programPreferenceCodes: ['BSIT', 'BA-Psych'],
                 termsAccepted: true,
                 publicPolicyId: (int) $policy->id,
                 publicPolicyRevisionId: (int) $revision->id,

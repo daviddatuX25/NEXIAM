@@ -179,6 +179,7 @@ final class DeliverResultAction implements ResultDeliveryLedgerInterface
                 }
             }
 
+
             $release = $this->createRelease(
                 $attempt,
                 $document,

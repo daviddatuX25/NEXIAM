@@ -28,9 +28,13 @@ class DecisionSupportWorkspaceRequest extends FormRequest
             'cycle_id' => ['sometimes', 'string', 'max:100'],
             'cycle' => ['sometimes', 'string', 'max:100'],
             'tab' => ['sometimes', 'in:tools,notes,discussion'],
-            'tool' => ['sometimes', 'in:benchmarks,profile'],
+            'tool' => ['sometimes', 'in:benchmarks'],
             'note_id' => ['sometimes', 'integer', 'min:1'],
             'return_to' => ['sometimes', 'nullable', 'string', 'max:2048'],
+            'governance_thread_id' => ['nullable', 'integer', 'min:1', 'required_with:governance_benchmark_revision_id,governance_quota_change_id'],
+            'governance_topic' => ['nullable', 'in:benchmark,quota,advising'],
+            'governance_benchmark_revision_id' => ['nullable', 'integer', 'min:1'],
+            'governance_quota_change_id' => ['nullable', 'integer', 'min:1'],
         ];
     }
 }

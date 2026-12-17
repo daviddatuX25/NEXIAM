@@ -20,9 +20,9 @@
 
 <svelte:head><title>{family.name} · {isBuiltin ? 'System notice preview' : 'Notice metadata'}</title></svelte:head>
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
-        <PageHeaderBar title={family.name} description={isBuiltin ? 'Sent automatically according to institutional policy.' : 'Message details are hidden for this metadata-only view.'} />
-        <div class="flex flex-wrap gap-2" aria-label="Family authoring capabilities">
+    <div data-xiam-surface="page:Setup/Notifications/Templates/Studio" class="min-w-0 space-y-6 p-4 sm:p-6">
+        <PageHeaderBar title={family.name} description={isBuiltin ? 'Sent automatically according to institutional policy.' : 'Message details are hidden for this metadata-only view.'} tourKey="page:Setup/Notifications/Templates/Studio" context={{ pageState: 'ready', authoringMode: authoring_mode, canEdit: can_edit, hasDraft: Boolean(draft), activeVersion: family.active_version, publishedVersionCount: versions.length, isHistoricalInspection: Boolean(builtin_inspection) }} />
+        <div data-tour="notification-template-view" data-tour-spotlight class="flex flex-wrap gap-2" aria-label="Family authoring capabilities">
             <Badge variant="outline">{isBuiltin ? 'System Template (Automated)' : 'Metadata only'}</Badge>
             {#if !can_edit}<Badge variant="secondary">No authoring access</Badge>{/if}
         </div>
@@ -73,7 +73,7 @@
             </section>
         {/if}
         <section class="min-w-0 space-y-3" aria-labelledby="published-versions">
-            <h2 id="published-versions" class="text-lg font-semibold">Retained published history</h2>
+            <h2 id="published-versions" data-tour="notification-template-history-heading" data-tour-spotlight class="text-lg font-semibold">Retained published history</h2>
             <div class="divide-y divide-border rounded-xl border border-border bg-card">
                 {#each versions as version (version.id)}
                     <article class="grid min-w-0 gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">

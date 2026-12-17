@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { AlertTriangle, Check, CheckCheck, ChevronLeft, ImageOff, ScanSearch } from 'lucide-svelte';
+    import { AlertTriangle, Check, CheckCheck, ImageOff, ScanSearch } from 'lucide-svelte';
     import OmrRegionCrop from '../Diagnostics/OmrRegionCrop.svelte';
     export type RapidTriageDecision = string;
     export type RapidTriageCandidate = {
@@ -15,11 +15,15 @@
         question?: { number: number | string };
         examinee?: { name?: string; applicantId?: string };
         room?: string;
-        cropUrl?: string | null;
         imageUrl?: string | null;
+        cropUrl?: string | null;
         cropRect?: { x: number; y: number; w: number; h: number } | null;
+        cropSource?: Record<string, unknown> | null;
+        pageAsset?: Record<string, unknown> | null;
         imageDimensions?: { width: number; height: number };
         evidence?: Record<string, unknown>;
+        crop_status?: 'available' | 'unavailable';
+        crop_provenance?: Record<string, unknown> | null;
         capture_id?: string | number;
         page_no?: number;
         item_id?: string | number;
@@ -29,35 +33,54 @@
         options?: Array<{ code: string; mean?: number | null }>;
         observedSelection?: string | null;
         reviewReason?: string;
+        recommended_review_reason?: string;
+        reviewNote?: string;
         machineReading?: string;
         handwrittenId?: string;
         candidates?: RapidTriageCandidate[];
         selectedCandidateId?: string | number | null;
         confirmed?: boolean;
         selectedDecision?: RapidTriageDecision | null;
+        geometryReviewRequired?: boolean;
+        unreadable?: boolean;
+        reviewable?: boolean;
+        blind_review?: boolean;
     };
+
+    export type ReviewReasonOption = { code: string; label: string; requires_note?: boolean };
+    type EvidenceMode = 'raw' | 'markings' | 'stencil';
 
     type Density = 'Compact' | 'Normal' | 'Large';
     type RapidTriageGridProps = {
         items?: RapidTriageItem[];
         density?: Density;
-        onBack?: () => void;
+        reasonOptions?: ReviewReasonOption[];
+        recommendedReason?: string;
+        evidenceMode?: EvidenceMode;
+        stencilOpaque?: boolean;
+        onEvidenceModeChange?: (mode: EvidenceMode) => void;
         onDecisionChange?: (item: RapidTriageItem, decision: RapidTriageDecision) => void | Promise<void>;
-        onConfirmDecision?: (item: RapidTriageItem, decision: RapidTriageDecision, reason: string) => unknown | Promise<unknown>;
+        onConfirmDecision?: (item: RapidTriageItem, decision: RapidTriageDecision, reason: string, note: string) => unknown | Promise<unknown>;
         onConfirmMatch?: (item: RapidTriageItem, candidate: RapidTriageCandidate) => unknown | Promise<unknown>;
         onSelectAllConfirmed?: (items: RapidTriageItem[]) => void;
         onCommit?: (items: RapidTriageItem[]) => void | Promise<void>;
+        noteMax?: number;
     };
 
     let {
         items = [],
         density = $bindable('Normal'),
-        onBack = () => {},
-        onDecisionChange = () => {},
-        onConfirmDecision = () => {},
-        onConfirmMatch = () => {},
-        onSelectAllConfirmed = () => {},
-        onCommit = () => {},
+        reasonOptions = [],
+        recommendedReason = '',
+        evidenceMode = $bindable('markings'),
+        stencilOpaque = $bindable(false),
+        onEvidenceModeChange,
+        onDecisionChange,
+        onConfirmDecision,
+        onConfirmMatch,
+        onSelectAllConfirmed,
+        onCommit,
+        noteMax = 500,
     }: RapidTriageGridProps = $props();
 
     let localDecisions = $state<Record<string, RapidTriageDecision>>({});
@@ -65,6 +88,7 @@
     let localConfirmed = $state<Record<string, boolean>>({});
     let busyItems = $state<Record<string, boolean>>({});
     let localReasons = $state<Record<string, string>>({});
+    let localNotes = $state<Record<string, string>>({});
     let decisionErrors = $state<Record<string, string>>({});
     let committing = $state(false);
 
@@ -73,19 +97,36 @@
     const allResolved = $derived(items.length > 0 && flaggedCount === 0);
 
     function itemKey(item: RapidTriageItem): string {
-        return String(item.id);
+        return [
+            item.capture_id ?? item.sheet.number,
+            item.item_id ?? item.id,
+            item.evidence_hash ?? '',
+            item.parent_version ?? '',
+            item.item_revision ?? '',
+        ].join(':');
     }
-
     function availableDecisions(item: RapidTriageItem): string[] {
+        if (item.geometryReviewRequired || item.unreadable) return ['unresolved'];
         const tokens = (item.options ?? []).map((option) => option.code);
         if (item.observedSelection && !tokens.includes(item.observedSelection)) {
             tokens.push(item.observedSelection);
         }
-        return [...new Set(tokens)];
+        return tokens.length > 0 ? [...new Set(tokens)] : ['unresolved'];
     }
 
+
     function currentReason(item: RapidTriageItem): string {
-        return localReasons[itemKey(item)] ?? item.reviewReason ?? '';
+        const local = localReasons[itemKey(item)];
+        if (local !== undefined) return local;
+        const saved = item.reviewReason?.trim();
+        return saved || item.recommended_review_reason || recommendedReason;
+    }
+
+    function reasonRequiresNote(item: RapidTriageItem): boolean {
+        return reasonOptions.find((reason) => reason.code === currentReason(item))?.requires_note === true;
+    }
+    function currentNote(item: RapidTriageItem): string {
+        return localNotes[itemKey(item)] ?? item.reviewNote ?? '';
     }
 
     function isConfirmed(item: RapidTriageItem): boolean {
@@ -102,7 +143,7 @@
 
     async function chooseDecision(item: RapidTriageItem, decision: RapidTriageDecision): Promise<void> {
         localDecisions[itemKey(item)] = decision;
-        await onDecisionChange(item, decision);
+        await onDecisionChange?.(item, decision);
     }
 
     function chooseCandidate(item: RapidTriageItem, candidate: RapidTriageCandidate): void {
@@ -112,13 +153,18 @@
     async function confirmDecision(item: RapidTriageItem): Promise<void> {
         const decision = currentDecision(item);
         const reason = currentReason(item).trim();
-        if (!decision || !reason || busyItems[itemKey(item)]) return;
+        const note = currentNote(item).trim();
+        if (!onConfirmDecision || !decision || !reason || busyItems[itemKey(item)]) return;
+        if (reasonRequiresNote(item) && !note) {
+            decisionErrors[itemKey(item)] = 'A note is required for this review reason.';
+            return;
+        }
 
         busyItems[itemKey(item)] = true;
         decisionErrors[itemKey(item)] = '';
         try {
-            const result = await onConfirmDecision(item, decision, reason);
-            if (result !== false) localConfirmed[itemKey(item)] = true;
+            const result = await onConfirmDecision(item, decision, reason, note);
+            if (result === true) localConfirmed[itemKey(item)] = true;
             else decisionErrors[itemKey(item)] = 'The decision was not acknowledged. Review the evidence and try again.';
         } catch (error) {
             decisionErrors[itemKey(item)] = error instanceof Error ? error.message : 'The decision could not be saved.';
@@ -130,19 +176,19 @@
     async function confirmMatch(item: RapidTriageItem): Promise<void> {
         const candidateId = currentCandidate(item);
         const candidate = (item.candidates ?? []).find((match) => match.id === candidateId);
-        if (!candidate || busyItems[itemKey(item)]) return;
+        if (!onConfirmMatch || !candidate || busyItems[itemKey(item)]) return;
 
         busyItems[itemKey(item)] = true;
         try {
             const result = await onConfirmMatch(item, candidate);
-            if (result !== false) localConfirmed[itemKey(item)] = true;
+            if (result === true) localConfirmed[itemKey(item)] = true;
         } finally {
             busyItems[itemKey(item)] = false;
         }
     }
 
     async function commitBatch(): Promise<void> {
-        if (!allResolved || committing) return;
+        if (!onCommit || !allResolved || committing) return;
         committing = true;
         try {
             await onCommit(items);
@@ -167,10 +213,6 @@
                     >{option}</button>
                 {/each}
             </fieldset>
-            <button type="button" class="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none" onclick={onBack}>
-                <ChevronLeft size={16} aria-hidden="true" />
-                Back to Scanner / Queue
-            </button>
         </div>
     </header>
 
@@ -203,13 +245,25 @@
 
                         {#if item.type === 'ambiguous_bubble'}
                             <div class="card-content space-y-4 p-4">
-                                <div class="crop-frame flex min-h-36 items-center justify-center overflow-hidden rounded-xl border border-border bg-background sm:min-h-44" aria-label="Question bubble crop">
-                                    {#if item.cropUrl}
-                                        <img src={item.cropUrl} alt={`High-resolution crop for sheet ${item.sheet.number}, question ${item.question?.number ?? ''}`} class="max-h-64 w-full object-contain" loading="lazy" />
-                                    {:else if item.imageUrl && item.cropRect && item.evidence}
-                                        <OmrRegionCrop item={item.evidence} imageUrl={item.imageUrl} region={item.cropRect} alt={`Evidence crop for sheet ${item.sheet.number}, question ${item.question?.number ?? ''}`} title="Question evidence crop" width={460} id={`triage-crop-${item.id}`} />
+                                <div class="crop-frame flex min-h-36 flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-border bg-background sm:min-h-44" aria-label="Question bubble crop">
+                                    {#if item.crop_status === 'available' && item.imageUrl && item.cropRect && item.evidence && item.crop_provenance}
+                                        <div class="w-full">
+                                            <OmrRegionCrop item={item.evidence} imageUrl={item.imageUrl} cropUrl={item.cropUrl} region={item.cropRect} page_asset={item.pageAsset} crop_source={item.cropSource} mode={evidenceMode} stencilOpaque={stencilOpaque} blind={item.blind_review === true || item.evidence.blind_review === true} alt={`Evidence crop for sheet ${item.sheet.number}, question ${item.question?.number ?? ''}`} title="Question evidence crop" width={460} id={`triage-crop-${item.id}`} />
+                                        </div>
                                     {:else}
-                                        <div class="flex flex-col items-center gap-2 p-6 text-center text-sm text-muted-foreground"><ImageOff size={22} aria-hidden="true" /><span>Question crop unavailable</span></div>
+                                        <div class="flex flex-col items-center gap-2 p-6 text-center text-sm text-muted-foreground"><ImageOff size={22} aria-hidden="true" /><span>Question crop unavailable because validated crop provenance or source image is missing.</span></div>
+                                    {/if}
+                                    <div class="flex items-center gap-1" role="group" aria-label="Evidence image mode">
+                                        {#each [{ mode: 'raw', label: 'Raw' }, { mode: 'markings', label: 'Markings' }, { mode: 'stencil', label: 'Stencil' }] as choice (choice.mode)}
+                                            <button type="button" class="min-h-11 rounded-md border border-border px-3 text-xs" aria-pressed={evidenceMode === choice.mode} onclick={() => { evidenceMode = choice.mode as EvidenceMode; onEvidenceModeChange?.(choice.mode as EvidenceMode); }}>{choice.label}</button>
+                                        {/each}
+                                    </div>
+                                    {#if evidenceMode === 'stencil' && (item.blind_review === true || item.evidence?.blind_review === true)}
+                                        <p class="px-3 pb-2 text-center text-xs text-amber-700 dark:text-amber-300" role="status">Stencil is unavailable during blind review; expected-answer truth is not shown.</p>
+                                    {:else if evidenceMode === 'stencil' && item.evidence?.expected == null && item.evidence?.expected_option == null}
+                                        <p class="px-3 pb-2 text-center text-xs text-amber-700 dark:text-amber-300" role="status">Stencil is unavailable because authorized expected-answer truth is missing.</p>
+                                    {:else if evidenceMode === 'stencil' && item.crop_status === 'available' && item.imageUrl && item.cropRect && item.evidence && item.crop_provenance}
+                                        <button type="button" class="min-h-11 rounded-md border border-border px-3 text-xs" aria-pressed={!stencilOpaque} onclick={() => (stencilOpaque = !stencilOpaque)}>Show other marks</button>
                                     {/if}
                                 </div>
                                 <div class="flex items-center gap-2 rounded-lg bg-background px-3 py-2 text-xs sm:text-sm">
@@ -221,37 +275,46 @@
                                     {#each availableDecisions(item) as decision (decision)}
                                         <button
                                             type="button"
-                                            disabled={confirmed || busyItems[itemKey(item)]}
+                                            disabled={confirmed || busyItems[itemKey(item)] || item.reviewable === false}
                                             aria-pressed={currentDecision(item) === decision}
                                             class="answer-choice min-h-11 rounded-lg border border-border px-2 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
                                             class:selected-choice={currentDecision(item) === decision}
                                             onclick={() => chooseDecision(item, decision)}
                                         >
                                             {#if item.observedSelection === decision}<span class="block text-[10px] font-normal">Observed</span>{/if}
-                                            {decision}
+                                            {decision === 'unresolved' ? 'Unresolved' : decision}
                                         </button>
                                     {/each}
-                                    <button type="button" disabled={confirmed || busyItems[itemKey(item)]} aria-pressed={currentDecision(item) === 'void'} class="answer-choice min-h-11 rounded-lg border border-border px-2 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60" class:selected-choice={currentDecision(item) === 'void'} onclick={() => chooseDecision(item, 'void')}>Void</button>
+                                    <button type="button" disabled={confirmed || busyItems[itemKey(item)] || item.reviewable === false} aria-pressed={currentDecision(item) === 'void'} class="answer-choice min-h-11 rounded-lg border border-border px-2 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60" class:selected-choice={currentDecision(item) === 'void'} onclick={() => chooseDecision(item, 'void')}>Void</button>
                                 </div>
                                 <label class="grid gap-1.5 text-xs">
                                     <span class="font-semibold text-muted-foreground">Review reason (required)</span>
-                                    <textarea class="min-h-20 resize-y rounded-lg border border-border bg-background px-3 py-2 text-sm" maxlength="500" value={currentReason(item)} disabled={confirmed || busyItems[itemKey(item)]} oninput={(event) => (localReasons[itemKey(item)] = event.currentTarget.value)} required></textarea>
+                                    <select class="min-h-11 rounded-lg border border-border bg-background px-3 py-2 text-sm" value={currentReason(item)} disabled={confirmed || busyItems[itemKey(item)]} onchange={(event) => (localReasons[itemKey(item)] = event.currentTarget.value)} required>
+                                        <option value="">Select a reason</option>
+                                        {#each reasonOptions as reason (reason.code)}<option value={reason.code}>{reason.label}</option>{/each}
+                                    </select>
+                                </label>
+                                <label class="grid gap-1.5 text-xs">
+                                    <span class="font-semibold text-muted-foreground">Review note</span>
+                                    <textarea class="min-h-20 resize-y rounded-lg border border-border bg-background px-3 py-2 text-sm" maxlength={noteMax} value={currentNote(item)} disabled={confirmed || busyItems[itemKey(item)]} oninput={(event) => (localNotes[itemKey(item)] = event.currentTarget.value)}></textarea>
                                 </label>
                                 {#if decisionErrors[itemKey(item)]}
                                     <p class="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive" role="alert">{decisionErrors[itemKey(item)]}</p>
                                 {/if}
-                                <button type="button" disabled={confirmed || !currentDecision(item) || !currentReason(item).trim() || busyItems[itemKey(item)]} class="primary-action inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" onclick={() => confirmDecision(item)}>
+                                <button type="button" disabled={!onConfirmDecision || confirmed || item.reviewable === false || !currentDecision(item) || !currentReason(item).trim() || busyItems[itemKey(item)]} class="primary-action inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" onclick={() => confirmDecision(item)}>
                                     {#if confirmed}<Check size={16} aria-hidden="true" />Decision Confirmed{:else}<Check size={16} aria-hidden="true" />{busyItems[itemKey(item)] ? 'Saving decision…' : 'Confirm Decision'}{/if}
                                 </button>
                             </div>
                         {:else}
                             <div class="card-content space-y-4 p-4">
                                 <div class="id-crop flex min-h-28 items-center justify-center overflow-hidden rounded-xl border border-border bg-background px-4 py-5" aria-label="Handwritten Applicant ID crop">
-                                    {#if item.cropUrl}
-                                        <img src={item.cropUrl} alt="Handwritten Applicant ID crop" class="max-h-40 max-w-full object-contain" loading="lazy" />
+                                    {#if item.crop_status === 'available' && item.imageUrl && item.cropRect && item.evidence && item.crop_provenance}
+                                        <OmrRegionCrop item={item.evidence} imageUrl={item.imageUrl} region={item.cropRect} crop_source={item.crop_provenance} mode={evidenceMode} alt="Handwritten Applicant ID crop" title="Applicant ID evidence crop" width={360} id={`triage-id-crop-${item.id}`} />
                                     {:else}
                                         <div class="text-center">
+                                            <ImageOff size={22} class="mx-auto text-muted-foreground" aria-hidden="true" />
                                             <p class="mt-2 font-mono text-xl font-semibold tracking-[0.34em] sm:text-2xl">{item.handwrittenId ?? 'Not identified'}</p>
+                                            <p class="mt-1 text-xs text-muted-foreground">Validated ID crop unavailable</p>
                                         </div>
                                     {/if}
                                 </div>
@@ -271,7 +334,7 @@
                                         {/each}
                                     </div>
                                 </div>
-                                <button type="button" disabled={confirmed || currentCandidate(item) === null || busyItems[itemKey(item)]} class="primary-action inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" onclick={() => confirmMatch(item)}>
+                                <button type="button" disabled={!onConfirmMatch || confirmed || item.reviewable === false || currentCandidate(item) === null || busyItems[itemKey(item)]} class="primary-action inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" onclick={() => confirmMatch(item)}>
                                     <Check size={16} aria-hidden="true" />
                                     {#if confirmed}Match Confirmed{:else}{busyItems[itemKey(item)] ? 'Linking applicant…' : 'Confirm Match & Link ID'}{/if}
                                 </button>
@@ -286,12 +349,14 @@
     <footer class="triage-footer flex flex-col gap-2 border-t border-border bg-card px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p class="text-xs text-muted-foreground">{confirmedItems.length} of {items.length} decision items confirmed</p>
         <div class="flex flex-col-reverse gap-2 sm:flex-row">
-            <button type="button" disabled={confirmedItems.length === 0} class="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50" onclick={() => onSelectAllConfirmed(confirmedItems)}>
+            <button type="button" disabled={!onSelectAllConfirmed || confirmedItems.length === 0} class="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50" onclick={() => onSelectAllConfirmed?.(confirmedItems)}>
                 Select All Confirmed
             </button>
-            <button type="button" disabled={!allResolved || committing} class="primary-action inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" onclick={commitBatch}>
-                {committing ? 'Committing batch…' : 'Commit & Finalize Batch'}
-            </button>
+            {#if onCommit}
+                <button type="button" disabled={!allResolved || committing} class="primary-action inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" onclick={commitBatch}>
+                    {committing ? 'Committing batch…' : 'Commit & Finalize Batch'}
+                </button>
+            {/if}
         </div>
     </footer>
 </section>

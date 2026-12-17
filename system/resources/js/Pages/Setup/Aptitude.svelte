@@ -8,6 +8,7 @@
   import * as Table from '@/Components/ui/table';
   import { Link, useForm, router } from '@inertiajs/svelte';
 
+  let pendingUpdates = $state(0);
   let { areas = [] } = $props();
 
   const form = useForm({
@@ -22,9 +23,14 @@
   }
 
   function toggleActive(area) {
+    pendingUpdates += 1;
     router.put(`/setup/aptitude/${area.id}`, {
       name: area.name,
       is_active: !area.is_active,
+    }, {
+      onFinish: () => {
+        pendingUpdates -= 1;
+      },
     });
   }
 
@@ -37,19 +43,33 @@
 <svelte:head><title>Aptitude Areas · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-6 p-4 sm:p-6">
+  <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/Aptitude" data-walkthrough-dirty={form.isDirty || form.processing || pendingUpdates > 0 ? 'true' : 'false'}>
     <PageHeaderBar
-      title="Aptitude Areas"
+      tourKey="page:Setup/Aptitude"
       description="Maintain aptitude constructs. Instrument profiles define form-specific sections, item inventories, and raw scoring rules."
+      context={{
+        areaCount: areas.length,
+        configuredCount: areas.filter((a) => a.max_items != null).length,
+        dirty: form.isDirty,
+        saving: form.processing || pendingUpdates > 0,
+      }}
     >
+      {#snippet title()}
+        <h1 data-tour="setup-aptitude-heading" data-tour-spotlight class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">Aptitude Areas</h1>
+      {/snippet}
       {#snippet actions()}
-        <Link href="/setup/test-instruments"><Button variant="secondary" size="sm">Test instruments</Button></Link>
-        <Link href="/setup"><Button variant="outline" size="sm">Back to readiness</Button></Link>
+        <div class="flex flex-wrap items-center gap-2" data-tour="setup-aptitude-actions" data-tour-spotlight>
+          <Link href="/setup/test-instruments"><Button variant="secondary" size="sm">Test instruments</Button></Link>
+          <Link href="/setup"><Button variant="outline" size="sm">Back to readiness</Button></Link>
+        </div>
       {/snippet}
     </PageHeaderBar>
 
     <form
+      data-tour="setup-aptitude-create-form"
+      data-tour-spotlight
       class="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-4"
+      data-walkthrough-dirty={form.isDirty || form.processing || pendingUpdates > 0 ? 'true' : 'false'}
       onsubmit={(e) => {
         e.preventDefault();
         submit();
@@ -72,7 +92,7 @@
       </div>
     </form>
 
-    <div class="rounded-xl border border-border/80 bg-card/60 backdrop-blur-md shadow-xs overflow-hidden">
+    <div class="rounded-xl border border-border/80 bg-card/60 backdrop-blur-md shadow-xs overflow-hidden" data-tour="setup-aptitude-table" data-tour-spotlight>
       <Table.Root>
         <Table.Header>
           <Table.Row>

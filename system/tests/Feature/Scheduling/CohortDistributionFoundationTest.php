@@ -121,10 +121,14 @@ test('distribution target scopes exclude published and reservation sessions', fu
             'booking_mode' => ConsultationSession::BOOKING_OPEN_FOR_RESERVATION,
         ]);
 
-    expect(ExamSession::query()->autoAssignEligible($cycle->id)->pluck('id')->all())
+    expect(ExamSession::query()->distributionEligible($cycle->id)->pluck('id')->all())
         ->toBe([$eligibleExam->id])
-        ->and(ConsultationSession::query()->autoAssignEligible($cycle->id)->pluck('id')->all())
-        ->toBe([$eligibleConsultation->id]);
+        ->and(ConsultationSession::query()->distributionEligible($cycle->id)->pluck('id')->all())
+        ->toBe([$eligibleConsultation->id])
+        ->and(ExamSession::query()->autoAssignEligible($cycle->id)->pluck('id')->sort()->values()->all())
+        ->toBe([$eligibleExam->id, ExamSession::query()->where('code', 'EX-DIST-RESERVATION')->value('id')])
+        ->and(ConsultationSession::query()->autoAssignEligible($cycle->id)->pluck('id')->sort()->values()->all())
+        ->toBe([$eligibleConsultation->id, ConsultationSession::query()->where('code', 'CS-DIST-RESERVATION')->value('id')]);
 });
 
 test('planning mutex runs work inside one domain and cycle transaction', function (): void {

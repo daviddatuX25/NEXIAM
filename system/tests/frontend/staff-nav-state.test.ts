@@ -8,7 +8,12 @@ import {
     setStaffNavSectionExpanded,
 } from '@/Pages/Staff/staff-nav.js';
 
-const sections = [
+const sections: Array<{
+    key: string;
+    collapsible: boolean;
+    default_collapsed: boolean;
+    items: Array<{ key: string; href: string; match: 'prefix' }>;
+}> = [
     {
         key: 'governance',
         collapsible: true,

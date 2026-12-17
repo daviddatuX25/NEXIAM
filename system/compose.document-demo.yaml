@@ -1,0 +1,284 @@
+name: nexiam-document-demo
+
+services:
+    storage-init:
+        image: ${DOCUMENT_DEMO_APP_IMAGE:?Set the exact validated application image ID}
+        pull_policy: never
+        user: '0:0'
+        read_only: true
+        cap_drop: ['ALL']
+        cap_add: ['CHOWN', 'DAC_OVERRIDE']
+        security_opt: ['no-new-privileges:true']
+        command:
+            - sh
+            - -c
+            - mkdir -p /var/www/html/storage/app && if [ ! -e /var/www/html/storage/.document-demo-owner-ready ]; then chown -R 1001:1001 /var/www/html/storage && touch /var/www/html/storage/.document-demo-owner-ready && chown 1001:1001 /var/www/html/storage/.document-demo-owner-ready; fi
+        restart: 'no'
+        volumes:
+            - type: volume
+              source: document_demo_app_storage
+              target: /var/www/html/storage
+              volume:
+                  nocopy: true
+        networks: [document_demo_private]
+    clamav-storage-init:
+        image: clamav/clamav:1.4.6_base@sha256:41f0d067c0f2e87a7083d4ca202373aeec18dd0a3f8619c1a8c8556d747705e2
+        pull_policy: missing
+        user: '0:0'
+        entrypoint: ['/bin/sh', '-c']
+        command:
+            - if [ ! -e /var/lib/clamav/.document-demo-owner-ready ]; then chown -R 100:101 /var/lib/clamav && touch /var/lib/clamav/.document-demo-owner-ready && chown 100:101 /var/lib/clamav/.document-demo-owner-ready; fi
+        restart: 'no'
+        read_only: true
+        cap_drop: ['ALL']
+        cap_add: ['CHOWN', 'DAC_OVERRIDE']
+        security_opt: ['no-new-privileges:true']
+        volumes:
+            - document_demo_clamav_signatures:/var/lib/clamav
+        networks: [document_demo_private]
+
+
+    app:
+        image: ${DOCUMENT_DEMO_APP_IMAGE:?Set the exact validated application image ID}
+        pull_policy: never
+        working_dir: /var/www/html
+        user: '1001:1001'
+        command:
+            - sh
+            - -c
+            - if [ -e /var/www/html/storage/.document-demo-restore-in-progress ]; then echo 'document restore is incomplete; refusing HTTP startup' >&2; exit 1; fi; mkdir -p /tmp/nexiam-document-demo/cache /tmp/nexiam-document-demo/views /var/www/html/storage/framework/cache/data /var/www/html/storage/framework/sessions /var/www/html/storage/framework/views /var/www/html/storage/logs && exec php artisan serve --host=0.0.0.0 --port=8000 --no-reload
+        restart: unless-stopped
+        stop_grace_period: 30s
+        read_only: true
+        cap_drop: ['ALL']
+        security_opt: ['no-new-privileges:true']
+        pids_limit: 128
+        environment:
+            APP_KEY: ${APP_KEY:?APP_KEY must come from the protected source envfile}
+            APP_NAME: NEXIAM
+            APP_ENV: ${DOCUMENT_DEMO_APP_ENV:-production}
+            APP_DEBUG: 'false'
+            APP_URL: ${DOCUMENT_DEMO_APP_URL:?Set DOCUMENT_DEMO_APP_URL for stage or final origin}
+            SESSION_COOKIE: nexiam_https_test_session
+            SESSION_DOMAIN: ''
+            SESSION_SECURE_COOKIE: ${DOCUMENT_DEMO_SECURE_COOKIE:?Set DOCUMENT_DEMO_SECURE_COOKIE explicitly}
+            PHP_CLI_SERVER_WORKERS: '4'
+            CIAM_MFA_ENABLED: 'false'
+            SESSION_LIFETIME: '120'
+            SESSION_ENCRYPT: 'false'
+            SESSION_PATH: /
+            SESSION_SAME_SITE: lax
+            INERTIA_DEVTOOLS_ENABLED: 'false'
+            TRUSTED_PROXIES: ${NEXIAM_TEST_TRUSTED_PROXIES:?Set the existing HTTPS proxy addresses}
+            VITE_HOT_FILE: /tmp/nexiam-document-demo/no-public-hot
+            PHP_INI_SCAN_DIR: /usr/local/etc/php/conf.d:/var/www/html/docker
+            APP_CONFIG_CACHE: /tmp/nexiam-document-demo/cache/config.php
+            APP_EVENTS_CACHE: /tmp/nexiam-document-demo/cache/events.php
+            APP_ROUTES_CACHE: /tmp/nexiam-document-demo/cache/routes.php
+            APP_SERVICES_CACHE: /tmp/nexiam-document-demo/cache/services.php
+            APP_PACKAGES_CACHE: /tmp/nexiam-document-demo/cache/packages.php
+            VIEW_COMPILED_PATH: /tmp/nexiam-document-demo/views
+            DB_CONNECTION: pgsql
+            DB_URL: ''
+            DB_HOST: postgres
+            DB_PORT: '5432'
+            DB_DATABASE: document_submission_demo
+            DB_USERNAME: document_submission_demo
+            DB_PASSWORD: ${DOCUMENT_DEMO_DB_PASSWORD:?Set DOCUMENT_DEMO_DB_PASSWORD in protected envfile}
+            SESSION_DRIVER: database
+            CACHE_STORE: database
+            QUEUE_CONNECTION: database
+            FILESYSTEM_DISK: local
+            LOG_CHANNEL: stderr
+            MAIL_MAILER: ${NEXIAM_MAIL_MAILER:-array}
+            MAIL_HOST: ${NEXIAM_MAIL_HOST:-mailpit}
+            MAIL_PORT: ${NEXIAM_MAIL_PORT:-1025}
+            MAIL_USERNAME: ${NEXIAM_MAIL_USERNAME:-}
+            MAIL_PASSWORD: ${NEXIAM_MAIL_PASSWORD:-}
+            MAIL_SCHEME: ${NEXIAM_MAIL_SCHEME:-}
+            MAIL_FROM_ADDRESS: ${NEXIAM_MAIL_FROM_ADDRESS:-foundation@nexiam.test}
+            MAIL_FROM_NAME: ${NEXIAM_MAIL_FROM_NAME:-NEXIAM}
+            GOOGLE_CLIENT_ID: ${NEXIAM_GOOGLE_CLIENT_ID:-}
+            GOOGLE_CLIENT_SECRET: ${NEXIAM_GOOGLE_CLIENT_SECRET:-}
+            GOOGLE_REDIRECT_URI: ${NEXIAM_GOOGLE_REDIRECT_URI:-}
+            OMR_WORKER_ENABLED: 'false'
+            OMR_WORKER_ENDPOINT: ''
+            OMR_WORKER_SIGNING_SECRET: ''
+            XIAM_AI_GATEWAY: fake
+            XIAM_AI_PROVIDER: fake
+            DOCUMENT_STORAGE_ENABLED: 'true'
+            DOCUMENT_STORAGE_PRODUCTION_ENABLED: 'true'
+            DOCUMENT_STORAGE_DISK: local
+            DOCUMENT_STORAGE_ROOT: document-submission
+            DOCUMENT_STORAGE_MAX_FILE_BYTES: '5242880'
+            DOCUMENT_STORAGE_MAX_PDF_PAGES: '10'
+            DOCUMENT_STORAGE_MIN_IMAGE_DIMENSION: '200'
+            DOCUMENT_STORAGE_MAX_IMAGE_DIMENSION: '4096'
+            DOCUMENT_STORAGE_PROCESS_TIMEOUT_SECONDS: '30'
+            DOCUMENT_STORAGE_MAX_DERIVATIVE_PAGE_BYTES: '8388608'
+            DOCUMENT_STORAGE_MAX_DERIVATIVE_TOTAL_BYTES: '8388608'
+            DOCUMENT_STORAGE_PHYSICAL_SAFETY_RESERVE_BYTES: '2147483648'
+            DOCUMENT_STORAGE_APPLICATION_CEILING_BYTES: '268435456'
+            DOCUMENT_STORAGE_REGISTRAR_OFFICE_CEILING_BYTES: '268435456'
+            DOCUMENT_STORAGE_CAPACITY_MEASUREMENT_MAX_AGE_SECONDS: '30'
+            DOCUMENT_STORAGE_CLAMAV_HOST: clamav
+            DOCUMENT_STORAGE_CLAMAV_PORT: '3310'
+            DOCUMENT_STORAGE_CLAMAV_CONNECT_TIMEOUT_SECONDS: '3'
+            DOCUMENT_STORAGE_CLAMAV_READ_TIMEOUT_SECONDS: '30'
+            DOCUMENT_STORAGE_CLAMAV_MAX_SIGNATURE_AGE_SECONDS: '86400'
+            DOCUMENT_STORAGE_CLAMAV_MAX_STREAM_BYTES: '5242880'
+            DOCUMENT_STORAGE_PDFINFO_BINARY: pdfinfo
+            DOCUMENT_STORAGE_PDFTOPPM_BINARY: pdftoppm
+            HOME: /tmp/nexiam-document-demo-home
+            TMPDIR: /tmp
+            TMP: /tmp
+            TEMP: /tmp
+        ports:
+            - '127.0.0.1:${DOCUMENT_DEMO_HTTP_PORT:-18882}:8000'
+        volumes:
+            - type: bind
+              source: ${DOCUMENT_DEMO_SOURCE_DIR:?Set DOCUMENT_DEMO_SOURCE_DIR to verified immutable source snapshot}
+              target: /var/www/html
+              read_only: true
+              bind:
+                  create_host_path: false
+            - type: bind
+              source: ${DOCUMENT_DEMO_VENDOR_DIR:?Set DOCUMENT_DEMO_VENDOR_DIR to existing vendor directory}
+              target: /var/www/html/vendor
+              read_only: true
+              bind:
+                  create_host_path: false
+            - type: bind
+              source: ${DOCUMENT_DEMO_BUILD_DIR:?Set DOCUMENT_DEMO_BUILD_DIR to verified build directory}
+              target: /var/www/html/public/build
+              read_only: true
+              bind:
+                  create_host_path: false
+            - type: volume
+              source: document_demo_app_storage
+              target: /var/www/html/storage
+              volume:
+                  nocopy: true
+        tmpfs:
+            - /tmp:rw,noexec,nosuid,size=128m,mode=1777
+            - /var/www/html/bootstrap/cache:rw,noexec,nosuid,size=32m,mode=1777
+        depends_on:
+            storage-init:
+                condition: service_completed_successfully
+            postgres:
+                condition: service_healthy
+            clamav:
+                condition: service_healthy
+        networks: [document_demo_private]
+    document-maintenance:
+        extends:
+            service: app
+        command:
+            - sh
+            - -c
+            - mkdir -p /tmp/nexiam-document-demo/cache /tmp/nexiam-document-demo/views && while :; do test ! -e /var/www/html/storage/.document-demo-restore-in-progress || { echo 'restore marker present; refusing maintenance' >&2; exit 1; }; php artisan documents:maintain --limit=50 || echo 'document-maintenance failed; see service logs' >&2; sleep 60; done
+        ports: !override []
+        restart: unless-stopped
+        stop_grace_period: 30s
+        profiles: ['document-maintenance']
+    queue:
+        extends:
+            service: app
+        environment:
+            GOOGLE_CLIENT_ID: ''
+            GOOGLE_CLIENT_SECRET: ''
+            GOOGLE_REDIRECT_URI: ''
+        command:
+            - sh
+            - -c
+            - if [ -e /var/www/html/storage/.document-demo-restore-in-progress ]; then echo 'restore marker present; refusing queue startup' >&2; exit 1; fi; mkdir -p /tmp/nexiam-document-demo/cache /tmp/nexiam-document-demo/views && exec php artisan queue:work --sleep=1 --tries=1 --timeout=80
+        ports: !override []
+        stop_grace_period: 90s
+        profiles: ['incumbent-queue']
+    document-restore:
+        image: ${DOCUMENT_DEMO_APP_IMAGE:?Set the exact validated application image ID}
+        pull_policy: never
+        user: '1001:1001'
+        working_dir: /var/www/html
+        command: ['sleep', 'infinity']
+        restart: 'no'
+        read_only: true
+        network_mode: none
+        cap_drop: ['ALL']
+        pids_limit: 64
+        mem_limit: 512m
+        memswap_limit: 512m
+        cpus: 1.0
+        profiles: ['document-restore']
+        volumes:
+            - type: volume
+              source: document_demo_app_storage
+              target: /var/www/html/storage
+              volume:
+                  nocopy: true
+
+
+
+    postgres:
+        image: postgres:16-alpine
+        pull_policy: missing
+        restart: unless-stopped
+        stop_grace_period: 30s
+        environment:
+            POSTGRES_DB: document_submission_demo
+            POSTGRES_USER: document_submission_demo
+            POSTGRES_PASSWORD: ${DOCUMENT_DEMO_DB_PASSWORD:?Set DOCUMENT_DEMO_DB_PASSWORD in protected envfile}
+        volumes:
+            - document_demo_postgres_data:/var/lib/postgresql/data
+        shm_size: 128m
+        mem_limit: 512m
+        memswap_limit: 512m
+        cpus: 1.0
+        pids_limit: 128
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U document_submission_demo -d document_submission_demo']
+            interval: 5s
+            timeout: 3s
+            retries: 12
+        networks: [document_demo_private]
+
+    clamav:
+        image: clamav/clamav:1.4.6_base@sha256:41f0d067c0f2e87a7083d4ca202373aeec18dd0a3f8619c1a8c8556d747705e2
+        pull_policy: missing
+        restart: unless-stopped
+        stop_grace_period: 60s
+        user: clamav
+        entrypoint: ['/init-unprivileged']
+        read_only: true
+        cap_drop: ['ALL']
+        security_opt: ['no-new-privileges:true']
+        pids_limit: 128
+        mem_limit: 4096m
+        memswap_limit: 4096m
+        cpus: 2.0
+        volumes:
+            - document_demo_clamav_signatures:/var/lib/clamav
+        tmpfs:
+            - /tmp:rw,noexec,nosuid,size=128m,mode=1777
+            - /var/log/clamav:rw,noexec,nosuid,size=16m,uid=100,gid=101,mode=0750
+        expose: ['3310']
+        depends_on:
+            clamav-storage-init:
+                condition: service_completed_successfully
+        healthcheck:
+            test: ['CMD-SHELL', 'clamdscan --ping 1 >/dev/null 2>&1']
+            interval: 10s
+            timeout: 5s
+            retries: 90
+            start_period: 180s
+        networks: [document_demo_private, document_demo_egress]
+
+volumes:
+    document_demo_app_storage: {}
+    document_demo_postgres_data: {}
+    document_demo_clamav_signatures: {}
+
+networks:
+    document_demo_private:
+        internal: true
+    document_demo_egress: {}

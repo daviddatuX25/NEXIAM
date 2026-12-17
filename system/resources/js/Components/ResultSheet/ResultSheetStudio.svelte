@@ -1,5 +1,5 @@
 <script>
-    import { tick, untrack } from 'svelte';
+    import { onDestroy, tick, untrack } from 'svelte';
     import {
         Copy,
         Lock,
@@ -35,6 +35,7 @@
         AlignVerticalJustifyCenter,
         AlignVerticalJustifyEnd,
         AlignHorizontalDistributeCenter,
+        AlignVerticalDistributeCenter,
         LayoutList,
         Grid3X3,
         Type,
@@ -77,6 +78,7 @@
     import ResultSheetAppearanceControls from './ResultSheetAppearanceControls.svelte';
     import ResultSheetLayersPanel from './ResultSheetLayersPanel.svelte';
     import ResultSheetShortcutHelp from './ResultSheetShortcutHelp.svelte';
+    import { brandingRegions, canBrandComponent, documentBrandingLayout, moveDocumentBranding, reorderDocumentFlow } from '@/lib/documentBrandingLayout';
 
     let {
         builderDocument = null,
@@ -101,23 +103,44 @@
         allowNoticeDocumentImages = false,
         noticeDocumentImageAssets = [],
         onNoticeDocumentImageUpload = null,
+        allowDocumentBranding = false,
+        reportDocumentImageAssets = [],
+        onReportDocumentImageUpload = null,
     } = $props();
 
     let noticeImageUploading = $state(false);
     let noticeImageError = $state('');
+    let brandingError = $state('');
+    let imageUploadGeneration = 0;
+    let imageUploadTarget = null;
+    function invalidateReplacedImage(id, patch) {
+        if (imageUploadTarget?.id !== id) return;
+        const current = components.find((item) => item.id === id);
+        if ((patch.type && patch.type !== current?.type) ||
+            (patch.props && Object.hasOwn(patch.props, 'asset_id') && patch.props.asset_id !== current?.props?.asset_id)) imageUploadGeneration++;
+    }
+    onDestroy(() => { imageUploadGeneration++; });
+    const imageAssets = $derived(allowDocumentBranding ? reportDocumentImageAssets : noticeDocumentImageAssets);
+    const imageUpload = $derived(allowDocumentBranding ? onReportDocumentImageUpload : onNoticeDocumentImageUpload);
     async function uploadInspectorImage(event) {
         const target = (event.currentTarget ?? event.target);
         const file = target?.files?.[0];
-        if (!file || !primaryComponent || !onNoticeDocumentImageUpload || readOnly || primaryIsLocked) return;
+        if (!file || !primaryComponent || !imageUpload || readOnly || primaryIsLocked) return;
         const targetId = primaryComponent.id;
+        const generation = ++imageUploadGeneration;
+        const operation = { id: targetId, generation };
+        imageUploadTarget = operation;
+        const initialAssetId = primaryComponent.props?.asset_id;
         noticeImageUploading = true;
         noticeImageError = '';
         try {
-            const asset = await onNoticeDocumentImageUpload(file, targetId);
+            const asset = await imageUpload(file, targetId);
             if (asset) {
                 const comp = components.find((component) => component.id === targetId);
-                if (comp && !comp.locked) {
-                    updateComponent(targetId, { props: { ...comp.props, asset_id: asset.asset_id, src: asset.src } }, 'Upload verified document image');
+                if (comp && !comp.locked && generation === imageUploadGeneration && comp.props?.asset_id === initialAssetId) {
+                    const width = Number(comp.w);
+                    const height = allowDocumentBranding && Number(asset.width) > 0 ? width * Number(asset.height) / Number(asset.width) : Number(comp.h);
+                    updateComponent(targetId, { w: width, h: height, props: { ...comp.props, asset_id: asset.asset_id, src: asset.src, ...(allowDocumentBranding ? { sha256: asset.sha256, fit: 'contain' } : {}) } }, 'Upload verified document image');
                 }
             } else {
                 noticeImageError = 'Upload was not confirmed. Retry the document operation or choose an existing verified image.';
@@ -125,6 +148,7 @@
         } catch (error) {
             noticeImageError = error instanceof Error ? error.message : 'Image upload failed. The previous image is retained.';
         } finally {
+            if (imageUploadTarget === operation) imageUploadTarget = null;
             noticeImageUploading = false;
             if (target && 'value' in target) {
                 try { target.value = ''; } catch {}
@@ -216,20 +240,20 @@
     let historyStatus = $state(historyEngine.status());
 
     // Modular Studio Selection
-    const selectionEngine = createStudioSelection();
-    let selectedIds = $state(
-        new Set(
-            Array.isArray(activeComponentIds) && activeComponentIds.length > 0
-                ? activeComponentIds
-                : activeComponentId
-                  ? [activeComponentId]
-                  : [],
-        ),
+    const initialSelectedIds =
+        Array.isArray(activeComponentIds) && activeComponentIds.length > 0
+            ? activeComponentIds
+            : activeComponentId
+              ? [activeComponentId]
+              : [];
+    const initialPrimaryId =
+        activeComponentId ?? activeComponentIds?.at?.(-1) ?? null;
+    const selectionEngine = createStudioSelection(
+        initialSelectedIds,
+        initialPrimaryId,
     );
-    let primaryId = $state(
-        activeComponentId ?? activeComponentIds?.at?.(-1) ?? null,
-    );
-    let initialSelectionInitialized = false;
+    let selectedIds = $state(new Set(initialSelectedIds));
+    let primaryId = $state(initialPrimaryId);
 
     function componentNode(id) {
         if (!id || !pageNode?.querySelectorAll) return null;
@@ -274,6 +298,10 @@
     ) {
         selectedIds = selectionEngine.getSelectedIds();
         primaryId = selectionEngine.getPrimaryId();
+        if (source === 'initial') {
+            emitSelectionState();
+            return;
+        }
 
         if (selectedIds.size > 0) {
             if (source !== 'layers') inspectorOpenerNode = null;
@@ -354,14 +382,21 @@
     let activeMobilePanel = $state(null); // null | 'add' | 'inspector' | 'layers'
     let paletteQuery = $state('');
     let paletteState = $state(
-        fullBleed && typeof window !== 'undefined' && window.innerWidth < 1024
-            ? 'closed'
-            : 'expanded',
-    ); // mobile uses the command dock; desktop starts with labeled components
+        allowDocumentBranding
+            ? fullBleed && typeof window !== 'undefined' && window.innerWidth < 1024
+                ? 'closed'
+                : 'rail'
+            : fullBleed && typeof window !== 'undefined' && window.innerWidth < 1024
+              ? 'closed'
+              : 'expanded',
+    ); // Expand Add content only when needed.
     let shortcutHelpOpen = $state(false);
     let liveAnnouncement = $state('');
+    // Keep the inspector contextual; the first selected layer does not open it on mount.
     let inspectorContextOpen = $state(
-        typeof window === 'undefined' || window.innerWidth >= 1280,
+        allowDocumentBranding
+            ? false
+            : typeof window === 'undefined' || window.innerWidth >= 1280,
     );
     let mobileFocusMode = $state(false);
     let mobileInspectorSnap = $state('half');
@@ -743,16 +778,35 @@
             : [],
     );
     const selectedCount = $derived(selectedIds.size);
+    const usesBrandingLayout = $derived(allowDocumentBranding && localDocument?.branding_layout_version === 1);
+    const brandingLayout = $derived(documentBrandingLayout(localDocument));
+    const canvasComponents = $derived(usesBrandingLayout
+        ? components.map((component) => brandingLayout.positions[component.id] ?? component)
+        : components);
+    function moveBranding(placement) {
+        const ids = new Set(selectedIds);
+        for (const component of components) {
+            if (selectedList.some((selected) => selected.branding_group && selected.branding_group === component.branding_group)) ids.add(component.id);
+        }
+        const result = moveDocumentBranding(localDocument, [...ids], placement);
+        brandingError = result.error ?? '';
+        if (result.document) commit(result.document, placement === 'body' ? 'Move branding to body' : 'Move selected content to branding');
+    }
+    function enableBrandingLayout() {
+        if (readOnly) return;
+        if (!window.confirm('Use flowing body content and repeating branding? Existing content and sizes are kept, but body positions become reading order. Check the generated PDF before saving.')) return;
+        const next = { ...localDocument, layout_paradigm: 'flow', branding_layout_version: 1 };
+        const layout = documentBrandingLayout(next);
+        brandingError = layout.errors[0] ?? '';
+        if (!brandingError) commit(next, 'Enable flowing document and repeating branding');
+    }
+    function reorderFlow(direction) {
+        if (!primaryComponent || primaryIsLocked || readOnly) return;
+        const result = reorderDocumentFlow(localDocument, [...selectedIds], direction);
+        brandingError = result.error ?? '';
+        if (result.document) commit(result.document, direction < 0 ? 'Move content earlier' : 'Move content later');
+    }
 
-    $effect(() => {
-        if (initialSelectionInitialized || components.length === 0) return;
-
-        initialSelectionInitialized = true;
-        if (primaryId) return;
-
-        selectionEngine.select(components[0].id);
-        syncSelectionState();
-    });
     const studioCatalog = $derived(builderCatalog);
     const paletteEntries = $derived(
         Object.entries(studioCatalog).filter(([type, item]) => {
@@ -808,7 +862,7 @@
             {},
     );
     const usedKeys = $derived(findBindings(localDocument));
-    const diagnostics = $derived(diagnosticList(localDocument));
+    const diagnostics = $derived([...diagnosticList(localDocument), ...(usesBrandingLayout ? brandingLayout.errors : [])]);
     const pagePixelWidth = $derived(Number(page.width_mm) * MM_TO_PX);
     const pagePixelHeight = $derived(Number(page.height_mm) * MM_TO_PX);
     const canvasFitWidth = $derived(
@@ -1332,7 +1386,8 @@
         });
     });
 
-    function adoptIncomingDocument(incoming) {
+    function adoptIncomingDocument(incoming, selectionSource = 'canvas') {
+        imageUploadGeneration++;
         localDocument = normalizeDocument(incoming);
         historyEngine.reset(clone(localDocument));
         historyStatus = historyEngine.status();
@@ -1344,7 +1399,7 @@
                 selectionEngine.remove(id);
             }
         }
-        syncSelectionState();
+        syncSelectionState(selectionSource);
     }
 
     $effect(() => {
@@ -1359,7 +1414,7 @@
             lastObservedIncomingDocument = incomingJson;
             const localJson = JSON.stringify(localDocument);
             if (initiallyMountedWithoutBuilderDocument || (incomingJson !== localJson && incomingJson !== lastEmittedDocument)) {
-                adoptIncomingDocument(incoming);
+                adoptIncomingDocument(incoming, 'initial');
             }
             return;
         }
@@ -1381,6 +1436,11 @@
 
     function commit(next, label = 'Update document') {
         if (readOnly) return;
+        if (imageUploadTarget) {
+            const previous = components.find((item) => item.id === imageUploadTarget.id);
+            const replacement = next.components?.find((item) => item.id === imageUploadTarget.id);
+            if (!replacement || replacement.type !== previous?.type || replacement.props?.asset_id !== previous?.props?.asset_id) imageUploadGeneration++;
+        }
         const snapshot = normalizeDocument(next);
         localDocument = snapshot;
         historyEngine.record(snapshot, label);
@@ -1392,6 +1452,7 @@
         if (readOnly) return;
         const previous = historyEngine.undo();
         if (previous) {
+            imageUploadGeneration++;
             localDocument = clone(previous);
             historyStatus = historyEngine.status();
             emit();
@@ -1403,6 +1464,7 @@
         if (readOnly) return;
         const next = historyEngine.redo();
         if (next) {
+            imageUploadGeneration++;
             localDocument = clone(next);
             historyStatus = historyEngine.status();
             emit();
@@ -1456,6 +1518,7 @@
         propName,
         label = 'Update component',
     ) {
+        invalidateReplacedImage(id, patch);
         const nextComponents = localDocument.components.map((component) => {
             if (component.id !== id) return component;
             const next = { ...component, ...patch };
@@ -1649,7 +1712,7 @@
                     align: 'center',
                 },
                 field: {
-                    label: 'Applicant number',
+                    label: 'Application number',
                     binding: 'applicant_reference',
                 },
                 score_table: { title: 'Record of Scores' },
@@ -1668,7 +1731,7 @@
                     repeat_key: 'passers',
                     columns: [
                         { label: 'Row #', binding: 'row_no' },
-                        { label: 'Reference', binding: 'reference_code' },
+                        { label: 'Application No.', binding: 'reference_code' },
                         { label: 'Applicant Name', binding: 'applicant_name' },
                         { label: 'Program', binding: 'program_code' },
                         { label: 'Score', binding: 'composite_score' },
@@ -1744,6 +1807,8 @@
         if (unlockedSelected.length === 0) return;
 
         const currentPool = [...components];
+        const duplicatedGroups = new Map();
+        const existingGroups = new Set(components.map((item) => item.branding_group).filter(Boolean));
         const duplicates = unlockedSelected.map((item) => {
             const pos = clampComponentPosition(
                 Number(item.x) + 4,
@@ -1758,6 +1823,16 @@
                 ...pos,
                 locked: false,
             };
+            if (usesBrandingLayout && item.branding_group) {
+                if (!duplicatedGroups.has(item.branding_group)) {
+                    let ordinal = 1;
+                    while (existingGroups.has(`${item.branding_group}-copy-${ordinal}`)) ordinal++;
+                    const group = `${item.branding_group}-copy-${ordinal}`;
+                    existingGroups.add(group);
+                    duplicatedGroups.set(item.branding_group, group);
+                }
+                cloneItem.branding_group = duplicatedGroups.get(item.branding_group);
+            }
             currentPool.push(cloneItem);
             return cloneItem;
         });
@@ -1980,10 +2055,11 @@
             const errors = [];
             const capabilities = builderCapabilities?.[component.type] ?? {};
             if (
-                Number(component.x) < 0 ||
+                document?.layout_paradigm !== 'flow' &&
+                (Number(component.x) < 0 ||
                 Number(component.y) < 0 ||
                 Number(component.x) + Number(component.w) > width ||
-                Number(component.y) + Number(component.h) > height
+                Number(component.y) + Number(component.h) > height)
             ) {
                 errors.push(
                     `${componentLabel(component.type)} exceeds the printable area`,
@@ -2397,6 +2473,11 @@
             syncSelectionState('canvas', event.currentTarget);
         }
 
+        if (usesBrandingLayout) {
+            event.currentTarget?.focus?.({ preventScroll: true });
+            event.stopPropagation();
+            return;
+        }
         if (component.locked) {
             return;
         }
@@ -3055,6 +3136,11 @@
         }
 
         // Layer Stacking Commands (excluding locked items)
+        if (usesBrandingLayout && mod && layerDirection && selectedIds.size > 0) {
+            event.preventDefault();
+            reorderFlow(layerDirection === 'forward' ? 1 : -1);
+            return;
+        }
         if (mod && selectedIds.size > 0) {
             const unlockedIds = filterUnlocked(
                 components,
@@ -3109,6 +3195,11 @@
                 removeSelected();
                 return;
             }
+        }
+        if (usesBrandingLayout && !event.altKey && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key) && selectedIds.size > 0) {
+            event.preventDefault();
+            if (event.key === 'ArrowUp' || event.key === 'ArrowDown') reorderFlow(event.key === 'ArrowUp' ? -1 : 1);
+            return;
         }
 
         // Alt + Arrow: Keyboard Resize 1mm (normal) or 5mm (with Shift)
@@ -3807,10 +3898,11 @@
                 {#if sidebarView === 'layers'}
                     <!-- Layers Panel View -->
                     <ResultSheetLayersPanel
-                        components={layerComponents}
+                        {components}
                         {selectedIds}
                         {primaryId}
-                        {studioCatalog}
+                        builderCatalog={studioCatalog}
+                        flowLayout={usesBrandingLayout}
                         onSelect={(id, selection = {}) => {
                             const additive =
                                 typeof selection === 'boolean'
@@ -3873,6 +3965,7 @@
                             </div>
 
                             <!-- Alignment Toolbar -->
+                            {#if !usesBrandingLayout}
                             <div
                                 class="border-studio-border space-y-1.5 border-t pt-2"
                             >
@@ -3996,6 +4089,7 @@
                                     </div>
                                 </div>
                             {/if}
+                            {/if}
                         </div>
                     {/if}
 
@@ -4055,8 +4149,44 @@
                                     </button>
                                 </div>
                             </div>
+                            {#if allowDocumentBranding}
+                                <section class="border-studio-border space-y-3 border-b pb-3 text-xs">
+                                    {#if !usesBrandingLayout}
+                                        <p class="text-studio-panel-muted-foreground">This layout keeps its original positioning. Repeating branding needs flowing body content.</p>
+                                        <button type="button" disabled={readOnly} class="border-studio-border hover:bg-studio-panel-muted min-h-11 rounded-md border px-3 py-2 disabled:opacity-50" onclick={enableBrandingLayout}>Enable flowing layout &amp; branding</button>
+                                    {:else if selectedList.every(canBrandComponent) || selectedList.some((item) => (item.placement ?? 'body') !== 'body')}
+                                        <label class="flex min-h-11 items-center gap-2 font-semibold">
+                                            <input type="checkbox" checked={(primaryComponent.placement ?? 'body') !== 'body'} disabled={readOnly || selectedList.some((item) => item.locked)} onchange={(event) => moveBranding(event.currentTarget.checked ? 'header' : 'body')} />
+                                            Part of the template branding
+                                        </label>
+                                        {#if (primaryComponent.placement ?? 'body') !== 'body'}
+                                            <label class="block space-y-1">
+                                                <span>Place branding in</span>
+                                                <select aria-label="Branding region" class="border-studio-border bg-studio-panel min-h-11 w-full rounded-md border px-2" value={primaryComponent.placement} disabled={readOnly || primaryIsLocked} onchange={(event) => moveBranding(event.currentTarget.value)}>
+                                                    {#each brandingRegions as [key, label]}<option value={key}>{label}</option>{/each}
+                                                </select>
+                                            </label>
+                                            <p class="text-studio-panel-muted-foreground">Repeats on every page. Body content keeps clear of this region.</p>
+                                        {:else}
+                                            <p class="text-studio-panel-muted-foreground">Appears once in body reading order.</p>
+                                        {/if}
+                                        {#if selectedCount > 1 && selectedList.every((item) => ['text', 'paragraph', 'image'].includes(item.type))}<p class="text-studio-panel-muted-foreground">Moves selected text and images together as one branding group.</p>{/if}
+                                    {:else}
+                                        <p class="text-studio-panel-muted-foreground">Tables, signatures and live information stay in the body. Select static text or an image to make branding.</p>
+                                    {/if}
+                                    {#if brandingError}<p role="alert" class="text-destructive">{brandingError}</p>{/if}
+                                    {#if usesBrandingLayout}
+                                        <div class="flex flex-wrap gap-2">
+                                            <button type="button" class="border-studio-border hover:bg-studio-panel-muted min-h-11 rounded-md border px-3 disabled:opacity-50" disabled={readOnly || primaryIsLocked} onclick={() => reorderFlow(-1)}>Move earlier</button>
+                                            <button type="button" class="border-studio-border hover:bg-studio-panel-muted min-h-11 rounded-md border px-3 disabled:opacity-50" disabled={readOnly || primaryIsLocked} onclick={() => reorderFlow(1)}>Move later</button>
+                                        </div>
+                                        <p class="text-studio-panel-muted-foreground">The canvas shows reading order and reserved areas. Check output shows actual page breaks.</p>
+                                    {/if}
+                                </section>
+                            {/if}
                             <!-- Millimetre Geometry Controls using NumericControl with stable coalesced updates -->
                             <div class="grid grid-cols-2 gap-2">
+                                {#if !usesBrandingLayout}
                                 <NumericControl
                                     label="X position"
                                     min={0}
@@ -4111,6 +4241,7 @@
                                             'Move Y',
                                         )}
                                 />
+                                {/if}
                                 <NumericControl
                                     label="Width"
                                     min={20}
@@ -4362,7 +4493,7 @@
                                 </button>
                             {/if}
 
-                            {#if primaryComponent.type === 'image' && allowNoticeDocumentImages}
+                            {#if primaryComponent.type === 'image' && (allowNoticeDocumentImages || allowDocumentBranding)}
                                 <label class="block text-[10px]">
                                     Verified document image
                                     <select
@@ -4370,23 +4501,23 @@
                                         class="border-studio-border bg-studio-panel text-studio-panel-foreground mt-1 w-full rounded border px-1.5 py-1 text-xs disabled:opacity-70"
                                         value={primaryComponent.props?.asset_id ?? ''}
                                         onchange={(event) => {
-                                            const asset = noticeDocumentImageAssets.find((item) => item.asset_id === event.currentTarget.value);
-                                            if (asset) updateSelectedProps({ asset_id: asset.asset_id, src: asset.src }, 'Choose verified document image');
+                                            const asset = imageAssets.find((item) => item.asset_id === event.currentTarget.value);
+                                            if (asset) updateSelectedProps({ asset_id: asset.asset_id, src: asset.src, ...(allowDocumentBranding ? { sha256: asset.sha256, fit: 'contain' } : {}) }, 'Choose verified document image');
                                         }}
                                     >
-                                        {#if !noticeDocumentImageAssets.some((item) => item.asset_id === primaryComponent.props?.asset_id)}<option value="">Choose a verified image</option>{/if}
-                                        {#each noticeDocumentImageAssets as asset (asset.asset_id)}<option value={asset.asset_id}>{asset.label ?? `Image ${asset.asset_id.slice(0, 8)}`}</option>{/each}
+                                        {#if !imageAssets.some((item) => item.asset_id === primaryComponent.props?.asset_id)}<option value="">Choose a verified image</option>{/if}
+                                        {#each imageAssets as asset (asset.asset_id)}<option value={asset.asset_id}>{asset.label ?? `Image ${asset.asset_id.slice(0, 8)}`}</option>{/each}
                                     </select>
                                 </label>
                                 <label class="block text-[10px]">Alternative text<input class="border-studio-border bg-studio-panel text-studio-panel-foreground mt-1 w-full rounded border px-1.5 py-1 text-xs" disabled={primaryIsLocked} value={primaryComponent.props?.alt ?? ''} oninput={(event) => updateSelectedProps({ alt: event.currentTarget.value }, 'Update image alternative text')} /></label>
-                                {#if onNoticeDocumentImageUpload}
+                                {#if imageUpload}
                                     <label class="block text-[10px]">Upload verified PNG/JPEG (up to 2 MiB)
                                         <input aria-label="Upload image for selected document component" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" disabled={readOnly || primaryIsLocked || noticeImageUploading} onchange={uploadInspectorImage} class="mt-1 block w-full min-w-0 rounded border p-1 text-xs" />
                                     </label>
                                 {/if}
                                 {#if noticeImageUploading}<p role="status" class="text-xs">Validating image…</p>{/if}
                                 {#if noticeImageError}<p role="alert" class="text-xs">{noticeImageError}</p>{/if}
-                                {#if !noticeDocumentImageAssets.some((asset) => asset.asset_id === primaryComponent.props?.asset_id)}<p role="alert" class="text-xs">This image is unverified. Choose or upload a same-family verified image, or remove it before checking the PDF.</p>{/if}
+                                {#if !imageAssets.some((asset) => asset.asset_id === primaryComponent.props?.asset_id)}<p role="alert" class="text-xs">Choose or upload a verified image available to this document before checking the PDF.</p>{/if}
                             {/if}
 
                             {#if ['dynamic_image', 'dynamic_qr'].includes(primaryComponent.type)}
@@ -4459,6 +4590,7 @@
 
                             {#if ['text', 'paragraph', 'note', 'footer'].includes(primaryComponent.type)}
                                 <textarea
+                                    aria-label="Text content"
                                     disabled={primaryIsLocked}
                                     class="border-studio-border bg-studio-panel text-studio-panel-foreground disabled:bg-studio-panel-muted min-h-20 w-full rounded border p-2 text-xs disabled:opacity-70"
                                     value={primaryComponent.props?.text ?? ''}
@@ -4523,6 +4655,10 @@
                                 </label>
                             {/if}
 
+                            <svelte:element this={allowDocumentBranding ? 'details' : 'div'} class="space-y-3">
+                                {#if allowDocumentBranding}
+                                    <summary class="focus-visible:ring-studio-focus min-h-11 cursor-pointer rounded-md px-2 py-3 text-xs font-semibold focus-visible:ring-2">More settings</summary>
+                                {/if}
                             {#if textParts.length > 1}
                                 <label
                                     class="text-studio-panel-muted-foreground block text-[10px] font-semibold"
@@ -4556,6 +4692,7 @@
                                 onAppearanceChanged={updateSelectedAppearance}
                                 onSpacingChanged={updateSelectedSpacing}
                             />
+                            </svelte:element>
                         </div>
                     {:else}
                         <div
@@ -4568,7 +4705,8 @@
                 {/if}
 
                 <!-- Page Configuration Section with NumericControl -->
-                <div class="border-studio-border border-t pt-3">
+                <svelte:element this={allowDocumentBranding ? 'details' : 'div'} class="border-studio-border border-t pt-3">
+                    {#if allowDocumentBranding}<summary class="focus-visible:ring-studio-focus min-h-11 cursor-pointer rounded-md px-2 py-3 text-xs font-semibold focus-visible:ring-2">Page settings</summary>{/if}
                     <NumericControl
                         label="Page margin"
                         min={5}
@@ -4597,7 +4735,7 @@
                             >{page.paper_size} · {page.orientation} · {page.margin_mm}mm</span
                         >
                     </div>
-                </div>
+                </svelte:element>
 
                 {#if diagnostics.length}
                     <div
@@ -4698,7 +4836,18 @@
                             style={`width:${page.width_mm}mm;height:${page.height_mm}mm;padding:${page.margin_mm}mm;`}
                         >
                             <!-- Render Components in Stacking Order (Array Order Authority) -->
-                            {#each components as component, index (component.id)}
+                            {#if usesBrandingLayout}
+                                <div aria-hidden="true" data-document-body-bounds class="border-studio-border pointer-events-none absolute border border-dashed" style={`left:${Number(page.margin_mm) + brandingLayout.body.x}mm;top:${Number(page.margin_mm) + brandingLayout.body.y}mm;width:${Math.max(0, brandingLayout.body.w)}mm;height:${Math.max(0, brandingLayout.body.h)}mm;`}></div>
+                            {/if}
+                            {#each brandingRegions as [key, label]}
+                                {@const bounds = brandingLayout.regionBounds?.[key]}
+                                {#if usesBrandingLayout && bounds?.w > 0 && bounds?.h > 0}
+                                    <div aria-hidden="true" data-document-branding-region={key} class="pointer-events-none absolute z-0 border border-dashed border-studio-focus/50 bg-studio-selection/5" style={`left:${Number(page.margin_mm) + bounds.x}mm;top:${Number(page.margin_mm) + bounds.y}mm;width:${bounds.w}mm;height:${bounds.h}mm;`}>
+                                        <span class="bg-studio-panel text-studio-panel-muted-foreground absolute top-1 left-1 rounded px-1 text-[8px]">{label} · repeats</span>
+                                    </div>
+                                {/if}
+                            {/each}
+                            {#each canvasComponents as component, index (component.id)}
                                 {@const isComponentSelected = selectedIds.has(
                                     component.id,
                                 )}
@@ -4726,7 +4875,7 @@
                                         component,
                                         undefined,
                                         page.margin_mm,
-                                    )}
+                                    ) + (usesBrandingLayout ? `height:${component.h}mm;` : '')}
                                     onpointerdown={(event) =>
                                         beginComponentDrag(event, component)}
                                     onkeydown={(event) =>
@@ -4740,6 +4889,9 @@
                                         {sampleContext}
                                         noticeDocumentImagePreview={allowNoticeDocumentImages}
                                         noticeDocumentImageAssets={noticeDocumentImageAssets}
+                                        reportDocumentImagePreview={allowDocumentBranding}
+                                        documentFlowPreview={usesBrandingLayout}
+                                        reportDocumentImageAssets={allowDocumentBranding ? imageAssets : []}
                                         componentTemplate={localDocument
                                             .component_templates?.[
                                             component.type
@@ -4747,7 +4899,7 @@
                                     />
 
                                     <!-- Resize Corner Handles (only on primary unlocked selected item) -->
-                                    {#if isComponentSelected && !component.locked && (selectedCount === 1 || isPrimary)}
+                                    {#if !usesBrandingLayout && isComponentSelected && !component.locked && (selectedCount === 1 || isPrimary)}
                                         <span
                                             class="bg-studio-focus ring-studio-sheet absolute top-0 left-0 z-30 size-3 cursor-nwse-resize rounded-br shadow ring-2"
                                             title="Resize component (NW)"

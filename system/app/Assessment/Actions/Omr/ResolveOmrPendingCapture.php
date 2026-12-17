@@ -113,10 +113,12 @@ final class ResolveOmrPendingCapture
                 throw new RuntimeException('applicant_number_required');
             }
             $context = $this->sessionResolver->discover($applicantNumber, $actor);
-            $candidateIds = array_values(array_map(
-                static fn (array $candidate): int => (int) ($candidate['id'] ?? 0),
-                $context->candidates,
-            ));
+            $candidateIds = $context->outcome === OmrScannerContextOutcome::AutoResolved && $context->gradingSession !== null
+                ? [(int) $context->gradingSession->id]
+                : array_values(array_map(
+                    static fn (array $candidate): int => (int) ($candidate['session_id'] ?? 0),
+                    $context->candidates,
+                ));
             if (! in_array($gradingSessionId, $candidateIds, true)) {
                 throw new RuntimeException('grading_session_not_a_candidate');
             }

@@ -2,9 +2,13 @@
     import { Link, usePage } from '@inertiajs/svelte';
     import { onMount } from 'svelte';
     import { isApplicantSubmitted } from '@/lib/applicant-status.js';
+    import HomeWelcomeCloud from '@/Components/kit/Walkthrough/HomeWelcomeCloud.svelte';
+    import ManualPageGuideTrigger from '@/Components/kit/Walkthrough/ManualPageGuideTrigger.svelte';
+    import { walkthroughCoordinator } from '@/lib/walkthrough/coordinator';
     import {
         ArrowDownRight,
         ArrowRight,
+        ChevronRight,
         HelpCircle,
         MapPin,
     } from 'lucide-svelte';
@@ -79,48 +83,84 @@
 </svelte:head>
 
 <HomeLayout {institution} {alerts} {homeHref} {navigation} {activeSeason}>
-    <div class="overflow-hidden">
+    <HomeWelcomeCloud
+        enabled={!previewEnabled}
+        onStartTour={() => {
+            walkthroughCoordinator.matchingTrigger('page:Home', 'Home', '/')?.open();
+        }}
+    />
+    <div class="overflow-hidden" data-xiam-surface="page:Home">
         <section class="border-border/60 relative isolate border-b">
             <div
                 class="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_78%_18%,oklch(0.82_0.12_145_/_0.28),transparent_30%),radial-gradient(circle_at_8%_88%,oklch(0.9_0.08_85_/_0.36),transparent_32%)] dark:bg-[radial-gradient(circle_at_78%_18%,oklch(0.38_0.1_145_/_0.25),transparent_30%),radial-gradient(circle_at_8%_88%,oklch(0.35_0.07_85_/_0.2),transparent_32%)]"
             ></div>
             <div
-                class="mx-auto grid min-h-[calc(100svh-4rem)] max-w-7xl items-center gap-12 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20 lg:px-8 lg:py-24"
+                class="mx-auto flex min-h-[calc(100svh-4rem)] max-w-7xl flex-col justify-center px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16"
             >
+                {#if publicIntakeOpen}
+                    <div class="mb-8 flex justify-center lg:mb-10">
+                        <Link
+                            href="/apply"
+                            class="group border-primary/25 bg-primary/10 text-primary hover:border-primary/45 hover:bg-primary/15 focus-visible:ring-ring inline-flex items-center gap-2.5 rounded-full border px-4 py-1.5 text-xs font-semibold shadow-2xs transition focus-visible:ring-2 focus-visible:outline-none"
+                        >
+                            <span class="relative flex size-2 shrink-0" aria-hidden="true">
+                                <span class="home-intake-ring bg-primary/70 absolute inline-flex size-full rounded-full motion-reduce:hidden"></span>
+                                <span class="bg-primary relative inline-flex size-2 rounded-full"></span>
+                            </span>
+                            <span>Applications {activeSeason?.academic_year ? `for A.Y. ${activeSeason.academic_year} ` : ''}are now open.</span>
+                            <ChevronRight class="size-3.5 opacity-75 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                        </Link>
+                    </div>
+                {:else if activeSeason}
+                    <div class="mb-8 flex justify-center lg:mb-10">
+                        <p class="text-muted-foreground text-xs font-medium tracking-wide">
+                            {activeSeason?.academic_year ? `A.Y. ${activeSeason.academic_year}` : 'Applications are currently closed.'}
+                        </p>
+                    </div>
+                {/if}
+                <div
+                    class="grid items-center gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20"
+                >
                 <div
                     class="max-w-2xl min-w-0"
                     use:reveal={{ y: 18, duration: 0.7 }}
                 >
-
-                    <p
-                        class="text-primary max-w-full text-xs leading-5 font-bold tracking-[0.22em] break-words uppercase"
+                    <div
+                        data-tour="home-welcome"
+                        data-tour-spotlight
+                        class="-m-3 scroll-mt-28 rounded-2xl p-3"
                     >
-                        {hero.eyebrow ??
-                            `${institution.name} · ${institution.campus}`}
-                    </p>
-                    <h1
-                        class="text-foreground mt-6 max-w-[11ch] text-5xl leading-[0.96] font-semibold tracking-[-0.06em] text-balance sm:text-6xl lg:text-7xl"
-                    >
-                        {hero.title ?? 'Find your next beginning.'}
-                    </h1>
-                    <p
-                        class="text-muted-foreground mt-7 max-w-full text-lg leading-8 sm:max-w-[48ch] sm:text-xl"
-                    >
-                        {hero.lede ?? institution.welcome}
-                    </p>
-
-                    {#if publicIntakeOpen}
-                        <p class="text-primary mt-7 text-sm font-medium">
-                            Applications {activeSeason?.academic_year ? `for A.Y. ${activeSeason.academic_year} ` : ''}are now open.
+                        <div class="flex items-start justify-between gap-3">
+                            <p
+                                class="text-primary max-w-full text-xs leading-5 font-bold tracking-[0.22em] break-words uppercase"
+                            >
+                                {hero.eyebrow ??
+                                    `${institution.name} · ${institution.campus}`}
+                            </p>
+                            <ManualPageGuideTrigger
+                                tourKey="page:Home"
+                                label="Welcome tour of ISPSC Tagudin"
+                                location="beside the homepage hero heading"
+                                promptText="New here? Take a quick tour with Kuya Xiam!"
+                                promptDelayMs={2500}
+                            />
+                        </div>
+                        <h1
+                            class="text-foreground mt-6 max-w-[11ch] text-5xl leading-[0.96] font-semibold tracking-[-0.06em] text-balance sm:text-6xl lg:text-7xl"
+                        >
+                            {hero.title ?? 'Find your next beginning.'}
+                        </h1>
+                        <p
+                            class="text-muted-foreground mt-7 max-w-full text-lg leading-8 sm:max-w-[48ch] sm:text-xl"
+                        >
+                            {hero.lede ?? institution.welcome}
                         </p>
-                    {:else if activeSeason}
-                        <p class="text-muted-foreground mt-7 text-sm">
-                            {activeSeason?.academic_year ? `A.Y. ${activeSeason.academic_year}` : 'Applications are currently closed.'}
-                        </p>
-                    {/if}
+                    </div>
 
                     <div
-                        class="mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
+                        data-tour="home-hero-actions"
+                        data-tour-spotlight
+                        class="mt-6 -mx-3 -mb-3 flex scroll-mt-28 flex-col gap-3 rounded-2xl p-3 sm:flex-row sm:flex-wrap sm:items-center"
                     >
                         {#if hasSubmittedApplication}
                             <Link
@@ -207,6 +247,7 @@
                             </div>
                         </div>
                     </div>
+                </div>
                 </div>
             </div>
             <a
@@ -331,7 +372,11 @@
             <AdmissionsGateway {activeSeason} {hasSubmittedApplication} {openingAlertsAvailable} intakeOpen={publicIntakeOpen} />
 
             <section id="faqs" class="scroll-mt-24" use:reveal={{ y: 18, duration: 0.65 }}>
-                <div class="border-border/70 bg-card/60 relative overflow-hidden rounded-[1.75rem] border p-8 shadow-xs sm:p-10">
+                <div
+                    data-tour="home-faqs"
+                    data-tour-spotlight
+                    class="border-border/70 bg-card/60 relative scroll-mt-28 overflow-hidden rounded-[1.75rem] border p-8 shadow-xs sm:p-10"
+                >
                     <div class="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
                         <div class="max-w-2xl space-y-3">
                             <div class="inline-flex items-center gap-2 text-xs font-bold tracking-[0.22em] text-primary uppercase">
@@ -376,3 +421,20 @@
         </div>
     </div>
 </HomeLayout>
+
+<style>
+    .home-intake-ring {
+        animation: home-gentle-pulse 2.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+
+    @keyframes home-gentle-pulse {
+        0% {
+            transform: scale(1);
+            opacity: 0.65;
+        }
+        75%, 100% {
+            transform: scale(2.1);
+            opacity: 0;
+        }
+    }
+</style>

@@ -16,6 +16,11 @@ use RuntimeException;
 
 final class SignKnowledgeSourceConsensus
 {
+    private const array SUPPORTED_PARTICIPANT_SETS = [
+        ['admin', 'registrar'],
+        ['guidance', 'registrar'],
+    ];
+
     public function __construct(
         private readonly KnowledgeSourceAccess $access,
         private readonly PublicationDigest $digest,
@@ -28,7 +33,13 @@ final class SignKnowledgeSourceConsensus
         KnowledgeSourceVersion $version,
         array $participatingOffices,
     ): KnowledgeSourceConsensusSignature {
-        return DB::transaction(function () use ($actor, $source, $version, $participatingOffices): KnowledgeSourceConsensusSignature {
+        $requestedOffices = array_values(array_unique(array_map('strval', $participatingOffices)));
+        sort($requestedOffices, SORT_STRING);
+        if (! in_array($requestedOffices, self::SUPPORTED_PARTICIPANT_SETS, true)) {
+            throw new RuntimeException('consensus_participant_set_unsupported');
+        }
+
+        return DB::transaction(function () use ($actor, $source, $version, $requestedOffices): KnowledgeSourceConsensusSignature {
             $lockedSource = KnowledgeSource::query()->whereKey($source->getKey())->lockForUpdate()->firstOrFail();
             $lockedVersion = KnowledgeSourceVersion::query()
                 ->whereKey($version->getKey())
@@ -39,8 +50,27 @@ final class SignKnowledgeSourceConsensus
             $latestVersionId = $lockedSource->versions()->orderByDesc('version')->value('id');
             abort_unless($latestVersionId === $lockedVersion->getKey(), 404);
 
+            $requiredOffices = $lockedVersion->consensus_required_offices;
+            $existingSignatures = $lockedVersion->consensusSignatures()->get();
+            if (is_array($requiredOffices) && $requiredOffices !== []) {
+                sort($requiredOffices, SORT_STRING);
+                if ($requestedOffices !== $requiredOffices) {
+                    throw new RuntimeException('consensus_participant_set_mismatch');
+                }
+            } elseif ($existingSignatures->isNotEmpty()) {
+                $existingOffices = $existingSignatures->pluck('office')->sort()->values()->all();
+                if (array_diff($existingOffices, $requestedOffices) !== []) {
+                    throw new RuntimeException('consensus_participant_set_mismatch');
+                }
+            } else {
+                if ($lockedVersion->approved_by !== null || $lockedVersion->publication_digest !== null) {
+                    throw new RuntimeException('consensus_participants_must_be_defined_before_approval');
+                }
+                $lockedVersion->forceFill(['consensus_required_offices' => $requestedOffices])->save();
+            }
+
             $office = $actor->actorScope()->office;
-            if (! in_array($office, $participatingOffices, true)) {
+            if (! in_array($office, $requestedOffices, true)) {
                 throw new RuntimeException('consensus_office_not_participating');
             }
             if (! $this->access->isOfficeHead($actor, $office) || ! $this->access->canApproveCatalog($actor)) {

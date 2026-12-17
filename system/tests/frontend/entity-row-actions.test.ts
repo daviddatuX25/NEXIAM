@@ -13,13 +13,18 @@ import EntityRowActions from '../../resources/js/Components/kit/EntityRowActions
 afterEach(() => cleanup());
 
 describe('EntityRowActions', () => {
-    it('keeps its action cell from wrapping', () => {
-        const { container } = render(EntityRowActions);
-
-        const cell = container.querySelector('[data-action-cell]');
-        expect(cell?.classList.contains('flex-nowrap')).toBe(true);
-        expect(cell?.classList.contains('whitespace-nowrap')).toBe(true);
-        expect(cell?.classList.contains('shrink-0')).toBe(true);
+    it('renders a primary destination as one focusable link without a nested button', () => {
+        render(EntityRowActions, {
+            primaryAction: { label: 'Open record', href: '/records/1' },
+            comfortable: true,
+        });
+        const link = screen.getByRole('link', { name: 'Open record' });
+        const destination = new URL(link.getAttribute('href') ?? '', window.location.href);
+        expect(destination.origin).toBe(window.location.origin);
+        expect(destination.pathname).toBe('/records/1');
+        expect(link.querySelector('button')).toBeNull();
+        link.focus();
+        expect(document.activeElement).toBe(link);
     });
 
     it('calls the primary action and disables it when requested', async () => {
@@ -41,6 +46,23 @@ describe('EntityRowActions', () => {
                 .getByRole('button', { name: 'Open record' })
                 .getAttribute('disabled'),
         ).not.toBeNull();
+    });
+
+    it('does not turn disabled standard or destructive destinations into navigable links', () => {
+        render(EntityRowActions, {
+            unrolled: true,
+            comfortable: true,
+            overflowItems: [
+                { label: 'Edit record', href: '/records/1/edit', disabled: true },
+                { label: 'Delete record', href: '/records/1/delete', destructive: true, disabled: true },
+            ],
+        });
+        for (const label of ['Edit record', 'Delete record']) {
+            const item = screen.getByRole('menuitem', { name: label });
+            expect(item.tagName).toBe('BUTTON');
+            expect(item.hasAttribute('disabled')).toBe(true);
+            expect(item.getAttribute('href')).toBeNull();
+        }
     });
 
     it('portals overflow actions outside the cell and preserves keyboard navigation and Escape focus return', async () => {

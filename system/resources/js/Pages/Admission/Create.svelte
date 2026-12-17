@@ -10,7 +10,9 @@
     import IntakeCorrectionFields from '@/Pages/Admission/IntakeCorrectionFields.svelte';
     import ExistingApplicationConflictModal from '@/Components/Admission/ExistingApplicationConflictModal.svelte';
     import { usePersistentForm } from '@/lib/persistent-form.svelte';
-    import { Button } from '@/Components/ui/button';
+    import { Button, buttonVariants } from '@/Components/ui/button';
+    import { Badge } from '@/Components/ui/badge';
+    import { Link } from '@inertiajs/svelte';
     import * as Card from '@/Components/ui/card';
     import {
         UserPlus,
@@ -29,6 +31,15 @@
         application_conflict = null,
         cycle = null,
         intake_suggestions = { schools: [], shs: [], programs: [] },
+        education_catalogs = {
+            enabled: false,
+            schools: [],
+            strands: [],
+            previous_courses: [],
+        },
+        education_catalog_options_url = '/apply/education-options',
+        school_suggestions_url = '/apply/school-suggestions',
+        school_suggestions_next_cursor = null,
     } = $props();
 
     let conflictModalOpen = $state(false);
@@ -61,6 +72,25 @@
             applicant_type: 'new',
             last_school_enrolled: '',
             strand: '',
+            education_catalog_entry_id: null,
+            education_catalog_entry_version: null,
+            education_catalog_choice: null,
+            shs_completion_status: '',
+            shs_school_address: '',
+            shs_completion_month: '',
+            shs_completion_year: '',
+            prior_school_address: '',
+            prior_attended_month: '',
+            prior_attended_year: '',
+            als_provider_name: '',
+            als_provider_address: '',
+            als_completion_month: '',
+            als_completion_year: '',
+            place_of_birth: '',
+            citizenship: 'Filipino',
+            religion: '',
+            campus_preference_1: 'Tagudin',
+            campus_preference_2: '',
             contact_email: '',
             identity_email: '',
             contact_phone: '',
@@ -70,12 +100,24 @@
             zip_code: '',
             program_preference_1_code: '',
             program_preference_2_code: '',
-            program_preference_3_code: '',
             status: 'accepted',
             complete_documents: true,
             verified_requirement_ids: [],
             correction_notes: '',
+            indigenous_peoples_status: '',
+            cultural_minority_group: '',
+            pwd_status: '',
+            solo_parent_status: '',
+            four_ps_status: '',
         },
+        excludeKeys: [
+            'indigenous_peoples_status',
+            'cultural_minority_group',
+            'pwd_status',
+            'solo_parent_status',
+            'four_ps_status',
+            'program_preference_3_code',
+        ],
     });
     const { form } = persistentForm;
 
@@ -92,7 +134,9 @@
 
     // Prune any selected requirement IDs that do not belong to the active track
     $effect(() => {
-        const validIds = new Set(applicableRequirements.map((r) => Number(r.id)));
+        const validIds = new Set(
+            applicableRequirements.map((r) => Number(r.id)),
+        );
         const current = Array.isArray(form.verified_requirement_ids)
             ? form.verified_requirement_ids
             : [];
@@ -112,7 +156,9 @@
                 form.verified_requirement_ids = [...current, id];
             }
         } else {
-            form.verified_requirement_ids = current.filter((item) => item !== id);
+            form.verified_requirement_ids = current.filter(
+                (item) => item !== id,
+            );
         }
     }
 
@@ -153,7 +199,22 @@
         }
 
         birthdateFormatError = '';
-        form.post('/admissions');
+        form.transform((data) => {
+            const {
+                education_catalog_entry_id,
+                education_catalog_entry_version,
+                education_catalog_choice,
+                ...payload
+            } = data;
+            return education_catalog_choice
+                ? {
+                      ...payload,
+                      education_catalog_entry_id,
+                      education_catalog_entry_version,
+                      education_catalog_choice,
+                  }
+                : payload;
+        }).post('/admissions');
     }
 
     const breadcrumbs = [
@@ -167,32 +228,47 @@
 </svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="mx-auto max-w-4xl space-y-6 pb-16">
+    <div class="mx-auto max-w-4xl space-y-6 pb-16" data-xiam-surface="page:Admission/Create">
         <PageHeaderBar
             title="New Application"
             description="Register an in-person walk-in applicant directly into the active academic cycle."
+            tourKey="page:Admission/Create"
         >
             {#snippet actions()}
-                <Button variant="outline" href="/admissions" class="gap-2">
+                <Link
+                    href="/admissions"
+                    class={buttonVariants({ variant: 'outline' }) +
+                        ' min-h-[44px] gap-2'}
+                >
                     <ArrowLeft class="size-4" />
                     Back to list
-                </Button>
+                </Link>
             {/snippet}
         </PageHeaderBar>
 
         {#if cycle}
-            <div class="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm text-foreground flex items-center justify-between">
+            <div
+                class="border-primary/20 bg-primary/5 text-foreground flex items-center justify-between rounded-lg border p-4 text-sm"
+            >
                 <div>
-                    <span class="font-semibold text-primary">Active Academic Cycle:</span>
-                    <span class="ml-1.5">{cycle.name} ({cycle.school_year} {cycle.semester})</span>
+                    <span class="text-primary font-semibold"
+                        >Active Academic Cycle:</span
+                    >
+                    <span class="ml-1.5"
+                        >{cycle.name} ({cycle.school_year}
+                        {cycle.semester})</span
+                    >
                 </div>
-                <span class="text-xs text-muted-foreground uppercase tracking-wider font-mono font-medium">Cycle {cycle.code}</span>
+                <span
+                    class="text-muted-foreground font-mono text-xs font-medium tracking-wider uppercase"
+                    >Cycle {cycle.code}</span
+                >
             </div>
         {/if}
 
         {#if application_conflict}
             <div
-                class="border-destructive/40 bg-destructive/5 text-destructive rounded-md border p-3 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+                class="border-destructive/40 bg-destructive/5 text-destructive flex flex-col gap-2 rounded-md border p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
             >
                 <span>
                     {form.errors.first_name ??
@@ -202,7 +278,7 @@
                     type="button"
                     variant="outline"
                     size="sm"
-                    class="border-destructive/30 text-destructive hover:bg-destructive/10 shrink-0 w-fit"
+                    class="border-destructive/30 text-destructive hover:bg-destructive/10 min-h-[44px] w-fit shrink-0"
                     onclick={() => (conflictModalOpen = true)}
                 >
                     View Details
@@ -210,10 +286,15 @@
             </div>
         {/if}
 
-        <form onsubmit={submit} class="space-y-6" novalidate>
+        <form onsubmit={submit} data-walkthrough-dirty={form.isDirty || persistentForm.isRestored ? 'true' : 'false'} class="space-y-6" novalidate>
             {#if persistentForm.isRestored}
-                <div class="flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 px-4 py-2.5 text-xs text-primary">
-                    <span>Draft restored from your recent session in this browser tab.</span>
+                <div
+                    class="border-primary/20 bg-primary/5 text-primary flex items-center justify-between rounded-lg border px-4 py-2.5 text-xs"
+                >
+                    <span
+                        >Draft restored from your recent session in this browser
+                        tab.</span
+                    >
                     <button
                         type="button"
                         onclick={() => {
@@ -221,79 +302,110 @@
                             form.reset();
                             birthdateFormatError = '';
                         }}
-                        class="font-medium underline hover:text-primary/80"
+                        class="hover:text-primary/80 min-h-[44px] font-medium underline"
                     >
                         Start over
                     </button>
                 </div>
             {/if}
 
+            <div data-tour="admission-create-details-card" data-tour-spotlight>
             <Card.Root>
                 <Card.Header>
-                    <Card.Title class="text-lg font-semibold flex items-center gap-2">
-                        <UserPlus class="size-5 text-primary" />
+                    <Card.Title
+                        class="flex items-center gap-2 text-lg font-semibold"
+                    >
+                        <UserPlus class="text-primary size-5" />
                         Application Details
                     </Card.Title>
                     <Card.Description>
-                        Enter applicant identity, academic background, contact info, and program preferences.
+                        Enter applicant identity, academic background, contact
+                        info, and program preferences.
                     </Card.Description>
                 </Card.Header>
                 <Card.Content>
                     <IntakeCorrectionFields
                         {form}
                         {programs}
-                        intake_suggestions={intake_suggestions}
+                        {intake_suggestions}
+                        {education_catalogs}
+                        {education_catalog_options_url}
+                        {school_suggestions_url}
+                        {school_suggestions_next_cursor}
                         identityEditable={true}
                         birthdateEditable={true}
                         allowManualAddress={false}
+                        requiredEducation={true}
                         showInternalNotes={true}
                         idPrefix="create-app"
                         bind:birthdateFormatError
                     />
                 </Card.Content>
             </Card.Root>
+            </div>
 
+            <div data-tour="admission-create-stage-card" data-tour-spotlight>
             <Card.Root>
                 <Card.Header>
-                    <Card.Title class="text-base font-semibold">Application Stage & Initial Status</Card.Title>
+                    <Card.Title class="text-base font-semibold"
+                        >Application Stage & Initial Status</Card.Title
+                    >
                     <Card.Description>
-                        Determine whether this walk-in application enters the standard review queue or is accepted immediately.
+                        Determine whether this walk-in application enters the
+                        standard review queue or is accepted immediately.
                     </Card.Description>
                 </Card.Header>
                 <Card.Content class="space-y-4">
                     <div class="grid gap-3 sm:grid-cols-2">
                         <label
-                            class="flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors {form.status === 'pending' ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'}"
+                            class="flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors {form.status ===
+                            'pending'
+                                ? 'border-primary bg-primary/5'
+                                : 'border-border hover:bg-muted/50'}"
                         >
                             <input
                                 type="radio"
                                 name="status"
                                 value="pending"
                                 bind:group={form.status}
-                                class="mt-1 text-primary focus:ring-primary"
+                                class="text-primary focus:ring-primary mt-1"
                             />
                             <div class="space-y-1">
-                                <span class="font-medium text-foreground">Pending (Review Queue)</span>
-                                <p class="text-xs text-muted-foreground leading-relaxed">
-                                    Enters the admissions queue for standard credential review, document verification, and scheduling.
+                                <span class="text-foreground font-medium"
+                                    >Pending (Review Queue)</span
+                                >
+                                <p
+                                    class="text-muted-foreground text-xs leading-relaxed"
+                                >
+                                    Enters the admissions queue for standard
+                                    credential review, document verification,
+                                    and scheduling.
                                 </p>
                             </div>
                         </label>
 
                         <label
-                            class="flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors {form.status === 'accepted' ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'}"
+                            class="flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors {form.status ===
+                            'accepted'
+                                ? 'border-primary bg-primary/5'
+                                : 'border-border hover:bg-muted/50'}"
                         >
                             <input
                                 type="radio"
                                 name="status"
                                 value="accepted"
                                 bind:group={form.status}
-                                class="mt-1 text-primary focus:ring-primary"
+                                class="text-primary focus:ring-primary mt-1"
                             />
                             <div class="space-y-1">
-                                <span class="font-medium text-foreground">Immediate Walk-in Acceptance</span>
-                                <p class="text-xs text-muted-foreground leading-relaxed">
-                                    Pre-verified credentials. Qualifies directly for exam slot booking and direct assessment.
+                                <span class="text-foreground font-medium"
+                                    >Immediate Walk-in Acceptance</span
+                                >
+                                <p
+                                    class="text-muted-foreground text-xs leading-relaxed"
+                                >
+                                    Pre-verified credentials. Qualifies directly
+                                    for exam slot booking and direct assessment.
                                 </p>
                             </div>
                         </label>
@@ -301,22 +413,29 @@
 
                     {#if form.status === 'accepted' && can_verify_documents}
                         <div
-                            class="rounded-xl border border-primary/25 bg-primary/5 p-4 space-y-4"
+                            class="border-primary/25 bg-primary/5 space-y-4 rounded-xl border p-4"
                             data-testid="walkin-document-verification"
                         >
                             <div class="flex items-start justify-between gap-4">
                                 <div class="space-y-1">
                                     <div class="flex items-center gap-2">
-                                        <FileCheck2 class="size-4 text-primary shrink-0" />
+                                        <FileCheck2
+                                            class="text-primary size-4 shrink-0"
+                                        />
                                         <label
                                             for="complete-documents-toggle"
-                                            class="text-sm font-semibold text-foreground cursor-pointer"
+                                            class="text-foreground cursor-pointer text-sm font-semibold"
                                         >
                                             Complete documents
                                         </label>
                                     </div>
-                                    <p class="text-xs text-muted-foreground leading-relaxed">
-                                        Mark all document requirements for this applicant classification as verified upon creation. Turn off to select individual requirements.
+                                    <p
+                                        class="text-muted-foreground text-xs leading-relaxed"
+                                    >
+                                        Mark all document requirements for this
+                                        applicant classification as verified
+                                        upon creation. Turn off to select
+                                        individual requirements.
                                     </p>
                                 </div>
                                 <button
@@ -328,52 +447,82 @@
                                     onclick={() =>
                                         (form.complete_documents =
                                             !form.complete_documents)}
-                                    class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {form.complete_documents
-                                        ? 'bg-primary'
-                                        : 'bg-muted-foreground/30'}"
+                                    class="focus-visible:ring-ring relative inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
                                 >
                                     <span
-                                        class="pointer-events-none inline-block size-5 transform rounded-full bg-background shadow-sm transition-transform {form.complete_documents
-                                            ? 'translate-x-5'
-                                            : 'translate-x-0'}"
-                                    ></span>
+                                        aria-hidden="true"
+                                        class="pointer-events-none inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors {form.complete_documents
+                                            ? 'bg-primary'
+                                            : 'bg-muted-foreground'}"
+                                    >
+                                        <span
+                                            class="bg-background pointer-events-none inline-block size-5 transform rounded-full shadow-sm transition-transform {form.complete_documents
+                                                ? 'translate-x-5'
+                                                : 'translate-x-0'}"
+                                        ></span>
+                                    </span>
                                 </button>
                             </div>
 
                             {#if form.complete_documents}
-                                <div class="rounded-lg border border-primary/20 bg-background/80 px-3.5 py-2.5 text-xs text-muted-foreground flex items-center justify-between gap-2">
+                                <div
+                                    class="border-primary/20 bg-background/80 text-muted-foreground flex items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-xs"
+                                >
                                     <span>
-                                        All <strong class="text-foreground">{applicableRequirements.length}</strong> active document requirements for
-                                        <strong class="text-foreground">{form.applicant_type === 'transferee' ? 'Transferee' : 'New (Freshman)'}</strong>
+                                        All <strong class="text-foreground"
+                                            >{applicableRequirements.length}</strong
+                                        >
+                                        active document requirements for
+                                        <strong class="text-foreground"
+                                            >{form.applicant_type ===
+                                            'transferee'
+                                                ? 'Transferee'
+                                                : 'New (Freshman)'}</strong
+                                        >
                                         will be marked as verified.
                                     </span>
-                                    <span class="shrink-0 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                    <Badge
+                                        appearance="status"
+                                        variant="success"
+                                    >
                                         All verified
-                                    </span>
+                                    </Badge>
                                 </div>
                             {:else}
                                 <div
-                                    class="space-y-3 rounded-lg border border-border bg-background p-3.5"
+                                    class="border-border bg-background space-y-3 rounded-lg border p-3.5"
                                     data-testid="walkin-individual-requirements"
                                 >
-                                    <div class="flex flex-wrap items-center justify-between gap-2">
-                                        <span class="text-xs font-medium text-foreground">
-                                            Select verified document requirements ({form.verified_requirement_ids.length} of {applicableRequirements.length})
+                                    <div
+                                        class="flex flex-wrap items-center justify-between gap-2"
+                                    >
+                                        <span
+                                            class="text-foreground text-xs font-medium"
+                                        >
+                                            Select verified document
+                                            requirements ({form
+                                                .verified_requirement_ids
+                                                .length} of {applicableRequirements.length})
                                         </span>
                                         {#if applicableRequirements.length > 0}
-                                            <div class="flex items-center gap-2 text-xs">
+                                            <div
+                                                class="flex items-center gap-2 text-xs"
+                                            >
                                                 <button
                                                     type="button"
                                                     onclick={selectAllRequirements}
-                                                    class="text-primary font-medium hover:underline"
+                                                    class="text-primary min-h-[44px] font-medium hover:underline"
                                                 >
                                                     Select all
                                                 </button>
-                                                <span class="text-muted-foreground">·</span>
+                                                <span
+                                                    class="text-muted-foreground"
+                                                    >·</span
+                                                >
                                                 <button
                                                     type="button"
                                                     onclick={clearSelectedRequirements}
-                                                    class="text-muted-foreground hover:text-foreground hover:underline"
+                                                    class="text-muted-foreground hover:text-foreground min-h-[44px] font-medium hover:underline"
                                                 >
                                                     Clear
                                                 </button>
@@ -382,41 +531,57 @@
                                     </div>
 
                                     {#if applicableRequirements.length === 0}
-                                        <p class="text-xs text-muted-foreground py-2">
-                                            No active document requirements configured for this applicant classification.
+                                        <p
+                                            class="text-muted-foreground py-2 text-xs"
+                                        >
+                                            No active document requirements
+                                            configured for this applicant
+                                            classification.
                                         </p>
                                     {:else}
                                         <div class="grid gap-2">
                                             {#each applicableRequirements as req (req.id)}
-                                                {@const isChecked = form.verified_requirement_ids.includes(Number(req.id))}
+                                                {@const isChecked =
+                                                    form.verified_requirement_ids.includes(
+                                                        Number(req.id),
+                                                    )}
                                                 <label
-                                                    class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-xs sm:text-sm transition-colors {isChecked
+                                                    class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-xs transition-colors sm:text-sm {isChecked
                                                         ? 'border-primary/40 bg-primary/5'
                                                         : 'border-border/70 hover:bg-muted/40'}"
                                                 >
-                                                    <div class="flex items-center gap-2.5 min-w-0">
+                                                    <div
+                                                        class="flex min-w-0 items-center gap-2.5"
+                                                    >
                                                         <input
                                                             type="checkbox"
                                                             checked={isChecked}
                                                             onchange={(e) =>
                                                                 toggleRequirement(
                                                                     req.id,
-                                                                    e.currentTarget
+                                                                    e
+                                                                        .currentTarget
                                                                         .checked,
                                                                 )}
-                                                            class="size-4 rounded border-border accent-primary shrink-0"
+                                                            class="border-border accent-primary size-4 shrink-0 rounded"
                                                         />
                                                         {#if req.item_kind === 'container'}
-                                                            <Folder class="size-4 shrink-0 text-amber-500" />
+                                                            <Folder
+                                                                class="size-4 shrink-0 text-amber-500"
+                                                            />
                                                         {:else}
-                                                            <FileText class="size-4 shrink-0 text-primary" />
+                                                            <FileText
+                                                                class="text-primary size-4 shrink-0"
+                                                            />
                                                         {/if}
-                                                        <span class="font-medium text-foreground truncate">
+                                                        <span
+                                                            class="text-foreground truncate font-medium"
+                                                        >
                                                             {req.label}
                                                         </span>
                                                     </div>
                                                     <span
-                                                        class="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground"
+                                                        class="bg-muted text-muted-foreground shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium"
                                                     >
                                                         {req.is_mandatory
                                                             ? 'Required'
@@ -432,14 +597,25 @@
                     {/if}
 
                     {#if form.errors.status}
-                        <p class="text-sm text-destructive">{form.errors.status}</p>
+                        <p class="text-destructive text-sm">
+                            {form.errors.status}
+                        </p>
                     {/if}
                 </Card.Content>
             </Card.Root>
+            </div>
 
-            <div class="flex items-center justify-end gap-3 pt-2">
-                <Button variant="outline" href="/admissions">Cancel</Button>
-                <Button type="submit" class="min-w-36 gap-2" disabled={form.processing}>
+            <div class="flex items-center justify-end gap-3 pt-2" data-tour="admission-create-submit-bar" data-tour-spotlight>
+                <Link
+                    href="/admissions"
+                    class={buttonVariants({ variant: 'outline' }) +
+                        ' min-h-[44px]'}>Cancel</Link
+                >
+                <Button
+                    type="submit"
+                    class="min-h-[44px] min-w-36 gap-2"
+                    disabled={form.processing}
+                >
                     <CheckCircle2 class="size-4" />
                     {form.processing ? 'Creating…' : 'Create application'}
                 </Button>

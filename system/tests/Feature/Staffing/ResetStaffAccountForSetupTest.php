@@ -5,6 +5,7 @@ use App\Models\Auth\StaffAuthenticationState;
 use App\Models\Foundation\AuditEvent;
 use App\Models\User;
 use App\Staffing\Actions\CreateStaffAccount;
+use App\Staffing\Data\StaffIdentityData;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -29,7 +30,7 @@ function prepareResetProof(User $operator, string $password, string $secret): St
 it('requires fresh password and TOTP, revokes old access, preserves identity, and retries idempotently', function (): void {
     seedE2Foundation();
     $hr = User::query()->where('email', config('seed.hr.email'))->firstOrFail();
-    $target = app(CreateStaffAccount::class)->handle($hr, 'Reset Preservation Target', 'reset-preserve@example.test', ['registrar_clerk'], 'registrar', (int) $hr->actorScope()->institutionId);
+    $target = app(CreateStaffAccount::class)->handle($hr, new StaffIdentityData('Reset', 'Preservation', 'Target', null, null), 'reset-preserve@example.test', ['registrar_clerk'], 'registrar', (int) $hr->actorScope()->institutionId);
     $target->forceFill(['password' => Hash::make('OldTargetPass!42')])->save();
     $targetState = $target->authenticationState;
     $targetState->forceFill(['activation_completed_at' => now(), 'password_set_at' => now()])->save();
@@ -67,7 +68,7 @@ it('requires fresh password and TOTP, revokes old access, preserves identity, an
 it('preserves one usable HR recovery route when another ready HR account is reset', function (): void {
     seedE2Foundation();
     $hr = User::query()->where('email', config('seed.hr.email'))->firstOrFail();
-    $target = app(CreateStaffAccount::class)->handle($hr, 'Second Usable HR Recovery Account', 'second-hr-recovery@example.test', ['hr_administrator'], 'admin', (int) $hr->actorScope()->institutionId);
+    $target = app(CreateStaffAccount::class)->handle($hr, new StaffIdentityData('Second', 'Usable', 'HR Recovery Account', null, null), 'second-hr-recovery@example.test', ['hr_administrator'], 'admin', (int) $hr->actorScope()->institutionId);
     $target->forceFill(['password' => Hash::make('TargetRecoveryPass!42')])->save();
     $targetState = $target->authenticationState;
     $targetState->forceFill([
@@ -104,7 +105,7 @@ it('preserves one usable HR recovery route when another ready HR account is rese
 it('excludes the operator and explicitly protected targets from a mixed reset batch', function (): void {
     seedE2Foundation();
     $hr = User::query()->where('email', config('seed.hr.email'))->firstOrFail();
-    $protected = app(CreateStaffAccount::class)->handle($hr, 'Protected Recovery Target', 'protected-recovery@example.test', ['registrar_clerk'], 'registrar', (int) $hr->actorScope()->institutionId);
+    $protected = app(CreateStaffAccount::class)->handle($hr, new StaffIdentityData('Protected', 'Recovery', 'Target', null, null), 'protected-recovery@example.test', ['registrar_clerk'], 'registrar', (int) $hr->actorScope()->institutionId);
     $protectedState = $protected->authenticationState;
     $protectedState->forceFill(['activation_completed_at' => now(), 'password_set_at' => now(), 'protected_from_reset' => true])->save();
     $protected->setRelation('authenticationState', $protectedState);
@@ -139,7 +140,7 @@ it('excludes the operator and explicitly protected targets from a mixed reset ba
 it('rolls back a target reset when the required audit write fails', function (): void {
     seedE2Foundation();
     $hr = User::query()->where('email', config('seed.hr.email'))->firstOrFail();
-    $target = app(CreateStaffAccount::class)->handle($hr, 'Audit Rollback Target', 'audit-rollback@example.test', ['registrar_clerk'], 'registrar', (int) $hr->actorScope()->institutionId);
+    $target = app(CreateStaffAccount::class)->handle($hr, new StaffIdentityData('Audit', 'Rollback', 'Target', null, null), 'audit-rollback@example.test', ['registrar_clerk'], 'registrar', (int) $hr->actorScope()->institutionId);
     $target->forceFill(['password' => Hash::make('UnchangedTargetPass!42')])->save();
     $targetState = $target->authenticationState;
     $targetState->forceFill(['activation_completed_at' => now(), 'password_set_at' => now()])->save();

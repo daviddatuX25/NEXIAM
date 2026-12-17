@@ -1,4 +1,5 @@
 <script>
+  import CardCorner from '@/Components/kit/CardCorner.svelte';
   import { router } from '@inertiajs/svelte';
   import { ImagePlus, Upload, UserRound, Check, Sparkles } from 'lucide-svelte';
   import AvatarBadge from '@/Components/kit/AvatarBadge.svelte';
@@ -121,8 +122,9 @@
   });
 </script>
 
-<section class="rounded-xl border border-border bg-card p-6 shadow-sm" aria-labelledby="avatar-customizer-title">
-  <div class="mb-5 flex flex-wrap items-center gap-4">
+<section class="craft-card-depth group/avatar relative isolate overflow-hidden rounded-xl p-6 before:absolute before:inset-x-0 before:top-0 before:z-10 before:h-[2.5px] before:bg-primary/65" aria-labelledby="avatar-customizer-title">
+  <CardCorner icon={Sparkles} />
+  <div class="mb-5 flex flex-wrap items-center gap-4 border-b border-border/60 pb-4">
     <AvatarBadge avatar={previewAvatar} {name} size="xl" />
     <div class="min-w-0 flex-1">
       <div class="flex items-center gap-2">
@@ -134,7 +136,7 @@
     </div>
   </div>
 
-  <div class="mb-5 grid grid-cols-1 gap-2 rounded-lg bg-muted/50 p-1 sm:grid-cols-3" role="group" aria-label="Avatar type">
+  <div class="recessed-well mb-5 grid grid-cols-1 gap-2 rounded-lg p-1 sm:grid-cols-3" role="group" aria-label="Avatar type">
     {#each modes as item (item.key)}
       <button
         type="button"

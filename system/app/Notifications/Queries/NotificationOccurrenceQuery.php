@@ -335,7 +335,8 @@ final class NotificationOccurrenceQuery
                         );
                 });
             }
-            if ($this->authorizer->allowsAny($actor, [CapabilityCatalog::GUIDANCE_RESULTS_PREPARE, CapabilityCatalog::GUIDANCE_RESULTS_RELEASE], ['institution_id' => $institutionId, 'office' => 'guidance'])) {
+            if (config('jitsi.online_consultation_enabled', false)
+                && $this->authorizer->allowsAny($actor, [CapabilityCatalog::GUIDANCE_RESULTS_PREPARE, CapabilityCatalog::GUIDANCE_RESULTS_RELEASE], ['institution_id' => $institutionId, 'office' => 'guidance'])) {
                 $workflows->orWhere(function (Builder $online) use ($institutionId): void {
                     $online->where('event_type', 'consultation.online_invited.v1')->whereIn(
                         DB::raw($this->jsonResourceExpression(['consultation_encounter_id'])),

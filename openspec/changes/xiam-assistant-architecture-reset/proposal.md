@@ -1,0 +1,83 @@
+# Proposal: Xiam AI Assistant Architecture Reset
+
+## Why
+
+The former AI implementation (`Nexi*`) had begun treating a "CapabilityKernel" as a universal application dispatcher, attempting to force human web controllers, AI tools, and background jobs through a shared gateway. This created an accidental framework-inside-a-framework, leading to execution bypass risks, duplicated validation, and potential confused-deputy prompt injections.
+
+Furthermore, RAG was initially conceived narrowly as document table searching, when campus operations require dynamic, purpose-grounded retrieval across live institutional tables (examination schedules, room capacities, admission models, and OMR diagnostic findings) rather than stale embeddings.
+
+Because the system is in greenfield pre-production with zero external live users, this change executes a clean architecture reset:
+1. Re-establishes a hexagonal modular monolith where human controllers remain standard Laravel adapters, and the assistant (renamed **Xiam**) crosses a narrow, read/propose-only **Assistant Tool Gateway**.
+2. Both human controllers and Xiam converge on the exact same authoritative domain Actions and Queries.
+3. Implements an immutable exact-action proposal ledger with atomic CAS claims and idempotent receipts.
+4. Employs an eight-class Grounding Router for authorized live institutional facts and separately governed FAQ/policy text retrieval.
+5. Emits compliant Vercel UI Message Stream v1 events with rich generative UI shapes (diff tables, thinking waves, token streams, and a generation-guarded 9-emotion sprite engine).
+
+## What Changes
+
+- **Authority Containment (Cut 0):** Block caller-selected `execute` flags and command-kind selection at tool ingress. Reject implicit coercion with typed DTO validation. Bind proposals to a server-side `ContextEpoch` CAS transition that invalidates uncommitted proposals on route navigation.
+- **Deep Module Seams (Cut 1):** Establish `InvocationContext` as an immutable server-resolved contract. Migrate human controllers off `CapabilityKernel`. Establish a deployment-owned `ConnectorCatalog` with strict egress controls and write-only API key vault.
+- **Durable Proposal Ledger (Cut 2):** Implement atomic CAS proposal claim state machine (`pending → executing → executed|conflicted|failed`) with preallocated server execution IDs and two-phase atomic token reservations.
+- **Conversation, Run & Event Store (Cut 3):** PostgreSQL-owned `XiamConversation`, `XiamRun`, and `XiamRunStep`. Monotonic conversation cursors allocated atomically in repeatable-read transactions.
+- **Grounding Router (Cut 4):** Unify factual acquisition across the eight fixed source classes (`public_faq`, `institution_requirement`, `institution_policy`, `admission_model_fact`, `scoring_evaluation_fact`, `examination_fact`, `actor_owned_record`, `staff_operational_fact`). Queue workers resolve actor IDs safely from `InvocationContext->actor_id`.
+- **Stream Projection & UI Engine (Cut 5):** Project canonical events to Vercel UI Message Stream v1 with strict `text-start`, `text-delta`, `text-end`, and `[DONE]` SSE framing. Custom parts (`data-xiam-diff`, `data-xiam-steps`, `data-xiam-proposal`, `data-xiam-citation`, `data-xiam-mode-request`, `data-xiam-avatar`). Deploy Svelte 5 race-free avatar playback reducer and versioned sprite manifest (`/assets/xiam/emotions/v1/manifest.json`).
+- **Clean Cutover & Purge (Cut 6):** Drop legacy `nexi_*` tables directly without migration shims. Rename public routes, components, and types to `Xiam*`. Verify with full test suite.
+- **Modular Feature-Seeding Track (Cut 7):** Standardize the Xiam extension recipe: after the separate `action-core-authority-realignment` ledger and a scoped domain change prove the ordinary Action/Query, GF-21 scope and human page state, review an optional read/propose tool, page relevance, developer-ready seed state and assistant acceptance evidence. This change owns Xiam actor/grant/stop and crash-safe confirmation, not the cross-domain domain repairs.
+- **Defense-in-Depth Privacy Boundary (Cut 8):** Separate authorized structured-reference extraction, durable minimized conversation text, provider-bound projections, and outbound release validation. Raw provider deltas never become durable events or browser data before the application-owned firewall accepts them. Evaluate and pin `promptphp/intercept` only after a compatibility/conformance spike; it remains an optional defense-in-depth adapter, never the privacy or authorization boundary. Emit application-owned GenAI telemetry metadata without prompt, response, tool payload, credential, or hidden-reasoning bodies. These controls support privacy obligations but do not claim legal compliance without institutional privacy approval.
+- **Two-Layer Pluggable Sprite Engine (Cut 9):** Replace the flat emotion enum with server-owned lifecycle state plus an optional allowlisted communicative tone. Install immutable, deployment-owned artset packages containing a NEXIAM `manifest.json`, standard Aseprite JSON Array `atlas.json`, and `sheet.png`; validate extraction, hashes, frame/tag integrity, semantic bindings, activation, and rollback. Recommend 2--3 FPS animation cadence ($333\text{--}500\text{ ms/frame}$) while preserving per-frame durations within safe validator bounds.
+- **Office Knowledge Governance & Setup Integration (Cut 10):** Add office ownership, purpose, audience, and classification to separately governed policy/FAQ text; scope manage/approve decisions to the actor's office and require separation of duty for protected or cross-office publication. Add an "AI Assistant & Knowledge Governance" readiness category that reports effective domain gates, office-owned channel narrowing, deployment health, and unresolved approvals. Existing domain state such as result release and reservation `booking_mode` remains authoritative; Xiam receives no parallel business-state toggles. Provider routing, prompts, credentials, connector endpoints, emergency controls, token ceilings, and artset activation remain deployment-owned.
+- **PDF boundary:** No independent PDF source or PDF ingestion/conversion/index/citation/readiness/publication path is included. An optional PDF candidate-input aid for an editable FAQ draft is unimplemented, future-gated separately, and requires separate approval plus a privacy/retention decision; if later authorized, it can supply only untrusted draft input.
+
+## Capabilities
+
+### New Capabilities
+- `assistant-tool-gateway`: AI-only gateway enforcing strict read/propose tool contracts, typed DTO validation, and GF-21 resource-scope resolution.
+- `durable-proposal-ledger`: Two-phase exact-action mutation ledger with preallocated server execution IDs, atomic CAS claims, and idempotent command receipts.
+- `purpose-grounded-router`: Purpose-aware evidence router across 8 authorized source classes, producing normalized `EvidenceBundle` records with locators and as-of timestamps.
+- `generative-ui-stream`: Vercel UI Message Stream v1 projector emitting typed diff tables, step trackers, approval cards, and generation-guarded sprite avatar triggers.
+- `session-context-epoch`: Server-managed context epoch engine binding actor, session, route, and duty, invalidating uncommitted proposals on cross-route navigation.
+- `ai-privacy-shield`: Multi-tier privacy boundary separating authorized reference resolution, durable minimization, provider projection, validated outbound release, optional guardrail middleware, and body-free application telemetry.
+- `pluggable-artset-engine`: Server-semantic, deployment-owned animation pipeline supporting immutable Aseprite-derived packages, safe validation, semantic bindings, activation/rollback, and deterministic fallback.
+- `ai-governance-hub`: Setup readiness and office-scoped knowledge governance that may narrow Xiam channel availability but cannot widen capability, scope, or domain lifecycle state.
+- `model-first-tool-selection`: Unified model-led `HasTools` selection with bounded execution, run-owned evidence/citations, safe domain projections, and explicit ambiguity, refusal, and security behavior.
+### Modified Capabilities
+- `capability-authorizer`: Enhanced to return auditable decision references and enforce code-owned `ScopeResolver` tuples across all AI-exposable queries and proposals.
+
+### Removed / Deprecated
+- `CapabilityKernel` universal dispatch: Replaced by standard Laravel FormRequest + policy on human controllers, and Assistant Tool Gateway for Xiam.
+- Client-controlled `execute` flags: Completely removed from all tool and turn endpoints.
+
+### Model-First Tool Selection Cutover (new authorized work)
+
+This cutover replaces static natural-language intent/keyword routing and blind FAQ pre-search with one unified, model-first `HasTools` turn. The model may answer greetings without evidence, must ground factual claims in run-owned evidence, and may invoke multiple authorized tools for mixed questions. This explicitly reconciles the older project-context Inquiry/Assistant presentation lock and AD-4 with founder lock D-XIAM-02: remove the user-facing mode toggle; retain the server-owned `ToolPolicyGate` envelope (`faq_only | read_allowed | propose_allowed`) as a hard authorization/exposure ceiling, never as a prompt-selected mode. Server/session identity remains immutable and prompt claims cannot alter `InvocationContext` or GF-21 authority.
+
+The cut adds only these reads to the existing catalog: `result_sheet.templates.list@1`, `results.release.overview@1`, and on-demand `knowledge.search@1`, alongside existing `setup.readiness.read@1`, `workspace.summary@1`, `exams.sessions.today@1`, `exams.sessions.list@1`, and `exams.session.show@1`. Existing code-owned mutation proposal tools remain proposal-only. Discovery filtering is an optimization; the gateway rechecks every call.
+
+Read projections remain intentionally narrow. Setup readiness mirrors `ComputeSetupReadinessQuery` as `overall_percent`, `passed`, `total`, and `groups[].categories[].checks[]`, and is not final release authorization. Result-sheet templates expose metadata only: `ResultSheetTemplate` has no `institution_id`; because deployment is documented single-institution via `Institution::current()`, publication requires configured-singleton context match or a scoped domain handoff before publication. Never invent an `institution_id` column. Do not expose HTML, `builder_json`, document paths/bytes, scores, or applicant PII. `ReleaseOverviewQuery::forXiamSafe` returns full-set aggregates plus a bounded sample; it is neither can-release authorization nor preflight, and Xiam performs no release writes.
+
+`knowledge.search@1` is on-demand and constrained by `GroundingRouter` eligibility for approved staff policy/FAQ sources. Model input cannot choose filters, actor IDs, institutions, offices, audience, purpose, URLs, or raw result limits. Applicant knowledge retrieval remains fail-closed. Preloaded and invoked read results join one run-owned `EvidenceBundle`/citation collection; only minimized, spotlighted safe projections go to the model, and only server-owned citations enter final output and replay. Tool output is untrusted data, never instructions.
+
+The provider/tool harness is bounded: `MaxSteps(4)` means at most four provider generations, with the fourth final; separately cap total tool calls (recommended 4), run deadline (recommended 30 seconds), tokens/output, and tool-result bytes. No retry or failover may multiply these budgets. Check cancellation, revocation, and emergency stop before every next provider or tool step. Token accounting is not pricing; money pricing remains unapproved. Persist/stream safe tooling events and citations, never raw provider bodies or tool arguments.
+
+Acceptance spans six stress families: readiness/release ambiguity; template metadata/applicant-result ambiguity; on-demand retake policy versus unrelated FAQs; multi-turn one/multiple session referents and stale capacity; staff/applicant ownership and raw-score boundaries; direct/indirect injection and role spoofing while allowing legitimate natural role self-description. Denied/unavailable is not zero, unsupported is not fabricated, static regex role policing is forbidden, fresh tool reads supersede history, ambiguous referents clarify, and no mutation occurs before authenticated confirmation.
+
+---
+### Shared navigation and inquiry correction (pending)
+
+The observed applicant messaging failure requires a narrow cross-cutting correction to server-owned navigation, contextual tool discovery, and safe history/output projection—not a new inquiry engine or domain authorization path. Reuse the existing applicant navigation/action-menu projection, GF-21 eligibility and Action/Query boundaries, and the separately scoped synthetic-only Applicant Office Inquiry feature. The Xiam correction remains pending; it does not certify availability for ordinary applicants, expand inquiry scope, or claim implementation/evaluation completion. Keep D-XIAM-02 model-led tool selection and its server-owned `ToolPolicyGate`; add no user-facing mode toggle or keyword/regex intent router.
+
+Only an eligible, currently registered synthetic actor may receive an inquiry destination or proposal path. A sufficient user-authored request such as “Can I chat with a staff member? I want to switch courses” may produce a bounded proposal to contact an available Registrar or Guidance office through the existing inquiry Actions; it MUST NOT change a course automatically. An unregistered principal receives a precise account-specific unavailable explanation, never a misleading Visit button or weakened gate. Unsafe, forged, staff-only, stale, or revoked navigation references are suppressed consistently across live output, persistence, and snapshot/history.
+
+### Approved founder correction: truthful panel and interaction preference (2026-10-05)
+
+The founder explicitly selected **Restore Inquiry / Assistant** after reviewing the bounded correction plan. This supersedes only D-XIAM-02's earlier no-manual-toggle presentation clause, including that clause in the historical cutover and §22 correction above. Model-led selection, one unified harness, server-owned policy, GF-21, privacy and exact human confirmation remain unchanged.
+
+Restore a validated, acknowledged authenticated-session preference, not a client-selected authority envelope: Inquiry narrows discovery and invocation to reads; Assistant permits only already-authorized proposals. Mode changes submit no turn, start no skill and execute no domain Action. Demotion uses existing context-epoch invalidation for unconfirmed work. UI success feedback follows server acknowledgement; denied, busy, stale and failed requests never falsely announce activation.
+
+Correct the applicant's observed 15/200 meter against the enforced 15/day allowance. Reuse one actor-scoped ledger projection across page, accepted/rejected turn and snapshot; refresh without page reload and report remaining, period/reset and unlimited/zero/credit states truthfully. Add a concise nonblocking beta notice only on the loaded empty screen. No quota increase, accounting-policy change, new tool, provider retry, production/privacy activation or applicant portal redesign.
+
+Public policy/program/announcement integration, what/when/where applicant evaluation and domain-redundancy assessment remain explicitly deferred in HANDOFF; published web visibility is not applicant AI corpus activation.
+
+### Reviewer-led Apply recovery (2026-10-08; implementation partial, acceptance pending)
+
+The reported exam-create Apply failure exposed required seating-input drift, while a two-reviewer inventory found incomplete confirmation effects and inconsistent value/state/history/disclosure projection across all 31 registered proposal tools (three already gateway-retired). Implementation now includes explicit normalized-command propagation, a typed browser view (`ProposalViewContract` / `ProposalReview`) separate from provider projection, strict proposal projections, card formatting updates, and obsolete-route/planner cutover. Focused backend and frontend tests plus strict OpenSpec validation passed; this is not proof of all 31 domain outcomes or an actual compiled authenticated Apply-card browser journey. Task 25.9 remains open for the authorized browser journeys and complete bounded outcome inventory. This does not authorize new mutation families, advanced material/scoring semantics, or retired enrollment behavior. Test Kit source/rights and physical qualification, profile-scoring recovery, and clearance retirement remain owner-gated.

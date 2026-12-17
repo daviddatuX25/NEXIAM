@@ -1,0 +1,47 @@
+/* Keep the primary operational actions finger-sized without enlarging filters or view toggles. */
+:where(#app:has([data-tour="consultation-session-list"])) :is(
+    [data-tour="consultation-create-session"],
+    [data-tour="consultation-auto-distribute"],
+    [data-tour="consultation-session-list"] [data-action-cell] [data-slot="button"]
+),
+:where(#app:has(div[class*="border-b pb-2 sm:flex-row sm:items-center"])) :is(
+    div[class*="border-b pb-2 sm:flex-row sm:items-center"] [data-slot="button"],
+    [data-action-cell] [data-slot="button"],
+    a[href*="/exams/sessions/"][href*="/monitoring"] [data-slot="button"],
+    div[class*="p-8 text-center"] [data-slot="button"]
+) {
+    box-sizing: border-box;
+    min-height: 44px !important;
+    height: auto !important;
+    gap: 0.5rem !important;
+    padding: 0.5rem 1rem !important;
+    font-size: 0.875rem !important;
+    font-weight: 600 !important;
+}
+
+:where(#app:has([data-tour="consultation-session-list"])) a[href*="/consultation/sessions/"]:not([href*="/consultation/sessions/create"]):not([data-slot="button"]):not(:has([data-slot="button"])),
+:where(#app:has(div[class*="border-b pb-2 sm:flex-row sm:items-center"])) a[href*="/exams/sessions/"][href*="/monitoring"]:not([data-slot="button"]):not(:has([data-slot="button"])) {
+    box-sizing: border-box;
+    display: inline-flex;
+    min-width: 0;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+    padding: 0.5rem 1rem;
+    color: var(--foreground);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+@media (max-width: 639px) {
+    :where(#app:has([data-tour="consultation-session-list"])) [role="region"][aria-label^="Session "] div:has(> a[href*="/consultation/sessions/"]:not([href*="/create"])),
+    :where(#app:has(div[class*="border-b pb-2 sm:flex-row sm:items-center"])) [role="region"][aria-label^="Session "] div:has(> a[href*="/exams/sessions/"][href*="/monitoring"]) {
+        align-items: stretch;
+        flex-direction: column;
+    }
+}

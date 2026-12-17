@@ -88,65 +88,133 @@ beforeEach(() => {
 });
 
 describe('supplemental consultation evidence', () => {
-    it('records GWA and counselor notes without retired RIASEC career activity controls or subject-grade fields', async () => {
+    it('records reviewed advisory activities without restoring retired subject-grade collection', async () => {
         render(SupplementalEvidenceModal, { props: modalProps });
         expect(screen.queryByLabelText('Biology Laboratory')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Algorithms and software' })).toBeNull();
-        expect(screen.queryByLabelText(/I reviewed the applicant’s activities/)).toBeNull();
-
-        await fireEvent.input(screen.getByLabelText(/High School \/ Prior GWA/i), { target: { value: '88.5' } });
-        await fireEvent.input(screen.getByLabelText('Counselor notes'), { target: { value: 'Updated GWA and advising notes.' } });
+        expect(screen.getByRole('button', { name: 'Algorithms and software' }).getAttribute('aria-pressed')).toBe('true');
+        await fireEvent.change(screen.getByLabelText('Evidence source'), { target: { value: 'examinee_statement' } });
+        await fireEvent.click(screen.getByRole('button', { name: 'Hardware and systems' }));
         await fireEvent.submit(screen.getByRole('dialog').querySelector('form')!);
-
+        expect(formMock.post).not.toHaveBeenCalled();
+        await fireEvent.click(screen.getByLabelText(/I reviewed the applicant’s activities/));
+        await fireEvent.submit(screen.getByRole('dialog').querySelector('form')!);
         const payload = formMock.post.mock.calls[0][1];
         expect(payload).not.toHaveProperty('subject_grades');
-        expect(payload).not.toHaveProperty('vocational_activities');
-        expect(payload.gwa).toBe(88.5);
-        expect(payload.counselor_notes).toBe('Updated GWA and advising notes.');
-        expect(payload.evidence_source).toBe('physical_form_138');
+        expect(payload.vocational_activities).toEqual(['software_algorithms', 'hardware_tech']);
+        expect(payload.activities_reviewed).toBe(true);
+        expect(payload.evidence_source).toBe('examinee_statement');
+        expect(modalProps.baselineEvidence.subject_grades).toEqual({ biology_lab: 84 });
+    });
+    it('copies a reactive schema prop before opening the editable evidence session', () => {
+        const reactiveSchema = new Proxy(inputSchema, {});
+        render(SupplementalEvidenceModal, { props: { ...modalProps, inputSchema: reactiveSchema } });
+
+        expect(screen.queryByLabelText('Biology Laboratory')).toBeNull();
+        expect(screen.getByRole('button', { name: 'Algorithms and software' })).toBeTruthy();
+        expect(screen.queryByRole('alert')).toBeNull();
     });
 
-    it('allows recording counselor notes even when benchmark activation binding is absent', async () => {
+
+    it('preserves omitted advisory activity evidence when only counselor context is corrected', async () => {
+        render(SupplementalEvidenceModal, { props: modalProps });
+        await fireEvent.change(screen.getByLabelText('Evidence source'), { target: { value: 'examinee_statement' } });
+        await fireEvent.input(screen.getByLabelText('Counselor notes'), { target: { value: 'Corrected counseling context.' } });
+        await fireEvent.submit(screen.getByRole('dialog').querySelector('form')!);
+        const payload = formMock.post.mock.calls[0][1];
+        expect(payload.counselor_notes).toBe('Corrected counseling context.');
+        expect(payload).not.toHaveProperty('subject_grades');
+        expect(payload).not.toHaveProperty('vocational_activities');
+        expect(payload).not.toHaveProperty('activities_reviewed');
+    });
+
+
+    it('blocks capture when the schema is absent or invalid, without inventing fixed subject controls', () => {
+        render(SupplementalEvidenceModal, {
+            props: { ...modalProps, inputSchema: { subjects: [{ key: 'biology_lab', label: 'Biology' }], activities: [] } },
+        });
+        expect(screen.getByRole('alert').textContent).toContain('unavailable or invalid');
+        expect(screen.queryByLabelText('Biology')).toBeNull();
+        expect(screen.queryByLabelText('Mathematics')).toBeNull();
+        expect((screen.getByRole('button', { name: 'Record Evidence' }) as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('keeps unreviewed activity assessment distinct and requires a current active binding to save', async () => {
         render(SupplementalEvidenceModal, {
             props: {
                 ...modalProps,
+                baselineEvidence: { subject_grades: {}, vocational_activities: [], activities_reviewed: false },
                 benchmarkActivationId: null,
-                schemaDigest: null,
             },
         });
-        expect(screen.getByRole('alert').textContent).toContain('Notes and GWA can still be recorded');
-        expect((screen.getByRole('button', { name: 'Record Notes' }) as HTMLButtonElement).disabled).toBe(false);
-        await fireEvent.input(screen.getByLabelText('Counselor notes'), { target: { value: 'Notes recorded without active benchmark.' } });
-        await fireEvent.submit(screen.getByRole('dialog').querySelector('form')!);
-        expect(formMock.post).toHaveBeenCalledOnce();
+        expect(screen.getByRole('alert').textContent).toContain('active benchmark binding is unavailable');
+        expect((screen.getByRole('button', { name: 'Record Evidence' }) as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.getByLabelText(/I reviewed the applicant’s activities/)).toBeTruthy();
     });
 
-    it('renders GWA, SHS strand, counselor notes, and the subtle inline unit toggle chip when converted', async () => {
+    it('records a reviewed-empty activity assessment as an explicit empty selection', async () => {
+        render(SupplementalEvidenceModal, {
+            props: {
+                ...modalProps,
+                baselineEvidence: { subject_grades: {}, vocational_activities: [], activities_reviewed: false },
+            },
+        });
+        await fireEvent.change(screen.getByLabelText('Evidence source'), { target: { value: 'examinee_statement' } });
+        await fireEvent.click(screen.getByLabelText(/I reviewed the applicant’s activities/));
+        await fireEvent.submit(screen.getByRole('dialog').querySelector('form')!);
+
+        const payload = formMock.post.mock.calls[0][1];
+        expect(payload.vocational_activities).toEqual([]);
+        expect(payload.activities_reviewed).toBe(true);
+    });
+
+    it('renders recorded zero, exact score/source labels, activity groups and identifiers without deriving an honors claim', async () => {
         render(ApplicantEvidenceBar, {
             props: {
                 evidence: {
-                    applicant_type: 'transferee',
-                    gwa: 95.13,
-                    gwa_raw: 4.75,
-                    gwa_scale: 'gpa_5_highest',
-                    gwa_scale_label: '5.00 best',
-                    gwa_is_converted: true,
-                    strand: 'Bachelor of Early Childhood Education',
-                    counselor_notes: 'Verified against official TOR.',
+                    gwa: '90',
+                    strand: 'STEM',
+                    subject_grades: { biology_lab: 0, chemistry: null },
+                    vocational_activities: ['software_algorithms'],
+                    activities_reviewed: true,
+                    evidence_source: 'examinee_statement',
+                    counselor_notes: 'Applicant described a biology project.',
+                },
+                inputSchema: {
+                    ...inputSchema,
+                    subjects: [inputSchema.subjects[0], {
+                        ...inputSchema.subjects[0], key: 'chemistry', label: 'Chemistry', unit: 'grade points',
+                    }],
                 },
             },
         });
-        expect(screen.getByText('Prior College / TOR GWA')).toBeTruthy();
-        expect(screen.getByText('95.13')).toBeTruthy();
-        const switcher = screen.getByRole('button', { name: /4\.75/i });
-        await fireEvent.click(switcher);
-        expect(screen.getByText('4.75')).toBeTruthy();
-        expect(screen.getByText('(5.00 best)')).toBeTruthy();
-        expect(screen.getByRole('button', { name: /95\.13/i })).toBeTruthy();
+        const disclosure = screen.getByText('Additional evidence details').closest('details');
+        expect(disclosure?.open).toBe(false);
+        expect(screen.getByText('Applicant declaration').closest('details')).toBe(disclosure);
+        expect(screen.getByText('Activity IDs: software_algorithms').closest('details')).toBe(disclosure);
+        expect(screen.getByText('Required')).toBeTruthy();
+        await fireEvent.click(screen.getByText('Additional evidence details'));
+        expect(disclosure?.open).toBe(true);
+
+        expect(screen.getByText('Supplemental source:')).toBeTruthy();
+        expect(screen.getByText('Applicant declaration')).toBeTruthy();
+        expect(screen.queryByText('Biology Laboratory: 0 points')).toBeNull();
+        expect(screen.queryByText('Grade 12 Subject Grades')).toBeNull();
+        expect(screen.getByText('Investigative')).toBeTruthy();
+        expect(screen.getByText('Algorithms and software')).toBeTruthy();
+        expect(screen.getByText('Activity IDs: software_algorithms')).toBeTruthy();
+        expect(screen.getByText('90')).toBeTruthy();
+        expect(screen.getByText(/not a certified psychological inventory/i)).toBeTruthy();
+        expect(screen.getByText(/required applicant input/i)).toBeTruthy();
+        expect(screen.queryByText('Honor')).toBeNull();
+        expect(screen.queryByText('Regular')).toBeNull();
+        expect(screen.queryByText('Aligned')).toBeNull();
+        expect(screen.queryByText('Physical Form 138 Verified')).toBeNull();
+        expect(screen.queryByText(/penal/i)).toBeNull();
+        expect(screen.queryByText('Official Supplemental Evidence Recorded')).toBeNull();
     });
 });
 describe('benchmark authoring controls', () => {
-    it('keeps blank source ranges honest, preserves unsaved tab values, and separates prepare, apply, and save', async () => {
+    it('keeps blank source ranges honest, retains prepared input through busy state, and separates prepare, apply, and save', async () => {
         const features = [
             {
                 key: 'gwa',
@@ -188,6 +256,7 @@ describe('benchmark authoring controls', () => {
                 onContentChange,
                 onSave,
                 onReset: vi.fn(),
+                onRecover: vi.fn(),
         };
         const { rerender } = render(TabFmBenchmarkCalibrator, { props });
 
@@ -202,8 +271,9 @@ describe('benchmark authoring controls', () => {
 
         await fireEvent.input(coreFrom, { target: { value: '70' } });
         await fireEvent.input(coreTo, { target: { value: '92' } });
-        await rerender({ ...props, view: 'profile' });
-        await rerender({ ...props, view: 'core' });
+        await rerender({ ...props, busy: true });
+        expect(screen.getByLabelText('Common range · From')).toHaveProperty('disabled', true);
+        await rerender({ ...props, busy: false });
         expect((screen.getByLabelText('Common range · From') as HTMLInputElement).value).toBe('70');
         expect((screen.getByLabelText('Common range · To') as HTMLInputElement).value).toBe('92');
         expect(onContentChange).not.toHaveBeenCalled();

@@ -20,6 +20,7 @@
     /* global route */
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
     import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
+    import ResponsiveSessionActions from '@/Components/kit/ResponsiveSessionActions.svelte';
     import SortDropdown from '@/Components/kit/SortDropdown.svelte';
     import E2PageState from '@/Pages/Admission/E2PageState.svelte';
     import { Button } from '@/Components/ui/button';
@@ -28,6 +29,7 @@
     import * as Dialog from '@/Components/ui/dialog';
     import { Input } from '@/Components/ui/input';
     import { Link, router } from '@inertiajs/svelte';
+    import { displayApplicationNumber } from '@/lib/application-number';
     import {
         Calendar,
         CalendarCheck,
@@ -55,7 +57,7 @@
     import PrintDocumentsSlot from '@/Components/DocumentTemplate/PrintDocumentsSlot.svelte';
     import { formatDateTime, formatTime } from '@/lib/date-utils.js';
 
-    let { page_state = 'ready', dashboard = null, can_plan = false, settings = { policy_url: null, admission_support_url: null } } = $props();
+    let { page_state = 'ready', dashboard = null, can_plan = false, online_consultation_enabled = false, settings = { policy_url: null, admission_support_url: null } } = $props();
 
     const sessionsUrl =
         typeof route === 'function' ? route('consultation.sessions.index') : '/consultation/sessions';
@@ -89,7 +91,7 @@
     const workspacePageSize = 8;
     const applicantSortOptions = [
         { value: 'name', label: 'Name' },
-        { value: 'reference', label: 'Applicant Reference' },
+        { value: 'reference', label: 'Application Number' },
     ];
     const sessionSortOptions = [
         { value: 'time', label: 'Schedule Time' },
@@ -102,7 +104,7 @@
     const queueSortOptions = [
         { value: 'time', label: 'Schedule Time' },
         { value: 'name', label: 'Name' },
-        { value: 'reference', label: 'Applicant Reference' },
+        { value: 'reference', label: 'Application Number' },
         { value: 'program', label: 'Program' },
     ];
 
@@ -586,61 +588,55 @@
 <svelte:head><title>Release Day · NEXIAM</title></svelte:head>
 
 <StaffLayout breadcrumbs={[{ label: 'Release of Results' }, { label: 'Release Day' }]}>
-    <div class="min-w-0 space-y-6 p-4 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-6">
+    <div class="min-w-0 space-y-6 p-4 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-6" data-xiam-surface="consultation-hub">
         <PageHeaderBar
             title="Release Day"
             tourKey="consultation-hub"
             context={consultationContext}
+            class="sm:flex-wrap [&>div:first-child]:sm:min-w-[min(100%,20rem)] [&>div:last-child]:ml-auto [&>div:last-child]:justify-end"
         >
             {#snippet actions()}
-                <div class="flex flex-wrap items-center gap-2">
-                    <PrintDocumentsSlot slotKey="guidance_applicant_support" />
-                    {#if page_state === 'ready' && dashboard}
-                        <Button
-                            variant="default"
-                            class="min-h-10 gap-2 font-semibold shadow-sm"
-                            data-tour="direct-consult-button"
-                            onclick={() => (applicantLookupOpen = true)}
-                        >
-                            <UserPlus class="size-4" />
-                            <span>Quick Lookup &amp; Scanner</span>
-                        </Button>
-                    {/if}
-                    {#if can_plan}
-                        <Link href={sessionsUrl}>
-                            <Button variant="outline" class="min-h-10 gap-2 font-semibold">
-                                <Calendar class="size-4" />
-                                <span>Manage Release Days</span>
+                <ResponsiveSessionActions compact={true}>
+                    {#snippet primary()}
+                        {#if page_state === 'ready' && dashboard}
+                            <Button variant="default" class="min-h-[44px] gap-2 font-semibold" data-tour="direct-consult-button" onclick={() => (applicantLookupOpen = true)}>
+                                <UserPlus class="size-4" /> Quick Lookup &amp; Scanner
                             </Button>
-                        </Link>
-                    {/if}
-                    {#if page_state === 'ready' && (settings?.policy_url || settings?.admission_support_url)}
-                        <details class="relative">
-                            <summary class="flex size-11 cursor-pointer list-none items-center justify-center rounded-md border bg-background text-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" aria-label="Release of Results settings" title="Release of Results settings">
-                                <Settings2 class="size-4" aria-hidden="true" />
-                            </summary>
-                            <div class="absolute right-0 z-30 mt-2 w-64 rounded-lg border bg-background p-3 shadow-lg" aria-label="Release of Results settings destinations">
-                                <p class="font-medium">Release of Results settings</p>
-                                <p class="mt-1 text-sm text-muted-foreground">Choose a configuration area you can access. These are not global preferences.</p>
-                                <div class="mt-3 grid gap-1">
-                                    {#if settings.policy_url}
-                                        <Link href={settings.policy_url} class="flex min-h-11 items-center rounded-md px-2 text-sm hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">Policy settings</Link>
-                                    {/if}
-                                    {#if settings.admission_support_url}
-                                        <Link href={settings.admission_support_url} class="flex min-h-11 items-center rounded-md px-2 text-sm hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">Decision Support</Link>
-                                    {/if}
-                                </div>
-                            </div>
-                        </details>
-                    {/if}
-                </div>
+                        {/if}
+                    {/snippet}
+                    <div class="flex w-full flex-col gap-2">
+                        <PrintDocumentsSlot slotKey="guidance_applicant_support">
+                            {#snippet children({ templates, openTemplate })}
+                                {#each templates as template (template.id)}
+                                    <Button variant="outline" class="min-h-[44px] whitespace-normal text-left" onclick={() => openTemplate(template)}>Print {template.name}</Button>
+                                {/each}
+                            {/snippet}
+                        </PrintDocumentsSlot>
+                        {#if can_plan}
+                            <Button href={sessionsUrl} variant="outline" class="min-h-[44px] gap-2">
+                                <Calendar class="size-4" /> Manage Release Days
+                            </Button>
+                        {/if}
+                        {#if page_state === 'ready' && online_consultation_enabled && settings?.policy_url}
+                            <Button href={settings.policy_url} variant="outline" class="min-h-[44px] gap-2">
+                                <Settings2 class="size-4" /> Policy settings
+                            </Button>
+                        {/if}
+                        {#if page_state === 'ready' && settings?.admission_support_url}
+                            <Button href={settings.admission_support_url} variant="outline" class="min-h-[44px] gap-2">
+                                <Settings2 class="size-4" /> Decision Support
+                            </Button>
+                        {/if}
+                    </div>
+                </ResponsiveSessionActions>
             {/snippet}
         </PageHeaderBar>
 
         <E2PageState state={page_state} />
 
         {#if page_state === 'ready' && dashboard}
-            <section class="space-y-4" data-tour="consultation-metrics-grid" aria-label="Release Day applicant summary">
+            <section class="space-y-4" aria-label="Release Day applicant summary" data-tour="consultation-hub-summary" data-tour-spotlight>
+                <h2 class="text-sm font-semibold text-foreground">Release Day summary</h2>
                 <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <button type="button" aria-label={`Pending Release ${dashboard.stats.pending_release ?? 0} applicants`} class="min-h-20 rounded-lg border border-border bg-card px-4 py-3 text-left hover:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" onclick={() => openMetric('pending')}>
                         <span class="text-xs font-semibold text-muted-foreground">Pending Release</span>
@@ -688,7 +684,7 @@
                 <!-- LEFT COLUMN: SCHEDULE TIMELINE & HIGH-DENSITY BATCH ROSTER (8 Cols) -->
                 <!-- ==================================================================== -->
                 <div class="space-y-6 {sidebarHidden ? 'lg:col-span-12' : 'lg:col-span-7'} {mobileViewTab !== 'today' ? 'hidden lg:block' : ''}">
-                    <section class="overflow-hidden">
+                    <section class="overflow-hidden" data-tour="consultation-hub-schedule" data-tour-spotlight>
                         <div class="border-b border-border/40 pb-4">
                             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
@@ -791,7 +787,7 @@
                                         <Input
                                             bind:value={batchSearchQuery}
                                             oninput={() => (batchPage = 1)}
-                                            placeholder="Search examinee by name, reference code, or room..."
+                                            placeholder="Search examinee by name, application number, or room..."
                                             class="h-9 pl-8 pr-8 text-xs"
                                             aria-label="Filter examinees in active batch"
                                         />
@@ -865,7 +861,7 @@
                                                         <div class="min-w-0">
                                                             <div class="flex items-center gap-1.5">
                                                                 <span class="font-mono text-xs font-bold text-foreground">
-                                                                    {applicant.reference_code}
+                                                                    {displayApplicationNumber(applicant.reference_code)}
                                                                 </span>
                                                                 {#if applicant.room}
                                                                     <span class="text-[10px] text-muted-foreground font-medium">
@@ -980,10 +976,9 @@
                     class="min-w-0 max-h-[70dvh] space-y-4 overflow-y-auto overscroll-y-contain pr-2 pb-2 [scrollbar-gutter:stable] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring lg:sticky lg:top-0 lg:col-span-5 lg:max-h-[max(16rem,calc(100dvh-12rem))] lg:self-start {sidebarHidden ? 'hidden' : ''} {mobileViewTab === 'today' ? 'hidden lg:block' : ''}"
                     role="region"
                     aria-label="Release Day sidebar queues"
-                    data-tour="release-day-applicants"
                     tabindex="0"
                 >
-                    <section class="overflow-hidden rounded-lg border border-border bg-card" aria-label="Release Day applicants">
+                    <section class="overflow-hidden rounded-lg border border-border bg-card" aria-label="Release Day applicants" data-tour="consultation-hub-queues" data-tour-spotlight>
                         <div class="space-y-3 border-b border-border p-3">
                             <div class="flex flex-wrap items-center gap-1" role="tablist" tabindex="-1" aria-label="Release Day applicant views" onkeydown={handleWorkspaceTabKeydown}>
                                 {#each [{ key: 'scheduled', label: 'Scheduled' }, { key: 'unscheduled', label: 'Unscheduled' }, { key: 'released', label: 'Released' }, { key: 'followups', label: 'Follow-ups' }] as tab (tab.key)}
@@ -1038,7 +1033,7 @@
                                                                 <li class="flex flex-wrap items-center justify-between gap-2 p-2.5">
                                                                     <div class="min-w-0">
                                                                         <p class="break-words text-xs font-semibold text-foreground">{applicant.name ?? 'Applicant'}</p>
-                                                                        <p class="font-mono text-[10px] text-muted-foreground">{applicant.reference_code}</p>
+                                                                        <p class="font-mono text-[10px] text-muted-foreground">{displayApplicationNumber(applicant.reference_code)}</p>
                                                                     </div>
                                                                     <div class="flex flex-wrap items-center gap-2">
                                                                         <Badge variant="outline" class="text-[10px]">{applicant.document_status === 'prepared' ? 'Prepared' : 'Not prepared'}</Badge>
@@ -1081,7 +1076,7 @@
                                             <li class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
                                                 <div class="min-w-0">
                                                     <p class="break-words text-sm font-semibold">{applicant.name ?? 'Applicant'}</p>
-                                                    <p class="font-mono text-xs text-muted-foreground">{applicant.reference_code}</p>
+                                                    <p class="font-mono text-xs text-muted-foreground">{displayApplicationNumber(applicant.reference_code)}</p>
                                                     {#if activeWorkspaceTab === 'followups' && applicant.scoring_blocker}
                                                         <p class="mt-1 text-xs text-muted-foreground">{applicant.scoring_blocker}</p>
                                                     {/if}

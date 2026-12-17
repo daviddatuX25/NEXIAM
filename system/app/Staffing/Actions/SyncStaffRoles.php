@@ -5,6 +5,7 @@ namespace App\Staffing\Actions;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\User;
 use App\Staffing\Support\EligibleSetupRecipients;
+use App\Staffing\Support\StaffAuthorityFence;
 use App\Staffing\Support\StaffRoleCeiling;
 use App\Staffing\Support\StaffTargetManagementScope;
 use App\Staffing\Support\UsableHrAdministratorPool;
@@ -20,6 +21,9 @@ class SyncStaffRoles
         private readonly StaffRoleCeiling $ceiling,
         private readonly StaffTargetManagementScope $targetScope,
         private readonly UsableHrAdministratorPool $hrAdministratorPool,
+        private readonly StaffAuthorityFence $authorityFence,
+        private readonly EligibleSetupRecipients $eligibleRecipients,
+        private readonly RevokeInstitutionalSetupDelegation $revokeSetupDelegation,
         private readonly RecordAuditEvent $recordAuditEvent,
     ) {}
 
@@ -55,45 +59,29 @@ class SyncStaffRoles
             throw new RuntimeException('Actor institution scope is invalid.');
         }
 
-        return DB::transaction(function () use ($actor, $target, $roles, $institutionId, $keepsHr): User {
-            $freshActor = $actor;
-            if (! $keepsHr) {
-                $this->hrAdministratorPool->lockInstitution($institutionId);
+        return DB::transaction(function () use ($actor, $target, $roles): User {
+            $fence = $this->authorityFence->lock($actor, [$target]);
+            $freshActor = $fence['actor'];
+            $freshTarget = $fence['targets'][0];
+            $institutionId = $fence['institution_id'];
 
-                $freshActor = User::query()
-                    ->whereKey($actor->id)
-                    ->with(['roles', 'staffProfile'])
-                    ->lockForUpdate()
-                    ->firstOrFail();
-                $actorProfile = $freshActor->staffProfile()->lockForUpdate()->first();
-                $freshActor->setRelation('staffProfile', $actorProfile);
-                if (! $actorProfile?->isActive() || (int) $actorProfile->institution_id !== $institutionId) {
-                    throw new RuntimeException('Actor is no longer active in this institution.');
-                }
+            if (! $this->ceiling->canManagePersonnel($freshActor)) {
+                throw new RuntimeException('Actor cannot manage personnel.');
             }
-
-            $freshTarget = User::query()
-                ->whereKey($target->getKey())
-                ->with(['roles', 'permissions', 'staffProfile'])
-                ->lockForUpdate()
-                ->firstOrFail();
-            $targetProfile = $freshTarget->staffProfile()->lockForUpdate()->first();
-            $freshTarget->setRelation('staffProfile', $targetProfile);
-            if ($targetProfile === null) {
-                throw new RuntimeException('Target is not a staff account.');
+            if (! $this->ceiling->canManageUser($freshActor, $freshTarget)) {
+                throw new RuntimeException('Cannot sync roles for staff of equal/higher rank or outside actor office.');
             }
+            $this->assertRoleHelpersAllowed($freshActor, $freshTarget, $roles);
+            $keepsHr = in_array('hr_administrator', $roles, true);
+            $targetProfile = $freshTarget->staffProfile;
 
             if (! $keepsHr) {
-                if ((int) $targetProfile->institution_id !== $institutionId
-                    || ! $this->targetScope->allows($freshActor, $freshTarget)) {
+                if (! $this->targetScope->allows($freshActor, $freshTarget)) {
                     throw new RuntimeException('Cannot sync roles for staff of equal/higher rank or outside actor office.');
                 }
-
-                $this->assertRoleHelpersAllowed($freshActor, $freshTarget, $roles);
                 if ($freshTarget->id === $freshActor->id && $freshTarget->hasRole('hr_administrator')) {
                     throw new RuntimeException('Cannot revoke your own HR role helper.');
                 }
-
                 if ($targetProfile->isActive()
                     && $freshTarget->hasRole('hr_administrator')
                     && ! $this->hrAdministratorPool->hasUsableAdministratorRemaining($institutionId, [(int) $freshTarget->id])) {
@@ -101,6 +89,9 @@ class SyncStaffRoles
                 }
             }
 
+            $previousRoles = $freshTarget->roles->pluck('name')->all();
+            $rolesChanged = array_diff($previousRoles, $roles) !== []
+                || array_diff($roles, $previousRoles) !== [];
             $freshTarget->syncRoles($roles);
             $this->recordAuditEvent->handle('hr.staff.roles_synced', [
                 'user_id' => $freshTarget->id,
@@ -108,8 +99,12 @@ class SyncStaffRoles
             ], (string) $freshActor->id);
 
             $freshTarget = $freshTarget->fresh(['roles', 'permissions', 'staffProfile']) ?? $freshTarget;
-            if (! app(EligibleSetupRecipients::class)->isEligible($freshTarget, (int) ($freshTarget->staffProfile?->institution_id ?? 0))) {
-                app(RevokeInstitutionalSetupDelegation::class)->revokeForLifecycleChange($freshTarget, $freshActor, 'Staff role or office assignment changed.');
+            if ($rolesChanged && ! $this->eligibleRecipients->isEligible($freshTarget, $institutionId)) {
+                $this->revokeSetupDelegation->revokeForLifecycleChange(
+                    $freshTarget,
+                    $freshActor,
+                    'Staff role or office assignment changed.',
+                );
             }
 
             return $freshTarget->fresh(['roles', 'permissions', 'staffProfile']) ?? $freshTarget;

@@ -5,6 +5,7 @@ namespace App\AdmissionEngine\DTOs;
 final readonly class ProgramCompatibilityItem
 {
     /**
+     * @param  float  $compatibilityIndex
      * @param  list<string>  $drivers
      * @param  array<string, mixed>|null  $radarComparison
      */
@@ -18,7 +19,6 @@ final readonly class ProgramCompatibilityItem
         public array $drivers,
         public ?array $radarComparison = null,
     ) {}
-
     /** @return array{rank:int, program_code:string, program_name:string, compatibility_index:float, band:string, passed_cutoff:bool, drivers:list<string>, radar_comparison:array<string,mixed>|null} */
     public function toArray(): array
     {

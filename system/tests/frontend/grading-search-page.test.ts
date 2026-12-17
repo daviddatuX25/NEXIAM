@@ -23,6 +23,7 @@ vi.mock('@inertiajs/svelte', async (importOriginal) => {
     return {
         ...actual,
         usePage: () => ({
+            component: 'Assessment/Grading',
             url: '/grading',
             props: {
                 auth: { user: { id: 17 } },

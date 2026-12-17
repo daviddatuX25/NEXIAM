@@ -207,6 +207,56 @@ test('a historical consulted assignment remains the latest appointment', functio
             ->where('release_day.appointment.status', ConsultationAssignment::STATUS_CONSULTED)
             ->where('release_day.appointment.scheduled_at', fn ($value) => is_string($value)));
 });
+test('completed consultation scheduling retains the latest own non-cancelled appointment', function (): void {
+    [$attempt, $applicant, $guidance] = releaseDayScenario('release-day-completed-schedule@example.test');
+    $assignment = addReleaseDayAppointment($attempt, ConsultationAssignment::STATUS_CONSULTED);
+    addReleaseDayDecision($attempt, $guidance->id, 'approve', 'completed-schedule-approval');
+    addReleaseDayAppointment($attempt, ConsultationAssignment::STATUS_CANCELLED);
+
+    $this->actingAs($applicant)
+        ->get(route('applicant.consultation'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('page_state', 'advised_completed')
+            ->where('assignment.id', $assignment->id)
+            ->where('assignment.status', ConsultationAssignment::STATUS_CONSULTED)
+            ->where('assignment.consulted_at', $assignment->consulted_at->toIso8601String())
+            ->where('assignment.session.code', $assignment->consultationSession->code)
+            ->where('assignment.session.scheduled_at', $assignment->consultationSession->scheduled_at->toIso8601String())
+            ->where('assignment.session.date', $assignment->consultationSession->scheduled_at->toDateString())
+            ->where('assignment.session.start_time', $assignment->consultationSession->scheduled_at->format('H:i'))
+            ->where('assignment.session.venue.id', $assignment->consultationSession->room_id)
+            ->where('sessions', [])
+            ->where('slot_switch', null));
+});
+
+test('completed consultation without an appointment remains distinct and cancelled rows are excluded', function (): void {
+    [$attempt, $applicant, $guidance] = releaseDayScenario('release-day-no-completed-schedule@example.test');
+    addReleaseDayAppointment($attempt, ConsultationAssignment::STATUS_CANCELLED);
+    addReleaseDayDecision($attempt, $guidance->id, 'approve', 'no-completed-schedule-approval');
+
+    $this->actingAs($applicant)
+        ->get(route('applicant.consultation'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('page_state', 'advised_completed')
+            ->where('assignment', null)
+            ->where('sessions', []));
+});
+
+test('completed appointment lookup does not substitute a foreign attempt row', function (): void {
+    [$attempt, $applicant, $guidance] = releaseDayScenario('release-day-foreign-completed-schedule@example.test');
+    [$otherAttempt] = releaseDayScenario('release-day-other-completed-schedule@example.test');
+    addReleaseDayAppointment($otherAttempt, ConsultationAssignment::STATUS_CONSULTED);
+    addReleaseDayDecision($attempt, $guidance->id, 'approve', 'foreign-completed-schedule-approval');
+
+    $this->actingAs($applicant)
+        ->get(route('applicant.consultation'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('page_state', 'advised_completed')
+            ->where('assignment', null));
+});
 
 test('online invitation is a redacted join projection and never exposes call secrets', function (): void {
     [$attempt, $applicant, $guidance] = releaseDayScenario('release-day-online-invitation@example.test');

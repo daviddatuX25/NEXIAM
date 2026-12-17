@@ -27,6 +27,12 @@ class ApplicantIdentity extends Model
         'sex',
         'email',
         'phone',
+        'lrn',
+        'place_of_birth',
+        'citizenship',
+        'religion',
+        'campus_preference_1',
+        'campus_preference_2',
     ];
 
     /**

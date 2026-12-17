@@ -1,395 +1,428 @@
-<script>
-  import { onDestroy, onMount } from 'svelte';
-  import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
-  import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
-  import { Button } from '@/Components/ui/button';
-  import { Input } from '@/Components/ui/input';
-  import { Label } from '@/Components/ui/label';
-  import { Link, router } from '@inertiajs/svelte';
-  import { ArrowLeft, Camera, CheckCircle2, FileImage, ScanLine, ShieldCheck, Upload, XCircle } from 'lucide-svelte';
-  import { newIdempotencyKey } from '@/lib/utils.js';
+<script lang="ts">
+    import { onMount, untrack } from 'svelte';
+    import { Link, router } from '@inertiajs/svelte';
+    import { ArrowLeft, FileImage, ShieldCheck, ScanLine } from 'lucide-svelte';
+    import OmrWorkbench from '@/Components/Omr/Workbench/OmrWorkbench.svelte';
+    import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+    import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+    import { buildOmrScannerTour } from '@/lib/walkthrough/tours/assessment-omr-camera-scanner';
+    import {
+        acceptOmrWorkbenchProjection,
+        isOmrWorkbenchProjection,
+        type OmrWorkbenchProjection,
+    } from '@/lib/omrWorkbench.js';
+    import {
+        createOmrWorkbenchClient,
+        isOmrWorkbenchClientError,
+        isOmrWorkbenchValidationError,
+        type OmrWorkbenchClient,
+    } from '@/lib/omrWorkbenchClient.js';
+    import {
+        captureAcceptanceFromProjection,
+        captureFramePayload,
+        captureInputFromFrame,
+    } from '@/lib/omrCaptureWorkbenchAdapter';
+    import type { OmrCaptureAction, OmrCaptureActionResult } from '@/lib/omrCaptureProtocol';
+    import {
+        clearOmrCaptureSessionRecovery,
+        saveOmrCaptureSessionRecovery,
+        OmrCaptureSessionRecoveryStorageError,
+    } from '@/lib/omrCaptureSessionRecovery';
+    import { newIdempotencyKey } from '@/lib/utils.js';
 
-  let {
-    applicant_number = '',
-    outcome = null,
-    candidates = [],
-    recovery = null,
-    pending_capture = null,
-    capture_url = '/scoring/omr/captures',
-  } = $props();
+    type Candidate = Record<string, any>;
+    type PendingCapture = Record<string, any>;
+    type Recovery = Record<string, any>;
 
-  let fileInput;
-  let videoEl;
-  let cameraStream = $state(null);
-  let cameraState = $state('starting');
-  let uploading = $state(false);
-  let uploadProgress = $state(0);
-  let retrying = $state(false);
-  let adopting = $state(false);
-  let resolvingApplicant = $state(false);
-  let selectingSession = $state(false);
-  let resolvingDisplayCode = $state(false);
-  let applicantNumber = $state('');
-  let displayCode = $state('');
-  let manualConfirmed = $state(false);
+    let {
+        applicant_number = '',
+        outcome = null,
+        workbench_projection = null,
+        workbench_urls = null,
+    } = $props<{
+        applicant_number?: string;
+        outcome?: string | null;
+        candidates?: Candidate[];
+        recovery?: Recovery | null;
+        pending_capture?: PendingCapture | null;
+        workbench_projection?: OmrWorkbenchProjection | null;
+        workbench_urls?: { show: string; capture: string } | null;
+    }>();
 
-  const identityRecoveryCodes = [
-    'applicant_unresolved',
-    'identity_unresolved',
-    'identity_conflict',
-    'unreadable',
-  ];
+    const bootstrap = untrack(() => ({ projection: workbench_projection, urls: workbench_urls }));
+    const initialProjection = isOmrWorkbenchProjection(bootstrap.projection) &&
+        bootstrap.projection.execution_kind === 'production' &&
+        bootstrap.projection.context.intake === true
+        ? bootstrap.projection
+        : null;
+    let projection = $state<OmrWorkbenchProjection | null>(initialProjection);
+    let projectionError = $state(initialProjection ? '' : 'The server did not provide a valid production intake workbench. Reload Scoring → Scan; no camera or capture has been started.');
+    let commandError = $state('');
+    let pendingPanel = $state<HTMLElement | null>(null);
+    let stageView = $state<'camera' | 'queue' | 'review' | 'triage'>(
+        initialProjection?.context.intake_pending ? 'queue' : 'camera',
+    );
+    let requestBusy = $state(false);
+    let retrying = $state(false);
+    let adopting = $state(false);
+    let resolvingApplicant = $state(false);
+    let selectingSession = $state(false);
+    let resolvingDisplayCode = $state(false);
+    let applicantNumber = $state('');
+    let displayCode = $state('');
+    let manualConfirmed = $state(false);
+    let recoveryCleanupIssue = $state('');
 
-  const pendingActions = $derived(pending_capture?.actions ?? {});
-  const pendingCandidates = $derived(
-    pending_capture?.candidates?.length ? pending_capture.candidates : candidates,
-  );
-  const resolvedSession = $derived(pending_capture?.status === 'ready');
-  const manualIdentityAllowed = $derived(
-    pending_capture !== null && identityRecoveryCodes.includes(pending_capture.resolution_code),
-  );
-  const displayCodeAllowed = $derived(
-    pending_capture !== null &&
-      ['absent', 'undecodable'].includes(pending_capture.qr_state) &&
-      recovery?.secondary_action === 'enter_display_code',
-  );
+    const workbenchId = $derived(projection?.workbench_id ?? '');
+    const actorId = $derived(projection?.context?.actor_id ?? null);
+    const intakeToken = $derived(typeof projection?.context?.intake_token === 'string' ? projection.context.intake_token : '');
+    const intakePending = $derived((projection?.context?.intake_pending ?? null) as PendingCapture | null);
+    const intakeRecovery = $derived((projection?.context?.intake_recovery ?? null) as Recovery | null);
+    const terminalIntakeRejection = $derived(
+        projection?.commands.length === 0 &&
+        projection.context.capture_receipt?.status === 'rejected' &&
+        projection.context.capture_receipt.page_no === 1 &&
+        typeof projection.context.capture_receipt.operation_id === 'string' &&
+        typeof projection.context.capture_receipt.target_key === 'string',
+    );
+    const intakeCandidates = $derived(Array.isArray(projection?.context?.intake_candidates) ? projection.context.intake_candidates as Candidate[] : []);
+    const pendingActions = $derived(intakePending?.actions ?? {});
+    const manualIdentityAllowed = $derived(
+        intakePending !== null && ['applicant_unresolved', 'identity_unresolved', 'identity_conflict', 'unreadable'].includes(String(intakePending.resolution_code ?? '')),
+    );
+    const displayCodeAllowed = $derived(
+        intakePending !== null && ['absent', 'undecodable'].includes(String(intakePending.qr_state ?? '')) &&
+        intakeRecovery?.secondary_action === 'enter_display_code',
+    );
+    let workbenchClient = $state<OmrWorkbenchClient | null>(
+        initialProjection && bootstrap.urls?.show && bootstrap.urls?.capture
+            ? createOmrWorkbenchClient({
+                  workbenchId: initialProjection.workbench_id,
+                  executionKind: 'production',
+                  urls: bootstrap.urls,
+              })
+            : null,
+    );
 
-  const scannerContext = $derived.by(() => {
-    const entityKey = String(pending_capture?.id ?? 'station');
-    const isBlk = recovery !== null;
-    const safetyKey = `${pending_capture ? pending_capture.status : 'idle'}:${cameraState}:${resolvedSession ? 'res' : 'unres'}:${isBlk ? 'blk' : 'ok'}:${manualIdentityAllowed ? 'manual' : 'auto'}:${displayCodeAllowed ? 'disp' : 'norm'}`;
-
-    return {
-      entityKey,
-      safetyKey,
-      freshness: 'current',
-      hasPendingCapture: pending_capture !== null,
-      captureStatus: pending_capture?.status ?? null,
-      cameraState,
-      isResolvedSession: resolvedSession,
-      manualIdentityAllowed,
-      displayCodeAllowed,
-      isBlocked: isBlk,
-      recoveryCode: recovery?.code ?? null,
-      recoveryOwner: recovery?.owner ?? null,
-      candidateCount: pendingCandidates.length,
-      sessionCode: pending_capture?.session?.exam_code ?? null,
-      roomName: pending_capture?.session?.room_name ?? null,
-    };
-  });
-  onMount(() => {
-    if (pending_capture === null) startCamera();
-  });
-
-  onDestroy(() => {
-    stopCamera();
-  });
-
-  async function startCamera() {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      cameraState = 'unavailable';
-      return;
+    function applyProjection(next: unknown): OmrWorkbenchProjection {
+        if (!isOmrWorkbenchProjection(next) || next.execution_kind !== 'production' || next.context.intake !== true ||
+            (projection && next.workbench_id !== projection.workbench_id)) {
+            throw new Error('The server returned a projection outside this production intake context.');
+        }
+        if (projection && !acceptOmrWorkbenchProjection(projection, next)) {
+            return projection;
+        }
+        projection = next;
+        projectionError = '';
+        return next;
     }
-    try {
-      cameraStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
-        audio: false,
-      });
-      if (!videoEl) return;
-      videoEl.srcObject = cameraStream;
-      await videoEl.play();
-      cameraState = 'ready';
-    } catch {
-      cameraState = 'unavailable';
+    $effect(() => {
+        const serverProjection = workbench_projection;
+        if (
+            isOmrWorkbenchProjection(serverProjection) &&
+            serverProjection.execution_kind === 'production' &&
+            serverProjection.context.intake === true &&
+            (!projection || acceptOmrWorkbenchProjection(projection, serverProjection))
+        ) {
+            projection = serverProjection;
+            projectionError = '';
+        }
+    });
+
+
+    onMount(() => {
+        if (workbenchClient) {
+            void workbenchClient.load().then(applyProjection).catch((error: unknown) => {
+                projectionError = error instanceof Error ? error.message : 'The intake workbench could not be refreshed.';
+            });
+        }
+    });
+
+    async function capture(frame: any, operation: any) {
+        const activeClient = workbenchClient;
+        const current = projection;
+        if (!activeClient || !current || !intakeToken) {
+            throw new Error('The server-authorized intake context is unavailable. No capture was submitted.');
+        }
+        if (frame?.kind !== 'raw') {
+            throw new Error('Pre-session intake accepts only the original local image. Phone frames are unavailable.');
+        }
+        if (operation?.target?.workbenchId !== current.workbench_id || operation.target.targetKey !== frame.targetKey) {
+            throw new Error('The server-issued intake capture target changed. Retake the original image.');
+        }
+        if (!saveOmrCaptureSessionRecovery(actorId, current.workbench_id, operation)) {
+            throw new OmrCaptureSessionRecoveryStorageError();
+        }
+        try {
+            const next = await activeClient.captureStart(
+                captureInputFromFrame(frame),
+                {
+                    ...captureFramePayload(frame, operation, { policy: 'keep_original', quad: null }),
+                    intake_token: intakeToken,
+                },
+                current.revision,
+            );
+            const receipt = captureAcceptanceFromProjection(next, operation);
+            applyProjection(next);
+            if (receipt.status === 'accepted') stageView = 'queue';
+            if (receipt.status !== 'pending' && !clearOmrCaptureSessionRecovery(actorId, current.workbench_id, operation)) {
+                recoveryCleanupIssue = 'The server confirmed the outcome, but its recovery reference could not be cleared. Reload and check the outcome before another capture.';
+            }
+            return receipt;
+        } catch (error: unknown) {
+            if (isOmrWorkbenchValidationError(error) || (isOmrWorkbenchClientError(error) && [401, 419].includes(error.status))) {
+                clearOmrCaptureSessionRecovery(actorId, current.workbench_id, operation);
+            }
+            throw error;
+        }
     }
-  }
 
-  function stopCamera() {
-    cameraStream?.getTracks?.().forEach((track) => track.stop());
-    cameraStream = null;
-  }
+    async function reconcile(operation: any) {
+        const activeClient = workbenchClient;
+        if (!activeClient) throw new Error('Reload the server-issued intake workbench before checking this capture.');
+        const next = await activeClient.reconcileCapture(operation.operationId, operation.idempotencyKey);
+        const receipt = captureAcceptanceFromProjection(next, operation);
+        applyProjection(next);
+        if (receipt.status === 'accepted') stageView = 'queue';
+        return receipt;
+    }
 
-  function triggerUpload() {
-    fileInput?.click();
-  }
+    async function captureAction(action: OmrCaptureAction): Promise<OmrCaptureActionResult> {
+        return { supported: false, action, reason: 'unsupported' };
+    }
 
-  function onFileChange(event) {
-    const file = event.currentTarget.files?.[0];
-    if (file) uploadCapture(file);
-    event.currentTarget.value = '';
-  }
+    function selectIntakeRecord(sheet: { id: number }): false {
+        if (sheet.id !== Number(intakePending?.id)) {
+            projectionError = 'This intake record does not belong to the current workbench.';
+            return false;
+        }
+        stageView = 'queue';
+        queueMicrotask(() => {
+            pendingPanel?.focus({ preventScroll: true });
+            pendingPanel?.scrollIntoView?.({ block: 'start' });
+        });
+        return false;
+    }
 
-  function captureFrame() {
-    if (!videoEl || cameraState !== 'ready') return;
-    const width = videoEl.videoWidth;
-    const height = videoEl.videoHeight;
-    if (!width || !height) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    canvas.getContext('2d')?.drawImage(videoEl, 0, 0, width, height);
-    canvas.toBlob((blob) => {
-      if (blob) uploadCapture(new File([blob], `omr-capture-${Date.now()}.jpg`, { type: 'image/jpeg' }));
-    }, 'image/jpeg', 0.92);
-  }
+    function postPending(action: string, data: Record<string, unknown> = {}, onStart?: () => void, onFinish?: () => void, onSuccess?: () => void) {
+        const url = pendingActions[action];
+        if (typeof url !== 'string' || !intakePending || requestBusy) return;
+        requestBusy = true;
+        commandError = '';
+        onStart?.();
+        router.post(url, {
+            ...data,
+            expected_version: intakePending.version,
+            idempotency_key: newIdempotencyKey(),
+        }, {
+            onSuccess: () => onSuccess?.(),
+            onError: (errors) => {
+                commandError = typeof errors.scanner === 'string'
+                    ? errors.scanner
+                    : 'The recovery action was not accepted. Refresh this preserved intake before trying again.';
+            },
+            onFinish: () => {
+                requestBusy = false;
+                onFinish?.();
+            },
+        });
+    }
 
-  function uploadCapture(file) {
-    if (uploading || !file) return;
-    uploading = true;
-    uploadProgress = 0;
-    router.post(
-      capture_url,
-      {
-        image: file,
-        client_capture_id: newIdempotencyKey(),
-        idempotency_key: newIdempotencyKey(),
-      },
-      {
-        forceFormData: true,
-        onProgress: (progress) => {
-          const percentage = Number(progress?.percentage);
-          if (Number.isFinite(percentage)) {
-            uploadProgress = Math.min(100, Math.max(0, percentage));
-          }
-        },
-        onFinish: () => {
-          uploading = false;
-          uploadProgress = 0;
-        },
-      },
-    );
-  }
+    function submitApplicant(event: SubmitEvent) {
+        event.preventDefault();
+        const value = applicantNumber.trim();
+        if (!value || !manualIdentityAllowed) return;
+        postPending('resolve_applicant', { applicant_number: value }, () => (resolvingApplicant = true), () => (resolvingApplicant = false));
+    }
 
-  function retryCapture() {
-    if (!pendingActions.retry || retrying || pending_capture === null) return;
-    retrying = true;
-    router.post(
-      pendingActions.retry,
-      {
-        expected_version: pending_capture.version,
-        idempotency_key: newIdempotencyKey(),
-      },
-      { onFinish: () => (retrying = false) },
-    );
-  }
+    function chooseSession(id: unknown) {
+        const sessionId = Number(id);
+        if (!Number.isSafeInteger(sessionId) || sessionId < 1) return;
+        postPending('select_session', { grading_session_id: sessionId }, () => (selectingSession = true), () => (selectingSession = false));
+    }
 
-  function submitApplicant(event) {
-    event.preventDefault();
-    const value = applicantNumber.trim();
-    if (!pendingActions.resolve_applicant || !value || resolvingApplicant || pending_capture === null) return;
-    resolvingApplicant = true;
-    router.post(
-      pendingActions.resolve_applicant,
-      {
-        applicant_number: value,
-        expected_version: pending_capture.version,
-        idempotency_key: newIdempotencyKey(),
-      },
-      { onFinish: () => (resolvingApplicant = false) },
-    );
-  }
-  function chooseSession(id) {
-    if (!pendingActions.select_session || selectingSession || pending_capture === null) return;
-    selectingSession = true;
-    router.post(
-      pendingActions.select_session,
-      {
-        exam_session_id: Number(id),
-        expected_version: pending_capture.version,
-        idempotency_key: newIdempotencyKey(),
-      },
-      { onFinish: () => (selectingSession = false) },
-    );
-  }
-  function submitDisplayCode(event) {
-    event.preventDefault();
-    const value = displayCode.trim();
-    if (!pendingActions.resolve_display_code || !value || !manualConfirmed || resolvingDisplayCode || pending_capture === null) return;
-    resolvingDisplayCode = true;
-    router.post(
-      pendingActions.resolve_display_code,
-      {
-        display_code: value,
-        manual_confirmed: true,
-        expected_version: pending_capture.version,
-        idempotency_key: newIdempotencyKey(),
-      },
-      {
-        onSuccess: () => {
-          displayCode = '';
-          manualConfirmed = false;
-        },
-        onFinish: () => (resolvingDisplayCode = false),
-      },
-    );
-  }
+    function submitDisplayCode(event: SubmitEvent) {
+        event.preventDefault();
+        const value = displayCode.trim();
+        if (!value || !manualConfirmed || !displayCodeAllowed) return;
+        postPending('resolve_display_code', { display_code: value, manual_confirmed: true }, () => (resolvingDisplayCode = true), () => (resolvingDisplayCode = false), () => {
+            displayCode = '';
+            manualConfirmed = false;
+        });
+    }
 
-  function adoptCapture() {
-    if (!pendingActions.adopt || adopting || pending_capture === null) return;
-    adopting = true;
-    router.post(
-      pendingActions.adopt,
-      {
-        expected_version: pending_capture.version,
-        idempotency_key: newIdempotencyKey(),
-      },
-      { onFinish: () => (adopting = false) },
-    );
-  }
+    function retryCapture() {
+        postPending('retry', {}, () => (retrying = true), () => (retrying = false));
+    }
 
-  function openRecoveryDestination() {
-    if (recovery?.destination_url) window.location.assign(recovery.destination_url);
-  }
+    function adoptCapture() {
+        postPending('adopt', {}, () => (adopting = true), () => (adopting = false));
+    }
 
-  function openLegacyMonitoring(candidate) {
-    if (!candidate?.monitoring_url) return;
-    const returnTo = '/scoring/omr?applicant_number=' + encodeURIComponent(applicant_number.trim());
-    const separator = candidate.monitoring_url.includes('?') ? '&' : '?';
-    window.location.assign(`${candidate.monitoring_url}${separator}return_to=${encodeURIComponent(returnTo)}`);
-  }
+    function openRecoveryDestination() {
+        if (typeof intakeRecovery?.destination_url === 'string') window.location.assign(intakeRecovery.destination_url);
+    }
+
+    function openMonitoring(candidate: Candidate) {
+        if (typeof candidate?.monitoring_url !== 'string') return;
+        const returnTo = '/scoring/omr?applicant_number=' + encodeURIComponent(String(applicant_number ?? '').trim());
+        const separator = candidate.monitoring_url.includes('?') ? '&' : '?';
+        window.location.assign(`${candidate.monitoring_url}${separator}return_to=${encodeURIComponent(returnTo)}`);
+    }
+
+    let tourOpen = $state(false);
+    const guideDefinition = $derived(buildOmrScannerTour());
 </script>
 
 <svelte:head><title>Answer Sheet Scanner · NEXIAM</title></svelte:head>
 
-<StaffLayout breadcrumbs={[{ label: 'Scoring', href: '/scoring' }, { label: 'Answer Sheet Scanner' }]}>
-  <div class="mx-auto min-w-0 max-w-4xl space-y-6 p-4 sm:p-6">
-    <PageHeaderBar
-      title="Answer Sheet Scanner"
-      description="Capture physical answer sheets to verify QR provenance, read applicant identifiers, and match submitted exam sessions."
-      tourKey="assessment-omr-camera-scanner"
-      context={scannerContext}
+<div
+    class="min-w-0"
+    data-xiam-surface="assessment-omr-camera-scanner"
+    data-walkthrough-blocker={requestBusy || retrying || adopting || resolvingApplicant ? 'true' : undefined}
+>
+{#if projection}
+    <OmrWorkbench
+        {projection}
+        {stageView}
+        onStageViewChange={(view) => (stageView = view)}
+        onSelectSheet={selectIntakeRecord}
+        sessionTitle="Scoring intake · Beta"
+        cameraDeckProps={{
+            workbenchId,
+            actorId,
+            clientCaptureId: projection.context.capture_target?.client_capture_id ?? null,
+            currentPage: 1,
+            pageCount: 1,
+            captureRevision: projection.context.capture_target?.target_revision ?? null,
+            instanceId: null,
+            sheetId: null,
+            registrationMode: 'document_bound',
+            mode: 'manual',
+            cameraEnabled: true,
+            paused: false,
+            disabled: !workbenchClient || !intakeToken || recoveryCleanupIssue !== '' || !projection.commands.includes('capture_start'),
+            disabledReason: recoveryCleanupIssue
+                ? recoveryCleanupIssue
+                : intakePending
+                  ? 'The original is preserved. Resolve its intake details or return to Scoring to scan another paper.'
+                  : terminalIntakeRejection
+                    ? 'This intake was rejected. Start a fresh Scoring intake before capturing another original.'
+                    : 'No new capture is authorized in this intake. Check any saved capture outcome, or return to Scoring.',
+            cameraCaption: 'Resolve the paper and session before review. Capturing alone never writes a score.',
+            allowCropReview: false,
+            preserveOriginalUpload: true,
+            allowUpload: true,
+            singleUpload: true,
+            onCapture: capture,
+            onReconcile: reconcile,
+            onCaptureAction: captureAction,
+            pairingUnavailableReason: 'pre_session_intake',
+        }}
     >
-      {#snippet actions()}
-        <Link href="/scoring">
-          <Button variant="outline" class="min-h-10 gap-2"><ArrowLeft class="size-4" /> Back to scoring</Button>
-        </Link>
-      {/snippet}
-    </PageHeaderBar>
-
-    {#if pending_capture === null}
-      <section class="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6" data-tour="omr-scanner-capture">
-        <div class="flex items-start gap-3">
-          <div class="rounded-lg bg-primary/10 p-2 text-primary"><ScanLine class="size-5" /></div>
-          <div>
-            <h2 class="font-semibold tracking-tight">Capture the paper</h2>
-            <p class="mt-1 text-sm text-muted-foreground">
-              Use the camera or upload one clear image. Do not type an Applicant Number until the scan reports an unreadable or unresolved identity.
-            </p>
-          </div>
-        </div>
-
-        <div class="mt-5 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-          <div class="overflow-hidden rounded-xl border border-border bg-muted/40">
-            <video bind:this={videoEl} class="aspect-[4/3] h-full min-h-56 w-full object-cover" playsinline muted></video>
-            {#if cameraState !== 'ready'}
-              <div class="flex items-center gap-2 p-3 text-sm text-muted-foreground">
-                {#if cameraState === 'unavailable'}<XCircle class="size-4" /> Camera unavailable; use image upload.
-                {:else}<Camera class="size-4" /> Requesting camera access…{/if}
-              </div>
-            {/if}
-          </div>
-          <div class="flex flex-col justify-center gap-3">
-            <Button class="min-h-11 gap-2" onclick={captureFrame} disabled={uploading || cameraState !== 'ready'}>
-              <Camera class="size-4" /> {uploading ? 'Uploading capture…' : 'Capture frame'}
-            </Button>
-            <Button variant="outline" class="min-h-11 gap-2" onclick={triggerUpload} disabled={uploading}>
-              <Upload class="size-4" /> Upload image
-            </Button>
-            {#if uploading}
-              <div class="space-y-1" aria-live="polite">
-                <div class="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Uploading capture</span>
-                  <span>{Math.round(uploadProgress)}%</span>
+        {#snippet captureContent()}
+            <section class="mb-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5" aria-label="Pre-session intake notice">
+                <div class="flex items-start gap-3">
+                    <span class="rounded-lg bg-primary/10 p-2 text-primary"><ScanLine class="size-5" /></span>
+                    <div>
+                        <h2 class="font-semibold tracking-tight">Capture an original paper image</h2>
+                        <p class="mt-1 text-sm leading-relaxed text-muted-foreground">Preserve the original image, then resolve the paper and its eligible session. Capturing alone never writes a score.</p>
+                    </div>
                 </div>
-                <div
-                  class="h-1.5 w-full overflow-hidden rounded-full bg-muted"
-                  role="progressbar"
-                  aria-label="Upload progress"
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  aria-valuenow={Math.round(uploadProgress)}
-                >
-                  <div class="h-full rounded-full bg-primary transition-[width] duration-200" style={`width: ${uploadProgress}%`}></div>
-                </div>
-              </div>
+            </section>
+            {#if projectionError}
+                <p class="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-sm" role="alert">{projectionError}</p>
             {/if}
-            <input bind:this={fileInput} class="hidden" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onchange={onFileChange} />
-            <p class="text-xs leading-5 text-muted-foreground">
-              The original image is preserved server-side. QR/template verification and all identity/session matching stay server-authoritative.
-            </p>
-          </div>
-        </div>
-      </section>
-    {:else}
-      <section class="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6" data-tour="omr-scanner-capture-status">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="flex items-start gap-3">
-            <div class="rounded-lg bg-primary/10 p-2 text-primary"><FileImage class="size-5" /></div>
-            <div>
-              <h2 class="font-semibold tracking-tight">Preserved capture #{pending_capture.id}</h2>
-              <p class="mt-1 text-sm text-muted-foreground">The same immutable image remains attached while identity or session recovery is completed.</p>
-            </div>
-          </div>
-          <span class="rounded-full border border-border px-2.5 py-1 text-xs font-semibold uppercase tracking-wide">{pending_capture.status}</span>
-        </div>
-
-        {#if pending_capture.status === 'analyzing'}
-          <div class="mt-5 flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm"><ScanLine class="size-4 animate-pulse" /> Verifying QR, template, and sheet marks…</div>
-        {:else if resolvedSession}
-          <div class="mt-5 rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-4">
-            <div class="flex items-start gap-2"><CheckCircle2 class="mt-0.5 size-5 text-emerald-600" /><div><h3 class="font-semibold">Session resolved</h3><p class="mt-1 text-sm text-muted-foreground">{pending_capture.session?.exam_code ?? 'Verified session'} · {pending_capture.session?.room_name ?? 'Room unavailable'}</p></div></div>
-            <p class="mt-3 text-sm text-muted-foreground">The capture is ready to enter the existing review workbench. No score is written until staff review and batch confirmation.</p>
-            <Button class="mt-4 min-h-10 gap-2" onclick={adoptCapture} disabled={adopting}><ShieldCheck class="size-4" /> {adopting ? 'Adopting…' : 'Open review workbench'}</Button>
-          </div>
-        {/if}
-      </section>
-    {/if}
-
-    {#if recovery}
-      <section class="rounded-xl border border-amber-500/40 bg-amber-500/5 p-5 sm:p-6" role="alert">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div><h2 class="font-semibold text-amber-800 dark:text-amber-300">{recovery.title}</h2><p class="mt-1 text-sm text-muted-foreground">{recovery.explanation}</p></div>
-          <span class="w-fit rounded-full border border-amber-500/40 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300">Scoring blocked</span>
-        </div>
-        <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2"><div><dt class="text-muted-foreground">Responsible owner</dt><dd class="font-medium">{recovery.owner}</dd></div><div><dt class="text-muted-foreground">Support code</dt><dd class="font-mono font-medium">{recovery.code}</dd></div></dl>
-        {#if recovery.primary_action === 'open_monitoring' && recovery.destination_url}
-          <Button class="mt-4 min-h-10" onclick={openRecoveryDestination}>Open Exam Monitoring</Button>
-        {:else if recovery.primary_action === 'retry_scan' && pending_capture}
-          <Button class="mt-4 min-h-10 gap-2" onclick={retryCapture} disabled={retrying}><ScanLine class="size-4" /> {retrying ? 'Retrying…' : 'Retry this preserved capture'}</Button>
-        {/if}
-      </section>
-    {/if}
-    {#if manualIdentityAllowed}
-      <section class="rounded-xl border border-border bg-card p-5 sm:p-6" data-tour="omr-scanner-applicant-number">
-        <h2 class="font-semibold tracking-tight">Applicant Number needs staff confirmation</h2>
-        <p class="mt-1 text-sm text-muted-foreground">The machine identity was absent, unreadable, or unresolved. Enter only the printed Applicant Number; names, birthdate, room, time, handwriting, and observed Set are not used to infer a session.</p>
-        <form class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end" onsubmit={submitApplicant}>
-          <div class="min-w-0 flex-1 space-y-2"><Label for="manual-applicant-number">Applicant Number</Label><Input id="manual-applicant-number" bind:value={applicantNumber} autocomplete="off" maxlength="64" pattern="[A-Za-z0-9._-]+" required /></div>
-          <Button type="submit" class="min-h-10 gap-2" disabled={resolvingApplicant || !applicantNumber.trim()}><ShieldCheck class="size-4" /> {resolvingApplicant ? 'Matching…' : 'Match eligible records'}</Button>
-        </form>
-      </section>
-    {/if}
-
-    {#if displayCodeAllowed}
-      <section class="rounded-xl border border-border bg-card p-5 sm:p-6" data-tour="omr-scanner-display-code">
-        <h2 class="font-semibold tracking-tight">QR recovery: use the printed Display Code</h2>
-        <p class="mt-1 text-sm text-muted-foreground">This option is available only when the QR is absent or unreadable. A present-but-invalid QR can never be bypassed.</p>
-        <form class="mt-4 space-y-3" onsubmit={submitDisplayCode}>
-          <div class="space-y-2"><Label for="display-code">Display Code</Label><Input id="display-code" bind:value={displayCode} autocomplete="off" maxlength="64" required /></div>
-          <label class="flex items-start gap-2 text-sm"><input type="checkbox" bind:checked={manualConfirmed} class="mt-1" /> <span>I verified this printed Display Code against the preserved paper.</span></label>
-          <Button type="submit" class="min-h-10" disabled={resolvingDisplayCode || !displayCode.trim() || !manualConfirmed}>{resolvingDisplayCode ? 'Resolving…' : 'Record Display Code and retry'}</Button>
-        </form>
-      </section>
-    {/if}
-
-    {#if pending_capture && pendingCandidates.length > 1}
-      <section class="rounded-xl border border-border bg-card p-5 sm:p-6">
-        <h2 class="font-semibold tracking-tight">Choose the verified session</h2>
-        <p class="mt-1 text-sm text-muted-foreground">Multiple eligible submitted sessions match. Choose explicitly; no other paper detail breaks the tie.</p>
-        <div class="mt-4 grid gap-3 sm:grid-cols-2">{#each pendingCandidates as candidate (candidate.exam_session_id)}<button type="button" class="rounded-lg border border-border p-4 text-left transition-colors hover:border-primary/50 hover:bg-primary/5" onclick={() => chooseSession(candidate.exam_session_id)} disabled={selectingSession}><strong class="block">{candidate.exam_code}</strong><span class="mt-1 block text-sm text-muted-foreground">{candidate.room_name}</span><span class="mt-3 block text-sm font-semibold text-primary">{selectingSession ? 'Selecting…' : 'Use this session'}</span></button>{/each}</div>
-      </section>
-    {:else if !pending_capture && outcome === 'selection_required' && candidates.length > 1}
-      <section class="rounded-xl border border-border bg-card p-5 sm:p-6"><h2 class="font-semibold tracking-tight">Choose the verified session</h2><p class="mt-1 text-sm text-muted-foreground">Multiple eligible submitted sessions match. Choose explicitly; no other paper detail breaks the tie.</p><div class="mt-4 grid gap-3 sm:grid-cols-2">{#each candidates as candidate (candidate.exam_session_id)}<button type="button" class="rounded-lg border border-border p-4 text-left" onclick={() => openLegacyMonitoring(candidate)}><strong class="block">{candidate.exam_code}</strong><span class="mt-1 block text-sm text-muted-foreground">{candidate.room_name}</span><span class="mt-3 block text-sm font-semibold text-primary">Open session workbench</span></button>{/each}</div></section>
-    {/if}
-  </div>
-</StaffLayout>
+            {#if terminalIntakeRejection && !recoveryCleanupIssue}
+                <Link href="/scoring/omr" preserveState={false} class="mb-3 inline-flex min-h-11 items-center rounded-lg border border-border px-4 py-2 text-sm font-semibold">Start a fresh Scoring intake</Link>
+            {/if}
+        {/snippet}
+        {#snippet queueContent()}
+            {#if recoveryCleanupIssue}
+                <p class="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-sm" role="alert">{recoveryCleanupIssue}</p>
+            {/if}
+            {#if commandError}
+                <p class="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-sm" role="alert">{commandError}</p>
+            {/if}
+            {#if intakePending}
+                <section bind:this={pendingPanel} tabindex="-1" class="space-y-3 rounded-lg border border-border bg-background/70 p-4" aria-label="Pending intake record">
+                    <div class="flex items-start gap-3"><FileImage class="mt-0.5 size-5 text-primary" /><div><h3 class="font-semibold">Pending intake record #{intakePending.id}</h3><p class="mt-1 text-sm text-muted-foreground">This is a pre-session record, not a batch or scoring sheet. It remains tied to the preserved original while the server resolves identity and eligible sessions.</p></div></div>
+                    <p class="text-sm">Status: <strong>{intakePending.status ?? 'pending'}</strong></p>
+                    {#if typeof intakePending.original_image_url === 'string'}
+                        <img class="max-h-96 w-full rounded-md border border-border object-contain" src={intakePending.original_image_url} alt="Server-protected original intake image" />
+                    {/if}
+                    {#if intakePending.status === 'ready' || intakePending.status === 'resolved'}
+                        <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3"><p class="text-sm">An eligible submitted session is resolved. Open its real session-bound review workbench to continue.</p><button type="button" class="min-h-10 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" onclick={adoptCapture} disabled={adopting || requestBusy || typeof pendingActions.adopt !== 'string'}><ShieldCheck class="mr-1 inline size-4" />{adopting ? 'Opening…' : 'Open review workbench'}</button></div>
+                    {/if}
+                </section>
+            {/if}
+            {#if intakeRecovery}
+                <section class="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-4" role="alert">
+                    <h3 class="font-semibold">{intakeRecovery.title ?? intakeRecovery.code ?? 'Intake needs attention'}</h3>
+                    <p class="mt-1 text-sm text-muted-foreground">{intakeRecovery.explanation ?? 'The preserved intake remains held while this recovery condition is addressed.'}</p>
+                    {#if intakeRecovery.primary_action === 'open_monitoring' && intakeRecovery.destination_url}
+                        <button type="button" class="mt-3 min-h-10 rounded-md border border-border px-3 py-2 text-sm font-semibold" onclick={openRecoveryDestination}>Open Exam Monitoring</button>
+                    {:else if intakeRecovery.primary_action === 'retry_scan' && intakePending}
+                        <button type="button" class="mt-3 min-h-10 rounded-md border border-border px-3 py-2 text-sm font-semibold" onclick={retryCapture} disabled={retrying || requestBusy}>{retrying ? 'Retrying…' : 'Retry this preserved capture'}</button>
+                    {/if}
+                </section>
+            {/if}
+            {#if manualIdentityAllowed}
+                <section class="mt-3 rounded-lg border border-border bg-card p-4" aria-label="Applicant identity recovery">
+                    <h3 class="font-semibold">Applicant Number needs staff confirmation</h3>
+                    <p class="mt-1 text-sm text-muted-foreground">Enter only the printed Applicant Number when the server reports unresolved or unreadable identity. Do not infer a session from names, room, time, handwriting, or Set.</p>
+                    <form class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end" onsubmit={submitApplicant}>
+                        <label class="min-w-0 flex-1 space-y-1 text-sm font-medium" for="intake-applicant-number">Applicant Number<input id="intake-applicant-number" class="w-full rounded-md border border-input bg-background px-3 py-2" bind:value={applicantNumber} autocomplete="off" maxlength="64" pattern="[A-Za-z0-9._-]+" required /></label>
+                        <button type="submit" class="min-h-10 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={resolvingApplicant || requestBusy || !applicantNumber.trim()}>Match eligible records</button>
+                    </form>
+                </section>
+            {/if}
+            {#if displayCodeAllowed}
+                <section class="mt-3 rounded-lg border border-border bg-card p-4" aria-label="Display Code recovery">
+                    <h3 class="font-semibold">QR recovery: use the printed Display Code</h3>
+                    <p class="mt-1 text-sm text-muted-foreground">Available only when the QR is absent or unreadable. A present-but-invalid QR cannot be bypassed.</p>
+                    <form class="mt-3 space-y-3" onsubmit={submitDisplayCode}>
+                        <label class="block space-y-1 text-sm font-medium" for="intake-display-code">Display Code<input id="intake-display-code" class="w-full rounded-md border border-input bg-background px-3 py-2" bind:value={displayCode} autocomplete="off" maxlength="64" required /></label>
+                        <label class="flex items-start gap-2 text-sm"><input type="checkbox" bind:checked={manualConfirmed} /><span>I verified this printed Display Code against the preserved paper.</span></label>
+                        <button type="submit" class="min-h-10 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={resolvingDisplayCode || requestBusy || !displayCode.trim() || !manualConfirmed}>Record Display Code and retry</button>
+                    </form>
+                </section>
+            {/if}
+            {#if intakePending && intakeCandidates.length > 1}
+                <section class="mt-3 rounded-lg border border-border bg-card p-4" aria-label="Choose verified session">
+                    <h3 class="font-semibold">Choose the verified session</h3>
+                    <p class="mt-1 text-sm text-muted-foreground">Multiple eligible submitted sessions match. Choose explicitly; no other paper detail breaks the tie.</p>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2">{#each intakeCandidates as candidate (candidate.session_id)}<button type="button" class="rounded-lg border border-border p-4 text-left hover:border-primary/50 hover:bg-primary/5 disabled:opacity-50" onclick={() => chooseSession(candidate.session_id)} disabled={selectingSession || requestBusy}><strong class="block">{candidate.exam_code}</strong><span class="mt-1 block text-sm text-muted-foreground">{candidate.room_name}</span><span class="mt-3 block text-sm font-semibold text-primary">{selectingSession ? 'Selecting…' : 'Use this session'}</span></button>{/each}</div>
+                </section>
+            {:else if !intakePending && outcome === 'selection_required' && intakeCandidates.length > 1}
+                <section class="mt-3 rounded-lg border border-border bg-card p-4"><h3 class="font-semibold">Choose the verified session</h3><p class="mt-1 text-sm text-muted-foreground">Multiple eligible submitted sessions match. Open a candidate’s Monitoring page to repair current eligibility, then return to Scoring.</p><div class="mt-3 grid gap-3 sm:grid-cols-2">{#each intakeCandidates as candidate (candidate.exam_session_id)}<button type="button" class="rounded-lg border border-border p-4 text-left" onclick={() => openMonitoring(candidate)}><strong class="block">{candidate.exam_code}</strong><span class="mt-1 block text-sm text-muted-foreground">{candidate.room_name}</span><span class="mt-3 block text-sm font-semibold text-primary">Open session workbench</span></button>{/each}</div></section>
+            {/if}
+        {/snippet}
+    </OmrWorkbench>
+{:else}
+    <main class="flex min-h-screen items-center justify-center p-6">
+        <section class="w-full max-w-xl rounded-xl border border-border bg-card p-6 shadow-sm" role="alert">
+            <h1 class="text-lg font-semibold">Scoring intake is unavailable</h1>
+            <p class="mt-2 text-sm text-muted-foreground">{projectionError}</p>
+            <a class="mt-4 inline-flex min-h-10 items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-semibold" href="/scoring"><ArrowLeft class="size-4" />Back to scoring</a>
+        </section>
+    </main>
+{/if}
+    <div class="fixed right-4 bottom-20 z-30 rounded-full border border-border bg-card/95 p-1 shadow-md backdrop-blur-xs sm:right-6 print:hidden">
+        <TourTriggerGlyph
+            tourKey={guideDefinition.id}
+            pageKey="page:Assessment/Omr/Scanner"
+            revision={guideDefinition.revision}
+            label={guideDefinition.title}
+            location="in the bottom-right corner"
+            onclick={() => (tourOpen = true)}
+        />
+    </div>
+    <XiamNpcDialog
+        tourKey={guideDefinition.id}
+        pageKey="page:Assessment/Omr/Scanner"
+        definition={guideDefinition}
+        canAskAi={false}
+        bind:open={tourOpen}
+    />
+</div>

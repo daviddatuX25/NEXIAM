@@ -88,15 +88,17 @@ describe('Admission/Create.svelte', () => {
         // Academic background suggestion inputs match /apply
         expect(screen.getByLabelText(/Last school enrolled/i)).toBeTruthy();
         expect(
-            screen.getByLabelText(/SHS strand \/ track/i),
+            screen.getByLabelText(/SHS track, strand, specialization, or elective cluster/i),
         ).toBeTruthy();
 
         // Single Email field (no duplicate Email (identity))
         expect(screen.queryByLabelText(/Email \(identity\)/i)).toBeNull();
         expect(screen.getAllByLabelText(/^Email/i)).toHaveLength(1);
-        // Standard address selector (manual toggle hidden, matching /apply)
-        expect(screen.getByText('Address')).toBeTruthy();
+
+        // PSGC-only address selector (manual toggle hidden, matching /apply)
+        expect(screen.getByText('Philippine Standard Address (PSGC)')).toBeTruthy();
         expect(screen.queryByRole('button', { name: /enter address manually/i })).toBeNull();
+
         // Immediate Walk-in Acceptance is selected by default
         const acceptedRadio = screen.getByRole('radio', {
             name: /Immediate Walk-in Acceptance/i,

@@ -10,7 +10,7 @@
 class SoundService {
   constructor() {
     this.ctx = null;
-    this.enabled = false;
+    this.enabled = true;
     this.initialized = false;
     this.listenerInstalled = false;
     this.lastInteractionSoundAt = 0;

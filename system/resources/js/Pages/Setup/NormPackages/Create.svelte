@@ -16,10 +16,12 @@
 <svelte:head><title>Create norm package · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="setup-norm-packages">
         <PageHeaderBar
             title="Create norm package draft"
             description="Record package identity, source references, applicable population, and versioned conversion tables. Saving creates an unapproved draft."
+            tourKey="setup-norm-packages"
+            context={{ page: 'create', editorDirty: false, dialogOpen: false }}
         >
             {#snippet actions()}
                 <Link href="/setup/norm-packages">

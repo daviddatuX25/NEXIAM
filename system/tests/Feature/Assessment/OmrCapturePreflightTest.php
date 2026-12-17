@@ -4,7 +4,6 @@ use App\Assessment\Actions\Omr\PreflightOmrCapture;
 use App\Assessment\Actions\Omr\SaveAuthoredBookletVersion;
 use App\Assessment\Actions\Omr\SaveAuthoredTemplateDraft;
 use App\Assessment\Omr\OmrCapturePreflight;
-use App\Http\Requests\Assessment\PreflightOmrCaptureRequest;
 use App\Models\Assessment\OmrAnswerSheetTemplateVersion;
 use App\Models\Assessment\OmrCaptureBatch;
 use App\Models\Assessment\OmrCaptureSheet;
@@ -278,7 +277,7 @@ test('preflight route validates the marker gate and never mutates state', functi
 });
 
 test('capture preflight accepts exactly one original image authority', function (): void {
-    $rules = (new PreflightOmrCaptureRequest)->rules();
+    $rules = (new \App\Http\Requests\Assessment\PreflightOmrCaptureRequest)->rules();
     $stage = [
         'staged_frame_id' => '6d54ae0a-531f-42a6-8cea-b1070f05aaca',
         'pairing_id' => '45b26ffd-d4dc-4f8a-bebf-ddff6c565c45',

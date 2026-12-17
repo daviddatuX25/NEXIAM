@@ -10,6 +10,7 @@
     label = 'Sort',
     class: className = '',
   } = $props();
+  let selectRef = $state(null);
 
   function handleSelectChange(event) {
     const nextSort = event.currentTarget.value;
@@ -18,16 +19,18 @@
 
   function toggleDir() {
     const nextDir = dir === 'asc' ? 'desc' : 'asc';
-    onchange?.({ sort, dir: nextDir });
+    const currentSort = selectRef?.value || sort;
+    onchange?.({ sort: currentSort, dir: nextDir });
   }
 </script>
 
-<div class="flex items-center gap-1.5 {className}">
+<div class="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 {className}">
   <select
+    bind:this={selectRef}
     aria-label={label}
     value={sort}
     onchange={handleSelectChange}
-    class="h-11 min-h-11 md:h-10 md:min-h-10 rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    class="min-h-[44px] min-w-0 max-w-full rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
   >
     {#each options as option (option.value)}
       <option value={option.value}>⇅ {option.label}</option>
@@ -38,7 +41,7 @@
     type="button"
     variant="outline"
     size="sm"
-    class="h-11 min-h-11 md:h-10 md:min-h-10 px-2.5 text-xs"
+    class="min-h-[44px] min-w-[44px] shrink-0 px-2.5 text-xs"
     onclick={toggleDir}
     aria-label={dir === 'asc' ? 'Sort ascending' : 'Sort descending'}
     title={dir === 'asc' ? 'Ascending' : 'Descending'}

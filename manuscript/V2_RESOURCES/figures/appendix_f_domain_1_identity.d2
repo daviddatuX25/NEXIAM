@@ -1,0 +1,10 @@
+direction: down
+institutions: {shape: sql_table; id: bigint {constraint: primary_key}; name: string; code: string; created_at: timestamp}
+users: {shape: sql_table; id: bigint {constraint: primary_key}; institution_id: bigint {constraint: foreign_key}; name: string; email: string; password: string; two_factor_auth: boolean}
+roles: {shape: sql_table; id: bigint {constraint: primary_key}; name: string; guard_name: string}
+staff_assignments: {shape: sql_table; id: bigint {constraint: primary_key}; user_id: bigint {constraint: foreign_key}; office_code: string; rank_level: integer; is_active: boolean}
+staff_session_leases: {shape: sql_table; id: bigint {constraint: primary_key}; user_id: bigint {constraint: foreign_key}; session_token: string; last_activity: timestamp; expires_at: timestamp}
+institutions.id -> users.institution_id: "1 : *"
+users.id -> staff_assignments.user_id: "1 : *"
+users.id -> staff_session_leases.user_id: "1 : *"
+# Roles are shown as a separate table in the source block; no key relationship is specified there.

@@ -90,7 +90,8 @@ it('initializes from Inertia reactive state and edits nested table runs', async 
     const view = render(Message, { props: { ...props, state: reactiveState, draft: reactiveDraft } });
     await waitForComposerReady(view.container);
 
-    expect(tableState.email_blueprint.blocks).toEqual([{ type: 'table', rows: [[{ runs: [{ text: 'Cell' }] }]] }]);
+    expect(tableState.email_blueprint).not.toBeNull();
+    expect(tableState.email_blueprint?.blocks).toEqual([{ type: 'table', rows: [[{ runs: [{ text: 'Cell' }] }]] }]);
     expect(view.getByRole('textbox', { name: 'Email message body' })).toHaveProperty('value', '');
 });
 
@@ -177,10 +178,10 @@ it('retains local input and does not claim a saved receipt after a stale-draft c
 });
 it('uses an inline link editor without a blocking prompt and persists its selected-run URL', async () => {
     const prompt = vi.spyOn(window, 'prompt');
-    let savedState: MessageState | null = null;
+    const savedState: { current: MessageState | null } = { current: null };
     vi.stubGlobal('fetch', vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
-        savedState = JSON.parse(String(init?.body ?? '{}')).state as MessageState;
-        return new Response(JSON.stringify({ operation_id: 'link-save', family_revision: 5, active_version: 3, content_sha256: 'link-content', output_digests: { email_sha256: 'link-email', portal_sha256: 'link-portal' }, draft: { id: 8, lock_version: 3, state: savedState, updated_at: 'Now' } }), { status: 200 });
+        savedState.current = JSON.parse(String(init?.body ?? '{}')).state as MessageState;
+        return new Response(JSON.stringify({ operation_id: 'link-save', family_revision: 5, active_version: 3, content_sha256: 'link-content', output_digests: { email_sha256: 'link-email', portal_sha256: 'link-portal' }, draft: { id: 8, lock_version: 3, state: savedState.current, updated_at: 'Now' } }), { status: 200 });
     }));
     const view = render(Message, { props });
     await waitForComposerReady(view.container);
@@ -189,8 +190,21 @@ it('uses an inline link editor without a blocking prompt and persists its select
     expect(body).toHaveProperty('value', 'https://example.test/reminder');
     expect(prompt).not.toHaveBeenCalled();
     await fireEvent.click(view.getByRole('button', { name: 'Save draft' }));
-    await waitFor(() => expect(savedState).not.toBeNull());
-    expect(savedState?.email_blueprint?.blocks[0].runs[0]).toMatchObject({ text: 'https://example.test/reminder' });
+    await waitFor(() => expect(savedState.current).not.toBeNull());
+    const savedEmailBlueprint = savedState.current?.email_blueprint;
+    expect(savedEmailBlueprint).not.toBeNull();
+    if (!savedEmailBlueprint || typeof savedEmailBlueprint !== 'object' || !('blocks' in savedEmailBlueprint) || !Array.isArray(savedEmailBlueprint.blocks)) {
+        throw new Error('Saved message state must retain its email blocks.');
+    }
+    const savedBlock = savedEmailBlueprint.blocks[0];
+    if (!savedBlock || typeof savedBlock !== 'object' || !('runs' in savedBlock) || !Array.isArray(savedBlock.runs)) {
+        throw new Error('Saved paragraph must retain its text runs.');
+    }
+    const savedRun = savedBlock.runs[0];
+    if (!savedRun || typeof savedRun !== 'object' || !('text' in savedRun)) {
+        throw new Error('The selected saved run must retain its link text.');
+    }
+    expect(savedRun.text).toBe('https://example.test/reminder');
 });
 
 it('preserves typed token runs and existing formatting while editing and saving content', async () => {
@@ -369,7 +383,7 @@ it('offers Stay before desk navigation leaves a dirty composer', async () => {
     await waitForComposerReady(view.container);
     const subject = view.getByRole('textbox', { name: 'Email subject and Portal title' });
     await fireEvent.input(subject, { target: { value: 'Internal navigation keeps this title' } });
-    await fireEvent.click(view.getByRole('link', { name: 'Setup', exact: true }));
+    await fireEvent.click(view.getByRole('link', { name: 'Setup' }));
     expect(view.getByRole('alertdialog')).toBeTruthy();
     await fireEvent.click(view.getByRole('button', { name: 'Stay' }));
     expect(view.getByRole('textbox', { name: /Email subject/ })).toHaveProperty('value', 'Internal navigation keeps this title');

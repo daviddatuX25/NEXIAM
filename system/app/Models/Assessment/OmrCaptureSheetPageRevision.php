@@ -16,8 +16,8 @@ final class OmrCaptureSheetPageRevision extends Model
 
     public const KIND_ANALYSIS = 'analysis';
 
-    public const KIND_SNAPSHOT = 'snapshot';
 
+    public const KIND_SNAPSHOT = 'snapshot';
     protected $table = 'omr_capture_sheet_page_revisions';
 
     protected $fillable = [
@@ -103,7 +103,6 @@ final class OmrCaptureSheetPageRevision extends Model
     ): self {
 
         $sheet = $page->sheet;
-
         return self::query()->create([
             'page_id' => $page->getKey(),
             'revision' => (int) $page->current_revision,

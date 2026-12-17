@@ -172,6 +172,7 @@ test('release rejects a ready-looking document without a frozen current individu
 });
 
 test('release succeeds WITHOUT a consultation decision (founder inviolable decision)', function (): void {
+    config(['jitsi.online_consultation_enabled' => false]);
     seedE2Foundation();
     $guidance = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
 

@@ -35,17 +35,23 @@
 <svelte:head><title>Create Test Kit · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
-        <PageHeaderBar title="Create Test Kit">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/TestKits/Create">
+        <div data-tour="setup-test-kit-header" data-tour-spotlight>
+        <PageHeaderBar
+            title="Create Test Kit"
+            tourKey="page:Setup/TestKits/Create"
+            context={{ page: 'create', dirty: form.isDirty }}
+        >
             {#snippet actions_content()}
                 <Link href={actions.index ?? '/setup/exam-materials/test-kits'}>
                     <Button variant="outline" class="min-h-10">Back to Test Kits</Button>
                 </Link>
             {/snippet}
         </PageHeaderBar>
+        </div>
 
-        <form onsubmit={submit} class="max-w-2xl space-y-6">
-            <div class="grid gap-5 rounded-xl border border-border bg-card p-5 sm:p-6">
+        <form onsubmit={submit} data-walkthrough-dirty={form.isDirty || form.processing ? 'true' : 'false'} class="max-w-2xl space-y-6">
+            <div class="grid gap-5 rounded-xl border border-border bg-card p-5 sm:p-6" data-tour="setup-test-kit-create-fields" data-tour-spotlight>
                 <div class="space-y-2">
                     <div class="flex items-center gap-1.5">
                         <Label for="kit-code">Code</Label>
@@ -79,7 +85,7 @@
                 {#if form.errors.test_kit}<p class="text-sm text-destructive">{form.errors.test_kit}</p>{/if}
             </div>
 
-            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-tour="setup-test-kit-create-actions" data-tour-spotlight>
                 <Link href={actions.index ?? '/setup/exam-materials/test-kits'}>
                     <Button type="button" variant="outline" class="min-h-10 w-full sm:w-auto">Cancel</Button>
                 </Link>

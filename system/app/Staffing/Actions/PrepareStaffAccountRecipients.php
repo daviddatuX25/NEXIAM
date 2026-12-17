@@ -10,7 +10,9 @@ use App\Models\Foundation\Program;
 use App\Models\Staffing\StaffAccountOperationReceipt;
 use App\Models\StaffProfile;
 use App\Models\User;
+use App\Staffing\Data\StaffIdentityData;
 use App\Staffing\Queries\StaffAccountPreparationFingerprint;
+use App\Staffing\Support\StaffAuthorityFence;
 use App\Staffing\Support\StaffRoleCeiling;
 use App\Staffing\Support\StaffTargetManagementScope;
 use Illuminate\Database\QueryException;
@@ -29,6 +31,7 @@ final class PrepareStaffAccountRecipients
         private readonly StaffRoleCeiling $ceiling,
         private readonly StaffTargetManagementScope $targetScope,
         private readonly StaffAccountPreparationFingerprint $fingerprints,
+        private readonly StaffAuthorityFence $authorityFence,
     ) {}
 
     /** @param array<string, mixed> $payload @return array{review_token: string, fingerprint: string, expires_at: string, review: array<string, mixed>} */
@@ -74,11 +77,18 @@ final class PrepareStaffAccountRecipients
     /** @param array<string, mixed> $payload @return array{kind: string, message?: string, results?: list<array<string, mixed>>} */
     public function commit(User $actor, array $payload): array
     {
-        $this->authorizeActor($actor);
+        return DB::transaction(function () use ($actor, $payload): array {
+            $targets = ! isset($payload['recipients']) && ($payload['mode'] ?? 'create') === 'assign_existing'
+                ? [User::query()->findOrFail((int) $payload['target_user_id'])]
+                : [];
+            $fenced = $this->authorityFence->lock($actor, $targets);
+            $freshActor = $fenced['actor'];
+            $this->authorizeActor($freshActor);
 
-        return isset($payload['recipients'])
-            ? $this->commitBatch($actor, $payload)
-            : $this->commitOne($actor, $payload);
+            return isset($payload['recipients'])
+                ? $this->commitBatch($freshActor, $payload)
+                : $this->commitOne($freshActor, $payload);
+        });
     }
 
     private function authorizeActor(User $actor): void
@@ -88,8 +98,9 @@ final class PrepareStaffAccountRecipients
         }
         $profile = $actor->staffProfile;
         $institutionId = (int) ($actor->actorScope()->institutionId ?? 0);
-        abort_unless($profile?->isActive() && (int) $profile->institution_id === $institutionId && $institutionId > 0, 403);
+        abort_unless($profile?->isActive() && $profile->deactivated_at === null && (int) $profile->institution_id === $institutionId && $institutionId > 0, 403);
     }
+
 
     /** @param array<string, mixed> $payload @return array{review_token:string,fingerprint:string,expires_at:string,review:array<string,mixed>} */
     private function signedReview(User $actor, array $payload): array
@@ -143,8 +154,28 @@ final class PrepareStaffAccountRecipients
         }
         try {
             DB::transaction(function () use ($actor, $payload, $office, $roles, $mode, $digest, $claims): void {
-                $institutionId = (int) $actor->actorScope()->institutionId;
-                Institution::query()->whereKey($institutionId)->lockForUpdate()->firstOrFail();
+                $target = $mode === 'assign_existing'
+                    ? User::query()->findOrFail((int) $payload['target_user_id'])
+                    : null;
+                $fenced = $this->authorityFence->lock($actor, $target === null ? [] : [$target]);
+                $actor = $fenced['actor'];
+                $institutionId = $fenced['institution_id'];
+                $target = $fenced['targets'][0] ?? null;
+                $this->authorizeActor($actor);
+                if ($mode === 'assign_existing') {
+                    if (! $this->ceiling->isFullHr($actor)) {
+                        abort(403);
+                    }
+                } elseif ($mode === 'prepare_dean') {
+                    $this->assertDeanPreparation($actor, (int) $payload['department_id']);
+                } else {
+                    $freshOffice = $this->ceiling->resolveCreateOffice($actor, $payload['office'] ?? null);
+                    $freshRoles = $this->ceiling->resolveCreateRoles($actor, ['roles' => $payload['roles']], $freshOffice);
+                    if ($freshOffice !== $office || $freshRoles !== $roles) {
+                        throw new RuntimeException('Recipient role or office authority changed after review.');
+                    }
+                    $this->assertPreparationScope($actor, $office, $roles, $payload['program_codes'] ?? []);
+                }
                 $this->lockInstitutionStructure($institutionId);
                 $prior = StaffAccountOperationReceipt::query()->where('operation_id', $payload['operation_id'])->lockForUpdate()->first();
                 if ($prior) {
@@ -156,11 +187,20 @@ final class PrepareStaffAccountRecipients
                     throw new RuntimeException('Institutional structure or coverage changed after review. Review again.');
                 }
                 if ($mode === 'assign_existing') {
-                    $target = User::query()->whereKey($payload['target_user_id'])->lockForUpdate()->with(['roles', 'staffProfile', 'authenticationState'])->firstOrFail();
+                    if ($target === null) {
+                        throw new RuntimeException('The selected staff account is no longer available.');
+                    }
                     $programCode = $payload['program_codes'][0];
                     $this->assertExistingProgramHeadAssignment($actor, (int) $target->id, $programCode);
                     $programCodes = array_values(array_unique([...(array) ($target->staffProfile?->program_codes ?? []), $programCode]));
-                    $this->updateStaffAssignment->handle($actor, $target, $target->name, null, 'program', $programCodes, $target->staffProfile?->active_cycle_code);
+                    $this->updateStaffAssignment->handle(
+                        actor: $actor,
+                        target: $target,
+                        email: null,
+                        office: 'program',
+                        programCodes: $programCodes,
+                        activeCycleCode: $target->staffProfile?->active_cycle_code,
+                    );
                     StaffAccountOperationReceipt::query()->create([
                         'operation_id' => $payload['operation_id'], 'actor_id' => $actor->id, 'institution_id' => $institutionId,
                         'purpose' => 'prepare', 'payload_digest' => $digest, 'outcome' => 'committed', 'target_user_id' => $target->id,
@@ -204,6 +244,7 @@ final class PrepareStaffAccountRecipients
         $results = [];
         DB::transaction(function () use ($actor, $payload, $claims, &$results): void {
             $institutionId = (int) $actor->actorScope()->institutionId;
+            $this->authorizeActor($actor);
             Institution::query()->whereKey($institutionId)->lockForUpdate()->firstOrFail();
             $this->lockInstitutionStructure($institutionId);
             $operationIds = collect($payload['recipients'])->pluck('operation_id')->all();
@@ -278,9 +319,11 @@ final class PrepareStaffAccountRecipients
         }
         $programCodes = $recipient['program_codes'] ?? [];
         $this->assertProgramsUncovered($institutionId, $programCodes);
-        $name = $demoMode ? 'Demo Staff '.Str::upper(Str::random(6)) : $recipient['name'];
+        $identity = StaffIdentityData::fromArray($demoMode
+            ? ['first_name' => 'Demo', 'last_name' => 'Staff '.Str::upper(Str::random(6))]
+            : array_intersect_key($recipient, array_flip(['first_name', 'middle_name', 'last_name', 'suffix', 'credentials'])));
         $email = $demoMode ? 'demo+'.Str::lower(Str::random(20)).'@example.invalid' : ($recipient['email'] ?? null);
-        $user = $this->createStaffAccount->handle($actor, $name, $email, $roles, $office, $institutionId, $programCodes, $actor->actorScope()->activeCycleCode);
+        $user = $this->createStaffAccount->handle($actor, $identity, $email, $roles, $office, $institutionId, $programCodes, $actor->actorScope()->activeCycleCode);
         StaffAccountOperationReceipt::query()->create([
             'operation_id' => $recipient['operation_id'], 'actor_id' => $actor->id, 'institution_id' => $institutionId,
             'purpose' => 'prepare', 'payload_digest' => $digest, 'outcome' => 'committed', 'target_user_id' => $user->id,

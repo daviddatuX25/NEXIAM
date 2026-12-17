@@ -1,18 +1,19 @@
 <script>
   /**
    * Chart.js Doughnut chart for greenfield dashboards.
-   * Auto-reacts to theme toggle via MutationObserver.
+   * Auto-reacts to theme toggle via MutationObserver and renders a crisp empty state when 0.
    */
   import Chart from 'chart.js/auto';
   import { onMount, onDestroy } from 'svelte';
 
-  const defaultPalette = ['#10b981', '#38bdf8', '#6366f1', '#a855f7', '#f59e0b', '#ec4899', '#64748b'];
+  const defaultPalette = ['#116847', '#8d1b2e', '#185b94', '#b45309', '#0f766e', '#64748b'];
 
   let {
     title = '',
     data = [],
     height = 220,
-    cutout = '65%',
+    cutout = '66%',
+    emptyLabel = 'No recorded data in this scope.',
   } = $props();
 
   let canvasEl = $state(null);
@@ -25,28 +26,40 @@
   }
 
   function tc() {
-    return isDark() ? '#94a3b8' : '#475569';
+    return isDark() ? '#94a3b8' : '#4f5d57';
   }
+
   const safeData = $derived(Array.isArray(data) ? ($state.snapshot(data) ?? []) : []);
-  const hasPositiveValue = $derived(safeData.some((d) => (Number(d.value) || 0) > 0));
+  const totalValue = $derived(safeData.reduce((sum, item) => sum + (Number(item?.value) || 0), 0));
+  const nonZeroData = $derived(safeData.filter((item) => (Number(item?.value) || 0) > 0));
+
+  function destroyChart() {
+    if (chart) {
+      chart.destroy();
+      chart = null;
+    }
+  }
 
   function renderChart() {
-    if (!canvasEl || safeData.length === 0) return;
-    if (chart) chart.destroy();
+    if (!canvasEl || totalValue <= 0 || nonZeroData.length === 0) {
+      destroyChart();
+      return;
+    }
+    destroyChart();
 
     const textCol = tc();
-    Chart.defaults.color = textCol;
+    if (Chart.defaults) Chart.defaults.color = textCol;
 
     chart = new Chart(canvasEl, {
       type: 'doughnut',
       data: {
-        labels: safeData.map((d) => String(d.label ?? '')),
+        labels: nonZeroData.map((d) => String(d.label ?? '')),
         datasets: [{
-          data: safeData.map((d) => Number(d.value) || 0),
-          backgroundColor: safeData.map((d, i) => d.color ?? defaultPalette[i % defaultPalette.length]),
+          data: nonZeroData.map((d) => Number(d.value) || 0),
+          backgroundColor: nonZeroData.map((d, i) => d.color ?? defaultPalette[i % defaultPalette.length]),
           borderWidth: 0,
           borderRadius: 4,
-          hoverOffset: 6,
+          hoverOffset: 5,
         }],
       },
       options: {
@@ -58,25 +71,29 @@
           legend: {
             position: 'bottom',
             labels: {
-              padding: 12,
+              padding: 10,
               usePointStyle: true,
               pointStyle: 'circle',
-              boxWidth: 8,
-              boxHeight: 8,
+              boxWidth: 7,
+              boxHeight: 7,
               color: textCol,
               font: { size: 10, family: 'IBM Plex Mono, monospace' },
             },
           },
           tooltip: {
-            backgroundColor: isDark() ? '#0e131f' : '#ffffff',
-            titleColor: isDark() ? '#ffffff' : '#0f172a',
-            bodyColor: isDark() ? '#94a3b8' : '#475569',
-            borderColor: isDark() ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+            backgroundColor: isDark() ? '#141a18' : '#ffffff',
+            titleColor: isDark() ? '#edf2ef' : '#111815',
+            bodyColor: isDark() ? '#94a3b8' : '#4f5d57',
+            borderColor: isDark() ? '#28342f' : '#d5dcd7',
             borderWidth: 1,
             padding: 8,
             cornerRadius: 8,
             callbacks: {
-              label: (ctx) => ` ${ctx.label}: ${ctx.raw}`,
+              label: (ctx) => {
+                const raw = Number(ctx.raw) || 0;
+                const pct = totalValue > 0 ? Math.round((raw / totalValue) * 1000) / 10 : 0;
+                return ` ${ctx.label}: ${raw.toLocaleString()} (${pct}%)`;
+              },
             },
           },
         },
@@ -85,7 +102,8 @@
   }
 
   $effect(() => {
-    safeData;
+    nonZeroData;
+    totalValue;
     if (canvasEl) renderChart();
   });
 
@@ -93,7 +111,7 @@
     renderChart();
     if (typeof MutationObserver !== 'undefined') {
       observer = new MutationObserver(() => {
-        if (chart) renderChart();
+        if (canvasEl && totalValue > 0) renderChart();
       });
       observer.observe(document.documentElement, {
         attributes: true,
@@ -103,7 +121,7 @@
   });
 
   onDestroy(() => {
-    if (chart) chart.destroy();
+    destroyChart();
     if (observer) observer.disconnect();
   });
 </script>
@@ -112,13 +130,12 @@
   {#if title}
     <h4 class="text-sm font-bold tracking-tight text-foreground">{title}</h4>
   {/if}
-  <div style={`height: ${height}px`} class="w-full relative flex items-center justify-center">
-    {#if hasPositiveValue}
-      <canvas bind:this={canvasEl}></canvas>
-    {:else}
-      <div class="flex h-full w-full flex-col items-center justify-center rounded-lg border border-dashed border-border/60 bg-muted/20 p-4 text-center">
-        <span class="font-mono text-xs text-muted-foreground">No records in current scope</span>
+  <div style={`height: ${height}px`} class="relative flex w-full items-center justify-center">
+    {#if totalValue <= 0}
+      <div class="flex h-full w-full flex-col items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/25 px-3 text-center">
+        <span class="font-mono text-xs font-medium text-muted-foreground">{emptyLabel}</span>
       </div>
     {/if}
+    <canvas bind:this={canvasEl} class={totalValue <= 0 ? 'hidden' : 'block h-full w-full'}></canvas>
   </div>
 </div>

@@ -10,6 +10,7 @@ use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Staffing\InstitutionalSetupDelegation;
 use App\Models\User;
 use App\Staffing\Support\EligibleSetupRecipients;
+use App\Staffing\Support\StaffAuthorityFence;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Spatie\Permission\PermissionRegistrar;
@@ -19,6 +20,7 @@ class RevokeInstitutionalSetupDelegation
     public function __construct(
         private readonly CapabilityAuthorizer $authorizer,
         private readonly RecordAuditEvent $recordAuditEvent,
+        private readonly StaffAuthorityFence $authorityFence,
     ) {}
 
     public function handle(User $actor, User $target, string $reason = 'Institutional setup delegation revoked.'): User
@@ -33,32 +35,21 @@ class RevokeInstitutionalSetupDelegation
         }
 
         return DB::transaction(function () use ($actor, $target, $reason): User {
-            $freshActor = User::query()
-                ->with(['roles', 'permissions', 'staffProfile'])
-                ->whereKey($actor->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-            $institutionId = $freshActor->actorScope()->institutionId;
-
-            if ($institutionId === null || ! $this->authorizer->decideFresh(
+            $fence = $this->authorityFence->lock($actor, [$target]);
+            $freshActor = $fence['actor'];
+            $freshTarget = $fence['targets'][0];
+            $institutionId = $fence['institution_id'];
+            if ($freshActor->id === $freshTarget->id) {
+                throw new RuntimeException('setup_delegate_self_denied');
+            }
+            if (! $this->authorizer->decideFresh(
                 $freshActor,
                 CapabilityCatalog::SETUP_INSTITUTION_DELEGATE,
                 ['institution_id' => $institutionId],
             )->allowed) {
                 throw new RuntimeException('setup_delegate_denied');
             }
-
-            $freshTarget = User::query()
-                ->with(['roles', 'permissions', 'staffProfile'])
-                ->whereKey($target->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-            if ((int) ($freshTarget->staffProfile?->institution_id ?? 0) !== (int) $institutionId) {
-                throw new RuntimeException('setup_recipient_ineligible');
-            }
-
             $this->revokeLocked($freshTarget, $freshActor, $reason, 'staff.setup_delegation_revoked');
-
             return $freshTarget->fresh(['roles', 'permissions', 'staffProfile']) ?? $freshTarget;
         });
     }
@@ -66,36 +57,56 @@ class RevokeInstitutionalSetupDelegation
     public function revokeForLifecycleChange(User $target, User $actor, string $systemReason): void
     {
         DB::transaction(function () use ($target, $actor, $systemReason): void {
-            $freshTarget = User::query()
-                ->with(['roles', 'permissions', 'staffProfile'])
-                ->whereKey($target->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $this->revokeLocked($freshTarget, $actor, $systemReason, 'staff.setup_delegation_revoked_lifecycle');
+            $fence = $this->authorityFence->lock($actor, [$target]);
+            $this->revokeLocked(
+                $fence['targets'][0],
+                $fence['actor'],
+                $systemReason,
+                'staff.setup_delegation_revoked_lifecycle',
+            );
         });
     }
 
     private function revokeLocked(User $freshTarget, User $actor, string $reason, string $auditEvent): void
     {
+        $institutionId = (int) $freshTarget->staffProfile->institution_id;
+        if (InstitutionalSetupDelegation::query()
+            ->where('recipient_id', $freshTarget->id)
+            ->whereNull('revoked_at')
+            ->where('institution_id', '!=', $institutionId)
+            ->exists()) {
+            throw new RuntimeException('setup_delegation_institution_conflict');
+        }
         $activeDelegations = InstitutionalSetupDelegation::query()
             ->where('recipient_id', $freshTarget->id)
+            ->where('institution_id', $institutionId)
             ->whereNull('revoked_at')
             ->lockForUpdate()
             ->get();
-
-        $hasDirectSetupPermission = false;
-        foreach (EligibleSetupRecipients::DELEGATED_CAPABILITIES as $capability) {
-            if ($freshTarget->hasDirectPermission($capability)) {
-                $hasDirectSetupPermission = true;
-                break;
-            }
-        }
-
-        if ($activeDelegations->isEmpty() && ! $hasDirectSetupPermission) {
+        if ($activeDelegations->isEmpty()) {
             return;
         }
 
+        $delegatedScopes = $activeDelegations
+            ->flatMap(fn (InstitutionalSetupDelegation $delegation): array => $delegation->scopes ?? ['cycles', 'rooms', 'programs'])
+            ->unique()
+            ->values()
+            ->all();
+        $delegatedCapabilities = [];
+        foreach (EligibleSetupRecipients::SCOPE_CAPABILITIES as $scope => $capability) {
+            if (in_array($scope, $delegatedScopes, true)) {
+                $delegatedCapabilities[] = $capability;
+            }
+        }
+        if (in_array('cycles', $delegatedScopes, true)
+            && in_array('rooms', $delegatedScopes, true)
+            && in_array('programs', $delegatedScopes, true)) {
+            $delegatedCapabilities[] = CapabilityCatalog::SETUP_INSTITUTION_MANAGE;
+        }
+        $materializedCapabilities = array_values(array_diff(
+            $delegatedCapabilities,
+            [CapabilityCatalog::SETUP_EDUCATION_CATALOGS_MANAGE],
+        ));
         foreach ($activeDelegations as $delegation) {
             $delegation->forceFill([
                 'revoked_at' => now(),
@@ -103,13 +114,10 @@ class RevokeInstitutionalSetupDelegation
                 'revocation_reason' => $reason,
             ])->save();
         }
-
-        if (! $freshTarget->hasRole('institutional_admin')) {
-            $freshTarget->revokePermissionTo(EligibleSetupRecipients::DELEGATED_CAPABILITIES);
+        if (! $freshTarget->hasRole('institutional_admin') && $materializedCapabilities !== []) {
+            $freshTarget->revokePermissionTo($materializedCapabilities);
         }
-
         app(PermissionRegistrar::class)->forgetCachedPermissions();
-
         $this->recordAuditEvent->handle($auditEvent, [
             'user_id' => $freshTarget->id,
             'institution_id' => $freshTarget->staffProfile?->institution_id,
@@ -118,8 +126,8 @@ class RevokeInstitutionalSetupDelegation
                 ->unique()
                 ->values()
                 ->all(),
-            'capabilities' => EligibleSetupRecipients::DELEGATED_CAPABILITIES,
-            'reason' => $reason,
+            'effective_capabilities' => $delegatedCapabilities,
+            'materialized_capabilities' => $materializedCapabilities,
         ], (string) $actor->id);
     }
 }

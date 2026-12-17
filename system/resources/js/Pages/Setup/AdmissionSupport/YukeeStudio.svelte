@@ -38,6 +38,15 @@
 
     // Tab state: 'overview' | 'clusters' | 'alignment' | 'artifact'
     let activeTab = $state('overview');
+    const guideContext = $derived({
+        entityKey: 'yukee-studio',
+        safetyKey: `${cycle?.id ?? 'none'}:${activeTab}`,
+        freshness: 'current',
+        activeTab,
+        cycleName: cycle?.name ?? null,
+        programCount: programs.length,
+        aptitudeAreaCount: aptitude_areas.length,
+    });
     // YuKee Research Clusters (Direct from Yukee et al., ISPSC Tagudin Campus 2025)
     const clusters = [
         {
@@ -108,14 +117,20 @@
         aria-hidden="true"
     ></div>
 
-    <div class="min-w-0 space-y-6 p-4 sm:p-6 lg:p-8">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6 lg:p-8" data-xiam-surface="page:Setup/AdmissionSupport/YukeeStudio">
 
         <PageHeaderBar
-            title="ICAT Aptitude Profiling Studio"
+            tourKey="page:Setup/AdmissionSupport/YukeeStudio"
             description="Cognitive learner archetypes and research model verification based on campus student aptitude research."
+            context={guideContext}
         >
+            {#snippet title()}
+                <div>
+                    <h1 id="setup-yukee-studio-heading" data-tour="setup-yukee-studio-heading" data-tour-spotlight class="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">ICAT Aptitude Profiling Studio</h1>
+                </div>
+            {/snippet}
             {#snippet actions()}
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2" data-tour="setup-yukee-studio-badges" data-tour-spotlight>
                     <Badge variant="outline" class="gap-1.5 border-primary/30 bg-primary/5 px-2.5 py-1 text-xs">
                         <Clock class="size-3 text-primary" />
                         <span>{cycle?.name ?? 'No active cycle'}</span>
@@ -133,7 +148,7 @@
         </PageHeaderBar>
 
         <!-- COMPACT SEGMENTED PILL SWITCHER -->
-        <div class="flex overflow-x-auto sm:flex-wrap items-center gap-1.5 rounded-xl border border-border/60 bg-muted/30 p-1.5 backdrop-blur-sm scrollbar-none snap-x">
+        <div data-tour="setup-yukee-studio-tabs" data-tour-spotlight class="flex overflow-x-auto sm:flex-wrap items-center gap-1.5 rounded-xl border border-border/60 bg-muted/30 p-1.5 backdrop-blur-sm scrollbar-none snap-x">
             <button
                 type="button"
                 onclick={() => (activeTab = 'overview')}

@@ -2,6 +2,8 @@
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
     import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
     import BulkActionBar from '@/Components/kit/BulkActionBar.svelte';
+    import SwitchableListView from '@/Components/kit/SwitchableListView.svelte';
+    import OperationalCard from '@/Components/kit/OperationalCard.svelte';
     import * as Table from '@/Components/ui/table';
     import * as Card from '@/Components/ui/card';
     import * as Dialog from '@/Components/ui/dialog';
@@ -11,26 +13,37 @@
     import {
         AlertTriangle,
         ArrowRight,
+        Building2,
         Check,
+        Compass,
         Download,
+        FileCheck2,
+        GraduationCap,
         Plus,
         Printer,
         RefreshCw,
         Trash2,
         Users,
     } from 'lucide-svelte';
+    import {
+        fallbackRoleOptionsForAuthority,
+        filterRoleOptionsForOffice,
+    } from '@/lib/staffing/role-options';
+    import VoucherPrintLayoutToggle from './VoucherPrintLayoutToggle.svelte';
 
     let {
         cycles = [],
         target_cycle_code = '',
         personnel = [],
         programs = [],
+        roles = [],
         can_full_hr = false,
         actor_office = 'admin',
     } = $props();
 
     let targetCycle = $state(target_cycle_code || (cycles[0]?.code ?? ''));
     let selectedIds = $state([]);
+    let printLayout = $state('grouped');
     let dispositions = $state(
         new Map(
             personnel.map((p) => [
@@ -51,6 +64,7 @@
     ];
 
     let activeTab = $state('rollover'); // 'rollover' | 'onboarding'
+    let viewMode = $state('responsive');
     let busy = $state(false);
     let successMessage = $state('');
     let errorMessage = $state('');
@@ -66,12 +80,28 @@
     let provisionedCards = $state([]);
     let printObjectUrl = $state(null);
 
+    const effectiveRoleOptions = $derived(
+        Array.isArray(roles) && roles.length > 0
+            ? roles
+            : fallbackRoleOptionsForAuthority(can_full_hr, actor_office),
+    );
+
+    function roleOptionsForOffice(office) {
+        return filterRoleOptionsForOffice(effectiveRoleOptions, office);
+    }
+
     function createEmptyRow() {
+        const office = can_full_hr ? 'program' : actor_office;
+        const choices = roleOptionsForOffice(office);
         return {
             operation_id: crypto.randomUUID(),
-            name: '',
-            office: can_full_hr ? 'program' : actor_office,
-            roles: can_full_hr ? ['program_head'] : (actor_office === 'registrar' ? ['registrar_clerk'] : ['guidance_support_staff']),
+            first_name: '',
+            middle_name: '',
+            last_name: '',
+            suffix: '',
+            ...(can_full_hr ? { credentials: '' } : {}),
+            office,
+            roles: choices.length > 0 ? [choices[0].name] : [],
             program_codes: [],
         };
     }
@@ -160,9 +190,13 @@
 
     async function commitFastProvision() {
         if (busy) return;
-        const validRows = fastRows.filter((r) => r.name.trim().length > 0);
+        const validRows = fastRows.filter((row) => [row.first_name, row.middle_name, row.last_name, row.suffix].some((part) => part.trim().length > 0));
         if (validRows.length === 0) {
-            errorMessage = 'Enter at least one staff name to provision.';
+            errorMessage = 'Enter first and last name for at least one staff member.';
+            return;
+        }
+        if (validRows.some((row) => !row.first_name.trim() || !row.last_name.trim())) {
+            errorMessage = 'Complete the first and last name for each entered staff row.';
             return;
         }
 
@@ -216,7 +250,7 @@
                 },
                 body: JSON.stringify({
                     format,
-                    layout: 'grouped',
+                    layout: printLayout,
                     cards: provisionedCards.map((row) => ({
                         user_id: row.user_id,
                         reference: row.public_reference,
@@ -247,6 +281,14 @@
             errorMessage = e instanceof Error ? e.message : 'Printing failed.';
         }
     }
+
+    const rolloverGuideContext = $derived({
+        hasCycles: cycles.length > 0,
+        personnelCount: personnel.length,
+        activeTab,
+        canFullHr: Boolean(can_full_hr),
+        selectedCount: selectedIds.length,
+    });
 </script>
 
 <svelte:head>
@@ -254,11 +296,12 @@
 </svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6 max-w-7xl mx-auto">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6 max-w-7xl mx-auto" data-xiam-surface="page:Staff/Personnel/Rollover">
         <PageHeaderBar
             title="Academic Cycle Rollover & Staff Provisioning"
             description="Manage personnel retention, rotations, and deactivations for upcoming academic cycles, or quickly onboard incoming staff rosters."
             tourKey="page:Staff/Personnel/Rollover"
+            context={rolloverGuideContext}
         />
 
         {#if successMessage}
@@ -275,7 +318,7 @@
             </div>
         {/if}
 
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-4" data-tour="personnel-rollover-cycle-bar" data-tour-spotlight>
             <div class="flex items-center gap-3">
                 <label for="destination-cycle-select" class="text-sm font-medium shrink-0">Destination Academic Cycle:</label>
                 <select
@@ -314,138 +357,193 @@
         </div>
 
         {#if activeTab === 'rollover'}
+            <div data-tour="personnel-rollover-incumbents-panel" data-tour-spotlight>
             <Card.Root>
                 <Card.Header class="pb-3">
-                    <Card.Title class="text-base font-semibold">Incumbent Personnel Retention & Archival</Card.Title>
+                    <Card.Title class="text-base font-semibold" data-tour="personnel-rollover-heading" data-tour-spotlight>Incumbent Personnel Retention & Archival</Card.Title>
                     <Card.Description>
                         Select how each staff member transitions into cycle {targetCycle}. Retained personnel keep their login credentials; archived accounts have active access revoked while preserving audit history.
                     </Card.Description>
                 </Card.Header>
-                <Card.Content class="p-0">
+                <Card.Content class="p-4 sm:p-6">
                     {#if personnel.length === 0}
                         <div class="p-8 text-center text-sm text-muted-foreground">
                             No active staff members found in your manageable scope.
                         </div>
                     {:else}
-                        <!-- Desktop Table -->
-                        <div class="hidden md:block overflow-x-auto">
-                            <Table.Root>
-                                <Table.Header>
-                                    <Table.Row>
-                                        <Table.Head class="w-10">
-                                            <input
-                                                type="checkbox"
-                                                checked={selectedIds.length === personnel.length && personnel.length > 0}
-                                                onchange={toggleSelectAll}
-                                                class="rounded border-border"
-                                                aria-label="Select all personnel"
-                                            />
-                                        </Table.Head>
-                                        <Table.Head>Staff Member</Table.Head>
-                                        <Table.Head>Office / Dept</Table.Head>
-                                        <Table.Head>Role</Table.Head>
-                                        <Table.Head>Cycle Status</Table.Head>
-                                        <Table.Head class="min-w-44">Target Disposition</Table.Head>
-                                    </Table.Row>
-                                </Table.Header>
-                                <Table.Body>
+                        <SwitchableListView bind:viewMode cardsInset={false}>
+                            {#snippet controls()}
+                                <label class="flex min-h-[44px] items-center gap-2 text-sm md:hidden">
+                                    <input
+                                        type="checkbox"
+                                        checked={selectedIds.length === personnel.length && personnel.length > 0}
+                                        onchange={toggleSelectAll}
+                                        class="rounded border-border size-4"
+                                        aria-label="Select all personnel on page"
+                                    />
+                                    <span class="text-muted-foreground">Select all ({personnel.length})</span>
+                                </label>
+                            {/snippet}
+                            {#snippet table()}
+                                <div class="border-border bg-card overflow-hidden rounded-xl border">
+                                    <Table.Root class="w-full min-w-[760px] text-sm">
+                                        <Table.Header class="bg-muted/40 border-border border-b">
+                                            <Table.Row class="border-border/40 hover:bg-muted/30 border-b transition-colors">
+                                                <Table.Head class="w-10 px-3 py-3 text-center">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={selectedIds.length === personnel.length && personnel.length > 0}
+                                                        onchange={toggleSelectAll}
+                                                        class="rounded border-border size-4"
+                                                        aria-label="Select all personnel"
+                                                    />
+                                                </Table.Head>
+                                                <Table.Head class="px-4 py-3">Staff Member</Table.Head>
+                                                <Table.Head class="px-4 py-3">Office / Dept</Table.Head>
+                                                <Table.Head class="px-4 py-3">Role</Table.Head>
+                                                <Table.Head class="px-4 py-3">Cycle Status</Table.Head>
+                                                <Table.Head class="min-w-44 px-4 py-3">Target Disposition</Table.Head>
+                                            </Table.Row>
+                                        </Table.Header>
+                                        <Table.Body>
+                                            {#each personnel as person (person.id)}
+                                                {@const currentDisp = dispositions.get(person.id)?.disposition ?? 'retain'}
+                                                <Table.Row class="border-border/40 hover:bg-muted/30 border-b transition-colors">
+                                                    <Table.Cell class="px-3 py-3 text-center">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={selectedIds.includes(person.id)}
+                                                            onchange={() => toggleSelect(person.id)}
+                                                            class="rounded border-border size-4"
+                                                            aria-label={`Select ${person.name}`}
+                                                        />
+                                                    </Table.Cell>
+                                                    <Table.Cell class="px-4 py-3">
+                                                        <span class="font-medium text-sm block">{person.name}</span>
+                                                        <span class="text-xs text-muted-foreground font-mono">{person.email ?? 'No email on file'}</span>
+                                                    </Table.Cell>
+                                                    <Table.Cell class="px-4 py-3 text-xs">
+                                                        <span class="capitalize">{person.office}</span>
+                                                        {#if person.department}
+                                                            <span class="text-muted-foreground block text-[11px]">{person.department}</span>
+                                                        {/if}
+                                                    </Table.Cell>
+                                                    <Table.Cell class="px-4 py-3 text-xs">
+                                                        {#each person.roles as role}
+                                                            <Badge variant="outline" class="mr-1 text-[11px]">
+                                                                {role.replaceAll('_', ' ')}
+                                                            </Badge>
+                                                        {/each}
+                                                        {#if person.program_codes?.length}
+                                                            <span class="text-muted-foreground block text-[11px] mt-0.5">
+                                                                {person.program_codes.join(', ')}
+                                                            </span>
+                                                        {/if}
+                                                    </Table.Cell>
+                                                    <Table.Cell class="px-4 py-3 text-xs">
+                                                        <Badge variant={person.active_cycle_code === targetCycle ? 'success' : 'muted'} class="text-[11px]">
+                                                            {person.active_cycle_code ?? 'None'}
+                                                        </Badge>
+                                                    </Table.Cell>
+                                                    <Table.Cell class="px-4 py-3">
+                                                        <select
+                                                            value={currentDisp}
+                                                            aria-label={`Disposition for ${person.name}`}
+                                                            onchange={(e) => updateDisposition(person.id, 'disposition', e.currentTarget.value)}
+                                                            class="border-input bg-background min-h-[44px] sm:min-h-9 rounded-md border px-2 text-xs w-full max-w-48"
+                                                        >
+                                                            <option value="retain">Retain Active Access</option>
+                                                            <option value="rotate">Rotate Assignment</option>
+                                                            <option value="archive">Archive Account</option>
+                                                        </select>
+                                                    </Table.Cell>
+                                                </Table.Row>
+                                            {/each}
+                                        </Table.Body>
+                                    </Table.Root>
+                                </div>
+                            {/snippet}
+                            {#snippet cards()}
+                                <ul class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" role="list">
                                     {#each personnel as person (person.id)}
                                         {@const currentDisp = dispositions.get(person.id)?.disposition ?? 'retain'}
-                                        <Table.Row class="hover:bg-muted/40">
-                                            <Table.Cell>
-                                                <input
-                                                type="checkbox"
-                                                checked={selectedIds.includes(person.id)}
-                                                onchange={() => toggleSelect(person.id)}
-                                                class="rounded border-border"
-                                                aria-label={`Select ${person.name}`}
-                                            />
-                                            </Table.Cell>
-                                            <Table.Cell>
-                                                <span class="font-medium text-sm block">{person.name}</span>
-                                                <span class="text-xs text-muted-foreground font-mono">{person.email ?? 'No email on file'}</span>
-                                            </Table.Cell>
-                                            <Table.Cell class="text-xs">
-                                                <span class="capitalize">{person.office}</span>
-                                                {#if person.department}
-                                                    <span class="text-muted-foreground block text-[11px]">{person.department}</span>
-                                                {/if}
-                                            </Table.Cell>
-                                            <Table.Cell class="text-xs">
-                                                {#each person.roles as role}
-                                                    <Badge variant="outline" class="mr-1 text-[11px]">
-                                                        {role.replace('_', ' ')}
-                                                    </Badge>
-                                                {/each}
-                                                {#if person.program_codes?.length}
-                                                    <span class="text-muted-foreground block text-[11px] mt-0.5">
-                                                        {person.program_codes.join(', ')}
-                                                    </span>
-                                                {/if}
-                                            </Table.Cell>
-                                            <Table.Cell class="text-xs">
-                                                <Badge variant={person.active_cycle_code === targetCycle ? 'success' : 'muted'} class="text-[11px]">
-                                                    {person.active_cycle_code ?? 'None'}
-                                                </Badge>
-                                            </Table.Cell>
-                                            <Table.Cell>
-                                                <select
-                                                    value={currentDisp}
-                                                    onchange={(e) => updateDisposition(person.id, 'disposition', e.currentTarget.value)}
-                                                    class="border-input bg-background h-8 rounded-md border px-2 text-xs w-full max-w-48"
-                                                >
-                                                    <option value="retain">Retain Active Access</option>
-                                                    <option value="rotate">Rotate Assignment</option>
-                                                    <option value="archive">Archive Account</option>
-                                                </select>
-                                            </Table.Cell>
-                                        </Table.Row>
-                                    {/each}
-                                </Table.Body>
-                            </Table.Root>
-                        </div>
-
-                        <!-- Mobile Cards (<= 390px parity) -->
-                        <div class="md:hidden divide-y divide-border/60">
-                            {#each personnel as person (person.id)}
-                                {@const currentDisp = dispositions.get(person.id)?.disposition ?? 'retain'}
-                                <div class="p-3.5 space-y-2.5">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="flex items-start gap-2 min-w-0">
-                                            <input
-                                                type="checkbox"
-                                                checked={selectedIds.includes(person.id)}
-                                                onchange={() => toggleSelect(person.id)}
-                                                class="rounded border-border mt-1"
-                                                aria-label={`Select ${person.name}`}
-                                            />
-                                            <div class="min-w-0">
-                                                <strong class="text-sm font-semibold block truncate">{person.name}</strong>
-                                                <span class="text-xs text-muted-foreground font-mono block truncate">{person.email ?? 'No email on file'}</span>
-                                            </div>
-                                        </div>
-                                        <Badge variant={person.active_cycle_code === targetCycle ? 'success' : 'muted'} class="text-[10px] shrink-0">
-                                            {person.active_cycle_code ?? 'No cycle'}
-                                        </Badge>
-                                    </div>
-                                    <div class="flex items-center justify-between gap-2 text-xs pt-1 border-t border-border/40">
-                                        <span class="text-muted-foreground capitalize">{person.office}</span>
-                                        <select
-                                            value={currentDisp}
-                                            onchange={(e) => updateDisposition(person.id, 'disposition', e.currentTarget.value)}
-                                            class="border-input bg-background h-8 rounded-md border px-2 text-xs"
+                                        {@const cardAccent =
+                                            person.office === 'registrar'
+                                                ? 'primary'
+                                                : person.office === 'guidance'
+                                                  ? 'info'
+                                                  : person.office === 'program'
+                                                    ? 'warning'
+                                                    : 'neutral'}
+                                        {@const cardIcon =
+                                            person.office === 'registrar'
+                                                ? FileCheck2
+                                                : person.office === 'guidance'
+                                                  ? Compass
+                                                  : person.office === 'program'
+                                                    ? GraduationCap
+                                                    : Building2}
+                                        <OperationalCard
+                                            id={`rollover-${person.id}`}
+                                            title={person.name}
+                                            subtitle={person.email ?? 'No email on file'}
+                                            accent={cardAccent}
+                                            icon={cardIcon}
                                         >
-                                            <option value="retain">Retain</option>
-                                            <option value="rotate">Rotate</option>
-                                            <option value="archive">Archive</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            {/each}
-                        </div>
+                                            {#snippet titleSuffix()}
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selectedIds.includes(person.id)}
+                                                    onchange={() => toggleSelect(person.id)}
+                                                    class="rounded border-border size-4"
+                                                    aria-label={`Select ${person.name}`}
+                                                />
+                                            {/snippet}
+                                            {#snippet status()}
+                                                <Badge variant={person.active_cycle_code === targetCycle ? 'success' : 'muted'} class="text-[11px] shrink-0">
+                                                    {person.active_cycle_code ?? 'No cycle'}
+                                                </Badge>
+                                            {/snippet}
+                                            {#snippet summary()}
+                                                <div class="recessed-well space-y-2 rounded-lg p-3 text-xs">
+                                                    <div class="flex flex-wrap items-center gap-1.5">
+                                                        <Badge variant="outline" class="bg-card capitalize">{person.office}</Badge>
+                                                        {#if person.department}
+                                                            <Badge variant="outline" class="bg-card">{person.department}</Badge>
+                                                        {/if}
+                                                        {#each person.roles as role}
+                                                            <Badge variant="secondary" class="capitalize">{role.replaceAll('_', ' ')}</Badge>
+                                                        {/each}
+                                                    </div>
+                                                    {#if person.program_codes?.length}
+                                                        <p class="text-muted-foreground">Programs: {person.program_codes.join(', ')}</p>
+                                                    {/if}
+                                                </div>
+                                            {/snippet}
+                                            {#snippet actions()}
+                                                <label class="flex w-full flex-col gap-1 text-xs">
+                                                    <span class="text-muted-foreground font-medium">Target Disposition</span>
+                                                    <select
+                                                        value={currentDisp}
+                                                        aria-label={`Disposition for ${person.name}`}
+                                                        onchange={(e) => updateDisposition(person.id, 'disposition', e.currentTarget.value)}
+                                                        class="border-input bg-background min-h-[44px] w-full rounded-md border px-3 text-sm"
+                                                    >
+                                                        <option value="retain">Retain Active Access</option>
+                                                        <option value="rotate">Rotate Assignment</option>
+                                                        <option value="archive">Archive Account</option>
+                                                    </select>
+                                                </label>
+                                            {/snippet}
+                                        </OperationalCard>
+                                    {/each}
+                                </ul>
+                            {/snippet}
+                        </SwitchableListView>
                     {/if}
                 </Card.Content>
                 <Card.Footer class="border-t border-border/60 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div class="flex w-full flex-col sm:flex-row items-center justify-between gap-3" data-tour="personnel-rollover-commit-bar" data-tour-spotlight>
                     <p class="text-xs text-muted-foreground">
                         Retained staff automatically carry forward credentials. Archived staff lose access immediately.
                     </p>
@@ -456,8 +554,10 @@
                     >
                         {busy ? 'Applying...' : `Commit Cycle Dispositions (${personnel.length})`}
                     </Button>
+                    </div>
                 </Card.Footer>
             </Card.Root>
+            </div>
 
             {#if selectedIds.length > 0}
                 <BulkActionBar
@@ -490,15 +590,16 @@
 
         {:else}
             <!-- Fast Roster Onboarding Tab -->
+            <div data-tour="personnel-rollover-onboarding-panel" data-tour-spotlight>
             <Card.Root>
                 <Card.Header class="pb-3">
-                    <Card.Title class="text-base font-semibold">Fast Roster Onboarding</Card.Title>
+                    <Card.Title class="text-base font-semibold" data-tour="personnel-rollover-onboarding-heading" data-tour-spotlight>Fast Roster Onboarding</Card.Title>
                     <Card.Description>
                         Define incoming personnel for {targetCycle}. Each provisioned account receives a random initial secret and a single-use voucher for immediate printing.
                     </Card.Description>
                 </Card.Header>
                 <Card.Content class="space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3" data-tour="personnel-rollover-voucher-mode" data-tour-spotlight>
                         <div class="flex items-center gap-2">
                             <label for="voucher-mode-select" class="text-xs font-medium">Voucher Mode:</label>
                             <select
@@ -528,19 +629,28 @@
 
                     <div class="space-y-3">
                         {#each fastRows as row, index (row.operation_id)}
-                            <div class="flex flex-col sm:flex-row items-start sm:items-center gap-2.5 rounded-lg border border-border/60 bg-muted/20 p-3">
+                            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 rounded-lg border border-border/60 bg-muted/20 p-3">
                                 <span class="text-xs font-mono text-muted-foreground w-6 shrink-0">{index + 1}.</span>
-                                <div class="flex-1 w-full sm:w-auto">
-                                    <Input
-                                        placeholder="Full Name"
-                                        bind:value={row.name}
-                                        class="h-8 text-xs bg-background"
-                                    />
+                                <div class="grid w-full min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
+                                    <Input placeholder="First name" aria-label={`First name for row ${index + 1}`} bind:value={row.first_name} required class="min-h-[44px] sm:min-h-9 text-xs bg-background" />
+                                    <Input placeholder="Last name" aria-label={`Last name for row ${index + 1}`} bind:value={row.last_name} required class="min-h-[44px] sm:min-h-9 text-xs bg-background" />
+                                    <Input placeholder="Middle name (optional)" aria-label={`Middle name for row ${index + 1}`} bind:value={row.middle_name} class="min-h-[44px] sm:min-h-9 text-xs bg-background" />
+                                    <Input placeholder="Suffix (optional)" aria-label={`Suffix for row ${index + 1}`} bind:value={row.suffix} class="min-h-[44px] sm:min-h-9 text-xs bg-background" />
+                                    {#if can_full_hr}
+                                        <Input placeholder="Credentials (e.g. RGC, PhD)" aria-label={`Credentials for row ${index + 1}`} bind:value={row.credentials} class="min-h-[44px] sm:min-h-9 text-xs bg-background sm:col-span-2" />
+                                    {/if}
                                 </div>
-                                <div class="w-full sm:w-36">
+                                <div class="w-full sm:w-36 shrink-0">
                                     <select
                                         bind:value={row.office}
-                                        class="border-input bg-background h-8 rounded-md border px-2 text-xs w-full"
+                                        aria-label={`Office for row ${index + 1}`}
+                                        onchange={(e) => {
+                                            row.office = e.currentTarget.value;
+                                            const choices = roleOptionsForOffice(row.office);
+                                            row.roles = choices.length > 0 ? [choices[0].name] : [];
+                                            if (row.office !== 'program') row.program_codes = [];
+                                        }}
+                                        class="border-input bg-background min-h-[44px] sm:min-h-9 rounded-md border px-2 text-xs w-full"
                                     >
                                         {#if can_full_hr}
                                             <option value="admin">Admin</option>
@@ -552,32 +662,24 @@
                                         {/if}
                                     </select>
                                 </div>
-                                <div class="w-full sm:w-44">
+                                <div class="w-full sm:w-44 shrink-0">
                                     <select
                                         value={row.roles[0] ?? ''}
+                                        aria-label={`Role for row ${index + 1}`}
                                         onchange={(e) => (row.roles = [e.currentTarget.value])}
-                                        class="border-input bg-background h-8 rounded-md border px-2 text-xs w-full"
+                                        class="border-input bg-background min-h-[44px] sm:min-h-9 rounded-md border px-2 text-xs w-full"
                                     >
-                                        {#if row.office === 'program'}
-                                            <option value="program_head">Program Head</option>
-                                            <option value="dean">Dean</option>
-                                        {:else if row.office === 'registrar'}
-                                            <option value="registrar_clerk">Registrar Clerk</option>
-                                            <option value="registrar_support_staff">Registrar Support</option>
-                                        {:else if row.office === 'guidance'}
-                                            <option value="guidance_support_staff">Guidance Support</option>
-                                            <option value="guidance_clerk">Guidance Clerk</option>
-                                        {:else}
-                                            <option value="institutional_admin">Admin Office Staff</option>
-                                        {/if}
+                                        {#each roleOptionsForOffice(row.office) as role (role.name)}
+                                            <option value={role.name}>{role.display_name}</option>
+                                        {/each}
                                     </select>
                                 </div>
                                 {#if row.office === 'program'}
-                                    <div class="w-full sm:w-36">
+                                    <div class="w-full sm:w-36 shrink-0">
                                         <select
                                             value={row.program_codes[0] ?? ''}
                                             onchange={(e) => (row.program_codes = [e.currentTarget.value])}
-                                            class="border-input bg-background h-8 rounded-md border px-2 text-xs w-full"
+                                            class="border-input bg-background min-h-[44px] sm:min-h-9 rounded-md border px-2 text-xs w-full"
                                         >
                                             <option value="">Select Program</option>
                                             {#each programs as program}
@@ -590,7 +692,7 @@
                                     type="button"
                                     size="icon"
                                     variant="ghost"
-                                    class="size-8 shrink-0 text-muted-foreground hover:text-destructive"
+                                    class="min-h-[44px] min-w-[44px] sm:size-9 shrink-0 self-end sm:self-center text-muted-foreground hover:text-destructive"
                                     onclick={() => removeRow(index)}
                                     aria-label="Remove row"
                                 >
@@ -607,12 +709,13 @@
                     <Button
                         type="button"
                         onclick={commitFastProvision}
-                        disabled={busy || fastRows.filter((r) => r.name.trim().length > 0).length === 0}
+                        disabled={busy || fastRows.every((row) => ![row.first_name, row.middle_name, row.last_name, row.suffix].some((part) => part.trim().length > 0)) || fastRows.some((row) => [row.first_name, row.middle_name, row.last_name, row.suffix].some((part) => part.trim().length > 0) && (!row.first_name.trim() || !row.last_name.trim()))}
                     >
-                        {busy ? 'Provisioning...' : `Commit & Generate Vouchers (${fastRows.filter((r) => r.name.trim().length > 0).length})`}
+                        {busy ? 'Provisioning...' : `Commit & Generate Vouchers (${fastRows.filter((row) => row.first_name.trim().length > 0 && row.last_name.trim().length > 0).length})`}
                     </Button>
                 </Card.Footer>
             </Card.Root>
+            </div>
         {/if}
     </div>
 
@@ -645,6 +748,10 @@
                     {/each}
                 </div>
 
+                <div class="mt-2">
+                    <VoucherPrintLayoutToggle bind:layout={printLayout} {busy} />
+                </div>
+
                 <Dialog.Footer class="border-border/60 border-t pt-4 flex flex-col sm:flex-row items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
                         <Button
@@ -653,7 +760,7 @@
                             disabled={busy}
                         >
                             <Printer class="mr-2 size-4" />
-                            Print Grouped Slips
+                            {printLayout === 'combined' ? 'Print Combined Slips' : 'Print Grouped Slips'}
                         </Button>
                         <Button
                             type="button"
@@ -662,7 +769,7 @@
                             disabled={busy}
                         >
                             <Download class="mr-2 size-4" />
-                            Download PDF Grid
+                            {printLayout === 'combined' ? 'Download Combined PDF' : 'Download PDF Grid'}
                         </Button>
                     </div>
                     <Button

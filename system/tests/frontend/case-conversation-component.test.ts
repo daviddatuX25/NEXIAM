@@ -84,7 +84,10 @@ describe('CaseConversation component', () => {
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
         vi.useRealTimers();
-        window.location = originalLocation;
+        Object.defineProperty(window, 'location', {
+            value: originalLocation,
+            configurable: true,
+        });
     });
 
     it('retains captured body and exact idempotency UUID across lost response, retrying with the same identity', async () => {

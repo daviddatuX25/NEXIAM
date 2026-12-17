@@ -6,6 +6,9 @@
   import { onMount, onDestroy } from 'svelte';
   import { router } from '@inertiajs/svelte';
   import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.svelte';
+  import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+  import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+  import { resolvePageGuide } from '@/lib/walkthrough/page-guides';
 
   let {
     applicant = {},
@@ -21,7 +24,9 @@
   let pdfSrc = $state(pdf_base64 ? `data:application/pdf;base64,${pdf_base64}#toolbar=0` : (pdf_url ?? ''));
   let previewStatus = $state(preview_job_id ? 'queued' : (pdfSrc ? 'ready' : 'none'));
   let showMarkDialog = $state(false);
+  let tourOpen = $state(false);
   let pollTimer = null;
+  const guideDefinition = resolvePageGuide('Release/ResultSheet', '/release/print/sessions/0/applicants/0', {});
 
   const breadcrumbs = [
     { label: 'Release', href: '/release' },
@@ -68,14 +73,22 @@
 <svelte:head><title>Result sheet · {applicant.name ?? 'Release'}</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-4 p-4 sm:p-6">
-    <div class="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+  <div class="min-w-0 space-y-4 p-4 sm:p-6" data-xiam-surface="page:Release/ResultSheet">
+    <div class="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs" data-tour="release-result-sheet-toolbar" data-tour-spotlight>
       <div>
         <h2 class="text-sm font-semibold text-foreground">{applicant.name ?? ''}</h2>
         <p class="font-mono text-xs text-muted-foreground">{applicant.reference ?? ''}</p>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2" data-tour="release-result-sheet-print-actions" data-tour-spotlight>
+        <TourTriggerGlyph
+          tourKey="page:Release/ResultSheet"
+          pageKey="page:Release/ResultSheet"
+          revision={guideDefinition?.revision ?? 1}
+          label="Result sheet guide"
+          location="in the result sheet toolbar"
+          onclick={() => (tourOpen = true)}
+        />
         {#if applicant.attempt_id}
           <ApplicantActionsMenu attemptId={applicant.attempt_id} context={{ exam_session_id: applicant.exam_session_id ?? null }} />
         {/if}
@@ -88,6 +101,7 @@
       </div>
     </div>
 
+    <div data-tour="release-result-sheet-preview" data-tour-spotlight>
     {#if template_error}
       <div class="rounded-xl border border-destructive/50 bg-destructive/10 p-6 text-destructive">{template_error}</div>
     {:else if previewStatus === 'queued'}
@@ -108,9 +122,17 @@
     {:else}
       <p class="text-sm text-muted-foreground">No sheet rendered.</p>
     {/if}
+    </div>
   </div>
 
   <MarkPrintedDialog open={showMarkDialog} documentIds={applicant.document_id ? [applicant.document_id] : []} count={1} onclose={() => (showMarkDialog = false)} onmarked={() => router.reload()} />
+  <XiamNpcDialog
+    tourKey="page:Release/ResultSheet"
+    pageKey="page:Release/ResultSheet"
+    definition={guideDefinition}
+    canAskAi={false}
+    bind:open={tourOpen}
+  />
 </StaffLayout>
 
 <style>

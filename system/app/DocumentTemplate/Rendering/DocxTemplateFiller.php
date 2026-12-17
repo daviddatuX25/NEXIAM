@@ -56,7 +56,17 @@ class DocxTemplateFiller
         try {
             $repairedSource = $this->repairSource($sourcePath, $tempDir);
             Settings::setOutputEscapingEnabled(true);
-            $processor = new TemplateProcessor($repairedSource);
+            $processor = new class($repairedSource) extends TemplateProcessor
+            {
+                /**
+                 * DocxMacroRepairer already joined split macros. PHPWord's duplicate
+                 * regex can discard large XML parts after its static delimiters change.
+                 */
+                protected function fixBrokenMacros(mixed $documentPart): string
+                {
+                    return (string) $documentPart;
+                }
+            };
             $processor->setMacroChars('{{', '}}');
 
             foreach ($replacements as $key => $value) {

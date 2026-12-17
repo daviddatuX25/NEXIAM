@@ -165,13 +165,21 @@ describe('staff account preparation', () => {
                 name: 'Add identified recipient rows',
             }),
         );
-        const names = screen.getAllByLabelText(/Recipient \d+ name/);
-        expect(names).toHaveLength(2);
-        await fireEvent.input(names[0], {
-            target: { value: 'First identified person' },
+        const firstNames = screen.getAllByLabelText(/Recipient \d+ first name/);
+        const lastNames = screen.getAllByLabelText(/Last name/);
+        expect(firstNames).toHaveLength(2);
+        expect(lastNames).toHaveLength(2);
+        await fireEvent.input(firstNames[0], {
+            target: { value: 'First' },
         });
-        await fireEvent.input(names[1], {
-            target: { value: 'Second identified person' },
+        await fireEvent.input(lastNames[0], {
+            target: { value: 'Person' },
+        });
+        await fireEvent.input(firstNames[1], {
+            target: { value: 'Second' },
+        });
+        await fireEvent.input(lastNames[1], {
+            target: { value: 'Person' },
         });
         await fireEvent.click(
             screen.getByRole('button', { name: 'Review recipients' }),

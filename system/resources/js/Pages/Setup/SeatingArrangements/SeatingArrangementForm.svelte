@@ -145,11 +145,13 @@
     }
 </script>
 
-<div class="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,0.8fr)]">
+<div class="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,0.8fr)]" data-xiam-surface={`page:Setup/SeatingArrangements/${editing ? 'Edit' : 'Create'}`}>
     <form
         class="border-border bg-card min-w-0 space-y-6 rounded-xl border p-5 sm:p-6"
         onsubmit={submit}
         aria-describedby={serverError || availabilityError ? 'arrangement-form-status' : undefined}
+        data-walkthrough-dirty={form.isDirty ? 'true' : 'false'}
+        data-walkthrough-blocker={form.processing ? 'true' : 'false'}
     >
         <div class="grid gap-4 sm:grid-cols-2">
             <div class="space-y-1.5 sm:col-span-2">
@@ -354,7 +356,7 @@
             </div>
         {/if}
 
-        <div class="flex flex-wrap gap-2 pt-1">
+        <div class="flex flex-wrap gap-2 pt-1" data-tour="setup-seating-form-actions" data-tour-spotlight>
             <Button type="submit" disabled={form.processing || Boolean(availabilityError) || incompatibleSelectedRooms.length > 0} class="min-h-11">
                 {form.processing ? 'Saving…' : editing ? 'Save arrangement' : 'Create arrangement'}
             </Button>
@@ -365,12 +367,14 @@
     </form>
 
     <div class="space-y-4 xl:sticky xl:top-24 xl:self-start">
-        <SeatingArrangementPreview
-            rows={form.rows}
-            columns={form.columns}
-            booklet_pattern={form.booklet_pattern}
-        />
-        <div class="border-border bg-card rounded-xl border p-5">
+        <div data-tour="setup-seating-form-preview" data-tour-spotlight>
+            <SeatingArrangementPreview
+                rows={form.rows}
+                columns={form.columns}
+                booklet_pattern={form.booklet_pattern}
+            />
+        </div>
+        <div class="border-border bg-card rounded-xl border p-5" data-tour="setup-seating-form-compatibility" data-tour-spotlight>
             <h2 class="font-semibold">Compatibility check</h2>
             <dl class="mt-3 grid gap-3 text-sm">
                 <div class="flex items-center justify-between gap-4">

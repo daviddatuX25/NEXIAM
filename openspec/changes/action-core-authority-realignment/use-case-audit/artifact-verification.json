@@ -1,0 +1,12 @@
+{
+  "verified_at": "2026-10-05T02:54:13.976466+00:00",
+  "use_cases": 146,
+  "route_entries": 537,
+  "exactly_once_route_mapping": true,
+  "json_artifacts_parsed": 38,
+  "local_markdown_links_resolve": true,
+  "rendered_figures": 38,
+  "diagram_source_hashes_match": true,
+  "appendix_em_dash_count": 0,
+  "limit": "Artifact integrity and rendering only; no fresh domain tests/mutation/provider/device or stakeholder pass."
+}

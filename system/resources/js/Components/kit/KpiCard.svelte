@@ -13,13 +13,13 @@
   } = $props();
 
   const statusStyles = {
-    ok: 'border-l-4 border-l-primary/60 bg-primary/5',
-    warn: 'border-l-4 border-l-amber-500/60 bg-amber-500/5',
-    critical: 'border-l-4 border-l-destructive/60 bg-destructive/5'
+    ok: 'border-t-2 border-t-pine',
+    warn: 'border-t-2 border-t-amber-600 dark:border-t-amber-400',
+    critical: 'border-t-2 border-t-destructive'
   };
 </script>
 
-<div class={`relative overflow-hidden rounded-[var(--radius,0.5rem)] border border-border/80 bg-card p-5 transition-all duration-200 motion-safe:hover:-translate-y-0.5 hover:border-primary/40 shadow-sm dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] ${statusStyles[status] || statusStyles.ok}`}>
+<div class={`relative overflow-hidden rounded-[var(--radius,0.5rem)] border border-border bg-card-solid p-5 transition-all duration-200 motion-safe:hover:-translate-y-0.5 hover:border-input shadow-sm ${statusStyles[status] || statusStyles.ok}`}>
   {#if href}
     <Link {href} class="absolute inset-0 z-10">
       <span class="sr-only">View {label}</span>

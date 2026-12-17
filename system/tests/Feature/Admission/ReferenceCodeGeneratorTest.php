@@ -2,7 +2,6 @@
 
 use App\Admission\Support\ApplicantReferenceResolver;
 use App\Admission\Support\ReferenceCodeGenerator;
-use App\Consultation\Queries\ConsultationApplicantLookupQuery;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\ApplicantIdentity;
 use App\Models\Foundation\AcademicCycle;
@@ -95,7 +94,7 @@ test('consultation lookup query and qr checkin fallback resolve shorthand number
     $attempt = submitSyntheticApplicant('lookup-shorthand@example.test')['attempt'];
     $attempt->update(['status' => AdmissionAttempt::STATUS_ACCEPTED]);
 
-    $lookup = app(ConsultationApplicantLookupQuery::class);
+    $lookup = app(\App\Consultation\Queries\ConsultationApplicantLookupQuery::class);
     $byOne = $lookup->matchingAcceptedAttempts('1', 10, (int) $attempt->institution_id);
     $byPadded = $lookup->matchingAcceptedAttempts('00001', 10, (int) $attempt->institution_id);
 

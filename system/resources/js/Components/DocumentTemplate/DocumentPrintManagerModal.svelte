@@ -23,12 +23,15 @@
     Layers,
   } from 'lucide-svelte';
   import { savePrintJob, getCachedJob, markJobPrinted } from '@/lib/printQueue.js';
+  import { displayApplicationNumber } from '@/lib/application-number';
   let {
     open = $bindable(false),
     template = null,
     templates = [],
     attemptIds = [],
     sessionId = null,
+    sessionIds = [],
+    sessionKind = null,
     cycleId = null,
     academicCycleId = null,
     programCode = null,
@@ -66,6 +69,14 @@
       availableTemplates[0] ??
       null,
   );
+  const effectiveSessionKind = $derived(
+    sessionKind ??
+      (selectedTemplate?.mounted_slots?.includes('consultation_session_show') ||
+      selectedTemplate?.purpose === 'consultation' ||
+      selectedTemplate?.key?.includes('release')
+        ? 'consultation'
+        : 'exam'),
+  );
 
   const effectiveGrain = $derived(selectedTemplate?.grain ?? 'student');
 
@@ -87,7 +98,10 @@
   const resolvedAttemptIds = $derived(
     Array.isArray(attemptIds) && attemptIds.length > 0 ? attemptIds : selectedAttemptIds,
   );
-  const resolvedSessionId = $derived(sessionId ?? selectedSessionId);
+  const resolvedSessionId = $derived(sessionIds.length > 0 ? null : (sessionId ?? selectedSessionId));
+  const sessionScopeCacheKey = $derived(
+    sessionIds.length > 0 ? `multi:${sessionIds.join(',')}` : `single:${resolvedSessionId ?? ''}`,
+  );
   const resolvedCycleId = $derived(selectedCycleId ?? academicCycleId ?? cycleId);
 
   const subjectCountSummary = $derived(
@@ -102,11 +116,11 @@
       (effectiveGrain === 'student'
         ? resolvedAttemptIds.length > 0
         : effectiveGrain === 'session'
-          ? resolvedSessionId !== null && resolvedSessionId !== ''
+          ? (sessionIds.length > 0 || (resolvedSessionId !== null && resolvedSessionId !== ''))
           : resolvedCycleId !== null && resolvedCycleId !== ''),
   );
 
-  let status = $state('idle'); // 'idle' | 'rendering' | 'processing' | 'ready' | 'error'
+  let status = $state('idle'); // 'idle' | 'rendering' | 'processing' | 'ready' | 'empty' | 'error'
   let progressPercent = $state(0);
   let statusLabel = $state('');
   let pdfUrl = $state('');
@@ -180,12 +194,12 @@
     statusLabel = stageLabels[stage] ?? 'Queued for processing';
   }
 
-  function setReadyPdf(data, targetTemplate) {
-    filename =
-      data?.filename ||
-      `${(targetTemplate.name || targetTemplate.surface_key || 'document')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')}.pdf`;
+  function setReadyPdf(data, targetTemplate, cacheKey, expectedFilename) {
+    const serverFilename = data?.filename;
+    if (typeof serverFilename !== 'string' || !serverFilename.endsWith('.pdf') || serverFilename !== expectedFilename) {
+      throw new Error('The completed document filename changed. Request a fresh copy before downloading.');
+    }
+    filename = serverFilename;
     settledCount = Number(data?.settled_count ?? settledCount);
     totalCount = Number(data?.total_count ?? totalCount);
     if (data?.pdf_base64) {
@@ -193,18 +207,64 @@
         data.pdf_base64,
         targetTemplate,
         data?.job_id ? String(data.job_id) : null,
+        cacheKey,
       );
     }
     progressPercent = 100;
     statusLabel = 'Ready (100%)';
     status = 'ready';
   }
+  async function downloadReadyJob(id, targetTemplate, runToken, cacheKey, expectedFilename, data, signal = undefined) {
+    const serverFilename = data?.filename;
+    if (typeof serverFilename !== 'string' || serverFilename !== expectedFilename) {
+      throw new Error('The completed document filename changed. Request a fresh copy before downloading.');
+    }
+    const downloadUrl = typeof data.download_url === 'string'
+      ? data.download_url
+      : `/document-printing/jobs/${encodeURIComponent(id)}/download`;
+    const downloadResponse = await fetch(downloadUrl, {
+      headers: { Accept: 'application/pdf' },
+      credentials: 'same-origin',
+      signal,
+    });
+    if (!downloadResponse.ok) {
+      throw new Error('The completed document PDF could not be downloaded.');
+    }
+    const disposition = downloadResponse.headers.get('Content-Disposition');
+    const responseFilename = disposition?.match(/(?:^|;)\s*filename="([^"]+)"/i)?.[1];
+    if (responseFilename && responseFilename !== serverFilename) {
+      throw new Error('The PDF response filename does not match the pinned print job.');
+    }
+    const pdfBlob = await downloadResponse.blob();
+    if (runToken !== activeRunToken) return;
+    revokeCurrentBlobUrl();
+    blobUrl = URL.createObjectURL(pdfBlob);
+    pdfUrl = blobUrl;
+    setReadyPdf({
+      filename: serverFilename,
+      settled_count: data.progress?.settled_count ?? data.settled_count ?? totalCount,
+      total_count: data.progress?.total_count ?? data.total_count ?? totalCount,
+    }, targetTemplate, cacheKey, expectedFilename);
+    if (targetTemplate.surface_key !== 'icat_application_form') {
+      savePrintJob({
+        id: String(id),
+        cacheKey,
+        title: targetTemplate.name || targetTemplate.surface_key || 'Document',
+        surfaceKey: targetTemplate.surface_key || '',
+        filename,
+        blob: pdfBlob,
+        grain: targetTemplate.grain || 'cycle_program',
+        pageCount: totalCount || 1,
+        actorId: currentActorId,
+        institutionId: currentInstitutionId,
+      });
+    }
+  }
 
-  async function pollJob(id, targetTemplate, runToken) {
+  async function pollJob(id, targetTemplate, runToken, cacheKey, expectedFilename) {
     stopJobPolling();
     const controller = new AbortController();
     jobPollController = controller;
-
     try {
       while (!controller.signal.aborted && runToken === activeRunToken) {
         await abortableDelay(1000, controller.signal);
@@ -218,50 +278,9 @@
           throw new Error(data?.message || 'Could not read document print job status.');
         }
         if (runToken !== activeRunToken) return;
-
         updateProgress(data.progress, data.stage);
         if (data.status === 'ready') {
-          const downloadResponse = await fetch(
-            `/document-printing/jobs/${encodeURIComponent(id)}/download`,
-            {
-              headers: { Accept: 'application/pdf' },
-              credentials: 'same-origin',
-              signal: controller.signal,
-            },
-          );
-          if (!downloadResponse.ok) {
-            throw new Error('The completed document PDF could not be downloaded.');
-          }
-
-          const pdfBlob = await downloadResponse.blob();
-          if (runToken !== activeRunToken) return;
-          revokeCurrentBlobUrl();
-          blobUrl = URL.createObjectURL(pdfBlob);
-          pdfUrl = blobUrl;
-          filename = data.filename || filename;
-          setReadyPdf(
-            { filename, settled_count: settledCount, total_count: totalCount },
-            targetTemplate,
-          );
-          savePrintJob({
-            id: String(id),
-            cacheKey: [
-              targetTemplate.id,
-              targetTemplate.surface_key,
-              targetTemplate.grain || 'cycle_program',
-              (targetTemplate.grain || 'cycle_program') === 'student' ? resolvedAttemptIds.join(',') : '',
-              (targetTemplate.grain || 'cycle_program') === 'session' ? String(resolvedSessionId || '') : '',
-              (targetTemplate.grain || 'cycle_program') === 'cycle_program' ? String(resolvedCycleId || '') + ':' + (selectedProgramCode || programCode || '') : '',
-            ].join(':'),
-            title: targetTemplate.name || targetTemplate.surface_key || 'Document',
-            surfaceKey: targetTemplate.surface_key || '',
-            filename,
-            blob: pdfBlob,
-            grain: targetTemplate.grain || 'cycle_program',
-            pageCount: totalCount || 1,
-            actorId: currentActorId,
-            institutionId: currentInstitutionId,
-          });
+          await downloadReadyJob(id, targetTemplate, runToken, cacheKey, expectedFilename, data, controller.signal);
           return;
         }
         if (data.status === 'failed') {
@@ -318,7 +337,7 @@
     errorMessage = '';
   }
 
-  function base64ToPdfUrl(base64, targetTemplate = null, jobId = null) {
+  function base64ToPdfUrl(base64, targetTemplate = null, jobId = null, cacheKey = '') {
     revokeCurrentBlobUrl();
     try {
       const bin = atob(base64);
@@ -327,18 +346,11 @@
         arr[i] = bin.charCodeAt(i);
       }
       const blob = new Blob([arr], { type: 'application/pdf' });
-      if (targetTemplate) {
+      if (targetTemplate && targetTemplate.surface_key !== 'icat_application_form') {
         const grain = targetTemplate.grain || 'cycle_program';
         savePrintJob({
           id: jobId,
-          cacheKey: [
-            targetTemplate.id,
-            targetTemplate.surface_key,
-            grain,
-            grain === 'student' ? resolvedAttemptIds.join(',') : '',
-            grain === 'session' ? String(resolvedSessionId || '') : '',
-            grain === 'cycle_program' ? String(resolvedCycleId || '') + ':' + (selectedProgramCode || programCode || '') : '',
-          ].join(':'),
+          cacheKey,
           title: targetTemplate.name || targetTemplate.surface_key || 'Document',
           surfaceKey: targetTemplate.surface_key || '',
           filename,
@@ -381,6 +393,9 @@
       surface_key: targetTemplate.surface_key ?? '',
       grain: targetTemplate.grain ?? 'student',
     });
+    if (targetTemplate.grain === 'session') {
+      query.set('session_kind', effectiveSessionKind);
+    }
     if (targetTemplate.id) {
       query.set('template_id', String(targetTemplate.id));
     }
@@ -402,7 +417,7 @@
         programs: Array.isArray(result.programs) ? result.programs : [],
       };
 
-      if (targetTemplate.grain === 'session' && sessionId == null) {
+      if (targetTemplate.grain === 'session' && sessionId == null && sessionIds.length === 0) {
         selectedSessionId = scopeOptions.sessions[0]?.id ?? scopeOptions.items[0]?.id ?? null;
       }
       if (targetTemplate.grain === 'cycle_program') {
@@ -452,34 +467,10 @@
       program_code: selectedProgram,
       department_code: departmentCode,
       attempt_ids: resolvedAttemptIds,
-      session_id: resolvedSessionId,
+      session_id: sessionIds.length > 0 ? null : resolvedSessionId,
+      session_ids: sessionIds.length > 0 ? sessionIds : [],
+      session_kind: effectiveSessionKind,
     };
-    const cacheKey = [
-      targetTemplate.id,
-      targetTemplate.surface_key,
-      targetGrain,
-      targetGrain === 'student' ? resolvedAttemptIds.join(',') : '',
-      targetGrain === 'session' ? String(resolvedSessionId || '') : '',
-      targetGrain === 'cycle_program' ? String(selectedCycle || '') + ':' + (selectedProgram || '') : '',
-    ].join(':');
-
-    try {
-      const cached = await getCachedJob(cacheKey);
-      if (cached && cached.blob && runToken === activeRunToken) {
-        revokeCurrentBlobUrl();
-        blobUrl = URL.createObjectURL(cached.blob);
-        pdfUrl = blobUrl;
-        filename = cached.filename || filename;
-        jobId = cached.id && !isNaN(Number(cached.id)) ? Number(cached.id) : null;
-        totalCount = totalCount || 1;
-        progressPercent = 100;
-        statusLabel = 'Loaded from local browser print cache (0ms)';
-        status = 'ready';
-        return;
-      }
-    } catch {
-      // Proceed on cache miss
-    }
 
     try {
       const preflightResponse = await fetch('/document-printing/preflight', {
@@ -493,10 +484,61 @@
       if (!preflightResponse.ok) {
         throw new Error(preflight?.message || preflight?.error || 'Document scope could not be resolved.');
       }
+      const emptyMessage = typeof preflight.empty_message === 'string'
+        ? preflight.empty_message.trim()
+        : '';
+      if (emptyMessage !== '') {
+        resolvedGrain = preflight.grain || payload.grain;
+        totalCount = 0;
+        status = 'empty';
+        statusLabel = 'No roster to print';
+        errorMessage = emptyMessage;
+        return;
+      }
 
       resolvedGrain = preflight.grain || payload.grain;
       totalCount = Number(preflight.count ?? 0);
       statusLabel = `Scope resolved · ${totalCount} record${totalCount === 1 ? '' : 's'}`;
+      const filenamePattern = typeof preflight.download_filename_template === 'string'
+        ? preflight.download_filename_template
+        : '';
+      const preflightFilename = preflight.download_filename;
+      if (typeof preflightFilename !== 'string' || !preflightFilename.endsWith('.pdf')) {
+        throw new Error('The server did not provide an authoritative PDF filename.');
+      }
+      filename = preflightFilename;
+      const cacheKey = [
+        targetTemplate.id,
+        targetTemplate.surface_key,
+        resolvedGrain,
+        effectiveSessionKind,
+        resolvedGrain === 'student' ? resolvedAttemptIds.join(',') : '',
+        resolvedGrain === 'session' ? sessionScopeCacheKey : '',
+        resolvedGrain === 'cycle_program' ? String(selectedCycle || '') + ':' + (selectedProgram || '') : '',
+        filenamePattern,
+        preflightFilename,
+      ].join(':');
+
+
+      if (targetTemplate.surface_key !== 'icat_application_form') {
+        try {
+          const cached = await getCachedJob(cacheKey);
+          if (cached && cached.blob && cached.filename === preflightFilename && runToken === activeRunToken) {
+            revokeCurrentBlobUrl();
+            blobUrl = URL.createObjectURL(cached.blob);
+            pdfUrl = blobUrl;
+            filename = cached.filename;
+            jobId = cached.id && !isNaN(Number(cached.id)) ? Number(cached.id) : null;
+            totalCount = totalCount || 1;
+            progressPercent = 100;
+            statusLabel = 'Loaded from local browser print cache (0ms)';
+            status = 'ready';
+            return;
+          }
+        } catch {
+          // Proceed on cache miss
+        }
+      }
 
       const response = await fetch('/document-printing/render', {
         method: 'POST',
@@ -509,11 +551,15 @@
       if (runToken !== activeRunToken) return;
 
       if (response.status === 200) {
+        jobId = data.job_id ?? null;
+        if (data.status === 'ready' && data.job_id && !data.pdf_base64) {
+          await downloadReadyJob(data.job_id, targetTemplate, runToken, cacheKey, preflightFilename, data);
+          return;
+        }
         if (!data?.pdf_base64) {
           throw new Error(data?.message || 'Document PDF generation returned no preview.');
         }
-        jobId = data.job_id ?? null;
-        setReadyPdf(data, targetTemplate);
+        setReadyPdf(data, targetTemplate, cacheKey, preflightFilename);
         return;
       }
 
@@ -524,7 +570,7 @@
           { settled_count: 0, total_count: totalCount },
           data.stage || 'resolving',
         );
-        void pollJob(jobId, targetTemplate, runToken);
+        void pollJob(jobId, targetTemplate, runToken, cacheKey, preflightFilename);
         return;
       }
 
@@ -757,14 +803,13 @@
                       if (JSON.stringify(nextAttemptIds) !== JSON.stringify(selectedAttemptIds)) invalidateScopeArtifact();
                       selectedAttemptIds = nextAttemptIds;
                     }} />
-                    <span class="min-w-0 truncate font-medium text-foreground">{applicant.applicant_name ?? applicant.name ?? applicant.reference_code ?? `Applicant #${applicant.id}`}</span>
-                    {#if applicant.reference_code}<span class="ml-auto shrink-0 font-mono text-muted-foreground">{applicant.reference_code}</span>{/if}
+                    <span class="min-w-0 truncate font-medium text-foreground">{applicant.applicant_name ?? applicant.name ?? (applicant.reference_code ? displayApplicationNumber(applicant.reference_code) : `Applicant #${applicant.id}`)}</span>
+                    {#if applicant.reference_code}<span class="ml-auto shrink-0 font-mono text-muted-foreground">{displayApplicationNumber(applicant.reference_code)}</span>{/if}
                   </label>
                 {/each}
               {/if}
             </div>
-          {:else if effectiveGrain === 'session' && sessionId == null}
-            {@const sessionOptions = scopeOptions.sessions.length > 0 ? scopeOptions.sessions : scopeOptions.items}
+          {:else if effectiveGrain === 'session' && sessionId == null && sessionIds.length === 0}
             <label class="grid gap-1.5 text-xs font-medium text-foreground" for="document-print-session-select">
               Exam or counseling session
               <select id="document-print-session-select" value={selectedSessionId ?? ''} onchange={(event) => {
@@ -927,8 +972,18 @@
         </div>
       {/if}
 
-      <!-- Error State -->
-      {#if status === 'error'}
+      <!-- Empty Roster State -->
+      {#if status === 'empty'}
+        <div class="rounded-lg border border-border bg-muted/30 p-4" role="status">
+          <div class="flex items-start gap-2.5">
+            <Users class="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <div class="space-y-0.5">
+              <p class="text-xs font-semibold text-foreground">No roster to print</p>
+              <p class="text-xs text-muted-foreground">{errorMessage}</p>
+            </div>
+          </div>
+        </div>
+      {:else if status === 'error'}
         <div class="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4 sm:flex-row sm:items-center sm:justify-between" role="alert">
           <div class="flex items-start gap-2.5">
             <AlertCircle class="mt-0.5 size-4 shrink-0 text-destructive" />

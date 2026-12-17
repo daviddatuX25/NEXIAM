@@ -31,9 +31,15 @@ final class BatchProvisionStaffRequest extends FormRequest
             'voucher_mode' => ['required', 'string', Rule::in(array_values(array_diff(StaffVoucherLifetime::ACTIVATION_MODES, ['custom'])))],
             'operation_id' => ['required', 'uuid'],
             'recipients' => ['required', 'array', 'min:1', 'max:50'],
-            'recipients.*' => ['required', 'array:operation_id,name,office,roles,program_codes'],
+            'recipients.*' => ['required', 'array:operation_id,first_name,middle_name,last_name,suffix,credentials,office,roles,program_codes'],
             'recipients.*.operation_id' => ['required', 'uuid', 'distinct'],
-            'recipients.*.name' => ['required', 'string', 'min:2', 'max:100'],
+            'recipients.*.first_name' => ['required', 'string', 'min:1', 'max:100'],
+            'recipients.*.middle_name' => ['nullable', 'string', 'max:100'],
+            'recipients.*.last_name' => ['required', 'string', 'min:1', 'max:100'],
+            'recipients.*.suffix' => ['nullable', 'string', 'max:30'],
+            'recipients.*.credentials' => app(StaffRoleCeiling::class)->isFullHr($this->user())
+                ? ['sometimes', 'nullable', 'string', 'max:100']
+                : ['prohibited'],
             'recipients.*.office' => ['required', 'string', 'in:admin,registrar,guidance,program'],
             'recipients.*.roles' => ['required', 'array', 'min:1'],
             'recipients.*.roles.*' => ['required', 'string', Rule::in(CapabilityCatalog::personnelRoleHelpers())],
@@ -86,9 +92,10 @@ final class BatchProvisionStaffRequest extends FormRequest
                         continue;
                     }
 
-                    $name = is_string($recipient['name'] ?? null) ? trim($recipient['name']) : '';
-                    if (mb_strlen($name) < 2 || mb_strlen($name) > 100) {
-                        $validator->errors()->add("recipients.{$index}.name", 'Enter a staff name between 2 and 100 characters.');
+                    $firstName = trim((string) ($recipient['first_name'] ?? ''));
+                    $lastName = trim((string) ($recipient['last_name'] ?? ''));
+                    if ($firstName === '' || $lastName === '') {
+                        $validator->errors()->add("recipients.{$index}.first_name", 'Enter the staff member’s first and last names.');
                     }
 
                     $requestedOffice = (string) ($recipient['office'] ?? '');

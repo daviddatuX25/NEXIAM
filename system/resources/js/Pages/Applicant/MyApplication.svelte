@@ -4,35 +4,33 @@
    * No edit affordance except the needs_correction-gated fix prompt.
    */
   import ApplicantLayout from '@/Pages/Applicant/ApplicantLayout.svelte';
+  import IcatApplicationFormDownloads from '@/Components/Admission/IcatApplicationFormDownloads.svelte';
   import DocumentRequirementsPanel from '@/Components/Admission/DocumentRequirementsPanel.svelte';
-
+  import ApplicantHandInReminder from '@/Components/Admission/ApplicantHandInReminder.svelte';
+  import AdmissionEducationFacts from '@/Components/Admission/AdmissionEducationFacts.svelte';
   import { Button } from '@/Components/ui/button';
   import * as Card from '@/Components/ui/card';
   import { Link } from '@inertiajs/svelte';
   import { AlertTriangle, CalendarClock, FileText, Lock, Pencil } from 'lucide-svelte';
   import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
   import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+  import { resolvePageGuide } from '@/lib/walkthrough/page-guides';
   import { formatBirthdateDisplay } from '@/lib/date-utils.js';
-  let { application = null, document_checklist = null } = $props();
+  import { displayApplicationNumber } from '@/lib/application-number';
+  let { application = null, document_checklist = null, registrar_hand_in_reminder = null, icat_form = null } = $props();
   let tourOpen = $state(false);
 
-  const applicationContext = $derived.by(() => {
-    const status = application?.status ?? 'pending';
-    const needsCorr = Boolean(application?.needs_correction);
-    const hasP = Boolean(application?.program_preferences?.length > 0);
-    const safetyKey = `${status}:${needsCorr ? 'corr' : 'ok'}:${hasP ? 'p' : 'nop'}`;
+  const applicationGuide = $derived(resolvePageGuide('Applicant/MyApplication', '', {
+    application, document_checklist,
+  }));
 
-    return {
-      entityKey: application?.reference_code ?? 'my-application',
-      safetyKey,
-      freshness: 'current',
-      applicationStatus: status,
-      needsCorrection: needsCorr,
-      correctionNotes: application?.correction_notes ?? null,
-      hasPreferences: hasP,
-      canAmend: status === 'pending' || needsCorr,
-    };
-  });
+  function formatDeclarationValue(val) {
+    if (val === null || val === undefined || val === '') return 'Unanswered';
+    if (val === 'yes') return 'Yes';
+    if (val === 'no') return 'No';
+    if (val === 'prefer_not_to_disclose') return 'Prefer not to disclose';
+    return val;
+  }
 
   const rows = $derived(
     application
@@ -49,11 +47,16 @@
                   : application.personal.sex
               : null,
           },
+          { label: 'LRN', value: application.personal?.lrn },
+          { label: 'Place of birth', value: application.personal?.place_of_birth },
+          { label: 'Citizenship', value: application.personal?.citizenship },
           { label: 'Contact phone', value: application.personal?.contact_phone },
           { label: 'Contact email', value: application.personal?.contact_email },
           { label: 'Address', value: application.personal?.address },
-          { label: 'Last school', value: application.personal?.last_school },
-          { label: 'Strand', value: application.personal?.strand },
+          { label: 'Indigenous Peoples (IP)', value: formatDeclarationValue(application.personal?.indigenous_peoples_status) },
+          { label: 'Person with Disability (PWD)', value: formatDeclarationValue(application.personal?.pwd_status) },
+          { label: 'Solo Parent', value: formatDeclarationValue(application.personal?.solo_parent_status) },
+          { label: '4Ps Beneficiary', value: formatDeclarationValue(application.personal?.four_ps_status) },
         ].filter((row) => row.value)
       : [],
   );
@@ -62,7 +65,7 @@
 <svelte:head><title>My application</title></svelte:head>
 
 <ApplicantLayout title="My application" breadcrumbs={[{ label: 'My application' }]}>
-  <div class="space-y-5">
+  <div class="space-y-5" data-xiam-surface="applicant-my-application">
     {#if !application}
       <Card.Root>
         <Card.Content class="p-6 text-center text-sm text-muted-foreground">
@@ -71,8 +74,8 @@
       </Card.Root>
     {:else}
       <div class="sticky top-16 z-20 -mt-2 bg-background/95 pb-3 pt-2 backdrop-blur-md supports-[backdrop-filter]:bg-background/85 border-b border-border/40">
-        <div class="space-y-1">
-          <div class="flex flex-wrap items-center justify-between gap-3" data-tour="my-application-status">
+        <div class="space-y-1" data-tour="my-application-status" data-tour-spotlight>
+          <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
               <h1 class="text-2xl font-semibold tracking-tight">My application</h1>
               <TourTriggerGlyph tourKey="applicant-my-application" label="Need help understanding your application? Ask Kuya Xiam!" onclick={() => (tourOpen = true)} />
@@ -101,13 +104,13 @@
             {/if}
           </div>
           {#if application.reference_code}
-            <p class="font-mono text-xs text-muted-foreground">Applicant No. {application.reference_code}</p>
+            <p class="font-mono text-xs text-muted-foreground">Application No. {displayApplicationNumber(application.reference_code)}</p>
           {/if}
         </div>
       </div>
 
       {#if application.needs_correction}
-        <Card.Root class="border-amber-500/40 bg-amber-500/10" data-tour="my-application-correction">
+        <Card.Root class="border-amber-500/40 bg-amber-500/10" data-tour="my-application-correction" data-tour-spotlight>
           <Card.Content class="space-y-3 p-4">
             <p class="flex items-center gap-2 font-medium text-amber-800 dark:text-amber-300">
               <AlertTriangle class="size-4" aria-hidden="true" />
@@ -127,12 +130,18 @@
           </Card.Content>
         </Card.Root>
       {:else if application.can_amend && application.correction_href}
-        <Card.Root class="border-primary/20 bg-primary/5">
+        <Card.Root class="border-primary/20 bg-primary/5" data-tour="my-application-correction" data-tour-spotlight>
           <Card.Content class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div class="space-y-0.5">
-              <p class="text-sm font-medium text-foreground">Application pending review</p>
+              <p class="text-sm font-medium text-foreground">
+                {application.exam_scheduling_requires_acceptance === false
+                  ? 'Direct-to-Exam Eligible · Document Check In Progress'
+                  : 'Application pending review'}
+              </p>
               <p class="text-xs text-muted-foreground">
-                You can update your personal contact details or preferences before it is accepted.
+                {application.exam_scheduling_requires_acceptance === false
+                  ? 'You can schedule your exam right away while Registrar document checks continue. Contact details remain editable prior to scheduling.'
+                  : 'You can update your personal contact details or preferences before it is accepted.'}
               </p>
             </div>
             <Link href={application.correction_href} class="shrink-0">
@@ -144,7 +153,7 @@
           </Card.Content>
         </Card.Root>
       {:else}
-        <Card.Root class="border-muted bg-muted/20">
+        <Card.Root class="border-muted bg-muted/20" data-tour="my-application-correction" data-tour-spotlight>
           <Card.Content class="flex flex-col gap-2 p-3.5 sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground">
             <span class="flex items-center gap-2">
               <Lock class="size-3.5 shrink-0 text-muted-foreground" />
@@ -158,8 +167,27 @@
           </Card.Content>
         </Card.Root>
       {/if}
+      {#if icat_form?.attempt_id}
+        <Card.Root class="border-primary/20 bg-primary/5" data-tour="my-application-icat-copy" data-tour-spotlight>
+          <Card.Header class="pb-2">
+            <Card.Title class="text-base">Official ICAT paper copy</Card.Title>
+            <Card.Description>
+              To avoid printing twice, wait until your exam schedule is published. You can print now and add the schedule by hand later.
+            </Card.Description>
+          </Card.Header>
+          <Card.Content class="space-y-3">
+            <IcatApplicationFormDownloads
+              attemptId={icat_form.attempt_id}
+              combinedTemplateId={icat_form.combined_template_id}
+            />
+          </Card.Content>
+        </Card.Root>
+      {/if}
       {#if document_checklist}
-        <div data-tour="my-application-documents">
+        <div data-tour="my-application-documents" data-tour-spotlight>
+          {#if registrar_hand_in_reminder}
+            <ApplicantHandInReminder reminder={registrar_hand_in_reminder} />
+          {/if}
           <DocumentRequirementsPanel
             checklist={document_checklist}
             requestHistory={document_checklist.request_history?.requests ?? document_checklist.request_history ?? []}
@@ -169,7 +197,7 @@
         </div>
       {/if}
 
-      <Card.Root data-tour="my-application-details">
+      <Card.Root data-tour="my-application-details" data-tour-spotlight>
         <Card.Header class="border-b pb-3">
           <Card.Title class="text-lg">Personal information</Card.Title>
         </Card.Header>
@@ -182,10 +210,13 @@
               </div>
             {/each}
           </dl>
+          <div class="mt-5 border-t border-border pt-4">
+            <AdmissionEducationFacts facts={application.personal ?? {}} schoolName={application.personal?.last_school} />
+          </div>
         </Card.Content>
       </Card.Root>
 
-      <Card.Root data-tour="my-application-preferences">
+      <Card.Root data-tour="my-application-preferences" data-tour-spotlight>
         <Card.Header class="border-b pb-3">
           <Card.Title class="text-lg">Program preferences</Card.Title>
         </Card.Header>
@@ -237,5 +268,5 @@
       </p>
     {/if}
   </div>
-  <XiamNpcDialog tourKey="applicant-my-application" context={applicationContext} bind:open={tourOpen} />
+  <XiamNpcDialog tourKey="applicant-my-application" definition={applicationGuide} bind:open={tourOpen} />
 </ApplicantLayout>

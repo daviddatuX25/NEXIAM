@@ -11,6 +11,7 @@
   import { CheckSquare, Printer, Download, Square, Eye, RotateCw, ArrowLeft, Search, ArrowUp, ArrowDown, FileText } from 'lucide-svelte';
   import { onMount, onDestroy } from 'svelte';
   import { csrfToken, newIdempotencyKey } from '@/lib/utils';
+  import { displayApplicationNumber } from '@/lib/application-number';
   let {
     session = {},
     applicants = [],
@@ -320,10 +321,16 @@
 <svelte:head><title>Print result sheets · Release</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-6 p-4 sm:p-6">
+  <div
+    class="min-w-0 space-y-6 p-4 sm:p-6"
+    data-xiam-surface="page:Release/PrintBatch"
+    data-walkthrough-blocker={isBulkPreparing ? 'true' : undefined}
+  >
     <PageHeaderBar
       title="Print result sheets — Batch"
       description={`Session ${session.code ?? ''} · ${session.exam_date ?? ''} · ${session.room_name ?? '—'}. Select prepared result documents, generate PDFs, and confirm physical printing.`}
+      tourKey="page:Release/PrintBatch"
+      canAskAi={false}
     >
       {#snippet actions()}
         <Button variant="outline" size="sm" class="gap-1.5" onclick={() => router.visit('/release')}>
@@ -340,7 +347,7 @@
     </div>
 
     <!-- Toolbar -->
-    <div class="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+    <div class="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4 shadow-xs" data-tour="release-print-batch-toolbar" data-tour-spotlight>
       <Button variant="outline" size="sm" class="min-h-10" onclick={toggleAll}>
         {#if allSelected}<Square class="size-4 mr-2" />{:else}<CheckSquare class="size-4 mr-2" />{/if}
         {allSelected ? 'Deselect all' : 'Select all'}
@@ -455,7 +462,7 @@
       {/if}
     </div>
 
-    <dl class="grid grid-cols-2 gap-3 rounded-xl border border-border bg-card p-4 text-xs sm:grid-cols-3 lg:grid-cols-6">
+    <dl class="grid grid-cols-2 gap-3 rounded-xl border border-border bg-card p-4 text-xs sm:grid-cols-3 lg:grid-cols-6" data-tour="release-print-batch-counts" data-tour-spotlight>
       <div><dt class="text-muted-foreground">Roster</dt><dd class="mt-1 font-semibold">{rosterCounts.roster}</dd></div>
       <div><dt class="text-muted-foreground">Scored</dt><dd class="mt-1 font-semibold">{rosterCounts.scored}</dd></div>
       <div><dt class="text-muted-foreground">Eligible · not prepared</dt><dd class="mt-1 font-semibold">{rosterCounts.eligibleUnprepared}</dd></div>
@@ -475,12 +482,12 @@
     {/if}
 
     <!-- Examinee Search & Sort Bar -->
-    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs" data-tour="release-print-batch-search" data-tour-spotlight>
       <div class="relative min-w-[240px] flex-1 max-w-sm">
         <Search class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           type="search"
-          placeholder="Search examinee name or reference…"
+          placeholder="Search examinee name or application number…"
           bind:value={applicantSearch}
           class="h-9 w-full pl-8 font-mono text-xs"
         />
@@ -492,7 +499,7 @@
           bind:value={applicantSort}
           class="h-9 rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <option value="reference">Reference Code</option>
+          <option value="reference">Application Number</option>
           <option value="name">Applicant Name</option>
           <option value="printed">Print Status</option>
           <option value="document_ready">Document Status</option>
@@ -515,7 +522,7 @@
     </div>
 
     <!-- Applicants Table -->
-    <div class="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+    <div class="overflow-hidden rounded-xl border border-border bg-card shadow-xs" data-tour="release-print-batch-roster" data-tour-spotlight>
       <Table.Root class="w-full min-w-[800px]">
         <Table.Header class="bg-muted/50">
           <Table.Row>
@@ -524,7 +531,7 @@
                 {#if allSelected}<CheckSquare class="size-5 text-primary" />{:else}<Square class="size-5 text-muted-foreground" />{/if}
               </button>
             </Table.Head>
-            <Table.Head class="px-4 py-3 font-semibold">Reference</Table.Head>
+            <Table.Head class="px-4 py-3 font-semibold">Application No.</Table.Head>
             <Table.Head class="px-4 py-3 font-semibold">Name</Table.Head>
             <Table.Head class="px-4 py-3 font-semibold">Scoring Status</Table.Head>
             <Table.Head class="px-4 py-3 font-semibold">Document Status</Table.Head>
@@ -551,7 +558,7 @@
                     {#if selected.has(app.attempt_id)}<CheckSquare class="size-5 text-primary" />{:else}<Square class="size-5 text-muted-foreground" />{/if}
                   </button>
                 </Table.Cell>
-                <Table.Cell class="px-4 py-3 font-mono text-xs font-medium">{app.reference}</Table.Cell>
+                <Table.Cell class="px-4 py-3 font-mono text-xs font-medium">{displayApplicationNumber(app.reference)}</Table.Cell>
                 <Table.Cell class="px-4 py-3 font-medium">{app.name}</Table.Cell>
                 <Table.Cell class="px-4 py-3">
                   <Badge variant={app.scoring_ready ? 'default' : 'destructive'} class="text-[11px]">

@@ -1,8 +1,8 @@
 <?php
 
-use App\Admission\Actions\ManageRegistrarQuotaGovernanceGrant;
 use App\Authorization\CapabilityCatalog;
-use App\Models\Auth\StaffAuthenticationState;
+use App\Admission\Actions\ManageRegistrarQuotaGovernanceGrant;
+use App\Models\Admission\RegistrarQuotaGovernanceGrant;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Department;
 use App\Models\Foundation\Institution;
@@ -122,7 +122,7 @@ test('dean ownership replacement allows the active dean but revokes access for t
         'program_codes' => [],
         'status' => StaffProfile::STATUS_ACTIVE,
     ]);
-    StaffAuthenticationState::query()->create([
+    \App\Models\Auth\StaffAuthenticationState::query()->create([
         'user_id' => $formerDean->id,
         'session_version' => 1,
         'activation_completed_at' => now(),
@@ -152,7 +152,7 @@ test('dean ownership replacement allows the active dean but revokes access for t
         'status' => StaffProfile::STATUS_ACTIVE,
     ]);
 
-    StaffAuthenticationState::query()->create([
+    \App\Models\Auth\StaffAuthenticationState::query()->create([
         'user_id' => $newDean->id,
         'session_version' => 1,
         'activation_completed_at' => now(),

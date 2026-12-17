@@ -5,6 +5,8 @@ namespace App\Ai\Policy;
 use App\Ai\Context\InvocationContext;
 use App\Ai\Conversation\ContextEpochService;
 use App\Ai\Gateway\ToolPolicyGate;
+use App\Ai\Grants\TaskGrantService;
+use App\Ai\Http\XiamOpeningHelp;
 use App\Ai\Surface\SurfaceProfileKey;
 use App\Ai\Surface\SurfaceProfileResolver;
 use App\Models\Ai\XiamConversation;
@@ -33,7 +35,8 @@ final class XiamModePreference
      *     active_mode: 'inquiry'|'assistant',
      *     interaction_modes: list<array{key: 'inquiry'|'assistant', label: string}>,
      *     context_epoch: string|null,
-     *     usage: array<string, int|string|null>
+     *     usage: array<string, int|string|null>,
+     *     help: array{version: 1, starters: list<array{id: string, label: string, prompt: string}>}
      * }
      */
     public function view(Request $request): array
@@ -50,6 +53,39 @@ final class XiamModePreference
             'interaction_modes' => $modes,
             'context_epoch' => $conversation?->context_epoch === null ? null : (string) $conversation->context_epoch,
             'usage' => $this->budgets->view($identity['actor_type'], $identity['actor_id']),
+            'help' => $this->openingHelp($request, $identity, $conversation, $storedMode === 'assistant' && $this->containsMode($modes, 'assistant') ? 'assistant' : 'inquiry', $modes),
+        ];
+    }
+
+    /**
+     * @return array{actor_id: string, actor_type: 'staff', institution_id: int, surface: string, session_id: string}|null
+     */
+    public function staffDraftScope(Request $request): ?array
+    {
+        $identity = $this->identity($request);
+        if ($identity['actor_type'] !== 'staff') {
+            return null;
+        }
+
+        $staffProfile = $identity['actor']->staffProfile()->first();
+        $institutionId = $identity['institution_id'];
+
+        if ($identity['surface'] !== SurfaceProfileKey::Staff->value
+            || ! $request->hasSession()
+            || $staffProfile === null
+            || ! $staffProfile->isActive()
+            || $institutionId === null
+            || $institutionId < 1
+            || (int) $identity['actor']->actorScope()->institutionId !== $institutionId) {
+            throw new RuntimeException('surface_denied');
+        }
+
+        return [
+            'actor_id' => $identity['actor_id'],
+            'actor_type' => 'staff',
+            'institution_id' => $institutionId,
+            'surface' => $identity['surface'],
+            'session_id' => $request->session()->getId(),
         ];
     }
 
@@ -58,7 +94,8 @@ final class XiamModePreference
      *     active_mode: 'inquiry'|'assistant',
      *     interaction_modes: list<array{key: 'inquiry'|'assistant', label: string}>,
      *     context_epoch: string|null,
-     *     usage: array<string, int|string|null>
+     *     usage: array<string, int|string|null>,
+     *     help: array{version: 1, starters: list<array{id: string, label: string, prompt: string}>}
      * }
      */
     public function change(Request $request, string $mode, ?string $expectedEpoch, bool $hasExpectedEpoch): array
@@ -163,6 +200,7 @@ final class XiamModePreference
             'interaction_modes' => $modes,
             'context_epoch' => $conversation?->context_epoch === null ? null : (string) $conversation->context_epoch,
             'usage' => $this->budgets->view($identity['actor_type'], $identity['actor_id']),
+            'help' => $this->openingHelp($request, $identity, $conversation, $mode, $modes),
         ];
 
     }
@@ -229,6 +267,40 @@ final class XiamModePreference
             ->where('status', 'open')
             ->latest('created_at')
             ->first();
+    }
+
+    /**
+     * @param  array<string, mixed>  $identity
+     * @param  list<array{key: string, label: string}>  $modes
+     * @return array<string, mixed>
+     */
+    private function openingHelp(Request $request, array $identity, ?XiamConversation $conversation, string $mode, array $modes): array
+    {
+        if ($identity['actor_type'] !== 'staff' || $modes === []) {
+            return ['version' => 1, 'starters' => []];
+        }
+
+        $grant = $conversation === null ? null : app(TaskGrantService::class)->findForDiscovery(
+            actorType: $identity['actor_type'],
+            actorId: $identity['actor_id'],
+            surfaceKey: $identity['surface'],
+            contextEpoch: (string) $conversation->context_epoch,
+        );
+        $context = new InvocationContext(
+            actorId: $identity['actor_id'],
+            actorType: $identity['actor_type'],
+            institutionId: $identity['institution_id'],
+            surfaceProfile: $identity['surface'],
+            mode: $mode,
+            contextEpoch: (string) ($conversation?->context_epoch ?: 'xiam-opening-help'),
+            purpose: $mode === 'assistant' ? 'assistant_turn' : 'policy_inquiry',
+            correlationId: 'xiam-opening-help',
+            browserSessionId: $request->session()->getId(),
+            grantId: $grant?->id,
+            conversationId: $conversation?->id,
+        );
+
+        return app(XiamOpeningHelp::class)->forContext($identity['actor'], $context);
     }
 
     /**

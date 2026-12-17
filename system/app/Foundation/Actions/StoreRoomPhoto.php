@@ -63,7 +63,9 @@ final class StoreRoomPhoto
         }
 
         if (! (
-            $this->authorizer->decideFresh($actor, CapabilityCatalog::SETUP_ROOMS_MANAGE, [
+            $this->authorizer->decideFresh($actor, CapabilityCatalog::SETUP_ROOMS_EDIT, [
+                'institution_id' => (int) $room->institution_id,
+            ])->allowed || $this->authorizer->decideFresh($actor, CapabilityCatalog::SETUP_ROOMS_MANAGE, [
                 'institution_id' => (int) $room->institution_id,
             ])->allowed || $this->authorizer->decideFresh($actor, CapabilityCatalog::SETUP_INSTITUTION_MANAGE, [
                 'institution_id' => (int) $room->institution_id,

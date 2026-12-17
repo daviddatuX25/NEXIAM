@@ -85,7 +85,10 @@ class ResultSheetTemplateController extends Controller
         $this->discardDraft($request, $request->integer('draft_id'), null);
 
         try {
-            $fingerprint = app(DocumentThumbnailService::class)->fingerprint($template->printChecksum());
+            $fingerprint = app(DocumentThumbnailService::class)->fingerprint(
+                $template->printChecksum(),
+                RenderResultSheetThumbnailJob::THUMBNAIL_RENDER_VERSION,
+            );
             RenderResultSheetThumbnailJob::dispatch($template->id, $template->printChecksum(), $fingerprint)->afterCommit();
         } catch (\Throwable) {
             // Best-effort warm-on-save failure must not abort successful save.
@@ -189,7 +192,10 @@ class ResultSheetTemplateController extends Controller
         $this->discardDraft($request, $request->integer('draft_id'), $resultTemplate->id);
 
         try {
-            $fingerprint = app(DocumentThumbnailService::class)->fingerprint($template->printChecksum());
+            $fingerprint = app(DocumentThumbnailService::class)->fingerprint(
+                $template->printChecksum(),
+                RenderResultSheetThumbnailJob::THUMBNAIL_RENDER_VERSION,
+            );
             RenderResultSheetThumbnailJob::dispatch($template->id, $template->printChecksum(), $fingerprint)->afterCommit();
         } catch (\Throwable) {
             // Best-effort warm-on-save failure must not abort successful update.
@@ -228,7 +234,10 @@ class ResultSheetTemplateController extends Controller
     ): \Symfony\Component\HttpFoundation\Response {
         $this->requireAssessment($authorizer, $request);
 
-        $fingerprint = $thumbnailService->fingerprint($resultTemplate->printChecksum());
+        $fingerprint = $thumbnailService->fingerprint(
+            $resultTemplate->printChecksum(),
+            RenderResultSheetThumbnailJob::THUMBNAIL_RENDER_VERSION,
+        );
         $requestedVersion = $request->query('v');
         if ($requestedVersion !== null && $requestedVersion !== $fingerprint) {
             abort(404);
@@ -511,7 +520,7 @@ class ResultSheetTemplateController extends Controller
                 ],
                 array_intersect($static, [
                     'applicant_name', 'applicant_reference', 'family_name', 'first_name',
-                    'middle_name', 'suffix', 'sex', 'gwa', 'gwa_original', 'gwa_scale', 'gwa_display', 'course_applied',
+                    'middle_name', 'suffix', 'sex', 'gwa', 'course_applied',
                     'course_applied_code', 'last_school_enrolled', 'last_school_short', 'strand', 'strand_or_prev_course', 'strand_or_prev_course_short', 'applicant_type',
                     'applicant_photo_2x2',
                 ]),

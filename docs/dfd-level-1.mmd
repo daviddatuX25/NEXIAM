@@ -1,0 +1,89 @@
+flowchart TB
+    %% External Entities
+    A[Applicant]
+    RP[Registrar Personnel]
+    GP[Guidance Personnel]
+    PR[Proctor]
+    PH[Program Head]
+    SA[System Admin]
+    EXT_OMR[OMR Worker]
+    EXT_MAIL[Mail Service]
+
+    %% Data Stores
+    subgraph Data_Stores [Databases / Data Stores]
+        D1[(D1: User Accounts & RBAC Roles)]
+        D2[(D2: Admission Applications)]
+        D3[(D3: Exam Schedules & Rosters)]
+        D4[(D4: Test Scores & Answer Keys)]
+        D5[(D5: Consultation & Course Quotas)]
+        D6[(D6: Released Results & Documents)]
+        D7[(D7: Knowledge Corpus & Messages)]
+        D8[(D8: Audit Logs & Security History)]
+    end
+
+    %% Sub-Processes
+    P1([1.0 Authenticate & Verify User])
+    P2([2.0 Process Admission Intake])
+    P3([3.0 Schedule Exams & Proctoring])
+    P4([4.0 Score Tests & Process OMR])
+    P5([5.0 Manage Consultation & Quotas])
+    P6([6.0 Release Results & Clear Enrollment])
+    P7([7.0 Handle Inquiries & Notifications])
+    P8([8.0 Log Audit Events & Settings])
+
+    %% 1.0 Auth
+    A -.->|Identifier Key| P1
+    RP & GP & PR & PH & SA -.->|Credentials| P1
+    P1 <-->|Read / Verify Permissions| D1
+    P1 -->|Log Login Event| D8
+
+    %% 2.0 Intake
+    A -->|Submit Application| P2
+    RP -->|Verify or Accept Application| P2
+    P2 <-->|Save Application Details| D2
+    P2 -->|Issue Identifier Key| A
+    P2 -->|Queue Intake Notification| D7
+
+    %% 3.0 Exam Scheduling & Proctoring
+    GP -->|Create Exam Sessions & Rooms| P3
+    A -->|Select or Reserve Exam Slot| P3
+    PR -->|Submit QR Attendance & Sheet Count| P3
+    D2 -.->|Check Accepted Status| P3
+    P3 <-->|Save Schedules & Rosters| D3
+    P3 -->|Exam Schedule Slip| A
+    P3 -->|Room Attendance Roster| PR
+    P3 -->|Master Session List| GP
+
+    %% 4.0 Scoring & OMR
+    GP -->|Upload Scanned OMR Batches| P4
+    P4 <-->|Sheet Coordinates & Mark Detection| EXT_OMR
+    D3 -.->|Confirm Examinee Attendance| P4
+    P4 <-->|Save Raw & Converted Scores| D4
+    P4 -->|Flag Low-Confidence Bubbles| GP
+
+    %% 5.0 Consultation & Quotas
+    D4 -.->|Read Aptitude Scores| P5
+    PH -->|Set Course Quotas| P5
+    P5 <-->|Save Counseling Notes & Quota Counts| D5
+    P5 -->|Display Aptitude Summary & Remaining Quota| GP
+    GP -->|Confirm Advisement & Program Choice| P5
+    P5 -->|Live Slot Status| PH
+
+    %% 6.0 Results & Clearance
+    GP -->|Authorize Result Release| P6
+    D4 -.->|Read Final Scores| P6
+    D5 -.->|Verify Advised Status| P6
+    P6 <-->|Save Released Records| D6
+    P6 -->|Download Result Slip| A
+    P6 -->|Check 4-Point Enrollment Clearance| RP
+    P6 -->|Queue Result Notification| D7
+
+    %% 7.0 Inquiries & Alerts
+    A <-->|Chatbot Queries & Answers| P7
+    P7 <-->|Read Policy Docs & Pending Alerts| D7
+    P7 -->|Send Outgoing Emails| EXT_MAIL
+
+    %% 8.0 Audit & Settings
+    P2 & P3 & P4 & P5 & P6 -.->|Logged Actions & Timestamps| P8
+    SA <-->|Manage Academic Cycle & Settings| P8
+    P8 <-->|Write Immutable Audit Entries| D8

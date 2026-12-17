@@ -169,6 +169,8 @@ The notification center is a durable, actor-scoped projection of domain events. 
 
 Polling or push is bounded and deduplicated. A new notification does not generate a toast for every poll, duplicate event, or already-open notification. Mark-read is idempotent and has visible failure feedback.
 
+The shared bell MUST attempt one quiet synthesized sound cue for newly projected unread in-app delivery IDs when the existing opt-in `Interface Sounds` preference is enabled, the document is visible, and the popover is closed. The first projection establishes a silent baseline; duplicate polls and read-state changes MUST NOT replay cues. Multiple arrivals in one projection update coalesce to one cue, and sound attempts have a five-second cooldown. Hidden-tab/open-popover arrivals, disabled sound, and browser/audio-context playback restrictions remain silent; sound never replaces the visual badge or read state.
+
 ## 6. Toast and feedback contract
 
 ### 6.1 Toast payload

@@ -1,0 +1,22 @@
+{
+  "source_docx": "/tmp/nexiam-ipo-repair-7VoCWn/clean-native-ipo.docx",
+  "source_docx_sha256": "c29e196d6b560fcc76421a31e8be9a0e79a69528348e5ce119f48a3f6d7d9e45",
+  "content_source": "/home/user/Projects/NEXIAM/manuscript/sections/01_chapter_1_introduction/01_1_background_of_the_study.md",
+  "content_sha256": "c32b7b3a67791651f5d7d4bb8191ca9c388264e7df495ab7f5774214b29b9b82",
+  "output_docx": "/home/user/Projects/NEXIAM/manuscript/exports/docx-engineering/NEXIAM-slice-01-background.docx",
+  "output_sha256": "a3680f20a0f8286e6f5abc35e25802d7c908e9370d0a608258679c52a9730119",
+  "section": "1.1 Background of the Study",
+  "old_paragraphs_replaced": 11,
+  "current_paragraphs_inserted": 9,
+  "changed_package_parts": [
+    "word/document.xml"
+  ],
+  "outside_cut_body_preserved": true,
+  "all_non_document_parts_byte_identical": true,
+  "source_text_preserved": true,
+  "representation_only_changes": [
+    "Inline dollar delimiters removed; the single-letter mathematical variable is italic Word text."
+  ],
+  "remaining_sections": "Retained from input; not claimed migrated or research-validated.",
+  "rendering_status": "DOCX/package checks only; inspect the generated PDF before publication."
+}

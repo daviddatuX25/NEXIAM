@@ -63,7 +63,6 @@ return new class extends Migration
                 $function$
             SQL);
             $this->upgradeOptionalPostgresGuards();
-
             return;
         }
 
@@ -114,7 +113,6 @@ return new class extends Migration
         SQL);
         $this->upgradeOptionalSqliteGuards();
     }
-
     private function upgradeOptionalPostgresGuards(): void
     {
         DB::statement('ALTER TABLE test_kit_versions DROP CONSTRAINT IF EXISTS test_kit_versions_lifecycle_check');

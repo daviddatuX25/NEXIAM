@@ -7,6 +7,7 @@ use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamSession;
+use App\Models\Foundation\ApplicationWindow;
 use App\Models\User;
 use App\Scheduling\AssignmentInvariant;
 use App\Scheduling\AssignmentPlanningMutex;
@@ -35,6 +36,13 @@ class BulkAssignApplicantsToExamSession
             AssignmentPlanningMutex::DOMAIN_EXAM,
             (int) $session->academic_cycle_id,
             function () use ($session, $admissionAttemptIds, $assignedBy): array {
+                $lockedWindows = ApplicationWindow::query()
+                    ->where('academic_cycle_id', (int) $session->academic_cycle_id)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
                 /** @var ExamSession $lockedSession */
                 $lockedSession = ExamSession::query()->lockForUpdate()->findOrFail($session->id);
 
@@ -91,6 +99,10 @@ class BulkAssignApplicantsToExamSession
                         ]);
                     }
 
+                    if ($attempt->application_window_id !== null && $lockedWindows->has($attempt->application_window_id)) {
+                        $attempt->setRelation('applicationWindow', $lockedWindows->get($attempt->application_window_id));
+                    }
+
                     if (! $attempt->isExamEligible()) {
                         throw ValidationException::withMessages([
                             'admission_attempt_id' => "Applicant [{$attempt->reference_code}] is not in accepted status.",
@@ -130,6 +142,7 @@ class BulkAssignApplicantsToExamSession
 
                         $existingAssignment->update([
                             'status' => ExamAssignment::STATUS_ASSIGNED,
+                            ...ExamAssignment::optInAuthorizationAttributes($attempt),
                             'source' => ExamAssignment::SOURCE_STAFF_ASSIGNED,
                             'origin' => ExamAssignment::ORIGIN_MANUAL,
                             'ended_at' => null,
@@ -148,6 +161,7 @@ class BulkAssignApplicantsToExamSession
                             'exam_session_id' => $lockedSession->id,
                             'admission_attempt_id' => $attempt->id,
                             'status' => ExamAssignment::STATUS_ASSIGNED,
+                            ...ExamAssignment::optInAuthorizationAttributes($attempt),
                             'source' => ExamAssignment::SOURCE_STAFF_ASSIGNED,
                             'origin' => ExamAssignment::ORIGIN_MANUAL,
                         ]);

@@ -61,7 +61,7 @@
     const safeBuilderCatalog = $derived({
         ...props.builderCatalog,
         header: { ...headerCatalog, default_props: { ...(headerCatalog.default_props as Record<string, unknown> ?? {}), title: '{{institution_name}}', subtitle: props.family.name } },
-        field: { ...fieldCatalog, default_props: { ...(fieldCatalog.default_props as Record<string, unknown> ?? {}), label: props.family.domain.toLowerCase() === 'results' ? 'Applicant number' : 'Application number', binding: props.family.domain.toLowerCase() === 'results' ? 'applicant_reference' : 'application_no' } },
+        field: { ...fieldCatalog, default_props: { ...(fieldCatalog.default_props as Record<string, unknown> ?? {}), label: 'Application number', binding: props.family.domain.toLowerCase() === 'results' ? 'applicant_reference' : 'application_no' } },
         image: props.builderCatalog.image ?? { label: 'Image', description: 'Place an uploaded, verified family image', category: 'Media', default_w: 60, default_h: 40 },
     });
     const deskUrl = $derived(`/setup/notifications/${String(props.family.domain).toLowerCase()}`);
@@ -375,9 +375,9 @@
 
 <svelte:head><title>{props.family.name} · PDF document</title></svelte:head>
 <StaffLayout {breadcrumbs}>
-    <div class="flex min-h-[calc(100dvh-9rem)] min-w-0 flex-col gap-3 p-3 sm:p-5">
+    <div data-xiam-surface="page:Setup/Notifications/Templates/PhysicalDocument" class="flex min-h-[calc(100dvh-9rem)] min-w-0 flex-col gap-3 p-3 sm:p-5">
         <header class="sticky top-0 z-30 flex min-w-0 flex-col items-stretch gap-3 border-b bg-background py-3 min-[769px]:flex-row min-[769px]:items-center min-[769px]:justify-between">
-            <div class="flex min-w-0 items-center gap-2"><Button type="button" variant="outline" onclick={offerBack} aria-label="Back to notice">Back</Button><div class="min-w-0"><PageHeaderBar title={`Edit ${props.family.name} document`} description="Create a separate PDF document. Saving it does not change the message or attach it automatically." /></div></div>
+            <div class="flex min-w-0 items-center gap-2"><Button type="button" variant="outline" onclick={offerBack} aria-label="Back to notice">Back</Button><div class="min-w-0"><PageHeaderBar title={`Edit ${props.family.name} document`} description="Create a separate PDF document. Saving it does not change the message or attach it automatically." tourKey="page:Setup/Notifications/Templates/PhysicalDocument" context={{ pageState: 'ready', status: draftStatus, previewCurrent, hasDraft }} /></div></div>
             <div class="flex min-w-0 flex-wrap items-center justify-between gap-2 min-[769px]:justify-end">
                 <Badge variant="outline" aria-label="Document draft status">{draftStatus}</Badge>
                 <div class="grid min-w-0 grid-cols-2 gap-2 min-[769px]:flex">

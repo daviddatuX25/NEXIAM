@@ -3,36 +3,16 @@
     import { Input } from '@/Components/ui/input';
     import { Textarea } from '@/Components/ui/textarea';
     import { Badge } from '@/Components/ui/badge';
-    import { Award, Compass } from 'lucide-svelte';
     import InfoPopover from '@/Components/kit/InfoPopover.svelte';
-    import { applyCommonRange, authoredRangeError, proposeCommonRange, setAuthoredRange, setPreference } from '@/lib/tabFmRangeAuthoring';
-    import { legacyShsHistory } from '@/lib/shs-history-reference-data';
+    import { applyCommonRange, authoredRangeError, proposeCommonRange, setAuthoredRange } from '@/lib/tabFmRangeAuthoring';
 
-    let { program, cycle, features = [], inputSchema = { subjects: [], activities: [] }, content, view = 'core', version = 0, canEdit = false, busy = false, pendingSave = false, dirty = false, reason = $bindable(''), onContentChange, onSave, onReset, recovery = null, isRecoveryProposal = false, onRecover, selectedBand = $bindable('cutoff') } = $props();
+    let { program, cycle, features = [], inputSchema = { subjects: [], activities: [] }, content, version = 0, canEdit = false, busy = false, pendingSave = false, dirty = false, reason = $bindable(''), onContentChange, onSave, onReset, recovery = null, isRecoveryProposal = false, onRecover, selectedBand = $bindable('cutoff') } = $props();
     const bands = [
         { key: 'honors', level: '1', label: 'Honors', hint: 'Upper example' },
         { key: 'regular', level: '2', label: 'Regular', hint: 'Middle example' },
         { key: 'cutoff', level: '3', label: 'Cutoff', hint: 'Lower example' },
     ];
-    const HOLLAND_TARGETS = {
-        BSIT: { code: 'IR', name: 'Investigative · Realistic', cmo: 'CHED CMO No. 25, s. 2015', domain: 'Computing, Software Algorithms, Systems Architecture & Hardware Engineering', track: 'STEM / TVL-ICT' },
-        BSEd: { code: 'SA', name: 'Social · Artistic', cmo: 'CHED CMO No. 75, s. 2017', domain: 'Secondary Classroom Pedagogy, Instructional Design & Educational Communication', track: 'HUMSS / Academic' },
-        'BSEd-Eng': { code: 'SA', name: 'Social · Artistic', cmo: 'CHED CMO No. 75, s. 2017', domain: 'English Language Pedagogy & Literary Instruction', track: 'HUMSS' },
-        'BSEd-Math': { code: 'SI', name: 'Social · Investigative', cmo: 'CHED CMO No. 75, s. 2017', domain: 'Mathematics Pedagogy & Quantitative Instruction', track: 'STEM' },
-        BEEd: { code: 'SA', name: 'Social · Artistic', cmo: 'CHED CMO No. 74, s. 2017', domain: 'Foundational Child Development, Primary Pedagogy & Creative Instruction', track: 'HUMSS / General Academic' },
-        BPEd: { code: 'RS', name: 'Realistic · Social', cmo: 'CHED CMO No. 80, s. 2017', domain: 'Sports Kinesthetics, Athletic Coaching, Physical Conditioning & Health Leadership', track: 'Sports / TVL' },
-        BSBA: { code: 'EC', name: 'Enterprising · Conventional', cmo: 'CHED CMO No. 17, s. 2017', domain: 'Business Administration, Executive Leadership, Marketing Strategy & Operations Management', track: 'ABM' },
-        BSEntrep: { code: 'EC', name: 'Enterprising · Conventional', cmo: 'CHED CMO No. 18, s. 2017', domain: 'Enterprise Incubation, Venture Creation, Commercial Development & Fiscal Oversight', track: 'ABM' },
-        BSMath: { code: 'IC', name: 'Investigative · Conventional', cmo: 'CHED CMO No. 48, s. 2017', domain: 'Pure and Applied Mathematics, Statistical Modeling, Numerical Computation & Data Rigor', track: 'STEM' },
-        'BA-EL': { code: 'AS', name: 'Artistic · Social', cmo: 'CHED CMO No. 24, s. 2017', domain: 'Linguistic Analysis, English Discourse, Literary Exposition & Intercultural Communication', track: 'HUMSS' },
-        'BA-Psych': { code: 'SI', name: 'Social · Investigative', cmo: 'CHED CMO No. 34, s. 2017', domain: 'Psychological Sciences, Clinical Assessment, Human Behavior & Psychometrics', track: 'HUMSS / STEM' },
-        BASS: { code: 'SI', name: 'Social · Investigative', cmo: 'CHED Social Science Discipline Standards', domain: 'Sociological Inquiry, Community Development, Public Policy & Historical Analysis', track: 'HUMSS' },
-        BPA: { code: 'ES', name: 'Enterprising · Social', cmo: 'CHED CMO No. 06, s. 2010', domain: 'Public Administration, Government Affairs, Bureaucratic Leadership & Civil Service', track: 'HUMSS / ABM' },
-    };
-    const hollandTarget = $derived(program ? (HOLLAND_TARGETS[program.code] ?? null) : null);
     const numericFeatures = $derived(features.filter((feature) => feature.logical_type === 'numeric' && !(inputSchema.subjects ?? []).some((subject) => subject.key === feature.key)));
-    const strandsFromExamples = $derived(['1', '2', '3', '4', '5'].map((level) => content?.tiers?.[level]?.values?.shs_strand).filter((value) => typeof value === 'string' && value.trim() !== ''));
-    const strandChoices = $derived([...new Set([...(content?.authoring?.preferred_strands ?? []), ...strandsFromExamples, ...legacyShsHistory.map((item) => item.aliases[0] ?? item.label)])]);
     let reasonOpen = $state(false);
     let commonRanges = $state({});
     let proposals = $state({});
@@ -157,11 +137,6 @@
         const raw = commonRanges[feature.key] ?? ['', ''];
         if (raw[0] === '' || raw[1] === '') return null;
         return proposeCommonRange(content, feature.key, [Number(raw[0]), Number(raw[1])], rangeConstraints(feature));
-    }
-    function changePreference(name, value, checked) { onContentChange(setPreference(content, name, value, checked)); }
-    function togglePreferredStrand(strand) {
-        const selected = content.authoring?.preferred_strands ?? [];
-        changePreference('preferred_strands', strand, !selected.includes(strand));
     }
     function prepareRange(featureKey) {
         const [fromRaw, toRaw] = commonRanges[featureKey] ?? ['', ''];
@@ -310,7 +285,7 @@
     {#if content && features.length}
         <div class="space-y-4">
 
-            {#if view === 'core'}<div class="min-w-0 space-y-4">
+            <div class="min-w-0 space-y-4">
                 <div class="space-y-1">
                     <h3 class="flex items-center gap-1.5 text-base font-semibold text-foreground">
                         <span>Core Aptitudes &amp; GWA</span>
@@ -375,70 +350,18 @@
                 <fieldset class="grid min-w-0 gap-3 border-t py-3 sm:grid-cols-2"><legend class="text-sm font-medium">{tierLabel} · exact values</legend>{#each numericFeatures as feature (feature.key)}{@const value = content.tiers?.[level]?.values?.[feature.key]}<div class="min-w-0 space-y-1"><label for={`example-${level}-${feature.key}`} class="text-xs font-medium">{feature.label}</label>{#if canEdit && !isRecoveryProposal}<Input id={`example-${level}-${feature.key}`} type="number" value={value ?? ''} disabled={busy || pendingSave} oninput={(event) => setExampleValue(level, feature.key, event.currentTarget.value === '' ? null : Number(event.currentTarget.value))} />{:else}<p class="text-sm tabular-nums">{value ?? 'Missing'}</p>{/if}</div>{/each}</fieldset>
             {/each}
         </details>
-            </div>{:else}<div class="min-w-0 space-y-4">
-                <div class="space-y-1">
-                    <h3 class="text-base font-semibold text-foreground flex items-center gap-2">
-                        <Compass class="size-5 text-primary" />
-                        Strand Priority &amp; Career Alignment Profile
-                    </h3>
-                    <p class="text-sm text-muted-foreground">Advisory preferences only. These do not change the aptitude and GWA model inputs or decide admission.</p>
-                </div>
-
-                {#if hollandTarget}
-                    <div class="rounded-xl border border-primary/20 bg-primary/5 p-4 space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-3">
-                            <div class="flex items-center gap-3">
-                                <span class="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground font-mono font-bold text-base shadow-xs">
-                                    {hollandTarget.code}
-                                </span>
-                                <div>
-                                    <h4 class="text-sm font-bold text-foreground">
-                                        {program.code} Institutional Career Target: {hollandTarget.name}
-                                    </h4>
-                                    <p class="text-xs text-muted-foreground">{hollandTarget.domain}</p>
-                                </div>
-                            </div>
-                            <Badge variant="outline" class="font-mono text-xs border-primary/40 text-primary bg-background">
-                                CHED / DepEd OII Standard
-                            </Badge>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground pt-2 border-t border-border/40">
-                            <span><strong>Regulatory Basis:</strong> {hollandTarget.cmo}</span>
-                            <span>&middot;</span>
-                            <span><strong>Recommended High School Track:</strong> {hollandTarget.track}</span>
-                        </div>
-                    </div>
-                {/if}
-
-                <div class="rounded-xl border border-border/70 bg-card p-4 space-y-3">
-                    <h4 class="text-sm font-semibold text-foreground flex items-center gap-1.5">
-                        <Award class="size-4 text-primary" />
-                        <span>Programme Priority Senior High School Strands</span>
-                        <InfoPopover
-                            title="Feeder strand preference"
-                            content="Highlights applicants from aligned Senior High School tracks (e.g., STEM, ABM, HUMSS, TVL) during Release Day advising."
-                        />
-                    </h4>
-                    <p class="text-xs text-muted-foreground">Select the feeder strands given curriculum preference in this benchmark set.</p>
-                    <div class="flex flex-wrap gap-2 pt-1">
-                        {#each strandChoices as choice (choice)}
-                            {@const isSelected = content.authoring?.preferred_strands?.includes(choice) ?? false}
-                            <button
-                                type="button"
-                                class={`min-h-10 rounded-full border px-4 text-xs font-semibold transition-colors cursor-pointer ${isSelected ? 'border-primary bg-primary text-primary-foreground shadow-xs' : 'border-border bg-background text-foreground hover:bg-muted/40'}`}
-                                aria-pressed={isSelected}
-                                disabled={!canEdit || isRecoveryProposal || busy || pendingSave}
-                                onclick={() => togglePreferredStrand(choice)}
-                            >
-                                {choice}
-                            </button>
+            </div>
+            {#if (content.authoring?.preferred_strands ?? []).length > 0}
+                <details class="border-t border-border pt-3">
+                    <summary class="min-h-11 cursor-pointer text-sm font-medium">Historical strand preferences</summary>
+                    <p class="mb-2 text-xs text-muted-foreground">Recorded previous advisory metadata. Current education relationships are managed in Education fit.</p>
+                    <ul class="list-inside list-disc text-sm">
+                        {#each content.authoring.preferred_strands as strand, index (`${strand}:${index}`)}
+                            <li>{strand}</li>
                         {/each}
-                    </div>
-                    {#if !strandChoices.length}
-                        <p class="text-xs text-muted-foreground">No strand choices are present in the reviewed examples.</p>
-                    {/if}
-                </div>
-            </div>{/if}
+                    </ul>
+                </details>
+            {/if}
         </div>
         <details class="border-t py-3"><summary class="cursor-pointer text-xs font-medium">Technical details</summary><ul class="mt-2 space-y-1 text-xs text-muted-foreground">{#each numericFeatures as feature (feature.key)}<li>{feature.label}: {feature.key} · {featureUnit(feature) ?? 'unit unverified'}</li>{/each}</ul></details>
             {#if reasonOpen}<div class="space-y-3 border-t pt-4"><label for="benchmark-reason" class="text-sm font-medium">Reason for this save</label><Textarea id="benchmark-reason" bind:value={reason} required maxlength={500} rows={2} disabled={busy} /><div class="flex flex-wrap gap-2"><Button type="button" disabled={busy || !reason.trim() || hasRangeErrors && !pendingSave} onclick={confirmSave}>{busy ? 'Saving…' : pendingSave ? 'Retry same save' : 'Confirm save'}</Button><Button type="button" variant="outline" disabled={busy || pendingSave} onclick={() => { reasonOpen = false; reason = ''; }}>Cancel</Button></div></div>{:else}<div class="flex flex-wrap gap-2 border-t pt-4"><Button type="button" disabled={busy || (!pendingSave && !dirty && version > 0)} onclick={initiateSave}>{pendingSave ? 'Retry same save' : version ? 'Save changes' : 'Start draft'}</Button><Button type="button" variant="outline" disabled={busy || pendingSave || !dirty} onclick={onReset}>Discard unsaved changes</Button></div>{/if}

@@ -86,6 +86,7 @@ final class ProgramHeadCandidateListsQuery
             ->where('program_id', $programId)
             ->where('status', ProgramSelection::STATUS_ACTIVE)
             ->whereIn('admission_attempt_id', $accepted)
+            ->whereDoesntHave('attempt.programFollowUps', fn ($q) => $q->whereIn('status', ProgramFollowUp::OPEN_STATUSES))
             ->whereDoesntHave('attempt.latestClearanceReceipt', fn ($q) => $q->where('status', AdmissionClearanceReceipt::STATUS_CONFIRMED))
             ->whereDoesntHave('attempt.enrollmentStamps')
             ->pluck('admission_attempt_id')

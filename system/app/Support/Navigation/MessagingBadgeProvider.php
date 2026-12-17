@@ -2,8 +2,10 @@
 
 namespace App\Support\Navigation;
 
+use App\Admission\Queries\GovernanceMessagesQuery;
 use App\Admission\Support\ApplicantOfficeInquiryAccess;
 use App\Admission\Support\RecordThreadService;
+use App\Communications\OfficeCoordination\Queries\OfficeCoordinationQuery;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\ApplicantOfficeInquiry;
 use App\Models\Admission\RecordThread;
@@ -11,6 +13,7 @@ use App\Models\Foundation\AcademicCycle;
 use App\Models\User;
 use App\Testing\PracticePurpose;
 use App\Testing\PracticeWorkspace;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 final class MessagingBadgeProvider
@@ -22,14 +25,14 @@ final class MessagingBadgeProvider
 
     /**
      * @return array{
-     *   badge: array{kind: 'count', count: int, unit: 'unread_messages', variant: 'info', accessible_label: string, groups: array{case_threads: int, program_support: int, offices: int}}|null,
-     *   groups: array{case_threads: int, program_support: int, offices: int},
+     *   badge: array{kind: 'count', count: int, unit: 'unread_messages', variant: 'info', accessible_label: string, groups: array{case_threads: int, program_support: int, offices: int, coordination: int, governance: int}}|null,
+     *   groups: array{case_threads: int, program_support: int, offices: int, coordination: int, governance: int},
      *   watermark_signature: string
      * }
      */
     public function forUser(User $user): array
     {
-        $groups = ['case_threads' => 0, 'program_support' => 0, 'offices' => 0];
+        $groups = ['case_threads' => 0, 'program_support' => 0, 'offices' => 0, 'coordination' => 0, 'governance' => 0];
         $watermarks = [];
 
         if ($this->officeAccess->isAvailable($user)) {
@@ -39,6 +42,21 @@ final class MessagingBadgeProvider
 
         [$groups['case_threads'], $groups['program_support'], $threadWatermark] = $this->threadUnread($user);
         $watermarks['record_threads'] = $threadWatermark;
+        if (auth()->id() !== null
+            && (string) auth()->id() === (string) $user->getKey()
+            && request()->hasSession()
+            && request()->session()->isStarted()) {
+            $governance = app(GovernanceMessagesQuery::class)->unreadSummary($user);
+            $groups['governance'] = $governance['count'];
+            $watermarks['governance'] = $governance['watermark'];
+            try {
+                $coordination = app(OfficeCoordinationQuery::class)->unreadSummary($user);
+            } catch (AuthorizationException) {
+                $coordination = ['count' => 0, 'watermark' => null];
+            }
+            $groups['coordination'] = $coordination['count'];
+            $watermarks['coordination'] = $coordination['watermark'];
+        }
 
         $total = array_sum($groups);
         $badge = $total === 0 ? null : [

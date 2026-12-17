@@ -1,0 +1,9 @@
+direction: down
+academic_cycles: {shape: sql_table; id: bigint {constraint: primary_key}; institution_id: bigint {constraint: foreign_key}; name: string; status: string; is_current: boolean}
+applicant_identities: {shape: sql_table; id: bigint {constraint: primary_key}; first_name: string; last_name: string; email: string; phone_number: string; birthdate: date; access_key: string}
+admission_attempts: {shape: sql_table; id: bigint {constraint: primary_key}; applicant_identity_id: bigint {constraint: foreign_key}; institution_id: bigint {constraint: foreign_key}; academic_cycle_id: bigint {constraint: foreign_key}; application_window_id: bigint nullable; current_result_document_id: bigint nullable; noa_number: string unique; preferred_course_code: string; alternate_course_code: string; shs_strand: string; shs_gwa: decimal; application_status: string; submitted_at: timestamp}
+intake_documents: {shape: sql_table; id: bigint {constraint: primary_key}; admission_attempt_id: bigint {constraint: foreign_key}; document_type_code: string; file_storage_path: string; verification_status: string; verified_by_user_id: bigint; verified_at: timestamp}
+academic_cycles.id -> admission_attempts.academic_cycle_id: "1 : * (source sketch)"
+applicant_identities.id -> admission_attempts.applicant_identity_id: "1 : * (source sketch)"
+admission_attempts.id -> intake_documents.admission_attempt_id: "1 : *"
+# institution_id, application_window_id, current_result_document_id, and verified_by_user_id are shown as fields/FKs; corresponding entities are outside this domain block.

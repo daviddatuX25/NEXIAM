@@ -126,7 +126,7 @@ describe('OmrCaptureInput presentation contract', () => {
   it('owns camera start, switch, stop, and upload fallback without exposing a second submit path', async () => {
     const track = { stop: vi.fn() };
     const stream = { getTracks: () => [track] };
-    const getUserMedia = vi.fn(async () => stream);
+    const getUserMedia = vi.fn(async (_constraints: MediaStreamConstraints) => stream);
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
     const submit = vi.fn();

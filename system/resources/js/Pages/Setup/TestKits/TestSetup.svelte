@@ -379,12 +379,16 @@
 </script>
 
 <StaffLayout {breadcrumbs}>
-    <div class="mx-auto min-w-0 max-w-7xl space-y-6 p-4 sm:p-6">
+    <div class="mx-auto min-w-0 max-w-7xl space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/TestKits/TestSetup" data-walkthrough-dirty={isDirty || saving || discardOpen ? 'true' : 'false'}>
+        <div data-tour="setup-test-kit-header" data-tour-spotlight>
         <PageHeaderBar
             title={test_kit?.name ? `Test Setup: ${test_kit.name}` : `Test Setup: ${instrument?.profile?.display_name ?? 'Instrument'}`}
             description={isFinalOnly ? 'Manage named aptitude constructs with externally supplied percentile-rank finals.' : 'Manage subtest inventory, raw scoring rules, and percentile conversion tables.'}
+            tourKey="page:Setup/TestKits/TestSetup"
+            context={{ kitCode: test_kit?.code, version: test_setup?.version ?? test_setup?.version_number }}
             actions={headerActions}
         />
+        </div>
 
         {#snippet headerActions()}
             <Button variant="outline" href={kit_context?.back_url ?? actions.back ?? '/setup/test-instruments'} onclick={requestBack} class="gap-2">
@@ -398,11 +402,11 @@
                 </Button>
             {/if}
         {/snippet}
-        <nav aria-label="Test Setup sections" class="flex flex-wrap gap-2 rounded-xl bg-muted/50 p-1">
+        <nav aria-label="Test Setup sections" class="flex flex-wrap gap-2 rounded-xl bg-muted/50 p-1" data-tour="setup-test-kit-sections" data-tour-spotlight>
             {#if !isFinalOnly}<a href="#subtests" class="min-h-10 rounded-lg bg-background px-4 py-2 text-sm font-medium shadow-sm">Subtests ({subtests.length})</a>{/if}
             <a href="#aptitude-areas" class="min-h-10 rounded-lg px-4 py-2 text-sm font-medium transition-colors hover:bg-background/70">Aptitude Scoring ({metrics.length})</a>
         </nav>
-        <section class="rounded-xl border border-border/70 bg-card p-4">
+        <section class="rounded-xl border border-border/70 bg-card p-4" data-tour="setup-test-kit-definition" data-tour-spotlight>
             <label class="flex flex-wrap items-center gap-3 text-sm font-medium">Scoring definition
                 <select class="min-h-10 rounded-md border border-input bg-background px-3" value={definitionKind} onchange={(event) => setDefinitionKind(event.currentTarget.value)}>
                     <option value="raw">Calculate from raw inputs</option>

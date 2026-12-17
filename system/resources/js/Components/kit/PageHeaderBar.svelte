@@ -1,7 +1,12 @@
 <script lang="ts">
+    import { onMount } from 'svelte';
     import type { Snippet } from 'svelte';
+    import { usePage } from '@inertiajs/svelte';
     import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
     import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+    import { getPageGuideCoverage, resolvePageGuide } from '@/lib/walkthrough/page-guides';
+    import { walkthroughCoordinator } from '@/lib/walkthrough/coordinator';
+    const FALLBACK_REPLAY_LOCATION = 'beside the page heading';
 
     let {
         title = '',
@@ -26,7 +31,62 @@
         icon?: any;
         canAskAi?: boolean;
     } = $props();
+    let checkedPageIdentity = '';
     let isTourOpen = $state(false);
+    let defaultTourKey = $state<string | null>(null);
+    let page: ReturnType<typeof usePage> | undefined;
+    try {
+        page = usePage();
+    } catch {
+        // Header can render outside an Inertia page in isolated contexts.
+    }
+    const resolvedDefinition = $derived.by(() =>
+        typeof page?.component === 'string'
+            ? resolvePageGuide(page.component, page.url ?? '', page.props, context)
+            : undefined,
+    );
+    const definition = $derived(
+        tourKey
+            ? resolvedDefinition?.id === tourKey ? resolvedDefinition : undefined
+            : resolvedDefinition,
+    );
+    const resolvedTourKey = $derived(tourKey ?? defaultTourKey);
+    const pageProgressKey = $derived(
+        typeof page?.component === 'string'
+            ? getPageGuideCoverage(page.component, page.url ?? '')?.progressKey
+                ?? `page:${page.component}`
+            : undefined,
+    );
+
+    $effect(() => {
+        const componentName = page?.component;
+        const url = page?.url;
+        const guide = resolvedDefinition;
+        const identity = `${componentName ?? ''}:${url ?? ''}:${guide?.id ?? ''}:${tourKey ?? ''}`;
+        if (identity === checkedPageIdentity) return;
+        checkedPageIdentity = identity;
+        if (tourKey || !guide || typeof componentName !== 'string' || typeof url !== 'string'
+            || getPageGuideCoverage(componentName, url)?.status === 'excluded') {
+            defaultTourKey = null;
+            return;
+        }
+        let active = true;
+        let secondFrame = 0;
+        const frame = window.requestAnimationFrame(() => {
+            secondFrame = window.requestAnimationFrame(() => {
+                if (active) {
+                    defaultTourKey = walkthroughCoordinator.hasVisibleTriggerForPage(componentName, url)
+                        ? null
+                        : guide.id;
+                }
+            });
+        });
+        return () => {
+            active = false;
+            window.cancelAnimationFrame(frame);
+            window.cancelAnimationFrame(secondFrame);
+        };
+    });
 
     const hasTitle = $derived(Boolean(title));
     const subText = $derived(
@@ -54,9 +114,12 @@
             {#if typeof title === 'function'}
                 <div class="flex items-center gap-2">
                     {@render title()}
-                    {#if tourKey}
+                    {#if resolvedTourKey}
                         <TourTriggerGlyph
-                            {tourKey}
+                            tourKey={resolvedTourKey}
+                            revision={definition?.revision}
+                            pageKey={pageProgressKey}
+                            location={FALLBACK_REPLAY_LOCATION}
                             onclick={() => (isTourOpen = true)}
                         />
                     {/if}
@@ -68,9 +131,12 @@
                     >
                         {title}
                     </h1>
-                    {#if tourKey}
+                    {#if resolvedTourKey}
                         <TourTriggerGlyph
-                            {tourKey}
+                            tourKey={resolvedTourKey}
+                            revision={definition?.revision}
+                            pageKey={pageProgressKey}
+                            location={FALLBACK_REPLAY_LOCATION}
                             onclick={() => (isTourOpen = true)}
                         />
                     {/if}
@@ -106,6 +172,6 @@
     {/if}
 </div>
 
-{#if tourKey}
-    <XiamNpcDialog {tourKey} {context} {canAskAi} bind:open={isTourOpen} />
+{#if resolvedTourKey}
+    <XiamNpcDialog tourKey={resolvedTourKey} pageKey={pageProgressKey} {context} {canAskAi} {definition} bind:open={isTourOpen} />
 {/if}

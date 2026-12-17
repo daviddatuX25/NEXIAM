@@ -1,0 +1,482 @@
+{
+  "domain": "grading",
+  "prefix": "GRD",
+  "use_cases": [
+    {
+      "id": "UC-GRD-001",
+      "title": "Open or revisit a grading session and view the eligible roster",
+      "route_ids": ["R0125", "R0126", "R0136"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Assessment/GradingController.php:92-209",
+        "system/app/Assessment/Actions/OpenGradingSession.php:13-67",
+        "system/app/Assessment/Support/GradingRoster.php:11-70",
+        "system/app/Http/Requests/Assessment/OpenGradingSessionRequest.php:7-18",
+        "system/app/Examination/Actions/CloseExamSession.php:87-108"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/GradingWorkflowTest.php:14-44",
+        "system/tests/Feature/Assessment/GradingWorkflowTest.php:46-78",
+        "system/tests/Feature/Assessment/GradingWorkflowTest.php:327-354"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Manual open requires a completed exam and an active assignment, while finalization requires a nonempty present-and-submitted roster; an open session can therefore have no eligible applicants.",
+        "CloseExamSession creates the grading session directly without opened_by_user_id or the grading.session_opened audit event; reconcile provenance between auto-open and manual open.",
+        "GradingSessionListQuery institution scoping and all its candidate-session branches were not fully inspected."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-GRD-002",
+      "title": "Record, clear, and retry a manual score vector",
+      "route_ids": ["R0137", "R0138", "R0139"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Assessment/GradingScoreController.php:20-122",
+        "system/app/Assessment/Actions/RecordScores.php:16-105",
+        "system/app/Assessment/Actions/ClearScores.php:13-48",
+        "system/app/Http/Requests/Assessment/RecordScoresRequest.php:7-28",
+        "system/app/Assessment/Support/GradingRoster.php:11-70",
+        "system/app/Assessment/Support/ScoreConverter.php:8-44"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/GradingWorkflowTest.php:80-111",
+        "system/tests/Feature/Assessment/GradingWorkflowTest.php:113-165",
+        "system/tests/Feature/Assessment/GradingWorkflowTest.php:258-268",
+        "system/tests/Feature/Assessment/ScoringConversionTest.php:22-77",
+        "system/tests/Feature/Assessment/ScoringConversionTest.php:79-103"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "RecordScoresRequest caps input at 100 while aptitude scoring setup permits max_items up to 1000; intended relationship is unresolved.",
+        "The request accepts existing aptitude-area IDs without an active-only rule and RecordScores does not check area is_active, while the page and finalization denominator use active areas only.",
+        "Decimal score input is accepted but the converter receives an integer cast while the stored raw value retains two decimal places; fractional conversion semantics are not specified by inspected contract/tests.",
+        "Score updates use row locks and idempotent tuple upserts but the HTTP request has no score/session expected-version guard."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-GRD-003",
+      "title": "Finalize a complete grading session",
+      "route_ids": ["R0140"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Assessment/GradingController.php:1009-1018",
+        "system/app/Assessment/Actions/FinalizeGradingSession.php:17-100",
+        "system/app/Assessment/Support/GradingRoster.php:11-70",
+        "system/app/Assessment/Actions/Omr/ConfirmOmrCaptureBatch.php:39-69"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/GradingWorkflowTest.php:167-230",
+        "system/tests/Feature/Assessment/GradingWorkflowTest.php:232-287",
+        "system/tests/Feature/Assessment/GradingWorkflowTest.php:289-325"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Finalize rejects an empty eligible roster and incomplete current-active-area score matrix; it does not explicitly reject an empty active aptitude-area set, although the UI can_finalize projection requires areaCount greater than zero.",
+        "Finalization runs consultation auto-assignment after the grading transaction; failures are logged and do not undo or visibly qualify finalized status.",
+        "Finalize completeness reads recorded rows but the inspected code does not lock every score row; concurrent-write behavior beyond grading-session lock was not tested here.",
+        "No manual unfinalize or correction-version route is assigned to this domain."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-GRD-004",
+      "title": "Maintain aptitude-area definitions",
+      "route_ids": ["R0250", "R0251", "R0252"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/AptitudeAreaController.php:24-51",
+        "system/app/Http/Controllers/Setup/AptitudeAreaController.php:101-143",
+        "system/app/Http/Controllers/Setup/Concerns/HasSetupCapabilities.php:9-48",
+        "system/app/Http/Requests/Setup/StoreAptitudeAreaRequest.php:7-26",
+        "system/app/Http/Requests/Setup/UpdateAptitudeAreaRequest.php:7-24"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/AptitudeScoringTest.php:16-49",
+        "system/tests/Feature/Setup/SetupRouteBindingTest.php:54-56"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Aptitude model/database constraints and all downstream consumers of area activation were not exhaustively inspected.",
+        "The catalog page reports ready even when the area list is empty; no explicit empty state was observed in this controller."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-GRD-005",
+      "title": "Configure confidential conversion tables",
+      "route_ids": ["R0253", "R0254"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Setup/AptitudeAreaController.php:53-99",
+        "system/app/Http/Controllers/Setup/Concerns/HasSetupCapabilities.php:9-48",
+        "system/app/Http/Requests/Setup/StoreAptitudeScoringRequest.php:8-33",
+        "system/app/Setup/Actions/SaveAptitudeScoring.php:11-71",
+        "system/app/Assessment/Support/ConversionTableValidator.php:7-60",
+        "system/app/Assessment/Support/ScoreConverter.php:8-44"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Setup/AptitudeScoringTest.php:16-182",
+        "system/tests/Feature/Assessment/ScoringConversionTest.php:22-55",
+        "system/tests/Feature/Assessment/ScoringConversionTest.php:57-168"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "No runtime confidentiality observation was performed; downstream applicant and Program Head surfaces were not exhaustively searched by this domain audit.",
+        "Conversion-table edit has no expected-version guard in the inspected request/action."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-GRD-006",
+      "title": "OMR scanner identity, capture, recovery, and adoption boundary",
+      "route_ids": ["R0127", "R0130", "R0131", "R0132", "R0133", "R0134", "R0135"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Assessment/GradingController.php:211-410",
+        "system/app/Http/Requests/Assessment/DiscoverOmrSessionRequest.php:7-24",
+        "system/app/Http/Requests/Assessment/StoreOmrScannerCaptureRequest.php:7-23",
+        "system/app/Http/Requests/Assessment/RetryOmrPendingCaptureRequest.php:7-22",
+        "system/app/Http/Requests/Assessment/ResolveOmrPendingApplicantRequest.php:7-23",
+        "system/app/Http/Requests/Assessment/SelectOmrPendingSessionRequest.php:7-23",
+        "system/app/Http/Requests/Assessment/ResolveOmrPendingDisplayCodeRequest.php:7-25",
+        "system/app/Http/Requests/Assessment/AdoptOmrPendingCaptureRequest.php:7-22",
+        "system/app/Assessment/Omr/OmrPendingCaptureAccess.php:13-83",
+        "system/app/Assessment/Actions/Omr/CaptureGenericOmrImage.php:64-120",
+        "system/app/Assessment/Actions/Omr/CaptureGenericOmrImage.php:226-345",
+        "system/app/Assessment/Actions/Omr/ResolveOmrPendingCapture.php:32-225",
+        "system/app/Assessment/Actions/Omr/AdoptOmrPendingCapture.php:38-180"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/OmrGenericScannerTest.php:53-114",
+        "system/tests/Feature/Assessment/OmrGenericScannerTest.php:116-171",
+        "system/tests/Feature/Assessment/OmrGenericScannerTest.php:243-284",
+        "system/tests/Feature/Assessment/OmrGenericScannerTest.php:286-344"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Workflow responsibility remains OMR; scanner resolver, complete analysis/provider branches, and worker behavior are not exhaustively reviewed here.",
+        "No route was exercised."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-GRD-007",
+      "title": "OMR batch setup, preflight, confirm, reject, and status boundary",
+      "route_ids": ["R0141", "R0142", "R0143", "R0144", "R0145", "R0146", "R0158"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Assessment/GradingController.php:481-500",
+        "system/app/Http/Controllers/Assessment/GradingController.php:690-777",
+        "system/app/Http/Controllers/Assessment/GradingController.php:919-961",
+        "system/app/Http/Requests/Assessment/StoreOmrBatchRequest.php:7-23",
+        "system/app/Http/Requests/Assessment/PreflightOmrCaptureRequest.php:7-25",
+        "system/app/Http/Requests/Assessment/AuthorizeOmrPaperReproductionRequest.php:7-29",
+        "system/app/Assessment/Actions/Omr/CreateOmrCaptureBatch.php:12-75",
+        "system/app/Assessment/Actions/Omr/PreflightOmrCapture.php:26-69",
+        "system/app/Assessment/Actions/Omr/ConfirmOmrCaptureBatch.php:39-280",
+        "system/app/Assessment/Actions/Omr/RejectOmrCaptureBatch.php:17-54",
+        "system/app/Assessment/Actions/Omr/AuthorizeOmrPaperReproduction.php:18-187",
+        "system/app/Assessment/Omr/Operational/ProductionOmrAuthorityAdapter.php:44-160",
+        "system/app/Assessment/Queries/GradingOmrCapturePresenter.php:29-212,271-387",
+        "system/app/Assessment/Omr/Queries/OmrRunStatusSnapshot.php:14-89"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/OmrCapturePreflightTest.php:147-219",
+        "system/tests/Feature/Assessment/OmrCapturePreflightTest.php:221-277",
+        "system/tests/Feature/Assessment/OmrMultipageTest.php:19-98",
+        "system/tests/Feature/Assessment/OmrEffectiveAnswerProjectionTest.php:370-425",
+        "system/tests/Feature/Assessment/OmrGradingBlankInstanceWiringTest.php:396-425"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Workflow responsibility remains OMR; full presenter/status projections, pinned material lifecycle, and worker behavior are not exhaustively reviewed here.",
+        "Preflight and status are not score-write authorities; batch confirmation is the OMR score-write boundary, not manual RecordScores.",
+        "No route was exercised."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-GRD-008",
+      "title": "OMR sheet upload, review, identity/duplicate resolution, evidence, and retry boundary",
+      "route_ids": ["R0159", "R0160", "R0161", "R0162", "R0164", "R0165", "R0166", "R0167", "R0168", "R0169"],
+      "source_evidence": [
+        "system/app/Http/Controllers/Assessment/GradingController.php:503-545",
+        "system/app/Http/Controllers/Assessment/GradingController.php:547-682",
+        "system/app/Http/Controllers/Assessment/GradingController.php:778-917",
+        "system/app/Http/Controllers/Assessment/GradingController.php:963-1007",
+        "system/app/Http/Requests/Assessment/StoreOmrSheetRequest.php:14-74",
+        "system/app/Http/Requests/Assessment/ReviewOmrSheetRequest.php:8-29",
+        "system/app/Http/Requests/Assessment/ResolveOmrApplicantExceptionRequest.php:7-23",
+        "system/app/Http/Requests/Assessment/ResolveOmrDuplicateDispositionRequest.php:7-25",
+        "system/app/Http/Requests/Assessment/ResolveOmrSheetIssueRequest.php:8-26",
+        "system/app/Assessment/Actions/Omr/UploadOmrCaptureSheet.php:46-153",
+        "system/app/Assessment/Actions/Omr/ReviewOmrCaptureSheet.php:19-152",
+        "system/app/Assessment/Actions/Omr/ResolveOmrApplicantException.php:16-98",
+        "system/app/Assessment/Actions/Omr/ResolveOmrDuplicateDisposition.php:14-126",
+        "system/app/Assessment/Actions/Omr/ResolveOmrCaptureSheetIssue.php:12-67",
+        "system/app/Assessment/Actions/Omr/RetryOmrCaptureSheet.php:26-152",
+        "system/app/Assessment/Omr/Queries/OmrEvidenceQuery.php:180-309",
+        "system/app/Assessment/Actions/Omr/ReplaceOmrSheetPage.php:21-75"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Assessment/OmrGradingBlankInstanceWiringTest.php:127-167",
+        "system/tests/Feature/Assessment/OmrEffectiveAnswerProjectionTest.php:267-368",
+        "system/tests/Feature/Assessment/OmrHardeningTest.php:80-124",
+        "system/tests/Feature/Assessment/OmrHardeningTest.php:200-230",
+        "system/tests/Feature/Assessment/OmrHardeningTest.php:279-306",
+        "system/tests/Feature/Assessment/OmrHardeningTest.php:307-369"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Workflow responsibility remains OMR; full thumbnail/evidence asset internals, item-level adjudication, and asynchronous analysis branches are delegated to OMR inventory.",
+        "No route was exercised."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    }
+  ],
+  "route_coverage": [
+    {"route_id":"R0125","use_case_ids":["UC-GRD-001"],"classification":"source_reviewed","reason":"Manual grading dashboard adapter and grading-session list projection inspected; no runtime observation."},
+    {"route_id":"R0126","use_case_ids":["UC-GRD-001"],"classification":"source_reviewed","reason":"Manual open adapter and OpenGradingSession final guards inspected."},
+    {"route_id":"R0127","use_case_ids":["UC-GRD-006"],"classification":"source_reviewed","reason":"Scanner discovery/reopen route adapter and pending access branch inspected; workflow owner OMR."},
+    {"route_id":"R0130","use_case_ids":["UC-GRD-006"],"classification":"source_reviewed","reason":"Generic scanner upload route adapter, upload request and CaptureGenericOmrImage preflight/idempotency guard inspected; workflow owner OMR."},
+    {"route_id":"R0131","use_case_ids":["UC-GRD-006"],"classification":"source_reviewed","reason":"Pending-capture adoption route adapter and status/version/expiry/material/asset guards inspected; workflow owner OMR."},
+    {"route_id":"R0132","use_case_ids":["UC-GRD-006"],"classification":"source_reviewed","reason":"Pending applicant-resolution route adapter/request and candidate-resolution guards inspected; workflow owner OMR."},
+    {"route_id":"R0133","use_case_ids":["UC-GRD-006"],"classification":"source_reviewed","reason":"Pending display-code route adapter/request and confirmation/QR-state/blank-page guards inspected; workflow owner OMR."},
+    {"route_id":"R0134","use_case_ids":["UC-GRD-006"],"classification":"source_reviewed","reason":"Pending retry route adapter/request and version/expiry/retryable-state guards inspected; workflow owner OMR."},
+    {"route_id":"R0135","use_case_ids":["UC-GRD-006"],"classification":"source_reviewed","reason":"Pending session-selection route adapter/request and server-candidate guard inspected; workflow owner OMR."},
+    {"route_id":"R0136","use_case_ids":["UC-GRD-001"],"classification":"source_reviewed","reason":"Manual grading-session roster projection and eligible assignment filter inspected."},
+    {"route_id":"R0137","use_case_ids":["UC-GRD-002"],"classification":"source_reviewed","reason":"Manual score page and current roster guard inspected."},
+    {"route_id":"R0138","use_case_ids":["UC-GRD-002"],"classification":"source_reviewed","reason":"Manual score request, transactional RecordScores action, range conversion, and audit inspected."},
+    {"route_id":"R0139","use_case_ids":["UC-GRD-002"],"classification":"source_reviewed","reason":"ClearScores finalized and roster guards, deletion, and audit inspected."},
+    {"route_id":"R0140","use_case_ids":["UC-GRD-003"],"classification":"source_reviewed","reason":"Finalize adapter and action guards, transaction, version bump, audit, and post-finalize consultation handoff inspected."},
+    {"route_id":"R0141","use_case_ids":["UC-GRD-007"],"classification":"source_reviewed","reason":"Session capture adapter, presenter roster/material projection, and production authority context/revision guards inspected; deeper OMR projection behavior remains OMR-owned."},
+    {"route_id":"R0142","use_case_ids":["UC-GRD-007"],"classification":"source_reviewed","reason":"Batch-create adapter/request and final pinned-material/active-batch guards inspected; workflow owner OMR."},
+    {"route_id":"R0143","use_case_ids":["UC-GRD-007"],"classification":"source_reviewed","reason":"Confirm adapter nested-session/revision checks and ConfirmOmrCaptureBatch score-commit guards inspected; workflow owner OMR."},
+    {"route_id":"R0144","use_case_ids":["UC-GRD-007"],"classification":"source_reviewed","reason":"Preflight adapter/request and image/MIME/template/scan-mode branches inspected; workflow owner OMR."},
+    {"route_id":"R0145","use_case_ids":["UC-GRD-007"],"classification":"source_reviewed","reason":"Reject adapter nested-session check and final open/empty/idempotent rejection guards inspected; workflow owner OMR."},
+    {"route_id":"R0146","use_case_ids":["UC-GRD-007"],"classification":"source_reviewed","reason":"Status adapter nested-session check and OmrRunStatusSnapshot progress/action/revision projection inspected."},
+    {"route_id":"R0158","use_case_ids":["UC-GRD-007"],"classification":"source_reviewed","reason":"Reproduction adapter/request and session/material/instance/page/active-authorization/expiry guards inspected; workflow owner OMR."},
+    {"route_id":"R0159","use_case_ids":["UC-GRD-008"],"classification":"source_reviewed","reason":"Sheet-upload adapter active-session-batch selection and upload request/action registration/page guards inspected; workflow owner OMR."},
+    {"route_id":"R0160","use_case_ids":["UC-GRD-008"],"classification":"source_reviewed","reason":"Evidence adapter scoped sheet lookup, query bounds and private cache/ETag response inspected; full projection remains OMR-owned."},
+    {"route_id":"R0161","use_case_ids":["UC-GRD-008"],"classification":"source_reviewed","reason":"Image adapter nested sheet, capability, variant, HMAC, content-hash and cache branches inspected; media owner OMR."},
+    {"route_id":"R0162","use_case_ids":["UC-GRD-008"],"classification":"source_reviewed","reason":"Issue adapter nests sheet/issue and final owner limits resolution to supported non-item open issues on open batches."},
+    {"route_id":"R0164","use_case_ids":["UC-GRD-008"],"classification":"source_reviewed","reason":"Page-image adapter delegates to same scoped media guard with explicit page lookup."},
+    {"route_id":"R0165","use_case_ids":["UC-GRD-008"],"classification":"source_reviewed","reason":"Page-replacement adapter nests sheet and checks image presence; action permits only open-batch pending-pages state and captured page asset."},
+    {"route_id":"R0166","use_case_ids":["UC-GRD-008"],"classification":"source_reviewed","reason":"Applicant-resolution adapter nests capture/assignment under grading session; action requires open batch, active same-session assignment and reason."},
+    {"route_id":"R0167","use_case_ids":["UC-GRD-008"],"classification":"source_reviewed","reason":"Duplicate-resolution adapter nests both sheets; action checks distinct same-session same-applicant sheets, terminal state and expected versions."},
+    {"route_id":"R0168","use_case_ids":["UC-GRD-008"],"classification":"source_reviewed","reason":"Retry adapter nests sheet and calls retry action with default page; final owner requires open batch, retryable state, no active run and existing original asset."},
+    {"route_id":"R0169","use_case_ids":["UC-GRD-008"],"classification":"source_reviewed","reason":"Review adapter nests capture and prohibits client score/attempt payload; final owner locks open/reviewable sheet and handles confirm or reasoned abstain."},
+    {"route_id":"R0250","use_case_ids":["UC-GRD-004"],"classification":"source_reviewed","reason":"Aptitude-area list adapter and CapabilityAuthorizer gate inspected."},
+    {"route_id":"R0251","use_case_ids":["UC-GRD-004"],"classification":"source_reviewed","reason":"Aptitude-area upsert adapter, validation, and audit inspected."},
+    {"route_id":"R0252","use_case_ids":["UC-GRD-004"],"classification":"source_reviewed","reason":"Aptitude-area update/deactivation adapter, validation, and audit inspected."},
+    {"route_id":"R0253","use_case_ids":["UC-GRD-005"],"classification":"source_reviewed","reason":"Conversion configuration GET projection and catalog capability gate inspected."},
+    {"route_id":"R0254","use_case_ids":["UC-GRD-005"],"classification":"source_reviewed","reason":"Conversion save request, table validator, transactional replace action, and audit inspected."}
+  ],
+  "non_http_entrypoints": [
+    {
+      "id": "CLOSE-EXAM-AUTO-OPEN-GRADING",
+      "source": "system/app/Examination/Actions/CloseExamSession.php:87-108",
+      "use_case_ids": ["UC-GRD-001"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Closing an exam session creates an open grading session directly; its visible creation payload has no opened_by_user_id and does not call the manual open action."
+    },
+    {
+      "id": "SCORE-IMPORT-COMMIT",
+      "source": "system/app/Ingestion/Actions/CommitScoreIngestionBatch.php:113-148",
+      "use_case_ids": ["UC-GRD-002"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Inspected shared RecordScores call and per-row status/error boundary only; staged import ingress and complete retry semantics belong to ingestion owner."
+    },
+    {
+      "id": "ALL-IN-ONE-INGESTION-SCORE-COMMIT",
+      "source": "system/app/Ingestion/Actions/CommitAllInOneIngestionBatch.php:134-144",
+      "use_case_ids": ["UC-GRD-002"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Located shared RecordScores call by source search; surrounding method was not fully inspected."
+    },
+    {
+      "id": "RESUME-GUIDANCE-INGESTION-SCORE-COMMIT",
+      "source": "system/app/Ingestion/Actions/ResumeGuidanceIngestionBatch.php:134-145",
+      "use_case_ids": ["UC-GRD-002"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Located shared RecordScores call by source search; surrounding method was not fully inspected."
+    },
+    {
+      "id": "DEMO-SEED-GRADING-STAGE",
+      "source": "system/app/Testing/Seeders/Stages/SeedGradingStage.php:129-159",
+      "use_case_ids": ["UC-GRD-002"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Developer test-data stage only; other demo stages also invoke score/finalize actions and were not fully traced."
+    },
+    {
+      "id": "OMR-SHEET-ANALYSIS-AFTER-COMMIT",
+      "source": "system/app/Assessment/Actions/Omr/RetryOmrCaptureSheet.php:33-136",
+      "use_case_ids": ["UC-GRD-008"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Retry action dispatches AnalyzeOmrCaptureSheetJob after commit; job implementation is OMR-owned and was not traced."
+    },
+    {
+      "id": "XIAM-SCORE-AND-FINALIZE-HANDLERS",
+      "source": "system/app/Application/Capabilities/Handlers/Assessment/AssessmentScoresRecordHandler.php:22-85; system/app/Application/Capabilities/Handlers/Assessment/AssessmentGradingFinalizeHandler.php:21-67",
+      "use_case_ids": ["UC-GRD-002", "UC-GRD-003"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Source searches located typed handlers that preflight and call the same actions; complete Xiam authorization/proposal lifecycle belongs to Xiam inventory."
+    }
+  ],
+  "handoffs": [
+    {
+      "from": "UC-GRD-001",
+      "to_domain": "examination",
+      "condition": "Exam session is completed; current assignment, present attendance, and submission records define score eligibility.",
+      "contract": "system/app/Assessment/Actions/OpenGradingSession.php:23-57; system/app/Assessment/Support/GradingRoster.php:11-70",
+      "gap": "CloseExamSession auto-opens outside OpenGradingSession and omits opener/audit provenance fields visible on manual open."
+    },
+    {
+      "from": "UC-GRD-002",
+      "to_domain": "setup",
+      "condition": "Manual score conversion requires an aptitude area and conversion table covering the score.",
+      "contract": "system/app/Assessment/Actions/RecordScores.php:62-98; system/app/Assessment/Support/ScoreConverter.php:13-27; system/app/Setup/Actions/SaveAptitudeScoring.php:11-71",
+      "gap": "Manual request max 100 differs from setup max_items max 1000; area active-only write guard is not present in inspected action."
+    },
+    {
+      "from": "UC-GRD-003",
+      "to_domain": "consultation",
+      "condition": "After a grading session finalizes, action attempts consultation auto-assignment for every eligible roster attempt.",
+      "contract": "system/app/Assessment/Actions/FinalizeGradingSession.php:87-97",
+      "gap": "Post-finalization assignment errors are logged and swallowed; no recovery path was traced here."
+    },
+    {
+      "from": "UC-GRD-003",
+      "to_domain": "documents",
+      "condition": "Finalized grading enables downstream result-document preparation and result publication.",
+      "contract": "openspec/changes/action-core-authority-realignment/SEVEN-STAGE-ACTION-CARD-MATRIX.md:110-114; openspec/changes/archive/2026-08-11-grading-workflow/HANDOFF.md:39-42",
+      "gap": "Document preparation and publication branches remain owned by documents/results domains and were not audited here."
+    },
+    {
+      "from": "UC-GRD-002",
+      "to_domain": "omr",
+      "condition": "OMR review/confirmation commits scan-derived scores through a separate source-aware action that shares roster eligibility and ScoreConverter.",
+      "contract": "system/app/Assessment/Actions/Omr/ConfirmOmrCaptureBatch.php:21-280",
+      "gap": "OMR owns the deeper workflow and its 108 assigned routes; this inventory maps only the 24 fixed grading route IDs."
+    },
+    {
+      "from": "UC-GRD-006",
+      "to_domain": "omr",
+      "condition": "Scanner pending capture becomes a reviewable OMR sheet after identity/session/material resolution and explicit adoption.",
+      "contract": "system/app/Assessment/Actions/Omr/ResolveOmrPendingCapture.php:32-225; system/app/Assessment/Actions/Omr/AdoptOmrPendingCapture.php:38-180",
+      "gap": "OMR resolver and analysis workers remain delegated."
+    },
+    {
+      "from": "UC-GRD-007",
+      "to_domain": "omr",
+      "condition": "Batch creation pins current immutable material; preflight is advisory; confirm commits only reviewed eligible source=omr scores; rejection only accepts empty open batches.",
+      "contract": "system/app/Assessment/Actions/Omr/CreateOmrCaptureBatch.php:12-75; system/app/Assessment/Actions/Omr/PreflightOmrCapture.php:26-69; system/app/Assessment/Actions/Omr/ConfirmOmrCaptureBatch.php:39-280; system/app/Assessment/Actions/Omr/RejectOmrCaptureBatch.php:17-54",
+      "gap": "OMR owns material readiness, worker lifecycle, and full batch behavior."
+    },
+    {
+      "from": "UC-GRD-008",
+      "to_domain": "omr",
+      "condition": "Nested sheet upload, review, identity/duplicate disposition, issue resolution, evidence, and retry feed OMR batch confirmation.",
+      "contract": "system/app/Http/Controllers/Assessment/GradingController.php:778-1007; OMR actions listed in UC-GRD-008",
+      "gap": "OMR owns full evidence, media, page replacement, item review, and async job branches."
+    },
+    {
+      "from": "UC-GRD-007",
+      "to_domain": "grading",
+      "condition": "Confirmed OMR score records are visible to grading completeness/finalize rules; OMR confirmation rejects already-finalized sessions.",
+      "contract": "system/app/Assessment/Actions/Omr/ConfirmOmrCaptureBatch.php:39-69,173-280; system/app/Assessment/Actions/FinalizeGradingSession.php:47-76",
+      "gap": "No route-level or runtime observation."
+    }
+  ],
+  "inspected_files": [
+    "openspec/changes/action-core-authority-realignment/use-case-audit/AUDIT-PROTOCOL.md",
+    "openspec/changes/action-core-authority-realignment/use-case-audit/grading-routes.json",
+    "docs/GREENFIELD-MASTER-REFERENCE.md",
+    "docs/project-context.md",
+    "docs/legacy-reference/02-feature-replication-catalog.md",
+    "openspec/changes/archive/2026-08-11-grading-workflow/HANDOFF.md",
+    "openspec/changes/archive/2026-08-11-grading-workflow/specs/grading-session/spec.md",
+    "openspec/changes/archive/2026-08-11-scoring-conversion/HANDOFF.md",
+    "openspec/changes/archive/2026-08-11-scoring-conversion/specs/nexi-scoring/spec.md",
+    "system/routes/web.php",
+    "system/app/Http/Controllers/Assessment/GradingController.php",
+    "system/app/Http/Controllers/Assessment/GradingScoreController.php",
+    "system/app/Http/Controllers/Setup/AptitudeAreaController.php",
+    "system/app/Http/Controllers/Setup/Concerns/HasSetupCapabilities.php",
+    "system/app/Http/Requests/Assessment/OpenGradingSessionRequest.php",
+    "system/app/Http/Requests/Assessment/RecordScoresRequest.php",
+    "system/app/Http/Requests/Setup/StoreAptitudeAreaRequest.php",
+    "system/app/Http/Requests/Setup/UpdateAptitudeAreaRequest.php",
+    "system/app/Http/Requests/Setup/StoreAptitudeScoringRequest.php",
+    "system/app/Assessment/Actions/OpenGradingSession.php",
+    "system/app/Assessment/Actions/RecordScores.php",
+    "system/app/Assessment/Actions/ClearScores.php",
+    "system/app/Assessment/Actions/FinalizeGradingSession.php",
+    "system/app/Assessment/Support/GradingRoster.php",
+    "system/app/Assessment/Support/ConversionTableValidator.php",
+    "system/app/Assessment/Support/ScoreConverter.php",
+    "system/app/Setup/Actions/SaveAptitudeScoring.php",
+    "system/app/Examination/Actions/CloseExamSession.php",
+    "system/app/Ingestion/Actions/CommitScoreIngestionBatch.php",
+    "system/app/Testing/Seeders/Stages/SeedGradingStage.php",
+    "system/app/Assessment/Actions/Omr/ConfirmOmrCaptureBatch.php",
+    "system/app/Assessment/Actions/Omr/CaptureGenericOmrImage.php",
+    "system/app/Assessment/Actions/Omr/ResolveOmrPendingCapture.php",
+    "system/app/Assessment/Actions/Omr/AdoptOmrPendingCapture.php",
+    "system/app/Assessment/Actions/Omr/CreateOmrCaptureBatch.php",
+    "system/app/Assessment/Actions/Omr/PreflightOmrCapture.php",
+    "system/app/Assessment/Actions/Omr/RejectOmrCaptureBatch.php",
+    "system/app/Assessment/Actions/Omr/AuthorizeOmrPaperReproduction.php",
+    "system/app/Assessment/Actions/Omr/UploadOmrCaptureSheet.php",
+    "system/app/Assessment/Actions/Omr/ReviewOmrCaptureSheet.php",
+    "system/app/Assessment/Actions/Omr/ResolveOmrApplicantException.php",
+    "system/app/Assessment/Actions/Omr/ResolveOmrDuplicateDisposition.php",
+    "system/app/Assessment/Actions/Omr/ResolveOmrCaptureSheetIssue.php",
+    "system/app/Assessment/Actions/Omr/RetryOmrCaptureSheet.php",
+    "system/app/Assessment/Actions/Omr/ReplaceOmrSheetPage.php",
+    "system/app/Assessment/Omr/Operational/ProductionOmrAuthorityAdapter.php",
+    "system/app/Assessment/Queries/GradingOmrCapturePresenter.php",
+    "system/app/Assessment/Omr/Queries/OmrRunStatusSnapshot.php",
+    "system/app/Assessment/Omr/Queries/OmrEvidenceQuery.php",
+    "system/tests/Feature/Assessment/OmrGenericScannerTest.php",
+    "system/tests/Feature/Assessment/OmrCapturePreflightTest.php",
+    "system/tests/Feature/Assessment/OmrMultipageTest.php",
+    "system/tests/Feature/Assessment/OmrEffectiveAnswerProjectionTest.php",
+    "system/tests/Feature/Assessment/OmrGradingBlankInstanceWiringTest.php",
+    "system/tests/Feature/Assessment/OmrHardeningTest.php",
+    "system/app/Assessment/Omr/OmrPendingCaptureAccess.php",
+    "system/app/Http/Requests/Assessment/DiscoverOmrSessionRequest.php",
+    "system/app/Http/Requests/Assessment/StoreOmrScannerCaptureRequest.php",
+    "system/app/Http/Requests/Assessment/RetryOmrPendingCaptureRequest.php",
+    "system/app/Http/Requests/Assessment/ResolveOmrPendingApplicantRequest.php",
+    "system/app/Http/Requests/Assessment/SelectOmrPendingSessionRequest.php",
+    "system/app/Http/Requests/Assessment/ResolveOmrPendingDisplayCodeRequest.php",
+    "system/app/Http/Requests/Assessment/AdoptOmrPendingCaptureRequest.php",
+    "system/app/Http/Requests/Assessment/StoreOmrBatchRequest.php",
+    "system/app/Http/Requests/Assessment/PreflightOmrCaptureRequest.php",
+    "system/app/Http/Requests/Assessment/AuthorizeOmrPaperReproductionRequest.php",
+    "system/app/Http/Requests/Assessment/StoreOmrSheetRequest.php",
+    "system/app/Http/Requests/Assessment/ReviewOmrSheetRequest.php",
+    "system/app/Http/Requests/Assessment/ResolveOmrApplicantExceptionRequest.php",
+    "system/app/Http/Requests/Assessment/ResolveOmrDuplicateDispositionRequest.php",
+    "system/app/Http/Requests/Assessment/ResolveOmrSheetIssueRequest.php",
+    "system/tests/Feature/Assessment/GradingWorkflowTest.php",
+    "system/tests/Feature/Assessment/ScoringConversionTest.php",
+    "system/tests/Feature/Setup/AptitudeScoringTest.php",
+    "legacy_codebase/application/resources/js/Pages/Grading/Session.svelte",
+    "legacy_codebase/application/resources/js/Pages/Grading/ScoreInput.svelte"
+  ],
+  "uninspected_dependencies": [
+    "system/app/Assessment/Queries/GradingSessionListQuery.php: institutional scoping and candidate session projection internals were not fully inspected.",
+    "system/app/Assessment/Support/GradingFinalizationEvaluator.php and system/app/Assessment/Support/ScoreRecordingEvaluator.php: Xiam preflight evaluations not fully inspected.",
+    "system/app/Models/Assessment/GradingSession.php, system/app/Models/Assessment/ScoreRecord.php, and migrations: complete casts, DB constraints, and row revision semantics were not inspected.",
+    "system/app/Scheduling/Actions/AutoAssignEligibleAttempt.php: consultation assignment behavior and failure/retry owner not inspected.",
+    "system/app/Ingestion/Actions/CommitAllInOneIngestionBatch.php and ResumeGuidanceIngestionBatch.php: complete transactions/branches not inspected.",
+    "OMR owner remains responsible for exhaustive view projection/status fields, thumbnail and evidence asset internals, item-level adjudication, and asynchronous workers.",
+    "Legacy grading controllers/services and legacy aptitude-area pages: crosswalk and archived OpenSpec disposition read, implementation not exhaustively source-traced."
+  ],
+  "limitations": [
+    "Source and authored test assertions are not runtime proof; all runtime_evidence arrays remain empty.",
+    "Only the assigned grading route denominator is mapped; this does not represent 536 use cases or prove every possible input/branch.",
+    "OMR workflow behavior is owned by OMR, but all 24 OMR route IDs assigned to the grading list are mapped to UC-GRD-006 through UC-GRD-008; no duplicate OMR route coverage is claimed.",
+    "No tests, builds, lint, formatters, runtime/browser scenarios, seeders, reset commands, external providers, or database mutations were run.",
+    "The audit does not cover conditional production-only routes, static public files, or all possible indirect background callers."
+  ],
+  "diagram_count": 2
+}

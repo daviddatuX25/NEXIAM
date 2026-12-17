@@ -1021,7 +1021,7 @@ final class DocumentRecoveryFixtures
                 RenderResultSheetThumbnailJob::dispatch(
                     (int) $template->getKey(),
                     $checksum,
-                    $thumbnails->fingerprint($checksum),
+                    $thumbnails->fingerprint($checksum, RenderResultSheetThumbnailJob::THUMBNAIL_RENDER_VERSION),
                 )->afterCommit();
 
                 continue;

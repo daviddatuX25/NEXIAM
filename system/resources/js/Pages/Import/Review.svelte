@@ -10,6 +10,9 @@
         FileSpreadsheet,
         RefreshCw,
     } from 'lucide-svelte';
+    import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+    import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+    import { buildImportReviewGuide } from '@/lib/walkthrough/tours/operations-lifecycle-guides';
 
     let {
         batch = {},
@@ -221,12 +224,26 @@
         { label: 'Imports', href: '/imports' },
         { label: title },
     ];
+    let guideOpen = $state(false);
+    const guideContext = $derived({
+        batchStatus: batch?.status ?? null,
+        reviewMode: review_mode,
+        isRegistrar,
+        isGuidance,
+        canApprove,
+        totalRows: batch?.total_rows ?? rows?.total ?? rowItems.length,
+    });
+    const guideDefinition = $derived(buildImportReviewGuide(guideContext));
 </script>
 
 <svelte:head><title>{title} · NEXIAM</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <main class="mx-auto max-w-6xl min-w-0 space-y-6 p-4 sm:p-6">
+    <main
+        class="mx-auto max-w-6xl min-w-0 space-y-6 p-4 sm:p-6"
+        data-xiam-surface="page:Import/Review"
+        data-walkthrough-dirty={rejectionOpen || submitting ? 'true' : 'false'}
+    >
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div class="space-y-2">
                 <Link
@@ -234,7 +251,17 @@
                     class="text-primary text-sm font-medium hover:underline"
                     >← Back to Import Hub</Link
                 >
-                <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
+                <div class="flex items-center gap-2" data-tour="import-review-summary" data-tour-spotlight>
+                    <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
+                    <TourTriggerGlyph
+                        tourKey="page:Import/Review"
+                        pageKey="page:Import/Review"
+                        revision={guideDefinition.revision}
+                        label="Show Me: Import Batch Review Guide"
+                        location="beside the batch title"
+                        onclick={() => (guideOpen = true)}
+                    />
+                </div>
                 <p class="text-muted-foreground text-sm">
                     Saved spreadsheet rows for {batch.academic_cycle?.label ??
                         batch.academic_cycle_label ??
@@ -245,6 +272,8 @@
             <div class="flex flex-wrap items-center gap-3">
                 <div
                     class="border-border bg-card rounded-xl border p-3 text-sm"
+                    data-tour="import-review-batch-card"
+                    data-tour-spotlight
                 >
                     <div class="flex items-center gap-2 font-semibold">
                         <FileSpreadsheet
@@ -272,6 +301,14 @@
                 {/if}
             </div>
         </div>
+        <XiamNpcDialog
+            tourKey="page:Import/Review"
+            pageKey="page:Import/Review"
+            context={guideContext}
+            definition={guideDefinition}
+            canAskAi={false}
+            bind:open={guideOpen}
+        />
 
         {#if batch.receipt}<section
                 class="border-primary/20 bg-primary/5 rounded-xl border p-4"
@@ -527,6 +564,7 @@
                 </nav>{/if}
         </section>
 
+        <div data-tour="import-review-actions" data-tour-spotlight>
         {#if isRegistrar && canApprove}<section
                 class="border-border bg-card flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between"
             >
@@ -595,6 +633,7 @@
                 You can review this batch, but your current permissions do not
                 allow its next action.
             </p>{/if}
+        </div>
 
         {#if rejectionOpen}<div
                 class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"

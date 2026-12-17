@@ -1,0 +1,596 @@
+{
+  "domain": "examination",
+  "prefix": "EXM",
+  "use_cases": [
+    {
+      "id": "UC-EXM-001",
+      "title": "Plan, create, inspect, and edit an exam session",
+      "route_ids": ["R0094", "R0095", "R0101", "R0102", "R0103", "R0109"],
+      "source_evidence": [
+        "system/routes/web.php:622-639",
+        "system/app/Http/Controllers/Examination/ExamSessionController.php:88-171,173-281",
+        "system/app/Examination/Actions/CreateExamSession.php:27-100",
+        "system/app/Examination/Actions/UpdateDraftExamSession.php:24-107",
+        "system/app/Examination/Support/CreateExamSessionEvaluator.php:12-64",
+        "system/app/Examination/Queries/ExamSessionListQuery.php:27-179",
+        "system/app/Examination/Queries/ExamSessionDetailQuery.php:29-76",
+        "system/app/Http/Requests/Examination/CreateExamSessionRequest.php:8-69",
+        "system/app/Http/Requests/Examination/UpdateExamSessionRequest.php:8-69",
+        "docs/legacy-reference/11-exam-scheduling-trace.md:3-24"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Examination/ExamSessionPagesTest.php:11-35,36-105",
+        "system/tests/Feature/Examination/ExamSessionAccessTest.php:7-14"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Create permits both material fields to be absent for a draft. Actual institution-approved OMR material availability was not observed.",
+        "Create/update evaluators do not show a future-date check; create/update Action resource authorization and cycle-room institution equality were not established by this route slice.",
+        "Create/update request authorize methods return true and rely on route capability middleware; controller-free Action callers are not scoped by these adapters.",
+        "No runtime observation supplied."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-EXM-002",
+      "title": "Open reservation, applicant calendar, reserve, and close reservation",
+      "route_ids": ["R0034", "R0035", "R0108", "R0118"],
+      "source_evidence": [
+        "system/routes/web.php:598-602,664-669",
+        "system/app/Http/Controllers/Applicant/ApplicantScheduleController.php:22-151,158-175,204-281",
+        "system/app/Admission/Support/ApplicantScope.php:9-29",
+        "system/app/Examination/Queries/ApplicantSlotCalendar.php:22-88",
+        "system/app/Examination/Actions/ReserveExamSlot.php:83-208",
+        "system/app/Scheduling/ReservationGuard.php:35-100",
+        "system/app/Examination/Actions/OpenExamSessionReservation.php:68-142",
+        "system/app/Examination/Actions/CloseExamSessionReservation.php:15-41"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Examination/ExamSlotReservationFlowTest.php:159-233,235-407,409-513,528-553"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Applicant may reserve a draft session after reservation opens; official publication remains separate and page copy exposes that distinction.",
+        "Open-slot query and reservation Action do not enforce a future start timestamp; past-session eligibility was not tested.",
+        "No live notification delivery or runtime capacity race was observed."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-EXM-003",
+      "title": "Manually assign, remove, or reassign an applicant",
+      "route_ids": ["R0104", "R0105", "R0121"],
+      "source_evidence": [
+        "system/routes/web.php:640-648",
+        "system/app/Http/Controllers/Examination/ExamSessionController.php:283-311,508-535",
+        "system/app/Examination/Actions/AssignApplicantToExamSession.php:30-38,74-151",
+        "system/app/Examination/Actions/RemoveApplicantFromExamSession.php:16-49",
+        "system/app/Examination/Actions/ReassignApplicantExamSession.php:21-103",
+        "system/app/Scheduling/AssignmentInvariant.php:23-56",
+        "system/app/Models/Examination/ExamAssignment.php:19-102",
+        "system/database/migrations/2026_08_07_210000_create_exam_slot_scheduling_tables.php:33-35"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Examination/ExamSessionPagesTest.php:107-145",
+        "system/tests/Feature/Examination/ExamSlotReservationFlowTest.php:409-488,555-586",
+        "system/tests/Feature/Examination/ExamSlotSchedulingSchemaTest.php:27-88"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "The multi-assignment reassign controller loops single-action transactions. A later item failure can leave earlier moves committed; mixed-success behavior is not tested.",
+        "Manual assignment, removal, and reassignment allow nonterminal published/in-progress sessions, so no complete post-publication roster lock was found. Reassignment does not allocate a frozen seat; removal does not end the current seat allocation in its inspected Action.",
+        "Reassignment has no exam planning mutex or attempt lock, and the legacy missed-exam/retake policy remains a decision-required boundary.",
+        "Reassignment notification is explicitly deferred; no applicant message is claimed."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-EXM-004",
+      "title": "Preview and commit cohort distribution",
+      "route_ids": ["R0096", "R0097"],
+      "source_evidence": [
+        "system/routes/web.php:679-684",
+        "system/app/Http/Controllers/Examination/ExamSessionController.php:575-616",
+        "system/app/Http/Requests/Scheduling/CommitCohortDistributionRequest.php:23-35",
+        "system/app/Scheduling/Actions/PreviewCohortDistribution.php:33-105",
+        "system/app/Scheduling/Actions/CommitCohortDistribution.php:42-278",
+        "system/app/Scheduling/CandidatePoolQuery.php:141-176",
+        "system/app/Scheduling/AssignmentInvariant.php:108-146",
+        "system/app/Scheduling/CohortPlanner.php:67-199,215-368"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Scheduling/CohortDistributionEngineTest.php:85-207,209-316",
+        "system/tests/Feature/Scheduling/CohortDistributionHttpTest.php:80-114,116-202"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Preview/commit require active-room draft staff-only targets, but target eligibility does not check schedule time or publication-material readiness.",
+        "Commit is atomic and stale-fenced but no idempotent caller receipt was found; test evidence uses synthetic candidate/session fixtures only.",
+        "A successful distribution is not a publication-ready or institution-approved material claim."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-EXM-005",
+      "title": "Publish, unpublish, or cancel singly or in selected batches",
+      "route_ids": ["R0099", "R0100", "R0106", "R0120", "R0123"],
+      "source_evidence": [
+        "system/routes/web.php:649-657,670-678",
+        "system/app/Http/Controllers/Examination/ExamSessionController.php:313-351,395-412,454-484",
+        "system/app/Examination/Actions/PublishExamSession.php:102-264,269-468",
+        "system/app/Examination/Support/ExamSessionPublishPreflight.php:48-234",
+        "system/app/Examination/Actions/CancelExamSession.php:23-126",
+        "system/app/Examination/Actions/UnpublishExamSession.php:24-162",
+        "system/app/Notifications/Policies/ExamNotificationPolicy.php:91-189"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Examination/ExamSessionPublishAuthorityTest.php:68-97,100-216,218-450",
+        "system/tests/Feature/Examination/ExamSessionPagesTest.php:147-170,172-225",
+        "system/tests/Feature/Examination/ExamSessionBulkActionsTest.php:29-104",
+        "system/tests/Feature/Examination/ExamSlotReservationFlowTest.php:89-157"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Blocked for institutional-readiness claims: no institution-approved active/finalized Booklet, usable Answer Sheet, required finalized sets, compatible local seating arrangement, or real material inventory was observed. Synthetic fixtures and demo seeders are not institutional proof.",
+        "Current publication source validates chronology but not a future start/end, despite the legacy trace's not-past end requirement.",
+        "Bulk publish invokes publication Action per draft and continues after failures, but its inspected controller does not explicitly run the presenter preflight. Bulk cancel counts successes but does not return skipped IDs/reasons. Mixed-ready/mixed-blocked bulk tests were not asserted.",
+        "Notification intent enqueue is not proof of delivery. No runtime evidence supplied."
+      ],
+      "manual_disposition": "blocked"
+    },
+    {
+      "id": "UC-EXM-006",
+      "title": "Bulk booking-mode desired-state update",
+      "route_ids": ["R0098"],
+      "source_evidence": [
+        "system/routes/web.php:673-675",
+        "system/app/Http/Controllers/Examination/ExamSessionController.php:353-365",
+        "system/app/Http/Requests/Examination/BulkExamSessionActionRequest.php:17-24",
+        "openspec/changes/exam-session-bulk-actions-and-card-redesign/specs/exam-session-bulk-actions/spec.md:53-72"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Examination/ExamSessionBulkActionsTest.php:29-52,81-104"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Implementation is a direct mass update with no row lock, session version increment, audit, timestamp update, or terminal-state/lifecycle guard.",
+        "The test proves ordinary desired-state set/reset only; terminal sessions and concurrency are not tested."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-EXM-007",
+      "title": "Create schedule-free Direct Assessment for a cohort",
+      "route_ids": ["R0007", "R0091", "R0092"],
+      "source_evidence": [
+        "system/routes/web.php:565-566,618-621",
+        "system/app/Http/Controllers/Examination/DirectAssessmentController.php:23-120",
+        "system/app/Http/Requests/Examination/StoreDirectAssessmentRequest.php:17-27",
+        "system/app/Examination/Actions/CreateDirectAssessmentCohort.php:30-131",
+        "openspec/changes/direct-assessment-and-ingestion-interoffice-authority/specs/direct-assessment/spec.md:3-49"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Examination/DirectAssessmentTest.php:44-164"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Blocked by authority conflict: implementation permits Registrar application-accept capability and a test asserts Registrar success; matching Direct Assessment spec requires Test Administrator authority.",
+        "The Action uses a mutex/transaction and rejects nonaccepted or assigned attempts, but no same-cohort idempotent replay receipt exists; retry currently conflicts after prior assignment.",
+        "The Action directly creates attendance/submission/grading rows rather than invoking canonical attendance/submission Actions. No score or result is created."
+      ],
+      "manual_disposition": "blocked"
+    },
+    {
+      "id": "UC-EXM-008",
+      "title": "Monitoring lists, session roster, applicant lookup, and proctor duty",
+      "route_ids": ["R0093", "R0111", "R0115", "R0119", "R0202"],
+      "source_evidence": [
+        "system/routes/web.php:614-617,753-760",
+        "system/app/Http/Controllers/Examination/ExamMonitoringController.php:47-187",
+        "system/app/Http/Controllers/Examination/ProctorDutyController.php:37-64,145-183,266-277",
+        "system/app/Examination/Queries/MonitoringRosterQuery.php:24-86,104-218,226-380",
+        "system/app/Examination/Support/EligibleProctorCandidates.php:14-71",
+        "system/app/Examination/Support/ProctorDutyGate.php:8-17",
+        "system/app/Examination/Actions/AssignProctorDuty.php:26-95",
+        "system/app/Examination/Actions/RevokeProctorDuty.php:20-44"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Examination/ExamMonitoringTest.php:12-108,110-149",
+        "system/tests/Feature/Examination/ExamProctorDutyAssignTest.php:38-133",
+        "system/tests/Feature/Examination/ExamAttendanceAndAccommodationTest.php:197-249"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Reference lookup reads by reference code globally and does not visibly enforce institution/cycle scope; no cross-tenant assertion was inspected.",
+        "Monitoring index filters by the helper's active cycle; institution scoping inside AcademicCycle::active was not reviewed.",
+        "Index auto-close threshold is hardcoded 15 minutes while per-session display uses config default 30 and scheduler supplies 15; user-facing threshold alignment needs confirmation.",
+        "No runtime telemetry or duty behavior was observed."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-EXM-009",
+      "title": "Start, extend, close, and automatically reconcile an examination",
+      "route_ids": ["R0107", "R0110", "R0122"],
+      "source_evidence": [
+        "system/routes/web.php:658-663",
+        "system/app/Http/Controllers/Examination/ExamSessionController.php:414-452,486-506",
+        "system/app/Examination/Actions/StartExamSession.php:25-106",
+        "system/app/Examination/Actions/ExtendExamSession.php:17-49",
+        "system/app/Examination/Actions/CloseExamSession.php:27-141",
+        "system/app/Console/Commands/Examination/AutoCloseExamSessionsCommand.php:15-132",
+        "system/routes/console.php:16"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Examination/AutoCloseExamSessionsTest.php:59-121",
+        "system/tests/Feature/Examination/ExamAttendanceAndAccommodationTest.php:55-107"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "No test assertion was found for start time boundaries, Test Administrator override reason/audit, deadline extension room overlap, or direct Action actor authorization.",
+        "Close Action and Extend Action rely on the route controller for human capability/duty authorization; the scheduled close caller bypasses HTTP. No distinct system principal is used by auto-close.",
+        "Scheduled command passes --grace=15 every 15 minutes, overriding the command's 30-minute config fallback. Any attendance record, including absent or void, takes the close branch; only zero records cancels."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-EXM-010",
+      "title": "Record attendance, submission, or QR check-in",
+      "route_ids": ["R0113", "R0114", "R0116", "R0117"],
+      "source_evidence": [
+        "system/routes/web.php:763-770",
+        "system/app/Http/Controllers/Examination/ProctorDutyController.php:66-114,207-264",
+        "system/app/Examination/Actions/RecordExamAttendance.php:17-83",
+        "system/app/Examination/Actions/RecordExamSubmission.php:19-82",
+        "system/app/Examination/Actions/RecordExamSubmissionBulk.php:24-83",
+        "system/app/Examination/Actions/SessionQrCheckinAction.php:26-134",
+        "openspec/changes/exam-monitoring-attendance-and-walkin-accommodation/specs/exam-monitoring-attendance-and-walkin-accommodation/spec.md:5-17"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Examination/ExamAttendanceAndAccommodationTest.php:38-92",
+        "system/tests/Feature/Admission/AdmissionFlowTest.php:62-117"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "No endpoint test was found for QR check-in, single submission, bulk submission, time-window rejection, or submission repair.",
+        "Attendance Action does not check active assignment, although route checks session nesting; single submission Action does not require present attendance or active assignment.",
+        "QR Action does not reuse the attendance Action's conduct status/time fence. Bulk submission can create a record with null seat allocation if the roster is malformed.",
+        "The physical camera/QR scan and examinee attestation are unverified."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-EXM-011",
+      "title": "Accommodate a walk-in, early traveler, or tardy applicant",
+      "route_ids": ["R0112"],
+      "source_evidence": [
+        "system/routes/web.php:761-762",
+        "system/app/Http/Controllers/Examination/ProctorDutyController.php:116-143",
+        "system/app/Http/Requests/Examination/AccommodateApplicantRequest.php:17-23",
+        "system/app/Examination/Actions/AccommodateApplicantExamSession.php:25-160",
+        "openspec/changes/exam-monitoring-attendance-and-walkin-accommodation/specs/exam-monitoring-attendance-and-walkin-accommodation/spec.md:19-25"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Examination/ExamAttendanceAndAccommodationTest.php:109-195,197-249"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Action does not visibly recheck attempt acceptance or same cycle/institution as target; successful tests use accepted same-cycle attempts.",
+        "No idempotency receipt or foreign-cycle test was found. The general missed-exam/re-exam policy remains unresolved; only this reasoned absence/early-travel transfer is evidenced."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-EXM-012",
+      "title": "Continuous exam assignment after acceptance",
+      "route_ids": [],
+      "source_evidence": [
+        "system/app/Admission/Actions/AcceptAdmissionAttempt.php:30-120",
+        "system/app/Scheduling/Actions/AutoAssignEligibleAttempt.php:38-188",
+        "system/app/Models/Examination/ExamSession.php:126-144",
+        "system/app/Scheduling/AssignmentInvariant.php:108-146"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Scheduling/CohortDistributionEngineTest.php:318-381"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Auto-assignment is invoked after acceptance commit; exception is logged without rolling back accepted state.",
+        "Target eligibility checks draft/staff-only/active room/capacity but not schedule or publication material readiness.",
+        "Test covers AutoAssignEligibleAttempt directly, not the acceptance-to-autoassignment integration."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-EXM-013",
+      "title": "Reconcile automated assignments after admission reconsideration",
+      "route_ids": [],
+      "source_evidence": [
+        "system/app/Admission/Actions/ReconsiderAdmissionAttempt.php:29-98",
+        "system/app/Scheduling/Actions/ReconcileReconsideredAttempt.php:28-79"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Scheduling/CohortDistributionEngineTest.php:383-417"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Admission reconsideration can commit before best-effort assignment reconciliation; exceptions are logged and no retry contract was found.",
+        "Exam reconciliation only targets batch/continuous origins. The test asserts a batch row; its title also mentions continuous and manual preservation, which those inspected assertions do not establish."
+      ],
+      "manual_disposition": "explain_with_caveat"
+    },
+    {
+      "id": "UC-EXM-014",
+      "title": "Apply snapshotted reminder policy and queue exam reminders",
+      "route_ids": [],
+      "source_evidence": [
+        "system/app/Http/Requests/Examination/CreateExamSessionRequest.php:28-68",
+        "system/app/Notifications/Policies/ExamNotificationPolicy.php:26-189",
+        "system/app/Examination/Actions/PublishExamSession.php:178-228",
+        "system/app/Console/Commands/Notifications/SendExamRemindersCommand.php:45-188",
+        "system/routes/console.php:11-14"
+      ],
+      "test_evidence": [
+        "system/tests/Feature/Notifications/ReminderNoticeDeliveryTest.php:106-180,304-423"
+      ],
+      "runtime_evidence": [],
+      "gaps": [
+        "Reminder policy and delivery tests do not prove the scheduled examination commands or a live provider was run.",
+        "A queued notification intent or delivery record is not a recipient's confirmed delivery."
+      ],
+      "manual_disposition": "operator_only"
+    }
+  ],
+  "route_coverage": [
+    {"route_id":"R0007","use_case_ids":["UC-EXM-007"],"classification":"source_reviewed","reason":"Admissions bulk Direct Assessment adapter calls the same cohort creation path; authorization mismatch with the Test Administrator-only spec is recorded."},
+    {"route_id":"R0034","use_case_ids":["UC-EXM-002"],"classification":"source_reviewed","reason":"Applicant's own schedule projection and state branches."},
+    {"route_id":"R0035","use_case_ids":["UC-EXM-002"],"classification":"source_reviewed","reason":"Applicant reservation checks own attempt then invokes ReserveExamSlot."},
+    {"route_id":"R0091","use_case_ids":["UC-EXM-007"],"classification":"source_reviewed","reason":"Direct Assessment create page; adapter currently accepts Test Administrator or Registrar acceptance capability."},
+    {"route_id":"R0092","use_case_ids":["UC-EXM-007"],"classification":"source_reviewed","reason":"Direct Assessment single-cohort store adapter and CreateDirectAssessmentCohort owner inspected."},
+    {"route_id":"R0093","use_case_ids":["UC-EXM-008"],"classification":"source_reviewed","reason":"Monitoring index distinguishes manager, duty-only, and denied page states."},
+    {"route_id":"R0094","use_case_ids":["UC-EXM-001"],"classification":"source_reviewed","reason":"Institution-scoped session index with filters and active-cycle default."},
+    {"route_id":"R0095","use_case_ids":["UC-EXM-001"],"classification":"source_reviewed","reason":"Create draft session request and action with chronology, room suitability, and overlap checks."},
+    {"route_id":"R0096","use_case_ids":["UC-EXM-004"],"classification":"source_reviewed","reason":"Cohort distribution commit rechecks plan hash, session versions, candidate eligibility, and capacity under locks."},
+    {"route_id":"R0097","use_case_ids":["UC-EXM-004"],"classification":"source_reviewed","reason":"Non-mutating cohort distribution preview and eligible target checks."},
+    {"route_id":"R0098","use_case_ids":["UC-EXM-006"],"classification":"source_reviewed","reason":"Bulk desired booking mode update; controller mass update bypasses per-session lifecycle version/audit guards."},
+    {"route_id":"R0099","use_case_ids":["UC-EXM-005"],"classification":"source_reviewed","reason":"Bulk cancel invokes CancelExamSession per selected session; failures are skipped, with only success count returned."},
+    {"route_id":"R0100","use_case_ids":["UC-EXM-005"],"classification":"source_reviewed","reason":"Bulk publish processes draft candidates separately through PublishExamSession and summarizes skipped reasons."},
+    {"route_id":"R0101","use_case_ids":["UC-EXM-001"],"classification":"source_reviewed","reason":"Separate create page with room, cycle, booklet, and seating options."},
+    {"route_id":"R0102","use_case_ids":["UC-EXM-001"],"classification":"source_reviewed","reason":"Institution-fenced session detail read and publish readiness projection."},
+    {"route_id":"R0103","use_case_ids":["UC-EXM-001"],"classification":"source_reviewed","reason":"Expected-version draft update; refuses edit while applicant reservation is open."},
+    {"route_id":"R0104","use_case_ids":["UC-EXM-003"],"classification":"source_reviewed","reason":"Manual accepted-attempt assignment with same-cycle, terminal, active-assignment, and room-capacity checks."},
+    {"route_id":"R0105","use_case_ids":["UC-EXM-003"],"classification":"source_reviewed","reason":"Ends a matching active assignment with history and audit; no terminal session or inactive row allowed."},
+    {"route_id":"R0106","use_case_ids":["UC-EXM-005"],"classification":"source_reviewed","reason":"Reasoned single-session cancellation; terminal and in-progress sessions reject this path."},
+    {"route_id":"R0107","use_case_ids":["UC-EXM-009"],"classification":"source_reviewed","reason":"Manual close and reconciliation requires attendance for every active assignment and opens grading."},
+    {"route_id":"R0108","use_case_ids":["UC-EXM-002"],"classification":"source_reviewed","reason":"Closes applicant reservation flag separately from publication and finalization."},
+    {"route_id":"R0109","use_case_ids":["UC-EXM-001"],"classification":"source_reviewed","reason":"Draft-only separate edit page; non-draft session redirects with an error."},
+    {"route_id":"R0110","use_case_ids":["UC-EXM-009"],"classification":"source_reviewed","reason":"Duty-or-Test-Administrator extension changes the effective deadline under expected-version lock."},
+    {"route_id":"R0111","use_case_ids":["UC-EXM-008"],"classification":"source_reviewed","reason":"Session monitoring detail requires schedule capability or active duty for the session."},
+    {"route_id":"R0112","use_case_ids":["UC-EXM-011"],"classification":"source_reviewed","reason":"Reasoned Test-Administrator accommodation/transfer with current snapshot seat allocation."},
+    {"route_id":"R0113","use_case_ids":["UC-EXM-010"],"classification":"source_reviewed","reason":"Attendance route checks nested session plus management capability or active session duty."},
+    {"route_id":"R0114","use_case_ids":["UC-EXM-010"],"classification":"source_reviewed","reason":"Single submission route checks session/duty then action conduct or grading-repair rules."},
+    {"route_id":"R0115","use_case_ids":["UC-EXM-008"],"classification":"source_reviewed","reason":"Session-duty/management-protected applicant lookup; global applicant institution scope remains a gap."},
+    {"route_id":"R0116","use_case_ids":["UC-EXM-010"],"classification":"source_reviewed","reason":"Session-duty/management-protected QR check-in verifies active assignment but does not reuse attendance time/status guards."},
+    {"route_id":"R0117","use_case_ids":["UC-EXM-010"],"classification":"source_reviewed","reason":"Bulk present-submission action has batch-derived child keys; route remains callable though feature handoff removed redundant UI."},
+    {"route_id":"R0118","use_case_ids":["UC-EXM-002"],"classification":"source_reviewed","reason":"Opens reservation on a nonterminal session with room and schedule; does not publish it."},
+    {"route_id":"R0119","use_case_ids":["UC-EXM-008"],"classification":"source_reviewed","reason":"Capability-gated duty assignment validates active Guidance clerk/support assignee and records audit."},
+    {"route_id":"R0120","use_case_ids":["UC-EXM-005"],"classification":"source_reviewed","reason":"Single publish route performs precheck then locked material/roster publication Action."},
+    {"route_id":"R0121","use_case_ids":["UC-EXM-003"],"classification":"source_reviewed","reason":"Multi-assignment reassignment loops one transaction per assignment; mixed partial result behavior is not tested."},
+    {"route_id":"R0122","use_case_ids":["UC-EXM-009"],"classification":"source_reviewed","reason":"Published-only start with Test Administrator override or duty conduct-window enforcement."},
+    {"route_id":"R0123","use_case_ids":["UC-EXM-005"],"classification":"source_reviewed","reason":"Reasoned pre-start unpublish requires no attendance, submission, or capture evidence and supersedes material snapshot."},
+    {"route_id":"R0202","use_case_ids":["UC-EXM-008"],"classification":"source_reviewed","reason":"Capability-gated revoke of active duty with audit; non-active duty conflicts."}
+  ],
+  "non_http_entrypoints": [
+    {
+      "id": "CMD-SESSIONS-AUTO-CLOSE",
+      "source": "system/app/Console/Commands/Examination/AutoCloseExamSessionsCommand.php:15-132; system/routes/console.php:16",
+      "use_case_ids": ["UC-EXM-009"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Scheduled every 15 minutes with --grace=15. Command locks and rechecks eligible sessions but uses a seeded staff actor fallback. No command execution or runtime scheduler proof." 
+    },
+    {
+      "id": "SYS-EXAM-POST-ACCEPT-AUTOASSIGN",
+      "source": "system/app/Admission/Actions/AcceptAdmissionAttempt.php:30-120; system/app/Scheduling/Actions/AutoAssignEligibleAttempt.php:38-188",
+      "use_case_ids": ["UC-EXM-012"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Runs after acceptance transaction; failures are logged and do not roll back acceptance. Action-level assignment is tested, acceptance integration is not." 
+    },
+    {
+      "id": "SYS-EXAM-RECONSIDERATION-RECONCILE",
+      "source": "system/app/Admission/Actions/ReconsiderAdmissionAttempt.php:29-98; system/app/Scheduling/Actions/ReconcileReconsideredAttempt.php:28-79",
+      "use_case_ids": ["UC-EXM-013"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Best-effort cleanup after reconsideration; reconciliation errors are logged and no retry path was inspected." 
+    },
+    {
+      "id": "CMD-EXAM-REMINDERS",
+      "source": "system/app/Console/Commands/Notifications/SendExamRemindersCommand.php:45-188; system/routes/console.php:11-14",
+      "use_case_ids": ["UC-EXM-014"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Four scheduled reminder windows emit notification intents; provider delivery is outside this examination owner and command was not run." 
+    },
+    {
+      "id": "SEED-EXAM-STAGE-CLOSE",
+      "source": "system/app/Testing/Seeders/Stages/SeedGradingStage.php:119-123; system/app/Testing/Seeders/Stages/SeedConsultationStage.php:124-128",
+      "use_case_ids": ["UC-EXM-009"],
+      "evidence": "source_reviewed",
+      "scope_limit": "Demo stage fixture callers invoke close to construct synthetic Grading/Consultation states; not a production transition and no seeder was run." 
+    }
+  ],
+  "handoffs": [
+    {
+      "from": "UC-EXM-012",
+      "to_domain": "admissions",
+      "condition": "A successful Registrar acceptance is committed before continuous exam assignment is attempted.",
+      "contract": "system/app/Admission/Actions/AcceptAdmissionAttempt.php:34-120",
+      "gap": "Auto-assignment failure is logged after acceptance and does not roll the accepted state back; an automatic retry path was not found."
+    },
+    {
+      "from": "UC-EXM-009",
+      "to_domain": "grading",
+      "condition": "Manual close or overdue auto-close passes attendance and required seat reconciliation.",
+      "contract": "system/app/Examination/Actions/CloseExamSession.php:60-108; system/app/Assessment/Support/GradingRoster.php",
+      "gap": "Close creates/open grading context; full score-entry/finalization Action internals were not part of this audit."
+    },
+    {
+      "from": "UC-EXM-007",
+      "to_domain": "grading",
+      "condition": "Direct Assessment cohort creation commits.",
+      "contract": "system/app/Examination/Actions/CreateDirectAssessmentCohort.php:92-127; openspec/changes/direct-assessment-and-ingestion-interoffice-authority/specs/direct-assessment/spec.md:27-49",
+      "gap": "Direct Assessment creates an open GradingSession but the current Registrar acceptance permission conflicts with the spec's Test Administrator-only authority."
+    },
+    {
+      "from": "UC-EXM-005",
+      "to_domain": "communications",
+      "condition": "Publication/cancellation/unpublication commits and creates notice intents.",
+      "contract": "system/app/Examination/Actions/PublishExamSession.php:192-254; system/app/Examination/Actions/CancelExamSession.php:75-126; system/app/Examination/Actions/UnpublishExamSession.php:90-141",
+      "gap": "Intent creation/after-commit enqueue is source-reviewed; real recipient delivery, provider success, and retry are not examination evidence."
+    },
+    {
+      "from": "UC-EXM-014",
+      "to_domain": "communications",
+      "condition": "A published assigned applicant falls in an enabled reminder window.",
+      "contract": "system/app/Console/Commands/Notifications/SendExamRemindersCommand.php:102-181",
+      "gap": "Notification delivery outcome and live provider behavior are not verified here."
+    },
+    {
+      "from": "UC-EXM-010",
+      "to_domain": "omr",
+      "condition": "A published session has a frozen material snapshot and seat allocation, then present submissions close into grading.",
+      "contract": "system/app/Examination/Actions/PublishExamSession.php:269-468; system/app/Examination/Actions/CloseExamSession.php:60-108",
+      "gap": "Institutional booklet/answer sheet provenance and physical print/capture evidence were not observed."
+    },
+    {
+      "from": "UC-EXM-013",
+      "to_domain": "admissions",
+      "condition": "Acceptance/dismissal is reconsidered and exam automated assignments are reconciled.",
+      "contract": "system/app/Admission/Actions/ReconsiderAdmissionAttempt.php:29-98; system/app/Scheduling/Actions/ReconcileReconsideredAttempt.php:28-79",
+      "gap": "Admission reconsideration and cleanup are separate best-effort operations; logged cleanup failure may leave an assignment active."
+    },
+    {
+      "from": "UC-EXM-009",
+      "to_domain": "consultation",
+      "condition": "Later grading is finalized or a ready result document is prepared, which may invoke the shared assignment service with consultation domain.",
+      "contract": "system/app/Assessment/Actions/FinalizeGradingSession.php:87-99; system/app/Release/Actions/PrepareResultDocument.php:160-166",
+      "gap": "These callers were inspected as downstream consultation handoffs and do not create exam assignments; full consultation readiness is outside EXM scope."
+    }
+  ],
+  "inspected_files": [
+    "openspec/changes/action-core-authority-realignment/use-case-audit/AUDIT-PROTOCOL.md",
+    "openspec/changes/action-core-authority-realignment/use-case-audit/examination-routes.json",
+    "openspec/changes/action-core-authority-realignment/specs/domain-use-case-authority/spec.md",
+    "openspec/changes/exam-session-bulk-actions-and-card-redesign/specs/exam-session-bulk-actions/spec.md",
+    "openspec/changes/exam-monitoring-attendance-and-walkin-accommodation/specs/exam-monitoring-attendance-and-walkin-accommodation/spec.md",
+    "openspec/changes/direct-assessment-and-ingestion-interoffice-authority/specs/direct-assessment/spec.md",
+    "docs/legacy-reference/11-exam-scheduling-trace.md",
+    "docs/greenfield-foundation/06-workflows-and-state-transitions.md",
+    "docs/greenfield-foundation/13-decision-and-batch-approval-matrix.md",
+    "system/routes/web.php",
+    "system/routes/console.php",
+    "system/app/Http/Controllers/Examination/ExamSessionController.php",
+    "system/app/Http/Controllers/Examination/ExamMonitoringController.php",
+    "system/app/Http/Controllers/Examination/ProctorDutyController.php",
+    "system/app/Http/Controllers/Examination/DirectAssessmentController.php",
+    "system/app/Http/Controllers/Applicant/ApplicantScheduleController.php",
+    "system/app/Http/Requests/Examination/CreateExamSessionRequest.php",
+    "system/app/Http/Requests/Examination/UpdateExamSessionRequest.php",
+    "system/app/Http/Requests/Examination/BulkExamSessionActionRequest.php",
+    "system/app/Http/Requests/Examination/PublishExamSessionRequest.php",
+    "system/app/Http/Requests/Examination/AssignExamRequest.php",
+    "system/app/Http/Requests/Examination/RemoveAssignmentRequest.php",
+    "system/app/Http/Requests/Examination/ReassignExamRequest.php",
+    "system/app/Http/Requests/Examination/CancelExamSessionRequest.php",
+    "system/app/Http/Requests/Examination/UnpublishExamSessionRequest.php",
+    "system/app/Http/Requests/Examination/ExtendExamSessionRequest.php",
+    "system/app/Http/Requests/Examination/CloseExamSessionRequest.php",
+    "system/app/Http/Requests/Examination/OpenReservationRequest.php",
+    "system/app/Http/Requests/Examination/CloseReservationRequest.php",
+    "system/app/Http/Requests/Examination/AccommodateApplicantRequest.php",
+    "system/app/Http/Requests/Examination/IdempotentProctorRequest.php",
+    "system/app/Http/Requests/Examination/StoreDirectAssessmentRequest.php",
+    "system/app/Http/Requests/Scheduling/CommitCohortDistributionRequest.php",
+    "system/app/Examination/Actions/CreateExamSession.php",
+    "system/app/Examination/Actions/UpdateDraftExamSession.php",
+    "system/app/Examination/Actions/PublishExamSession.php",
+    "system/app/Examination/Actions/CancelExamSession.php",
+    "system/app/Examination/Actions/UnpublishExamSession.php",
+    "system/app/Examination/Actions/AssignApplicantToExamSession.php",
+    "system/app/Examination/Actions/RemoveApplicantFromExamSession.php",
+    "system/app/Examination/Actions/ReassignApplicantExamSession.php",
+    "system/app/Examination/Actions/OpenExamSessionReservation.php",
+    "system/app/Examination/Actions/CloseExamSessionReservation.php",
+    "system/app/Examination/Actions/ReserveExamSlot.php",
+    "system/app/Examination/Actions/StartExamSession.php",
+    "system/app/Examination/Actions/ExtendExamSession.php",
+    "system/app/Examination/Actions/CloseExamSession.php",
+    "system/app/Examination/Actions/RecordExamAttendance.php",
+    "system/app/Examination/Actions/RecordExamSubmission.php",
+    "system/app/Examination/Actions/RecordExamSubmissionBulk.php",
+    "system/app/Examination/Actions/AccommodateApplicantExamSession.php",
+    "system/app/Examination/Actions/SessionQrCheckinAction.php",
+    "system/app/Examination/Actions/AssignProctorDuty.php",
+    "system/app/Examination/Actions/RevokeProctorDuty.php",
+    "system/app/Examination/Actions/CreateDirectAssessmentCohort.php",
+    "system/app/Examination/Queries/ExamSessionListQuery.php",
+    "system/app/Examination/Queries/ExamSessionDetailQuery.php",
+    "system/app/Examination/Queries/ApplicantSlotCalendar.php",
+    "system/app/Examination/Queries/MonitoringRosterQuery.php",
+    "system/app/Examination/Support/CreateExamSessionEvaluator.php",
+    "system/app/Examination/Support/ExamSessionPublishPreflight.php",
+    "system/app/Examination/Support/ExamSessionPresenter.php",
+    "system/app/Examination/Support/EligibleProctorCandidates.php",
+    "system/app/Examination/Support/ProctorDutyGate.php",
+    "system/app/Models/Examination/ExamSession.php",
+    "system/app/Models/Examination/ExamAssignment.php",
+    "system/app/Notifications/Policies/ExamNotificationPolicy.php",
+    "system/app/Scheduling/ReservationGuard.php",
+    "system/app/Scheduling/AssignmentInvariant.php",
+    "system/app/Scheduling/CandidatePoolQuery.php",
+    "system/app/Scheduling/CohortPlanner.php",
+    "system/app/Scheduling/Actions/PreviewCohortDistribution.php",
+    "system/app/Scheduling/Actions/CommitCohortDistribution.php",
+    "system/app/Scheduling/Actions/AutoAssignEligibleAttempt.php",
+    "system/app/Scheduling/Actions/ReconcileReconsideredAttempt.php",
+    "system/app/Admission/Actions/AcceptAdmissionAttempt.php",
+    "system/app/Admission/Actions/ReconsiderAdmissionAttempt.php",
+    "system/app/Admission/Support/ApplicantScope.php",
+    "system/app/Console/Commands/Examination/AutoCloseExamSessionsCommand.php",
+    "system/app/Console/Commands/Notifications/SendExamRemindersCommand.php",
+    "system/app/Assessment/Actions/FinalizeGradingSession.php",
+    "system/app/Release/Actions/PrepareResultDocument.php",
+    "system/tests/Feature/Examination/ExamSessionPagesTest.php",
+    "system/tests/Feature/Examination/ExamSessionAccessTest.php",
+    "system/tests/Feature/Examination/ExamSessionBulkActionsTest.php",
+    "system/tests/Feature/Examination/ExamSessionPublishAuthorityTest.php",
+    "system/tests/Feature/Examination/ExamSlotReservationFlowTest.php",
+    "system/tests/Feature/Examination/ExamAttendanceAndAccommodationTest.php",
+    "system/tests/Feature/Examination/AutoCloseExamSessionsTest.php",
+    "system/tests/Feature/Examination/DirectAssessmentTest.php",
+    "system/tests/Feature/Examination/ExamMonitoringTest.php",
+    "system/tests/Feature/Examination/ExamProctorDutyAssignTest.php",
+    "system/tests/Feature/Examination/ExamRouteBindingTest.php",
+    "system/tests/Feature/Examination/ExamSlotSchedulingSchemaTest.php",
+    "system/tests/Feature/Scheduling/CohortDistributionEngineTest.php",
+    "system/tests/Feature/Scheduling/CohortDistributionHttpTest.php",
+    "system/tests/Feature/Admission/AdmissionFlowTest.php",
+    "system/tests/Feature/Notifications/ReminderNoticeDeliveryTest.php"
+  ],
+  "uninspected_dependencies": [
+    "Laravel middleware internals and every CapabilityAuthorizer resource-scope branch; controller-free callers may bypass HTTP capability checks where Actions do not repeat them.",
+    "Institution-approved booklet, answer-sheet template, finalized set, seating arrangement inventory and their operational preparation workflow; only synthetic fixtures and seeder source were inspected.",
+    "Room/cycle setup, full tenant and institution scope model, AcademicCycle::active implementation, and cross-tenant lookup behavior.",
+    "RelocateExamAssignmentSeat implementation and complete seat allocation mutation contract outside publication/accommodation/close.",
+    "Full GradingRoster and grading score-entry/finalization implementation; only close handoff and selected caller references were read.",
+    "Notification queue worker, full delivery retries, actual mail provider outcomes, and current scheduler/worker process state.",
+    "Applicant and staff browser page implementations, physical QR camera behavior, printed-material/device use, and stakeholder attendance validation.",
+    "All import/seed/test callers and all cross-domain callers beyond targeted searches; demo seeder branch bodies were not exhaustively inspected."
+  ],
+  "limitations": [
+    "The 37 route entries are the fixed assigned subset of a 536-entry captured route denominator. Route coverage is not a claim that all inputs, pages, static files, production-only routes, or behaviors were exhaustively validated.",
+    "No tests/build/lint/formatter, reset, seed, worker, provider, or runtime mutation was performed by this audit. Test references identify inspected assertions only, not current passing results.",
+    "No observed institutional OMR material or physical device evidence was supplied. Publication must not be described as institution-ready solely because synthetic publication tests pass.",
+    "Runtime evidence arrays are intentionally empty. Source review and test presence do not certify runtime behavior, provider delivery, physical procedure, or stakeholder acceptance.",
+    "Legacy route/page behavior is evidence only. Missed-exam policy and other unresolved decisions remain unresolved, not filled by inferred implementation behavior."
+  ],
+  "diagram_count": 3
+}

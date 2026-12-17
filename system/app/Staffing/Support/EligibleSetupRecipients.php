@@ -6,25 +6,19 @@ namespace App\Staffing\Support;
 
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
+use App\Authorization\CatalogDelegationResolver;
 use App\Models\Staffing\InstitutionalSetupDelegation;
-use App\Models\StaffProfile;
 use App\Models\User;
 
 final class EligibleSetupRecipients
 {
-    public const ELIGIBLE_ROLE_HELPERS = ['registrar_admin', 'registrar_clerk', 'guidance_counselor', 'guidance_clerk'];
+    public const ELIGIBLE_ROLE_HELPERS = SetupDelegationEligibility::ROLE_HELPERS;
 
     public const SCOPE_CAPABILITIES = [
         'cycles' => CapabilityCatalog::SETUP_CYCLES_MANAGE,
         'rooms' => CapabilityCatalog::SETUP_ROOMS_MANAGE,
         'programs' => CapabilityCatalog::SETUP_PROGRAMS_MANAGE,
-    ];
-
-    public const DELEGATED_CAPABILITIES = [
-        CapabilityCatalog::SETUP_CYCLES_MANAGE,
-        CapabilityCatalog::SETUP_ROOMS_MANAGE,
-        CapabilityCatalog::SETUP_PROGRAMS_MANAGE,
-        CapabilityCatalog::SETUP_INSTITUTION_MANAGE,
+        'education_catalogs' => CapabilityCatalog::SETUP_EDUCATION_CATALOGS_MANAGE,
     ];
 
     public function __construct(private readonly CapabilityAuthorizer $authorizer) {}
@@ -38,6 +32,7 @@ final class EligibleSetupRecipients
             'cycles' => 'Academic Calendar & Application Windows',
             'rooms' => 'Campus Venues & Exam Rooms',
             'programs' => 'Colleges, Departments & Degree Offerings',
+            'education_catalogs' => 'Education Catalogs',
         ];
     }
 
@@ -85,21 +80,26 @@ final class EligibleSetupRecipients
      */
     public function delegatedScopes(User $user): array
     {
-        if ($user->relationLoaded('activeSetupDelegation')) {
-            $delegation = $user->getRelation('activeSetupDelegation');
-        } else {
-            $delegation = InstitutionalSetupDelegation::query()
-                ->active()
-                ->where('recipient_id', $user->id)
-                ->first();
-        }
+        $delegation = InstitutionalSetupDelegation::query()
+            ->active()
+            ->where('recipient_id', $user->id)
+            ->first();
 
         if (! $delegation instanceof InstitutionalSetupDelegation || ! is_array($delegation->scopes)) {
             return [];
         }
 
         try {
-            return $this->normalizeScopes($delegation->scopes);
+            $scopes = $this->normalizeScopes($delegation->scopes);
+            if (in_array('education_catalogs', $scopes, true)) {
+                $principal = User::query()->with(['roles', 'permissions', 'staffProfile'])->find($user->getKey());
+                $institutionId = (int) ($principal?->staffProfile?->institution_id ?? 0);
+                if ($principal === null || ! app(CatalogDelegationResolver::class)->hasActiveDelegation($principal, $institutionId)) {
+                    $scopes = array_values(array_diff($scopes, ['education_catalogs']));
+                }
+            }
+
+            return $scopes;
         } catch (\RuntimeException) {
             return [];
         }
@@ -107,24 +107,12 @@ final class EligibleSetupRecipients
 
     public function isEligible(User $candidate, ?int $institutionId = null): bool
     {
-        $profile = $candidate->staffProfile;
-        if ($profile === null || $profile->status !== StaffProfile::STATUS_ACTIVE || $profile->deactivated_at !== null) {
-            return false;
-        }
+        $freshCandidate = User::query()
+            ->with(['roles', 'staffProfile'])
+            ->find($candidate->getKey());
 
-        if ($institutionId !== null && (int) $profile->institution_id !== $institutionId) {
-            return false;
-        }
-
-        if (! in_array($profile->office, ['registrar', 'guidance'], true)) {
-            return false;
-        }
-
-        if ($candidate->hasAnyRole(['institutional_admin', 'hr_administrator'])) {
-            return false;
-        }
-
-        return $candidate->hasAnyRole(self::ELIGIBLE_ROLE_HELPERS);
+        return $freshCandidate !== null
+            && SetupDelegationEligibility::allows($freshCandidate, $institutionId);
     }
 
     public function canDelegate(User $actor, User $target): bool

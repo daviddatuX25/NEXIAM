@@ -42,7 +42,12 @@ class StoreStaffAccountRequest extends FormRequest
             ->where('is_active', true);
 
         return [
-            'name' => ['required', 'string', 'max:255'],
+            'first_name' => ['required', 'string', 'max:100'],
+            'middle_name' => ['nullable', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            'suffix' => ['nullable', 'string', 'max:30'],
+            'credentials' => $isHr ? ['sometimes', 'nullable', 'string', 'max:100'] : ['prohibited'],
+            'name' => ['prohibited'],
             'email' => ['nullable', 'sometimes', 'email', 'max:255', 'unique:users,email'],
             'password' => ['prohibited'],
             'roles' => ['sometimes', 'array'],

@@ -16,6 +16,9 @@
     Info,
     Calendar,
   } from 'lucide-svelte';
+  import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+  import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+  import { resolveSetupIntakeFieldsGuide } from '@/lib/walkthrough/tours/setup-intake-fields';
 
   let {
     cycles = [],
@@ -26,6 +29,9 @@
     requirement_levels = [],
     capabilities = {},
   } = $props();
+  let guideOpen = $state(false);
+  const fieldCount = $derived(Object.values(grouped_policies).reduce((count, group) => count + (group ?? []).length, 0));
+  const mandatoryFloorCount = $derived(Object.values(grouped_policies).reduce((count, group) => count + (group ?? []).filter((item) => item.is_mandatory_floor).length, 0));
 
   // Flatten policies for form state
   const initialPolicies = $derived(() => {
@@ -49,7 +55,18 @@
   $effect(() => {
     policyItems = initialPolicies().map(p => ({ ...p }));
   });
+  const policyDirty = $derived(policyItems.length !== initialPolicies().length || policyItems.some((item, index) => item.requirement_level !== initialPolicies()[index]?.requirement_level));
+  const guideDefinition = $derived(resolveSetupIntakeFieldsGuide({
+    cycleCount: cycles.length,
+    selectedCycle: Boolean(selected_cycle_id),
+    fieldCount,
+    mandatoryFloorCount,
+    policyDirty,
+    requirementsCapability: typeof capabilities.requirements === 'boolean' ? capabilities.requirements : undefined,
+  }));
 
+  let cycleLoading = $state(false);
+  let delegationSaving = $state(false);
   let saving = $state(false);
 
   function handleLevelChange(fieldKey, newLevel) {
@@ -76,14 +93,21 @@
   }
 
   function toggleGuidanceDelegation(event) {
-    if (!selected_cycle_id) return;
+    if (!selected_cycle_id || delegationSaving) return;
+    delegationSaving = true;
     router.put(`/setup/cycles/${selected_cycle_id}/guidance-delegation`, {
       allow_guidance_all_in_one_intake: event.currentTarget.checked,
+    }, {
+      onFinish: () => { delegationSaving = false; },
     });
   }
 
   function onCycleChange(cycleId) {
-    router.get('/setup/intake-fields', { cycle_id: cycleId });
+    if (!cycleId || cycleLoading) return;
+    cycleLoading = true;
+    router.get('/setup/intake-fields', { cycle_id: cycleId }, {
+      onFinish: () => { cycleLoading = false; },
+    });
   }
 
   const groupLabels = {
@@ -104,10 +128,16 @@
 </svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-6 p-4 sm:p-6">
+  <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/IntakeFields" data-walkthrough-blocker={cycleLoading || saving || delegationSaving ? 'true' : 'false'}>
     <PageHeaderBar
-      title="Application Form Fields"
       description="Configure institutional requirement levels for application forms and spreadsheet imports. Core identity fields are protected by a code-owned non-negotiable floor."
+    >
+      {#snippet title()}
+        <div class="flex items-center gap-2">
+          <h1 id="setup-intake-fields-overview" data-tour="setup-intake-fields-overview" data-tour-spotlight class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">Application Form Fields</h1>
+          <TourTriggerGlyph tourKey={guideDefinition.id} revision={guideDefinition.revision} label="Show Me: Application Form Fields Guide" location="beside the page heading" onclick={() => (guideOpen = true)} />
+        </div>
+      {/snippet}
     >
       {#snippet actions()}
         <div class="flex items-center gap-2">
@@ -120,6 +150,7 @@
         </div>
       {/snippet}
     </PageHeaderBar>
+    <XiamNpcDialog tourKey={guideDefinition.id} pageKey="page:Setup/IntakeFields" definition={guideDefinition} bind:open={guideOpen} />
 
     <!-- Cycle Selector Banner -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
@@ -150,7 +181,7 @@
     </div>
 
     <!-- Non-Negotiable Floor Notice (D-085 Invariant) -->
-    <div class="rounded-xl border border-primary/20 bg-primary/5 p-4">
+    <div class="rounded-xl border border-primary/20 bg-primary/5 p-4" data-tour="setup-intake-fields-policy" data-tour-spotlight>
       <div class="flex items-start gap-3">
         <ShieldCheck class="mt-0.5 size-5 shrink-0 text-primary" />
         <div class="space-y-1 text-xs">
@@ -162,6 +193,7 @@
       </div>
     </div>
 
+    <div data-tour="setup-intake-fields-delegation" data-tour-spotlight>
     <Card.Root class="border-border bg-card shadow-sm">
       <Card.Header>
         <Card.Title class="text-sm">Interoffice Application Delegation</Card.Title>
@@ -182,9 +214,10 @@
         </label>
       </Card.Content>
     </Card.Root>
+    </div>
 
     <!-- Policy Edit Form -->
-    <form onsubmit={submitChanges} class="space-y-6">
+    <form onsubmit={submitChanges} data-walkthrough-dirty={policyDirty || saving ? 'true' : 'false'} class="space-y-6">
       {#each Object.keys(groupLabels) as groupKey}
         {@const fieldsInGroup = policyItems.filter(p => p.field_group === groupKey)}
         {#if fieldsInGroup.length > 0}
@@ -252,7 +285,7 @@
       {/each}
 
       <!-- Bottom Submit Bar -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-sm" data-tour="setup-intake-fields-submit" data-tour-spotlight>
         <div class="text-xs text-muted-foreground">
           Saving creates a <strong class="text-foreground">new policy revision (v{policy_version + 1})</strong> for this academic cycle.
           <span class="block text-[11px] text-muted-foreground/80">Already-accepted applicants remain protected under their historical submission revision.</span>

@@ -7,11 +7,15 @@ import { buildShsStrandOptions } from '../../resources/js/lib/shs-strand-options
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-afterEach(() => cleanup());
+type ShsSuggestionRecord = {
+    label: string;
+    aliases: string[];
+    category: string;
+};
 
 describe('Apply SHS option identity', () => {
     it('renders both current STEM catalog rows while retaining their shared admission value', () => {
-        const catalog = JSON.parse(
+        const catalog: { lists: { shs: ShsSuggestionRecord[] } } = JSON.parse(
             readFileSync(resolve(process.cwd(), 'database/data/application-suggestions.json'), 'utf8'),
         );
         const records = catalog.lists.shs.filter((record) => record.aliases.includes('STEM'));

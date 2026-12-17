@@ -1,4 +1,5 @@
 <script>
+    import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
     import { Badge } from '@/Components/ui/badge';
     import { Button } from '@/Components/ui/button';
@@ -34,28 +35,39 @@
 <svelte:head><title>{surface.title} Templates · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
-        <header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-            <div class="space-y-2">
-                <div class="flex flex-wrap items-center gap-2">
+    <div
+        class="min-w-0 space-y-6 p-4 sm:p-6"
+        data-xiam-surface="page:Setup/ReportTemplates/Surface"
+        data-walkthrough-blocker={deleteTarget ? 'true' : undefined}
+    >
+        <PageHeaderBar
+            tourKey="page:Setup/ReportTemplates/Surface"
+            context={{ surface: { title: surface?.title, surface_key: surface?.surface_key }, templateCount: templates.length }}
+            description="Review layouts configured for this report surface. Template previews show layout only; they do not issue reports or export report values."
+        >
+            {#snippet title()}
+                <div class="flex flex-wrap items-center gap-2" data-tour="setup-report-surface-header" data-tour-spotlight>
                     <h1 class="text-2xl font-semibold tracking-tight text-foreground">{surface.title}</h1>
                     <Badge variant="outline">{surface.office_label}</Badge>
                 </div>
-                <p class="max-w-2xl text-sm text-muted-foreground">One active template drives every {surface.title} export. Create and maintain office-approved report layouts here.</p>
-            </div>
-            <Link href={`/setup/report-templates/${surface.surface_key}/create`}>
-                <Button class="min-h-10 gap-2"><Plus class="size-4" /> New Template</Button>
-            </Link>
-        </header>
+            {/snippet}
+            {#snippet actions()}
+                <div data-tour="setup-report-surface-actions" data-tour-spotlight>
+                    <Link href={`/setup/report-templates/${surface.surface_key}/create`}>
+                        <Button class="min-h-10 gap-2"><Plus class="size-4" /> New Template</Button>
+                    </Link>
+                </div>
+            {/snippet}
+        </PageHeaderBar>
 
         {#if templates.length === 0}
-            <section class="rounded-xl border border-dashed border-border bg-card px-6 py-12 text-center">
+            <section class="rounded-xl border border-dashed border-border bg-card px-6 py-12 text-center" data-tour="setup-report-surface-list" data-tour-spotlight>
                 <h2 class="text-base font-semibold text-foreground">No templates yet</h2>
                 <p class="mx-auto mt-1 max-w-md text-sm text-muted-foreground">Create an HTML template or upload a DOCX file to configure {surface.title} exports.</p>
                 <div class="mt-5"><Link href={`/setup/report-templates/${surface.surface_key}/create`}><Button class="min-h-10 gap-2"><Plus class="size-4" /> New Template</Button></Link></div>
             </section>
         {:else}
-            <section class="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card" aria-label={`${surface.title} templates`}>
+            <section class="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card" aria-label={`${surface.title} templates`} data-tour="setup-report-surface-list" data-tour-spotlight>
                 {#each templates as tpl (tpl.id)}
                     <article class="grid gap-4 p-4 transition-colors hover:bg-muted/25 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:p-5">
                         <MaterialDocumentPreview

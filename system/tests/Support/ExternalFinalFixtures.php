@@ -84,9 +84,25 @@ function createExternalFinalTestProfile(User $actor, array $constructIds, string
 {
     $connection = (string) config('database.default');
     $database = (string) config("database.connections.{$connection}.database");
+    $fictionalPath = $connection === 'sqlite'
+        && getenv('NEXIAM_CMI_FICTIONAL_DATABASE') === $database
+        && dirname($database) === '/tmp' && str_starts_with(basename($database), 'nexiam-cmi-fictional-')
+        && str_ends_with($database, '.sqlite') && is_file($database) && ! is_link($database)
+        && realpath($database) === $database
+        && in_array(config('database.connections.sqlite.url'), [null, ''], true)
+        && in_array(getenv('DB_URL'), [false, ''], true)
+        && DB::connection()->getDriverName() === 'sqlite' && DB::connection()->getDatabaseName() === $database;
+    $fictionalPostgres = $connection === 'pgsql'
+        && getenv('NEXIAM_CMI_INFERENCE_RACE_TESTS') === '1'
+        && getenv('NEXIAM_CMI_INFERENCE_RACE_DATABASE') === $database && getenv('DB_DATABASE') === $database
+        && preg_match('/^nexiam_unified_demo_cmi_race_test_[a-z0-9_]+$/', $database)
+        && getenv('DB_URL') === false && ! filled(config('database.connections.pgsql.url'))
+        && DB::connection()->getDriverName() === 'pgsql' && DB::connection()->getDatabaseName() === $database
+        && DB::scalar('select current_database()') === $database;
     if (! app()->environment('testing')
         || ! (($connection === 'sqlite' && $database === ':memory:')
-            || ($connection === 'pgsql' && str_starts_with($database, 'nexiam_test_kit_acceptance_')))) {
+            || ($connection === 'pgsql' && str_starts_with($database, 'nexiam_test_kit_acceptance_'))
+            || $fictionalPath || $fictionalPostgres)) {
         throw new RuntimeException('External-final fixtures require a guarded isolated testing database.');
     }
     Permission::findOrCreate(CapabilityCatalog::GUIDANCE_ASSESSMENT_CATALOG, 'web');

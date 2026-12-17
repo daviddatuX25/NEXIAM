@@ -1,0 +1,92 @@
+name: nexiam-icat-production-db
+
+services:
+  production-postgres:
+    image: postgres@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt:
+      - no-new-privileges:true
+    entrypoint: ['/bin/sh', '/etc/nexiam-production-entrypoint.sh']
+    environment:
+      POSTGRES_USER: nexiam_owner
+      POSTGRES_DB: nexiam_fresh_domain_20261113
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_owner_password
+      POSTGRES_INITDB_ARGS: --data-checksums
+      NEXIAM_PG_TARGET_ID: ${NEXIAM_PG_TARGET_ID:?Set the reviewed PostgreSQL target identity}
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/run/secrets/postgres_server_cert
+      - -c
+      - ssl_key_file=/run/secrets/postgres_server_key
+      - -c
+      - ssl_ca_file=/run/secrets/postgres_ca_cert
+      - -c
+      - hba_file=/etc/nexiam-production-pg_hba.conf
+      - -c
+      - password_encryption=scram-sha-256
+    secrets:
+      - postgres_owner_password
+      - postgres_runtime_password
+      - postgres_server_cert
+      - postgres_server_key
+      - postgres_ca_cert
+    volumes:
+      - type: volume
+        source: production_postgres
+        target: /var/lib/postgresql/data
+        volume:
+          nocopy: true
+      - ./docker/production-postgres-init.sh:/docker-entrypoint-initdb.d/10-production-role.sh:ro
+      - ./docker/production-postgres-pg_hba.conf:/etc/nexiam-production-pg_hba.conf:ro
+      - ./docker/production-postgres-entrypoint.sh:/etc/nexiam-production-entrypoint.sh:ro
+      - ./docker/production-postgres-health.sh:/etc/nexiam-production-health.sh:ro
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=32m
+      - /var/run/postgresql:mode=1777,size=16m
+    networks:
+      database:
+        ipv4_address: ${NEXIAM_PG_ADDRESS:?Set the reviewed dedicated PostgreSQL address}
+    healthcheck:
+      test: ['CMD', '/bin/sh', '/etc/nexiam-production-health.sh']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: '5'
+
+secrets:
+  postgres_owner_password:
+    file: ${NEXIAM_PG_OWNER_SECRET:?Set the protected owner password file}
+  postgres_runtime_password:
+    file: ${NEXIAM_PG_RUNTIME_SECRET:?Set the protected runtime password file}
+  postgres_server_cert:
+    file: ${NEXIAM_PG_SERVER_CERT:?Set the PostgreSQL server certificate file}
+  postgres_server_key:
+    file: ${NEXIAM_PG_SERVER_KEY:?Set the protected PostgreSQL server key file}
+  postgres_ca_cert:
+    file: ${NEXIAM_PG_CA_CERT:?Set the PostgreSQL CA certificate file}
+
+networks:
+  database:
+    name: ${NEXIAM_PG_NETWORK:?Set the reviewed dedicated internal database network}
+    internal: true
+    labels:
+      org.nexiam.production.db-network-id: ${NEXIAM_PG_NETWORK_ID:?Set the reviewed database network identity}
+    ipam:
+      config:
+        - subnet: ${NEXIAM_PG_SUBNET:?Set the reviewed non-overlapping PostgreSQL subnet}
+
+volumes:
+  production_postgres:
+    external: true
+    name: ${NEXIAM_PG_VOLUME:?Set the preflight-approved dedicated PostgreSQL volume}

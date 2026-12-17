@@ -5,6 +5,7 @@ use App\Models\Foundation\Institution;
 use App\Models\Foundation\Program;
 use App\Models\User;
 use App\Staffing\Actions\CreateStaffAccount;
+use App\Staffing\Data\StaffIdentityData;
 use App\Staffing\Queries\StaffAccountReadiness;
 use Illuminate\Support\Str;
 
@@ -23,7 +24,7 @@ it('counts one active program-head identity across every explicitly assigned pro
         ]);
     }
 
-    $head = app(CreateStaffAccount::class)->handle($hr, 'Readiness Test Head', Str::lower(Str::random(16)).'@example.test', ['program_head'], 'program', (int) $department->institution_id, $codes);
+    $head = app(CreateStaffAccount::class)->handle($hr, new StaffIdentityData('Readiness', 'Test', 'Head', null, null), Str::lower(Str::random(16)).'@example.test', ['program_head'], 'program', (int) $department->institution_id, $codes);
     $readiness = app(StaffAccountReadiness::class)->handle($hr);
     $rows = collect($readiness['rows'])->whereIn('scope_code', $codes)->keyBy('scope_code');
 
@@ -49,7 +50,7 @@ it('limits Dean coverage to active owned departments and does not select identit
         'name' => 'Other program',
         'is_active' => true,
     ]);
-    $dean = app(CreateStaffAccount::class)->handle($hr, 'Readiness Test Dean', Str::lower(Str::random(16).'@example.test'), ['program_head'], 'program', (int) $department->institution_id);
+    $dean = app(CreateStaffAccount::class)->handle($hr, new StaffIdentityData('Readiness', 'Test', 'Dean', null, null), Str::lower(Str::random(16).'@example.test'), ['program_head'], 'program', (int) $department->institution_id);
     $department->update(['dean_user_id' => $dean->id]);
 
     $readiness = app(StaffAccountReadiness::class)->handle($dean);

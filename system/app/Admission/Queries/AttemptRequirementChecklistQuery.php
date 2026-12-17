@@ -10,6 +10,7 @@ use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\AdmissionAttemptDocumentVerification;
 use App\Models\Admission\AdmissionAttemptRequirementInternalNote;
 use App\Models\Admission\AdmissionAttemptRequirementSet;
+use App\Models\Admission\AdmissionAttemptRequirementProvenance;
 use App\Models\Foundation\IntakeRequirement;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -62,6 +63,14 @@ class AttemptRequirementChecklistQuery
             $set->items->isEmpty() => 'empty',
             default => 'current',
         };
+        if ($set !== null && \App\Support\Media\DocumentStorageMode::enabled()
+            && AdmissionAttemptRequirementProvenance::query()
+                ->where('requirement_set_id', $set->getKey())
+                ->where('applicability', '!=', 'applicable')
+                ->whereHas('requirementItem', fn ($query) => $query->where('is_mandatory', true))
+                ->exists()) {
+            $status = 'stale';
+        }
 
         $source = $set !== null ? 'snapshot' : ($catalogRequirements->isNotEmpty() ? 'catalog' : 'none');
 
@@ -193,13 +202,20 @@ class AttemptRequirementChecklistQuery
             && $status === 'current'
             && $items !== []
             && $mandatoryPendingCount === 0;
-        $mutationBlockReason = $this->mutationBlockReason($attempt, $status);
+        $mutationState = $this->mutationState($attempt, $status);
+        $mutationBlockReason = $mutationState['reason'];
         $canView = $staffActor !== null && (
             $this->boundary->allows($staffActor, $attempt, CapabilityCatalog::REGISTRAR_APPLICATIONS_VIEW, false)
             || $this->boundary->allows($staffActor, $attempt, CapabilityCatalog::REGISTRAR_ENROLLMENT_ELIGIBILITY, false)
         );
         $canMutate = $staffActor !== null
             && $this->boundary->allows($staffActor, $attempt, CapabilityCatalog::REGISTRAR_DOCUMENTS_VERIFY);
+        $canReconcile = \App\Support\Media\DocumentStorageMode::enabled()
+            && $canMutate && ! $mutationState['frozen'] && $hasAnySet && $track !== null;
+        $reconciliationSourceId = $canReconcile
+            ? AdmissionAttemptRequirementSet::query()->where('admission_attempt_id', $attempt->getKey())
+                ->orderByDesc('catalog_version')->orderByDesc('id')->value('id')
+            : null;
 
         if ($mutationBlockReason === null && ! $canMutate) {
             $mutationBlockReason = $canView ? 'You have view-only access to this checklist.' : 'Checklist access is not authorized for this staff account.';
@@ -216,6 +232,9 @@ class AttemptRequirementChecklistQuery
                 'initialized_at' => $set->initialized_at?->toIso8601String(),
             ],
             'items' => $items,
+            'digital_submissions' => $staffActor !== null && \App\Support\Media\DocumentStorageMode::enabled()
+                ? app(AdmissionDocumentSurfaceQuery::class)->forAttempt($staffActor, $attempt, staff: true)
+                : [],
             'source' => $source,
             'all_mandatory_verified' => $allMandatoryVerified,
             'mandatory_pending_count' => $mandatoryPendingCount,
@@ -225,7 +244,9 @@ class AttemptRequirementChecklistQuery
             'documents_view' => $canView,
             'documents_initialize' => $canMutate && $mutationBlockReason === null && $status === 'uninitialized',
             'documents_verify' => $canMutate && $mutationBlockReason === null && $status === 'current',
-            'documents_reconcile' => false,
+            'documents_reconcile' => $canReconcile,
+            'reconciliation_source_set_id' => $reconciliationSourceId === null ? null : (int) $reconciliationSourceId,
+            'reconcile_url' => $canReconcile ? route('registrar.clearance.requirements.reconcile', ['attempt' => $attempt->getKey()]) : null,
             'documents_request' => $canMutate && $mutationBlockReason === null && $status === 'current',
             'suggestions' => DocumentCorrectionInstructionSuggestions::all(),
         ];
@@ -267,6 +288,9 @@ class AttemptRequirementChecklistQuery
                 'catalog_version' => $projection['set']['catalog_version'],
             ],
             'items' => $items,
+            'digital_submissions' => \App\Support\Media\DocumentStorageMode::enabled()
+                ? app(AdmissionDocumentSurfaceQuery::class)->forAttempt($applicant, $attempt)
+                : [],
             'all_mandatory_verified' => $projection['all_mandatory_verified'],
             'mandatory_pending_count' => $projection['mandatory_pending_count'],
             'status' => $projection['status'],
@@ -296,21 +320,21 @@ class AttemptRequirementChecklistQuery
         return app(self::class)->get($attempt)['all_mandatory_verified'];
     }
 
-    private function mutationBlockReason(AdmissionAttempt $attempt, string $status): ?string
+    /** @return array{frozen:bool,reason:?string} */
+    private function mutationState(AdmissionAttempt $attempt, string $status): array
     {
         if (AttemptProgramFacts::isClearanceConfirmed($attempt)) {
-            return 'Admission clearance is confirmed. Reopen it with a reason before changing document evidence.';
+            return ['frozen' => true, 'reason' => 'Admission clearance is confirmed. Reopen it with a reason before changing document evidence.'];
         }
-
         if (AttemptProgramFacts::activeStamp($attempt) !== null) {
-            return 'This admission has effective legacy enrollment history and is read-only pending reviewed disposition.';
+            return ['frozen' => true, 'reason' => 'This admission has effective legacy enrollment history and is read-only pending reviewed disposition.'];
         }
 
-        return match ($status) {
+        return ['frozen' => false, 'reason' => match ($status) {
             'unknown_track' => 'The applicant classification is unknown; the checklist is read-only.',
             'stale' => 'The requirement set is stale or historical and requires reviewed reconciliation.',
             'empty' => 'No applicable requirements exist for the resolved classification; completeness cannot be certified.',
             default => null,
-        };
+        }];
     }
 }

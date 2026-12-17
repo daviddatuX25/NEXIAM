@@ -218,14 +218,19 @@
 <svelte:head><title>Answer Sheet Studio · Exam materials</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-8 p-4 sm:p-6">
+    <div
+        class="min-w-0 space-y-8 p-4 sm:p-6"
+        data-xiam-surface="page:Setup/OmrConfiguration/Canonical/Index"
+        data-walkthrough-blocker={importModalOpen || discardModalOpen || importBusy || discardBusy || importFile !== null || recoveryLedgerFile !== null ? 'true' : 'false'}
+    >
         <PageHeaderBar
             title="Answer Sheet Studio"
+            tourKey="page:Setup/OmrConfiguration/Canonical/Index"
             description="Design and maintain the optical answer sheets used by exam Question Booklets."
         >
             {#snippet actions()}
                 {#if kit_context}
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2" data-tour="omr-canonical-studio-actions" data-tour-spotlight>
                         <Button variant="outline" onclick={returnToKit}>
                             Back to {kit_context.code}
                         </Button>
@@ -234,7 +239,7 @@
                         {/if}
                     </div>
                 {:else}
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2" data-tour="omr-canonical-studio-actions" data-tour-spotlight>
                         <button
                             type="button"
                             onclick={() => {
@@ -266,7 +271,7 @@
         {:else}
         <section class="space-y-3" aria-label="Ready Answer Sheets">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 class="text-muted-foreground text-xs font-bold tracking-wider uppercase">
+                <h2 class="text-muted-foreground text-xs font-bold tracking-wider uppercase" data-tour="omr-ready-answer-sheets" data-tour-spotlight>
                     Ready Answer Sheets ({ready_answer_sheets.length})
                 </h2>
                 <p class="text-muted-foreground text-xs">
@@ -324,7 +329,7 @@
 
         <section class="space-y-3" aria-label="Drafts">
             <div class="flex items-center justify-between">
-                <h2 class="text-muted-foreground text-xs font-bold tracking-wider uppercase">
+                <h2 class="text-muted-foreground text-xs font-bold tracking-wider uppercase" data-tour="omr-answer-sheet-drafts" data-tour-spotlight>
                     Drafts ({authoringDrafts.length})
                 </h2>
             </div>

@@ -2,19 +2,26 @@
 
 namespace App\Http\Controllers\Admission;
 
+use App\Admission\Actions\ClaimApplicantOfficeInquiry;
 use App\Admission\Actions\CreateApplicantOfficeInquiry;
 use App\Admission\Actions\MarkApplicantOfficeInquiryRead;
+use App\Admission\Actions\ReleaseApplicantOfficeInquiry;
 use App\Admission\Actions\ResolveApplicantOfficeInquiry;
 use App\Admission\Actions\SendApplicantOfficeInquiryMessage;
 use App\Admission\Queries\ApplicantOfficeInquiryQuery;
 use App\Admission\Queries\CaseConversationQuery;
 use App\Admission\Queries\CaseConversationStartQuery;
+use App\Admission\Queries\GovernanceMessagesQuery;
+use App\Admission\Queries\MessagesInboxQuery;
 use App\Admission\Support\ApplicantOfficeInquiryAccess;
 use App\Admission\Support\CaseConversationToken;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
+use App\Communications\OfficeCoordination\Queries\OfficeCoordinationQuery;
+use App\Http\Controllers\Communications\OfficeCoordinationController;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admission\OfficeInquiries\CreateApplicantOfficeInquiryRequest;
+use App\Http\Requests\Admission\OfficeInquiries\HandleApplicantOfficeInquiryRequest;
 use App\Http\Requests\Admission\OfficeInquiries\MarkApplicantOfficeInquiryReadRequest;
 use App\Http\Requests\Admission\OfficeInquiries\ResolveApplicantOfficeInquiryRequest;
 use App\Http\Requests\Admission\OfficeInquiries\SendApplicantOfficeInquiryMessageRequest;
@@ -115,12 +122,31 @@ final class ApplicantOfficeInquiryController extends Controller
 
             $officeAvailable = $this->access->isAvailable($actor);
             $caseAvailable = $this->authorizer->decideFresh($actor, CapabilityCatalog::RECORD_THREAD_PARTICIPATE)->allowed;
-            $groupsAvailable = [
-                'case_threads' => $caseAvailable,
-                'offices' => $officeAvailable,
-            ];
+            $groupsAvailable = $this->staffGroups($actor);
 
             $requestedGroup = $request->query('group');
+            if ($requestedGroup === null && ! $officeAvailable && ! $groupsAvailable['case_threads']) {
+                $requestedGroup = $groupsAvailable['coordination'] ? 'coordination' : ($groupsAvailable['governance'] ? 'governance' : null);
+            }
+            $selectors = 0;
+            foreach (['thread_id', 'inquiry_id', 'conversation_id', 'governance_id'] as $selector) {
+                if ($request->query($selector) !== null) {
+                    $selectors++;
+                }
+            }
+            abort_if($selectors > 1
+                || ($request->query('conversation_id') !== null && $requestedGroup !== 'coordination')
+                || ($request->query('governance_id') !== null && $requestedGroup !== 'governance'), 404);
+            if ($requestedGroup === 'coordination') {
+                abort_unless($inquiry === null && $groupsAvailable['coordination'], 404);
+
+                return $this->coordinationPage($request, $actor, $groupsAvailable);
+            }
+            if ($requestedGroup === 'governance') {
+                abort_unless($inquiry === null && $groupsAvailable['governance'], 404);
+
+                return $this->governancePage($request, $actor, $groupsAvailable);
+            }
             $threadId = $request->query('thread_id');
             $inquiryId = $request->query('inquiry_id');
             if (($requestedGroup !== null && ! in_array($requestedGroup, ['case_threads', 'offices'], true))
@@ -138,7 +164,7 @@ final class ApplicantOfficeInquiryController extends Controller
             $group = is_string($requestedGroup)
                 ? $requestedGroup
                 : (($programHead || ($caseAvailable && ! $officeAvailable)) ? 'case_threads' : 'offices');
-            if (($group === 'case_threads' && ($inquiryId !== null || $request->query('office_search') !== null || $request->query('office_cursor') !== null || $request->query('search') !== null))
+            if (($group === 'case_threads' && ($inquiryId !== null || $request->query('office_search') !== null || $request->query('office_cursor') !== null || ($request->query('search') !== null && ! $request->has('filter'))))
                 || ($group === 'offices' && ($threadId !== null || $request->query('case_search') !== null || $request->query('case_cursor') !== null))) {
                 abort(404);
             }
@@ -157,12 +183,14 @@ final class ApplicantOfficeInquiryController extends Controller
                     || ($cycleCode !== null && (! is_string($cycleCode) || $cycleCode === '')), 404);
                 if ($programCode !== null || $cycleCode !== null) {
                     $scope = $actor->actorScope();
+                    $scopedProgramCodes = $actor->scopedProgramCodesForAcademicSurface();
+                    $activeCycleCode = $actor->resolvedActiveCycle()?->code;
                     abort_unless($programHead && is_string($programCode)
-                        && in_array($programCode, $scope->programCodes, true)
-                        && ($cycleCode === null || $cycleCode === $scope->activeCycleCode), 404);
+                        && in_array($programCode, $scopedProgramCodes, true)
+                        && ($cycleCode === null || $cycleCode === $activeCycleCode), 404);
                     abort_unless(Program::query()->where('institution_id', $scope->institutionId)
                         ->where('code', $programCode)->where('is_active', true)->exists(), 404);
-                    $cycleCode = $scope->activeCycleCode;
+                    $cycleCode = $activeCycleCode;
                 }
 
                 $selected = $threadId !== null
@@ -192,7 +220,7 @@ final class ApplicantOfficeInquiryController extends Controller
                         if (is_string($cursor) && trim($cursor) !== '') {
                             $params['case_cursor'] = trim($cursor);
                         }
-                        $summary['show_url'] = route('staff.inquiries.index', $params, false);
+                        $summary['show_url'] = route('communications.messages.index', $params, false);
                         $summary['case_record_url'] = route('admission-support.show', [
                             'attempt' => $summary['attempt_id'],
                             'program_code' => $summary['program_code'],
@@ -248,6 +276,7 @@ final class ApplicantOfficeInquiryController extends Controller
                 }
 
                 return Inertia::render('Admission/Inquiries/'.($inquiry === null ? 'Index' : 'Show'), [
+                    ...$this->inboxProps($request, $actor, $groupsAvailable),
                     'group' => $group,
                     'groups_available' => $groupsAvailable,
                     'program_context' => $programCode === null ? null : ['program_code' => $programCode, 'cycle_code' => $cycleCode],
@@ -257,12 +286,17 @@ final class ApplicantOfficeInquiryController extends Controller
                     'next_cursor' => fn () => $resolveCasePayload()['next_cursor'],
                     'search' => is_string($search) ? $search : '',
                     'selected_conversation' => fn () => $resolveCasePayload()['selected_conversation'],
+                    'selected_message' => fn () => $selected === null ? null : [
+                        'typed_id' => 'case_threads:'.$selected['id'],
+                        'type' => 'case_threads',
+                        'payload' => $resolveCasePayload()['selected_conversation'],
+                    ],
                     'initial' => null,
                     'staff_mode' => true,
                     'principal_key' => CaseConversationToken::presentationContext($actor),
                     'attempt_key' => fn () => $resolveCasePayload()['attempt_key'],
                     'urls' => [
-                        'index' => route('staff.inquiries.index', $caseIndexParams, false),
+                        'index' => route('communications.messages.index', $caseIndexParams, false),
                         'show' => [],
                     ],
                 ])->toResponse($request)->header('Cache-Control', 'private, no-store');
@@ -291,7 +325,10 @@ final class ApplicantOfficeInquiryController extends Controller
         $input = $request->validated();
 
         return $this->respond(function () use ($request, $input): array {
-            $receipt = CreateApplicantOfficeInquiry::handle($request->user(), $input['office'], $input['subject'], $input['body'], $input['idempotency_key']);
+            $receipt = CreateApplicantOfficeInquiry::handle(
+                $request->user(), $input['office'], $input['subject'], $input['body'], $input['idempotency_key'],
+                isset($input['predecessor_inquiry_id']) ? (int) $input['predecessor_inquiry_id'] : null,
+            );
             $receipt['redirect_url'] = route('applicant.admission-support', [
                 'group' => 'offices',
                 'inquiry_id' => $receipt['inquiry_id'],
@@ -329,6 +366,26 @@ final class ApplicantOfficeInquiryController extends Controller
         $input = $request->validated();
 
         return $this->respond(fn (): array => ResolveApplicantOfficeInquiry::handle($request->user(), $this->id($inquiry), $input['idempotency_key']));
+    }
+
+    public function claim(HandleApplicantOfficeInquiryRequest $request, string $inquiry): Response
+    {
+        $input = $request->validated();
+
+        return $this->respond(fn (): array => app(ClaimApplicantOfficeInquiry::class)->handle(
+            $request->user(), $this->id($inquiry), $input['expected_handler_id'],
+            $input['expected_handler_version'], $input['idempotency_key'],
+        ));
+    }
+
+    public function release(HandleApplicantOfficeInquiryRequest $request, string $inquiry): Response
+    {
+        $input = $request->validated();
+
+        return $this->respond(fn (): array => app(ReleaseApplicantOfficeInquiry::class)->handle(
+            $request->user(), $this->id($inquiry), $input['expected_handler_id'],
+            $input['expected_handler_version'], $input['idempotency_key'],
+        ));
     }
 
     private function page(Request $request, bool $staff, ?string $inquiry = null): Response
@@ -382,7 +439,7 @@ final class ApplicantOfficeInquiryController extends Controller
                 }
                 $initial = $inquiry === null ? null : $this->query->snapshot($request->user(), $this->id($inquiry));
                 $destinations = $staff ? [] : $this->query->options($request->user())['destinations'];
-                $prefix = $staff ? 'staff.inquiries' : 'applicant.inquiries';
+                $prefix = $staff ? 'communications.messages' : 'applicant.inquiries';
                 $returnUrl = null;
                 if (! $staff) {
                     if ($request->filled('return_url')) {
@@ -412,7 +469,13 @@ final class ApplicantOfficeInquiryController extends Controller
                     if (! $staff && $returnUrl !== null) {
                         $params['return_url'] = $returnUrl;
                     }
-                    $row['show_url'] = route($prefix.'.show', $params, false);
+                    if ($staff) {
+                        unset($params['inquiry']);
+                        $params['inquiry_id'] = $row['id'];
+                        $row['show_url'] = route('communications.messages.index', $params, false);
+                    } else {
+                        $row['show_url'] = route($prefix.'.show', $params, false);
+                    }
 
                     return $row;
                 }, $list['inquiries']);
@@ -433,20 +496,21 @@ final class ApplicantOfficeInquiryController extends Controller
             if (is_string($beforeId) && trim($beforeId) !== '') {
                 $staffIndexParams['office_cursor'] = trim($beforeId);
             }
-            $prefix = $staff ? 'staff.inquiries' : 'applicant.inquiries';
+            $prefix = $staff ? 'communications.messages' : 'applicant.inquiries';
             $indexUrl = route($prefix.'.index', $staff ? $staffIndexParams : [], false);
 
-            return Inertia::render(($staff ? 'Admission' : 'Applicant').'/Inquiries/'.($inquiry === null ? 'Index' : 'Show'), [
+            return Inertia::render(($staff ? 'Admission' : 'Applicant').'/Inquiries/'.($staff || $inquiry === null ? 'Index' : 'Show'), [
+                ...($staff ? $this->inboxProps($request, $request->user(), $this->staffGroups($request->user())) : []),
                 'group' => $staff ? 'offices' : null,
-                'groups_available' => fn () => $staff ? [
-                    'case_threads' => $this->authorizer->decideFresh($request->user(), CapabilityCatalog::RECORD_THREAD_PARTICIPATE)->allowed,
-                    'offices' => $this->access->isAvailable($request->user()),
-                ] : [],
+                'groups_available' => fn () => $staff ? $this->staffGroups($request->user()) : [],
                 'inquiries' => fn () => $resolveOfficePayload()['rows'],
                 'thread_rows' => [],
                 'next_cursor' => fn () => $resolveOfficePayload()['list']['next_cursor'],
                 'destinations' => fn () => $resolveOfficePayload()['destinations'],
                 'initial' => fn () => $resolveOfficePayload()['initial'],
+                'selected_message' => fn () => ! $staff || $inquiry === null ? null : [
+                    'typed_id' => 'offices:'.$inquiry, 'type' => 'offices', 'payload' => $resolveOfficePayload()['initial'],
+                ],
                 'selected_conversation' => null,
                 'staff_mode' => $staff,
                 'office_label' => fn () => $resolveOfficePayload()['list']['office_label'],
@@ -464,12 +528,144 @@ final class ApplicantOfficeInquiryController extends Controller
                     'send' => $inquiry === null ? null : route('inquiries.messages.store', ['inquiry' => $inquiry], false),
                     'read' => $inquiry === null ? null : route('inquiries.read', ['inquiry' => $inquiry], false),
                     'resolve' => ! $staff || $inquiry === null ? null : route('inquiries.resolve', ['inquiry' => $inquiry], false),
+                    'claim' => ! $staff || $inquiry === null ? null : route('inquiries.claim', ['inquiry' => $inquiry], false),
+                    'release' => ! $staff || $inquiry === null ? null : route('inquiries.release', ['inquiry' => $inquiry], false),
+                    'assistance' => $staff && $inquiry !== null && $this->authorizer->decideFresh($request->user(), CapabilityCatalog::OFFICE_COORDINATION_START)->allowed
+                        ? route('communications.coordination.store', [], false) : null,
                 ],
                 'return_url' => fn () => $resolveOfficePayload()['return_url'],
             ])->toResponse($request)->header('Cache-Control', 'private, no-store');
         } catch (Throwable $exception) {
             return $this->failure($exception);
         }
+    }
+
+    /** @param array<string, bool> $groups */
+    private function coordinationPage(Request $request, User $actor, array $groups): Response
+    {
+        abort_if($request->hasAny(['thread_id', 'inquiry_id', 'governance_id', 'office_cursor', 'case_cursor']), 404);
+        $filters = $request->validate([
+            'conversation_id' => ['nullable', 'uuid'],
+            'status' => ['nullable', 'in:all,open,resolved'],
+            'search' => ['nullable', 'string', 'max:120'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $query = app(OfficeCoordinationQuery::class);
+        $queryFilters = array_filter([
+            'status' => $filters['status'] ?? 'all',
+            'search' => $filters['search'] ?? '',
+            'page' => (int) ($filters['page'] ?? 1),
+        ], static fn ($value): bool => $value !== null);
+        $conversations = $query->list($actor, $queryFilters)->withQueryString();
+        $conversations->setCollection($conversations->getCollection()->map(static fn (array $row): array => [
+            ...$row,
+            ...OfficeCoordinationController::urls($row['id']),
+        ]));
+        $selected = isset($filters['conversation_id']) ? $query->snapshot($actor, $filters['conversation_id']) : null;
+        if ($selected !== null) {
+            $selected = [
+                ...$selected,
+                ...OfficeCoordinationController::urls($selected['conversation']['id']),
+            ];
+        }
+
+        return Inertia::render('Admission/Inquiries/Index', [
+            ...$this->inboxProps($request, $actor, $groups),
+            'group' => 'coordination',
+            'groups_available' => $groups,
+            'conversations' => $conversations,
+            'selected_coordination' => $selected,
+            'selected_message' => $selected === null ? null : [
+                'typed_id' => 'coordination:'.$selected['conversation']['id'], 'type' => 'coordination', 'payload' => $selected,
+            ],
+            'principal_key' => CaseConversationToken::presentationContext($actor),
+            'coordination_can_start' => $this->authorizer->decideFresh($actor, CapabilityCatalog::OFFICE_COORDINATION_START)->allowed,
+            'urls' => [
+                'index' => route('communications.messages.index', ['group' => 'coordination'], false),
+                'store' => route('communications.coordination.store', [], false),
+            ],
+        ])->toResponse($request)->header('Cache-Control', 'private, no-store');
+    }
+
+    /** @param array<string, bool> $groups */
+    private function governancePage(Request $request, User $actor, array $groups): Response
+    {
+        abort_if($request->hasAny(['thread_id', 'inquiry_id', 'conversation_id', 'office_cursor', 'case_cursor']), 404);
+        $filters = $request->validate([
+            'governance_id' => ['nullable', 'string', 'regex:/^governance:[1-9][0-9]{0,18}$/D'],
+            'governance_offset' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            'program_id' => ['nullable', 'integer', 'min:1'],
+            'cycle_id' => ['nullable', 'integer', 'min:1'],
+            'topic' => ['nullable', 'in:benchmark,quota,advising'],
+        ]);
+        $query = app(GovernanceMessagesQuery::class);
+        $result = $query->list($actor,
+            isset($filters['program_id']) ? (int) $filters['program_id'] : null,
+            isset($filters['cycle_id']) ? (int) $filters['cycle_id'] : null,
+            $filters['topic'] ?? null, 25, (int) ($filters['governance_offset'] ?? 0));
+        $selected = isset($filters['governance_id']) ? $query->selected($actor, $filters['governance_id']) : null;
+        abort_if(isset($filters['governance_id']) && $selected === null, 404);
+        $rows = $result['rows'];
+        if ($selected !== null && ! in_array($selected['typed_id'], array_column($rows, 'typed_id'), true)) {
+            $rows[] = $selected;
+        }
+
+        return Inertia::render('Admission/Inquiries/Index', [
+            ...$this->inboxProps($request, $actor, $groups),
+            'group' => 'governance',
+            'groups_available' => $groups,
+            'governance_rows' => $rows,
+            'governance_contexts' => $result['contexts'],
+            'governance_topics' => $result['topics'],
+            'governance_id' => $selected['typed_id'] ?? null,
+            'governance_next_offset' => $result['next_offset'],
+            'selected_message' => $selected === null ? null : [
+                'typed_id' => $selected['typed_id'], 'type' => 'governance', 'payload' => $selected,
+            ],
+            'principal_key' => CaseConversationToken::presentationContext($actor),
+            'urls' => ['index' => route('communications.messages.index', ['group' => 'governance'], false)],
+        ])->toResponse($request)->header('Cache-Control', 'private, no-store');
+    }
+
+    /** @param array<string, bool> $groups @return array<string, mixed> */
+    private function inboxProps(Request $request, User $actor, array $groups): array
+    {
+        return [
+            'start_requested' => $request->boolean('start'),
+            'list_mode' => $request->query('view') === 'list',
+            'inbox' => fn (): array => app(MessagesInboxQuery::class)->page(
+                $actor, $this->staffGroups($actor), $request->only(['filter', 'search', 'inbox_cursor']),
+            ),
+            'messages_capabilities' => [
+                'coordination_start' => $groups['coordination'] && $this->authorizer->decideFresh($actor, CapabilityCatalog::OFFICE_COORDINATION_START)->allowed,
+                'case_start' => $groups['case_threads'] && $this->authorizer->decideFresh($actor, CapabilityCatalog::PROGRAM_HEAD_VIEW)->allowed,
+                'applicant_start' => false,
+            ],
+        ];
+    }
+
+    /** @return array{case_threads: bool, offices: bool, coordination: bool, governance: bool} */
+    private function staffGroups(User $actor): array
+    {
+        $profile = $actor->fresh()?->staffProfile;
+        $active = $profile !== null && $profile->isActive() && $profile->deactivated_at === null;
+        $governance = false;
+        foreach ([
+            CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_BENCHMARK_READ,
+            CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_QUOTA_READ,
+            CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_ADVISING_READ,
+        ] as $capability) {
+            $governance = $governance || ($active && $this->authorizer->decideFresh($actor, $capability)->allowed);
+        }
+
+        return [
+            'case_threads' => $active && in_array($profile->office, ['guidance', 'program'], true)
+                && $this->authorizer->decideFresh($actor, CapabilityCatalog::RECORD_THREAD_PARTICIPATE)->allowed,
+            'offices' => $this->access->isAvailable($actor),
+            'coordination' => $active && in_array($profile->office, ['registrar', 'guidance'], true)
+                && $this->authorizer->decideFresh($actor, CapabilityCatalog::OFFICE_COORDINATION_VIEW)->allowed,
+            'governance' => $governance,
+        ];
     }
 
     private function id(string $value): int

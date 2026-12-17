@@ -45,10 +45,6 @@ class RedeemApplicantLoginVoucher
                 return null;
             }
 
-            $challenge->update([
-                'consumed_at' => now(),
-            ]);
-
             $account = ApplicantAccount::query()
                 ->where('applicant_identity_id', $identity->id)
                 ->first();
@@ -91,6 +87,10 @@ class RedeemApplicantLoginVoucher
 
             ApplicantCapabilityGrants::sync($user);
             app(ClaimPreApplicationInquiries::class)->claimForUser($user);
+
+            $challenge->update([
+                'consumed_at' => now(),
+            ]);
 
             $this->recordAuditEvent->handle('admission.applicant_voucher_login', [
                 'account_id' => $account->id,

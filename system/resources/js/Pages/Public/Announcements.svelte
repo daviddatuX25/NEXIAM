@@ -1,6 +1,7 @@
 <script>
     import { Link } from '@inertiajs/svelte';
     import HomeLayout from '@/Layouts/HomeLayout.svelte';
+    import ManualPageGuideTrigger from '@/Components/kit/Walkthrough/ManualPageGuideTrigger.svelte';
 
     let {
         institution = {},
@@ -27,8 +28,9 @@
 <HomeLayout {institution} {alerts}>
         <div
             class="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8"
+            data-xiam-surface="page:Public/Announcements"
         >
-            <header class="max-w-[72ch]">
+            <header class="max-w-[72ch]" data-tour="public-announcements-header" data-tour-spotlight>
                 {#if program}
                     <Link
                         href={`/programs/${encodeURIComponent(program.code)}`}
@@ -37,17 +39,21 @@
                         Back to {program.code}
                     </Link>
                 {/if}
-                <h1
-                    class="text-foreground text-4xl font-semibold tracking-tight sm:text-5xl"
-                >
-                    {program ? `${program.name} announcements` : 'Announcements'}
-                </h1>
-                <p class="text-muted-foreground mt-4 text-base leading-7">
+                <div class="flex items-center gap-3">
+                    <h1
+                        class="text-foreground text-4xl font-semibold tracking-tight sm:text-5xl"
+                    >
+                        {program ? `${program.name} announcements` : 'Announcements'}
+                    </h1>
+                    <ManualPageGuideTrigger tourKey="page:Public/Announcements" label="Announcements guide" location="beside the Announcements heading" />
+                </div>
+                <p class="text-muted-foreground mt-4 text-base leading-7" data-tour="public-announcements-intro" data-tour-spotlight>
                     {program
                         ? `Announcements for ${program.code}.`
                         : 'General updates from Registrar and Guidance.'}
                 </p>
             </header>
+            <div data-tour="public-announcements-list" data-tour-spotlight>
             {#if rows.length > 0}
                 <ol
                     class="divide-border/60 border-border/60 mt-8 divide-y border-y"
@@ -122,5 +128,6 @@
                     There are no published announcements to display right now.
                 </p>
             {/if}
+            </div>
         </div>
 </HomeLayout>

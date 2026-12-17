@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, within } from '@testing-library/svelte';
-import { createRawSnippet, tick } from 'svelte';
+import { createRawSnippet, tick, type Snippet } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ResultSheetStudio from '../../resources/js/Components/ResultSheet/ResultSheetStudio.svelte';
 
@@ -91,7 +91,7 @@ describe('ResultSheetStudio responsive chrome contract', () => {
         });
     }
 
-    function renderStudio(width = 390, adapterActions = null) {
+    function renderStudio(width = 390, adapterActions: Snippet | null = null) {
         Object.defineProperty(window, 'innerWidth', {
             configurable: true,
             value: width,
@@ -301,7 +301,7 @@ describe('ResultSheetStudio responsive chrome contract', () => {
             container.querySelector('[data-result-sheet-command-dock]'),
         ).toBeNull();
         expect(
-            container.querySelector('[data-result-sheet-mobile-surface]')
+            container.querySelector<HTMLElement>('[data-result-sheet-mobile-surface]')
                 ?.dataset.resultSheetMobileSurfaceState,
         ).toBe('closed');
         expect(palette.dataset.resultSheetPanelPosition).toBe('left-rail');

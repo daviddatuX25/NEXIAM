@@ -21,6 +21,8 @@ final class NotificationProjection
 {
     private const OFFICE_INQUIRY_EVENT = 'admission.office_inquiry_message.v1';
 
+    private const OFFICE_COORDINATION_EVENT = 'communications.office_coordination_message.v1';
+
     private const RELEASE_SCHEDULE_EVENTS = [
         'consultation.session_published.v1',
         'consultation.slot_reserved.v1',
@@ -143,12 +145,17 @@ final class NotificationProjection
 
     private function isVisible(NotificationDelivery $delivery): bool
     {
+        if ($delivery->event_type === 'consultation.online_invited.v1'
+            && ! config('jitsi.online_consultation_enabled', false)) {
+            return false;
+        }
         if (in_array($delivery->event_type, [
             'admission.case_message_sent.v1',
             'admission.document_correction_requested.v1',
             'admission.academic_referral_opened.v1',
             ReleaseDayDecisionNotice::EVENT,
             'admission.clearance.confirmed.v1',
+            self::OFFICE_COORDINATION_EVENT,
         ], true)) {
             return app(NotificationBusinessValidity::class)->isCurrent($delivery);
         }
@@ -250,10 +257,20 @@ final class NotificationProjection
                 'body' => 'A new message is available in your office inquiry.',
                 'action_label' => 'View inquiry',
                 'action_url' => route(
-                    $delivery->recipient_type === ApplicantIdentity::class ? 'applicant.inquiries.show' : 'staff.inquiries.show',
+                    $delivery->recipient_type === ApplicantIdentity::class ? 'applicant.inquiries.show' : 'communications.messages.show',
                     ['inquiry' => $delivery->payload['inquiry_id']],
                     false,
                 ),
+            ];
+        } elseif ($delivery->event_type === self::OFFICE_COORDINATION_EVENT) {
+            $portal = [
+                'title' => 'New office coordination message',
+                'body' => 'A new message is available in office coordination.',
+                'action_label' => 'View Messages',
+                'action_url' => route('communications.messages.index', [
+                    'group' => 'coordination',
+                    'conversation_id' => $delivery->payload['conversation_id'],
+                ], false),
             ];
         } elseif ($delivery->event_type === 'admission.case_message_sent.v1') {
             $portal = $this->caseMessagePortal($delivery) ?? [

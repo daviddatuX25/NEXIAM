@@ -39,6 +39,7 @@ class ExamSessionPresenter
 
         return [
             'id' => $session->id,
+            'version' => (int) $session->version,
             'code' => $session->code,
             'status' => $session->status,
             'booking_mode' => $session->booking_mode ?? ExamSession::BOOKING_STAFF_ONLY,
@@ -199,11 +200,12 @@ class ExamSessionPresenter
     }
 
     /**
-     * @return list<array{id: int, label: string, is_active: bool}>
+     * @return list<array{id: int, label: string, is_active: bool, exam_scheduling_requires_acceptance: bool}>
      */
     public function cycleOptions(): array
     {
         return AcademicCycle::query()
+            ->with(['applicationWindows' => fn ($q) => $q->orderByDesc('id')])
             ->orderByDesc('is_active')
             ->orderByDesc('id')
             ->get()
@@ -211,6 +213,7 @@ class ExamSessionPresenter
                 'id' => $cycle->id,
                 'label' => $cycle->staffLabel(),
                 'is_active' => (bool) $cycle->is_active,
+                'exam_scheduling_requires_acceptance' => $cycle->primaryWindow()?->requiresAcceptanceForExamScheduling() ?? true,
             ])
             ->all();
     }

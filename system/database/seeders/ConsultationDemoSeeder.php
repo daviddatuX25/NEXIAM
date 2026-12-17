@@ -51,7 +51,6 @@ class ConsultationDemoSeeder extends Seeder
     {
         $institution = Institution::query()->where('code', 'SYN-INST-001')->firstOrFail();
         $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
-        $this->backfillGwas($cycle);
         $window = ApplicationWindow::query()->where('code', 'SYN-WINDOW-2026-A')->firstOrFail();
         $room = Room::query()->whereIn('code', ['CC-01', 'ITBR-105', 'RM-101'])->firstOrFail();
         $guidance = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
@@ -71,7 +70,6 @@ class ConsultationDemoSeeder extends Seeder
             'lastName' => 'Dela Cruz',
             'phone' => '09171110001',
             'program' => 'BSIT',
-            'gwa' => 91.20,
         ]);
         $this->ensureScoredAndResultReady($cycle, $room, $juan, $guidance, 88, printed: true);
 
@@ -82,7 +80,6 @@ class ConsultationDemoSeeder extends Seeder
             'lastName' => 'Santos',
             'phone' => '09171110002',
             'program' => 'BSIT',
-            'gwa' => 86.40,
         ]);
         $this->ensureScoredAndResultReady($cycle, $room, $maria, $guidance, 92, printed: true);
 
@@ -93,7 +90,6 @@ class ConsultationDemoSeeder extends Seeder
             'lastName' => 'Penduko',
             'phone' => '09171110003',
             'program' => 'BA-Psych',
-            'gwa' => 84.00,
         ]);
         $this->ensureScoredAndResultReady($cycle, $room, $pedro, $guidance, 85, printed: true);
 
@@ -104,7 +100,6 @@ class ConsultationDemoSeeder extends Seeder
             'lastName' => 'Reyes',
             'phone' => '09171110004',
             'program' => 'BSIT',
-            'gwa' => 88.50,
         ]);
         $this->ensureScoredAndResultReady($cycle, $room, $clara, $guidance, 78, printed: true);
         app(RecordConsultationDecision::class)->handle(
@@ -122,7 +117,6 @@ class ConsultationDemoSeeder extends Seeder
             'lastName' => 'Bautista',
             'phone' => '09171110005',
             'program' => 'BSIT',
-            'gwa' => 89.75,
         ]);
         $this->ensureScoredAndResultReady($cycle, $room, $ana, $guidance, 82, printed: false);
 
@@ -166,7 +160,6 @@ class ConsultationDemoSeeder extends Seeder
             'lastName' => 'Gil',
             'phone' => '09171110006',
             'program' => 'BSIT',
-            'gwa' => 87.30,
         ]);
         $this->ensureScoredAndResultReady($cycle, $room, $enrique, $guidance, 89, printed: true);
         app(AssignApplicantToConsultationSession::class)->handle($openSession, $enrique, $guidance);
@@ -255,34 +248,7 @@ class ConsultationDemoSeeder extends Seeder
     }
 
     /**
-     * Backfill only missing grades on consultation demo attempts so existing
-     * sessions and applicant records become immediately usable on reruns.
-     */
-    private function backfillGwas(AcademicCycle $cycle): void
-    {
-        $gradesByEmail = [
-            'cons.pending@nexiam.test' => 91.20,
-            'cons.advised@nexiam.test' => 86.40,
-            'cons.walkin@nexiam.test' => 84.00,
-            'cons.readvise@nexiam.test' => 88.50,
-            'cons.noprint@nexiam.test' => 89.75,
-            'cons.reserved@nexiam.test' => 87.30,
-        ];
-
-        foreach ($gradesByEmail as $email => $gwa) {
-            $attempt = AdmissionAttempt::query()
-                ->where('academic_cycle_id', $cycle->id)
-                ->whereHas('identity', fn ($query) => $query->where('email', $email))
-                ->first();
-
-            if ($attempt !== null && $attempt->gwa === null) {
-                $attempt->forceFill(['gwa' => $gwa])->save();
-            }
-        }
-    }
-
-    /**
-     * @param  array{email: string, firstName: string, lastName: string, phone: string, program: string, gwa: float}  $data
+     * @param  array{email: string, firstName: string, lastName: string, phone: string, program: string}  $data
      */
     private function createAttempt(
         Institution $institution,
@@ -295,11 +261,8 @@ class ConsultationDemoSeeder extends Seeder
             ->whereHas('identity', fn ($q) => $q->where('email', $data['email']))
             ->where('academic_cycle_id', $cycle->id)
             ->first();
-        if ($existing !== null) {
-            if ($existing->gwa === null && isset($data['gwa'])) {
-                $existing->forceFill(['gwa' => $data['gwa']])->save();
-            }
 
+        if ($existing !== null) {
             return $existing;
         }
 
@@ -342,9 +305,6 @@ class ConsultationDemoSeeder extends Seeder
         if ($attempt->status !== AdmissionAttempt::STATUS_ACCEPTED) {
             app(AcceptAdmissionAttempt::class)->handle($attempt, $registrar, (int) ($attempt->version ?? 1));
             $attempt->refresh();
-        }
-        if ($attempt->gwa === null && isset($data['gwa'])) {
-            $attempt->forceFill(['gwa' => $data['gwa']])->save();
         }
 
         return $attempt;

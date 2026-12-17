@@ -10,7 +10,7 @@ The institution's approved photography, mission copy, program descriptions, and 
 
 - Make the public homepage institution-first for prospective students and families.
 - Establish the public navigation and content structure for Home, About/Mission, Programs, Admissions, Campus Life, News, and Contact/Visit.
-- Make Explore Programs the primary action; keep Apply and Applicant Portal visible but secondary.
+- Make applicant Apply the only prominent CTA; retain program discovery and applicant sign-in as quieter links and staff entry only as plain navigation.
 - Add reusable public components for media, editorial sections, program discovery, admissions gateway, announcements, and footer content.
 - Add purposeful Motion.dev reveals with reduced-motion behavior and no scroll hijacking.
 - Keep simulated media/content replaceable and visibly marked in local preview mode.
@@ -61,6 +61,47 @@ Alternative rejected: adding SmoothUI as a dependency, because it targets React 
 ### 6. Keep sound optional and outside the first required path
 
 Do not add audio to the initial homepage implementation. Reserve a future opt-in sound toggle and asset contract; sound must be muted by default, persisted, non-essential, and absent when reduced-motion/assistive preferences require a quieter experience.
+
+### 7. Preserve the delivered homepage; refine only requested surfaces
+
+Founder approval on 2026-10-05 retains the existing institution-first visual identity, hero media, mission/story/admissions/news/contact sequence, fonts, palette, and factual copy. The course section is the layout defect; do not replace the surrounding page. `Home.svelte` removes staff-entry promotion and `Access key + birthdate` helper text. Applicant login retains its credential instructions and auth behavior.
+
+`HomeLayout.svelte` renders Apply as the only filled/prominent action. Staff Portal remains a plain desktop/mobile navigation link with its existing guest `/login` and staff `/staff` destinations. Applicant Portal remains a quiet utility link with its own guest/applicant destination, never relabeled as a staff CTA.
+
+### 8. Reuse public display preferences without importing staff alerts
+
+Reuse the shared `PreferencesMenu.svelte` theme and interface-scale controls in the public header, reachable without opening mobile navigation. Add an explicit public variant that excludes staff inactivity/browser-alert controls and sound controls; preserve existing staff defaults and behavior. Light/dark/automatic theme and 100/115/125-percent scaling retain shared persistence. Popover placement must fit 320px screens and enlarged scale, with keyboard dismissal and visible focus.
+
+### 9. Compact, manually controllable program rails
+
+`ProgramExplorer.svelte` retains seeded/configured course names, summaries, and honest empty state. Desktop and mobile split catalog order into two contiguous, balanced native horizontal rows with readable full names. A single course uses one row. Cards must not truncate names or rely on a tall minimum-height stack. Course application links stay visually quiet.
+
+Founder corrections during implementation: continuous marquee on both desktop and mobile, with no visible scrolling controls. The first row starts at its first course (`scrollLeft = 0`) and advances toward later courses; the second starts at its last course and advances toward earlier courses. Each overflowing row has one inert, aria-hidden visual repeat copy so wrapping by measured original-group width plus gap is seamless and adds no duplicate focus targets. Hover/hold/touch and keyboard focus pause the affected row; leaving/releasing resumes it after scrolling settles. Native touch/keyboard scrolling and desktop wheel/Shift+wheel move backward/forward; ordinary vertical wheel input is translated horizontally only inside an overflowing row, per founder request. Suspend while the document/row is hidden, clean up animation/observers/timers/listeners on destroy, and disable automatic movement for reduced motion. No endpoint stop/restart, arrows, pause/resume buttons, or desktop grid.
+
+Optional program image metadata follows the existing public media source convention. Use a lazy decorative image behind a theme-aware opaque-to-translucent gradient; the foreground must remain readable in both themes. Missing/failed media returns to the card surface. No course photography is supplied or invented.
+
+### 10. Academic-year notice uses actual intake availability
+
+`PublicHomeProjection` must reuse the eligibility behind `/apply` rather than treating `AcademicCycle::active()` as proof of an open intake. Preserve that query's current-institution, active-cycle dates, published-window, and effective-window checks; no new eligibility rule or write path. Project the academic-year label separately from staff semester wording and formatted date ranges.
+
+When eligible, display a subtle `Applications for A.Y. {academic year} are now open.` notice. With a known active year but no effective intake, use neutral `A.Y. {academic year}` wording or omit the notice; with no cycle, omit it. Never render date ranges, imply enrollment is open, or fabricate a year. Apply still leads to the existing route and its authoritative ready/closed state.
+
+### 11. Refinement acceptance story and legacy disposition
+
+As a prospective applicant, I can scan the existing homepage, explore compact course cards, adjust display preferences, and find Apply without staff or credential instructions competing for attention.
+
+Evidence: legacy `Pages/Home.svelte` promotes Apply/Staff Login and legacy `Layouts/HomeLayout.svelte` supplies the public shell; delivered greenfield `Pages/Home.svelte`, `Layouts/HomeLayout.svelte`, and `Components/public/ProgramExplorer.svelte` provide the incumbent surface. Disposition: PRESERVE surrounding institution-first layout and destinations; REWRITE CTA hierarchy, homepage helper copy, course density/mobile interaction, and display controls per founder approval. Public read-only scope: no capability grant, domain mutation, transaction, idempotency receipt, audit, or after-commit side effect; preferences remain client-local. Intake truth follows E2-S02/public-intake-window-consent-authority; responsive/focus/media/motion behavior follows GF-22 and the scenarios in this change's deltas.
+
+Given a guest or authenticated visitor, when the homepage renders, then only Apply is prominent, staff entry exists only in navigation, credential helper text and date ranges are absent, and any open notice is backed by current eligibility. Given mobile overflow, when automatic rails run, then rows move in opposite requested directions and manual interaction pauses them. Given reduced motion, absent/failed images, empty courses, or unavailable intake, when the page renders, then full readable content/manual controls or the honest existing fallback remains without an invented open claim. No domain denied/invalid/conflict/retry mutation state is introduced; existing destination routes retain their own recovery/authorization.
+
+### 12. Founder-approved homepage navigation simplification (2026-10-05)
+
+This correction supersedes sections 6–8 and the preference/staff-entry portions of section 11: remove the preferences trigger and Staff Portal link from desktop and mobile homepage navigation. Keep Apply prominent, Applicant Portal quiet, and all institutional sections unchanged. Staff routes remain directly accessible; no authentication or authorization changes.
+
+As a prospective applicant, I see only relevant homepage navigation without display calibration controls. Given any saved staff preferences, when the homepage mounts, then it uses automatic OS theme, enabled interface sounds, and 100% app scale (14px baseline), without overwriting saved staff preferences. Given OS theme changes, then the homepage follows them. Given navigation away, then the saved/current staff settings resume. Sound remains gesture-gated with no autoplay or new audio assets; app scale does not disable browser zoom.
+
+Trace: the same legacy Home/HomeLayout/controller evidence and FR-public/GF-22 mapping from section 11 apply. Disposition REWRITE the public control/entry affordances per this founder decision; PRESERVE all other layout, intake, destination, reduced-motion and domain contracts. Public read-only scope has no capability, transaction, audit, idempotency, or after-commit change. Evidence targets: existing theme/scale and foundation tests plus actual desktop/mobile homepage navigation smoke, including stored-preference isolation and OS theme changes. Staff preferences UI remains unchanged apart from removing its unused public-only variant.
+
 
 ## Risks / Trade-offs
 

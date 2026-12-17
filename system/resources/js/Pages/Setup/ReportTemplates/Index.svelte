@@ -1,4 +1,6 @@
 <script>
+    import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
+    import { onMount } from 'svelte';
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
     import MaterialDocumentPreview from '@/Components/kit/MaterialDocumentPreview.svelte';
     import DocumentPrintManagerModal from '@/Components/DocumentTemplate/DocumentPrintManagerModal.svelte';
@@ -31,6 +33,7 @@
         can_create_custom_document = false,
         custom_documents = [],
     } = $props();
+    let browserPrintActive = $state(false);
 
     const breadcrumbs = [
         { label: 'Setup', href: '/setup' },
@@ -97,6 +100,16 @@
     let searchQuery = $state('');
     let uploadInfoOpen = $state(false);
     let selectedBaselineSpec = $state(null);
+    onMount(() => {
+        const startPrint = () => (browserPrintActive = true);
+        const endPrint = () => (browserPrintActive = false);
+        window.addEventListener('beforeprint', startPrint);
+        window.addEventListener('afterprint', endPrint);
+        return () => {
+            window.removeEventListener('beforeprint', startPrint);
+            window.removeEventListener('afterprint', endPrint);
+        };
+    });
     let printModalOpen = $state(false);
     let selectedTemplate = $state(null);
     const desks = [
@@ -502,25 +515,31 @@
 <svelte:head><title>Document &amp; Template Hub · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-report-templates-hub>
-        <header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-            <div class="space-y-1">
-                <h1 class="text-2xl font-semibold tracking-tight text-foreground">
-                    Document &amp; Template Hub
-                </h1>
-                <p class="text-sm text-muted-foreground">
-                    Manage institutional document defaults, office-specific custom templates, and official baselines.
-                </p>
-            </div>
-            {#if can_create_custom_document}
-                <Button class="gap-1.5 font-bold" onclick={startCustomDocumentCreation}>
-                    <Plus class="size-4" /> Create Custom Document
-                </Button>
-            {/if}
-        </header>
+    <div
+        class="min-w-0 space-y-6 p-4 sm:p-6"
+        data-report-templates-hub
+        data-xiam-surface="page:Setup/ReportTemplates/Index"
+        data-walkthrough-blocker={printModalOpen || browserPrintActive || uploadInfoOpen || selectedBaselineSpec !== null ? 'true' : undefined}
+    >
+        <PageHeaderBar
+            tourKey="page:Setup/ReportTemplates/Index"
+            context={{ surfaceCount: surfaceSections.length }}
+            description="Review template surfaces and institutional baselines available to your account. Templates define layout and scope; they are not generated reports."
+        >
+            {#snippet title()}<h1 class="text-2xl font-semibold tracking-tight text-foreground" data-tour="setup-report-templates-heading" data-tour-spotlight>Document &amp; Template Hub</h1>{/snippet}
+            {#snippet actions()}
+                <div data-tour="setup-report-templates-actions" data-tour-spotlight>
+                {#if can_create_custom_document}
+                    <Button class="gap-1.5 font-bold" onclick={startCustomDocumentCreation}>
+                        <Plus class="size-4" /> Create Custom Document
+                    </Button>
+                {/if}
+                </div>
+            {/snippet}
+        </PageHeaderBar>
 
-        <section class="space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm" aria-label="Template discovery filters">
-            <div class="flex flex-wrap items-center gap-1.5 border-b border-border pb-3" role="tablist" aria-label="Office and desk tabs">
+        <section class="space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm" aria-label="Template discovery filters" data-tour="setup-report-templates-filters" data-tour-spotlight>
+            <div data-tour="setup-report-templates-tabs" data-tour-spotlight class="flex flex-wrap items-center gap-1.5 border-b border-border pb-3" role="tablist" aria-label="Office and desk tabs">
                 {#each desks as desk (desk.id)}
                     <button
                         type="button"

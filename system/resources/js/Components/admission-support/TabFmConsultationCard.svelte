@@ -3,7 +3,7 @@
     import TabFmResultView from './TabFmResultView.svelte';
     import { hasValidTabFmNeuralProvenance } from '@/lib/tabFmResultGuards';
 
-    let { model, available_programs = [], onAddToAdvisedPool, showEvidenceBar = true, vocationalProfile = null, onOpenSupplementalEvidence, publishedAdvisingNotes = [], threads = [], onOpenThread, scopedProgramCode = null } = $props();
+    let { model, available_programs = [], onAddToAdvisedPool, showEvidenceBar = true, vocationalProfile = null, onOpenSupplementalEvidence, scopedProgramCode = null, recordedOnly = false } = $props();
     const canAttachAdviceCallback = $derived(
         typeof onAddToAdvisedPool === 'function'
         && model?.status === 'evaluated'
@@ -52,6 +52,9 @@
 </script>
 
 <div class="space-y-4">
+    {#if recordedOnly}
+        <TabFmResultView model={recordedResult ? safeRecordedPayload : model} sourceKind="recorded" availablePrograms={available_programs} {vocationalProfile} {onOpenSupplementalEvidence} {scopedProgramCode} />
+    {:else}
     {#if !scopedProgramCode && showEvidenceBar && model?.applicant_evidence && Object.keys(model.applicant_evidence).length > 0}
         <ApplicantEvidenceBar evidence={model.applicant_evidence} inputSchema={model?.input_schema} />
     {/if}
@@ -67,14 +70,15 @@
                 Recorded analysis{recordedTimestamp ? ` · ${recordedTimestamp}` : ''}
             </summary>
             <div class="pt-2">
-                <TabFmResultView model={safeRecordedPayload} sourceKind="recorded" availablePrograms={available_programs} {vocationalProfile} {onOpenSupplementalEvidence} {publishedAdvisingNotes} {threads} {onOpenThread} {scopedProgramCode} />
+                <TabFmResultView model={safeRecordedPayload} sourceKind="recorded" availablePrograms={available_programs} {vocationalProfile} {onOpenSupplementalEvidence} {scopedProgramCode} />
             </div>
         </details>
     {/if}
 
     {#if canAttachAdviceCallback}
-        <TabFmResultView model={model} sourceKind={model?.source_kind === 'recorded' ? 'recorded' : 'active'} availablePrograms={available_programs} {onAddToAdvisedPool} {vocationalProfile} {onOpenSupplementalEvidence} {publishedAdvisingNotes} {threads} {onOpenThread} {scopedProgramCode} />
+        <TabFmResultView model={model} sourceKind={model?.source_kind === 'recorded' ? 'recorded' : 'active'} availablePrograms={available_programs} {onAddToAdvisedPool} {vocationalProfile} {onOpenSupplementalEvidence} {scopedProgramCode} />
     {:else}
-        <TabFmResultView model={model} sourceKind={model?.source_kind === 'recorded' ? 'recorded' : 'active'} availablePrograms={available_programs} {vocationalProfile} {onOpenSupplementalEvidence} {publishedAdvisingNotes} {threads} {onOpenThread} {scopedProgramCode} />
+        <TabFmResultView model={model} sourceKind={model?.source_kind === 'recorded' ? 'recorded' : 'active'} availablePrograms={available_programs} {vocationalProfile} {onOpenSupplementalEvidence} {scopedProgramCode} />
+    {/if}
     {/if}
 </div>

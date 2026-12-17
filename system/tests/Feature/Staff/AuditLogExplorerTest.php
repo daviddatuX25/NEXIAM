@@ -267,25 +267,25 @@ test('multi-token search matches across actor and payload attributes', function 
             ->where('audit.logs.0.summary', fn ($s) => str_contains((string) $s, 'TOKEN-MATCH-77'))
         );
 });
-test('case-insensitive search matches lowercase synthetic across mixed-case actors and payloads', function (): void {
+test('case-insensitive search matches the seeded Guidance Counselor identity', function (): void {
     seedE2Foundation();
     $leadAdmin = User::query()->where('email', 'admin.lead@nexiam.test')->firstOrFail();
     $guidance = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
     $recorder = app(RecordAuditEvent::class);
 
-    // Guidance Counselor has name 'Synthetic Guidance Counselor'
+    // Guidance Counselor has the seeded structured name 'Raveena Galope'.
     $event = $recorder->handle('admission.attempt_accepted', [
         'institution_id' => $leadAdmin->actorScope()->institutionId,
         'reference_code' => 'CASE-TEST-123',
     ], (string) $guidance->id);
 
-    // Searching lowercase 'syntheti' must match 'Synthetic Guidance Counselor'
-    $response = $this->actingAs($leadAdmin)->get('/staff/logs?search=syntheti');
+    // Searching lowercase 'raveena' must match the canonical actor name.
+    $response = $this->actingAs($leadAdmin)->get('/staff/logs?search=raveena');
 
     $response->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('audit.logs')
-            ->where('audit.logs.0.actor_info.name', fn ($name) => str_contains((string) $name, 'Synthetic'))
+            ->where('audit.logs.0.actor_info.name', fn ($name) => str_contains((string) $name, 'Raveena'))
         );
 
     // Searching lowercase 'case-test' must match uppercase 'CASE-TEST-123'
@@ -319,4 +319,43 @@ test('event catalog diff extraction identifies identity mutations', function ():
         ->and($diff[0]['old_value'])->toBe('Maria')
         ->and($diff[0]['new_value'])->toBe('Maria Clara')
         ->and($diff[0]['kind'])->toBe('changed');
+});
+
+test('audit Manila day display and export use the same UTC boundaries without rewriting evidence', function (): void {
+    seedE2Foundation();
+    $admin = User::query()->where('email', 'admin.lead@nexiam.test')->firstOrFail();
+    $events = [];
+    foreach ([
+        'before' => '2026-10-23 15:59:59',
+        'start' => '2026-10-23 16:00:00',
+        'middle' => '2026-10-23 16:30:00',
+        'last' => '2026-10-24 15:59:59.999999',
+        'after' => '2026-10-24 16:00:00',
+    ] as $key => $timestamp) {
+        $event = app(RecordAuditEvent::class)->handle('admission.attempt_corrected', [
+            'institution_id' => $admin->actorScope()->institutionId,
+            'reference_code' => 'MANILA-AUDIT-'.$key,
+        ], (string) $admin->id);
+        \Illuminate\Support\Facades\DB::table('audit_events')->where('id', $event->id)->update(['created_at' => $timestamp]);
+        $event->refresh();
+        $events[$key] = $event;
+    }
+    $before = $events['middle']->getRawOriginal();
+    $query = '?search=MANILA-AUDIT&date_from=2026-10-24&date_to=2026-10-24';
+
+    $this->actingAs($admin)->get('/staff/logs'.$query)
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('audit.total_filtered', 3)
+            ->where('audit.logs', function ($logs) use ($events): bool {
+                $row = collect($logs)->firstWhere('id', (string) $events['middle']->id);
+                expect($row['created_at_human'])->toBe('Oct 24, 2026 12:30 AM')
+                    ->and($row['created_at'])->toBe('2026-10-23T16:30:00+00:00');
+
+                return true;
+            }));
+    $csv = $this->get('/staff/logs/export'.$query)->assertOk()->streamedContent();
+    expect($csv)->toContain($events['start']->id, $events['middle']->id, $events['last']->id)
+        ->not->toContain($events['before']->id, $events['after']->id)
+        ->and($events['middle']->fresh()->getRawOriginal())->toEqual($before);
 });

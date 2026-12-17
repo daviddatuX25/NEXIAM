@@ -15,6 +15,7 @@ class IntakeRequirementsForApplicantQuery
         $track = match ($applicantType) {
             'new' => IntakeRequirement::TRACK_FRESHMAN,
             'transferee' => IntakeRequirement::TRACK_TRANSFEREE,
+            'als' => IntakeRequirement::TRACK_ALS,
             default => throw new InvalidArgumentException('Unsupported public applicant type.'),
         };
 

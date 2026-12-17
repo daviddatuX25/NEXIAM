@@ -10,6 +10,8 @@
         "lint": "eslint 'resources/js/**/*.{js,ts,svelte}' 'tests/**/*.{js,ts}' --max-warnings=0",
         "test": "vitest run",
         "test:browser": "playwright test",
+        "voice:sync": "node bin/sync-xiam-voice-cache.mjs",
+        "voice:check": "node bin/sync-xiam-voice-cache.mjs --check",
         "quality": "npm run check && npm run lint && npm run format:check && npm run test"
     },
     "devDependencies": {

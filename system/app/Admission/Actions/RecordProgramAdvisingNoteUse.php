@@ -53,13 +53,15 @@ final class RecordProgramAdvisingNoteUse
             $profile = $freshActor?->staffProfile()->first();
             $actorScope = $freshActor?->actorScope();
 
+            $isSuperadmin = $freshActor !== null && $freshActor->isInstitutionalSuperadmin();
+
             if ($freshActor === null
                 || $profile === null
                 || ! $profile->isActive()
                 || (int) $profile->institution_id !== (int) $freshAttempt->institution_id
                 || ! $freshCycle->is_active
                 || $actorScope?->institutionId !== (int) $freshAttempt->institution_id
-                || $actorScope->activeCycleCode !== $freshCycle->code
+                || (! $isSuperadmin && $actorScope->activeCycleCode !== $freshCycle->code)
                 || (int) $note->institution_id !== (int) $freshAttempt->institution_id
                 || (int) $note->program_id !== (int) $program->id
                 || (int) $note->academic_cycle_id !== (int) $freshAttempt->academic_cycle_id
@@ -87,8 +89,8 @@ final class RecordProgramAdvisingNoteUse
                     throw new AuthorizationException('The actor is not authorized for an eligible consultation in this program and cycle.');
                 }
             } else {
-                if ($profile->office !== 'program'
-                    || ! in_array($program->code, $actorScope->programCodes, true)
+                if (($profile->office !== 'program' && ! $isSuperadmin)
+                    || (! $isSuperadmin && ! in_array($program->code, $actorScope->programCodes, true))
                     || ! $this->capabilities->allows($freshActor, CapabilityCatalog::PROGRAM_HEAD_VIEW, [
                         'institution_id' => $freshAttempt->institution_id,
                         'program' => $program->code,

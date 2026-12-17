@@ -9,7 +9,6 @@ use App\Authorization\GovernanceAuthorizer;
 use App\Http\Controllers\Controller;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Foundation\AcademicCycle;
-use App\Models\Foundation\Department;
 use App\Models\Foundation\Program;
 use App\Models\User;
 use App\ProgramHead\Queries\ProgramHeadCandidateListsQuery;
@@ -35,54 +34,46 @@ use Inertia\Response;
  */
 class ProgramHeadController extends Controller
 {
-    public function index(Request $request, CapabilityAuthorizer $authorizer): Response|RedirectResponse
+    public function index(Request $request, CapabilityAuthorizer $authorizer): Response
     {
         $user = User::query()->findOrFail($request->user()->id);
         $scope = $user->actorScope();
         $cycle = $this->activeCycleFor($user);
+        $isSuperadmin = $user->isInstitutionalSuperadmin();
 
         if ($cycle === null || ! $authorizer->decideFresh($user, CapabilityCatalog::PROGRAM_HEAD_VIEW, [
             'institution_id' => $scope->institutionId,
             'cycle' => $cycle->code,
         ])->allowed) {
-            return Inertia::render('ProgramHead/Index', ['page_state' => 'denied', 'programs' => []]);
+            return Inertia::render('ProgramHead/Index', ['page_state' => 'denied', 'programs' => [], 'is_superadmin' => $isSuperadmin]);
         }
 
-        $programCodes = $scope->programCodes;
+        $programCodes = $user->scopedProgramCodesForAcademicSurface();
         $canManagePublicProfile = $authorizer->decideFresh($user, CapabilityCatalog::PROGRAM_PUBLIC_PROFILE_MANAGE, [
             'institution_id' => $scope->institutionId,
             'office' => 'program',
         ])->allowed;
         $programs = Program::query()
+            ->with('department:id,code,name')
             ->where('institution_id', $scope->institutionId)
             ->whereIn('code', $programCodes)
             ->where('is_active', true)
             ->orderBy('code')
-            ->get(['id', 'code', 'name'])
+            ->get(['id', 'code', 'name', 'department_id'])
             ->map(fn (Program $program): array => [
                 'id' => $program->id,
                 'code' => $program->code,
                 'name' => $program->name,
+                'department_code' => $program->department?->code,
+                'department_name' => $program->department?->name,
                 'public_details_href' => $canManagePublicProfile ? '/setup/programs/'.$program->id.'/public-details' : null,
             ]);
-
-        $isDean = $this->isDean($user);
-        if (! $isDean && $programs->isNotEmpty()) {
-            return redirect()->route('program-head.show', $programs->first()['code']);
-        }
-
-        $department = $this->resolveDepartment($user);
 
         return Inertia::render('ProgramHead/Index', [
             'page_state' => $programs->isEmpty() ? 'empty' : 'ready',
             'programs' => $programs,
             'cycle' => $cycle->code,
-            'is_dean' => $isDean,
-            'department' => $department ? [
-                'id' => $department->id,
-                'code' => $department->code,
-                'name' => $department->name,
-            ] : null,
+            'is_superadmin' => $isSuperadmin,
         ]);
     }
 
@@ -117,12 +108,6 @@ class ProgramHeadController extends Controller
             || $governance->allows($user, CapabilityCatalog::PROGRAM_QUOTA_MANAGE, $program, $cycle)) {
             $links['quotas'] = route('setup.quotas', ['program_id' => $program->id, 'cycle_id' => $cycle->id]);
         }
-        if ($authorizer->decideFresh($user, CapabilityCatalog::PROGRAM_PUBLIC_PROFILE_MANAGE, [
-            'institution_id' => $user->actorScope()->institutionId,
-            'office' => 'program',
-        ])->allowed) {
-            $links['public_details'] = '/setup/programs/'.$program->id.'/public-details';
-        }
 
         $search = $request->query('conversation_search', $request->query('search'));
         $cursor = $request->query('cursor');
@@ -134,21 +119,12 @@ class ProgramHeadController extends Controller
             is_string($cursor) ? $cursor : null,
         );
 
-        $isDean = $this->isDean($user);
-        $department = $this->resolveDepartment($user);
-
         return Inertia::render('ProgramHead/ProgramShow', [
             'page_state' => 'ready',
             'dashboard' => $dashboard->for($program, $cycle->code),
             'lists' => $lists->for($program, $cycle->code),
             'setup_links' => $links,
             'applicant_conversations' => $applicantConversations,
-            'is_dean' => $isDean,
-            'department' => $department ? [
-                'id' => $department->id,
-                'code' => $department->code,
-                'name' => $department->name,
-            ] : null,
         ]);
     }
 
@@ -174,13 +150,7 @@ class ProgramHeadController extends Controller
 
     private function activeCycleFor(User $actor): ?AcademicCycle
     {
-        $scope = $actor->actorScope();
-
-        return AcademicCycle::query()
-            ->where('institution_id', $scope->institutionId)
-            ->where('code', $scope->activeCycleCode)
-            ->where('is_active', true)
-            ->first();
+        return $actor->resolvedActiveCycle();
     }
 
     private function canViewProgram(User $actor, Program $program, AcademicCycle $cycle, CapabilityAuthorizer $authorizer): bool
@@ -191,25 +161,11 @@ class ProgramHeadController extends Controller
             && $scope->institutionId !== null
             && (int) $program->institution_id === (int) $scope->institutionId
             && (int) $cycle->institution_id === (int) $scope->institutionId
-            && in_array($program->code, $scope->programCodes, true)
+            && ($actor->isInstitutionalSuperadmin() || in_array($program->code, $scope->programCodes, true))
             && $authorizer->decideFresh($actor, CapabilityCatalog::PROGRAM_HEAD_VIEW, [
                 'institution_id' => $program->institution_id,
                 'program' => $program->code,
                 'cycle' => $cycle->code,
             ])->allowed;
-    }
-
-    private function isDean(User $actor): bool
-    {
-        return Department::query()->where('institution_id', $actor->actorScope()->institutionId)
-            ->where('dean_user_id', $actor->id)->where('is_active', true)->exists();
-    }
-
-    private function resolveDepartment(User $actor): ?Department
-    {
-        return Department::query()
-            ->where('institution_id', $actor->actorScope()->institutionId)
-            ->where('dean_user_id', $actor->id)->where('is_active', true)
-            ->select(['id', 'code', 'name'])->first();
     }
 }

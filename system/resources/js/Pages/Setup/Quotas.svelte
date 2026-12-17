@@ -15,8 +15,12 @@
   import { success as toastSuccess, error as toastError } from '@/lib/toast.js';
   import { csrfHeaders, newIdempotencyKey } from '@/lib/utils.js';
   import { Layers, CheckCircle2, Users, AlertTriangle, Search, X, Calendar, Filter, SlidersHorizontal, ArrowUpDown, Pencil, LayoutGrid, ArrowUpRight, Clock, Ban } from 'lucide-svelte';
+  import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+  import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+  import { resolveSetupQuotasGuide } from '@/lib/walkthrough/tours/setup-quotas';
 
   let { cycle = null, cycles = [], selected_program = null, program_hub_url = null, quota_projections = [], quotas = [], registrar_grants = [], registrar_candidates = [], can_manage_registrar_grants = false, is_program_head = false } = $props();
+  let guideOpen = $state(false);
   let contextLoading = $state(false);
   let contextError = $state('');
   let search = $state('');
@@ -61,6 +65,13 @@
   const committed = $derived(rows.reduce((sum, row) => sum + row.commitments, 0));
   const overCapacity = $derived(rows.filter((row) => row.over_capacity > 0).length);
   const configured = $derived(rows.filter((row) => row.quota).length);
+  const guideDefinition = $derived(resolveSetupQuotasGuide({
+    hasCycle: Boolean(cycle),
+    programCount: rows.length,
+    writableCount: rows.filter(canWrite).length,
+    configuredCount: rows.filter((row) => row.quota).length,
+    overCapacityCount: rows.filter((row) => row.over_capacity > 0).length,
+  }));
   const activeFilters = $derived([
     ...(search.trim() ? [{ id: 'search', label: `Search: ${search.trim()}` }] : []),
     ...(statusFilter !== 'all' ? [{ id: 'status', label: `Status: ${statusLabel(statusFilter)}` }] : []),
@@ -221,16 +232,29 @@
 
 <svelte:head><title>Quotas · Setup</title></svelte:head>
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-6 p-4 sm:p-6">
-    <PageHeaderBar title={selected_program ? `${selected_program.code} — Program quota` : 'Program quotas'} description={selected_program ? selected_program.name : 'Compare quota capacity and commitments across your authorized programs.'}>
+  <div
+    class="min-w-0 space-y-6 p-4 sm:p-6"
+    data-xiam-surface="page:Setup/Quotas"
+    data-walkthrough-blocker={contextLoading || saving ? 'true' : 'false'}
+  >
+    <PageHeaderBar description={selected_program ? selected_program.name : 'Compare quota capacity and commitments across your authorized programs.'}>
+      {#snippet title()}
+        <div class="flex items-center gap-2">
+          <h1 id="setup-quotas-overview" data-tour="setup-quotas-overview" data-tour-spotlight class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">{selected_program ? `${selected_program.code} — Program quota` : 'Program quotas'}</h1>
+          <TourTriggerGlyph tourKey={guideDefinition.id} revision={guideDefinition.revision} label="Show Me: Program Quotas Guide" location="beside the page heading" onclick={() => (guideOpen = true)} />
+        </div>
+      {/snippet}
       {#snippet actions()}
-        {#if program_hub_url && !contextLoading}
-          <Link href={program_hub_url} class="inline-flex min-h-11 items-center gap-2 rounded-md border border-input px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Back to program hub<ArrowUpRight class="size-4" aria-hidden="true" /></Link>
-        {/if}
-        <Link href="/setup/programs"><Button variant="outline" size="sm">Explore Degree Programs</Button></Link><Link href="/setup"><Button variant="outline" size="sm">Back to readiness</Button></Link>
+        <div class="flex flex-wrap items-center gap-2" data-tour="setup-quotas-navigation" data-tour-spotlight>
+          {#if program_hub_url && !contextLoading}
+            <Link href={program_hub_url} class="inline-flex min-h-11 items-center gap-2 rounded-md border border-input px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Back to program hub<ArrowUpRight class="size-4" aria-hidden="true" /></Link>
+          {/if}
+          <Link href="/setup/programs"><Button variant="outline" size="sm">Explore Degree Programs</Button></Link><Link href="/setup"><Button variant="outline" size="sm">Back to readiness</Button></Link>
+        </div>
       {/snippet}
     </PageHeaderBar>
-    <div class="sticky top-0 z-20 space-y-3 border-b border-border/60 bg-background/90 py-3 backdrop-blur-md">
+    <XiamNpcDialog tourKey={guideDefinition.id} pageKey="page:Setup/Quotas" definition={guideDefinition} bind:open={guideOpen} />
+    <div class="sticky top-0 z-20 space-y-3 border-b border-border/60 bg-background/90 py-3 backdrop-blur-md" data-tour="setup-quotas-toolbar" data-tour-spotlight>
       <div class="flex flex-col gap-3 xl:flex-row xl:items-end">
         <div class="relative min-w-0 flex-1"><Search class="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground"/><Input aria-label="Search programs" bind:value={search} placeholder="Search code, program name, or notice" class="min-h-11 pl-9 pr-10"/>{#if search}<button type="button" aria-label="Clear search" class="absolute right-2 top-2 inline-flex size-7 items-center justify-center rounded hover:bg-muted" onclick={() => search = ''}><X class="size-4"/></button>{/if}</div>
         <label class="flex min-w-56 items-center gap-2"><Calendar class="size-4 shrink-0 text-muted-foreground"/><select aria-label="Academic year and semester" value={cycle ? String(cycle.id) : ''} onchange={(event) => changeCycle(event.currentTarget.value)} disabled={contextLoading || !cycles.length} class="min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm">{#each cycles as item (item.id)}<option value={String(item.id)}>{item.staff_label || item.name || item.code}</option>{/each}</select></label>
@@ -242,7 +266,7 @@
     {#if contextError}<p role="alert" class="text-sm text-destructive">{contextError}</p>{/if}
     {#if !cycle}<p class="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">Select an authorized academic year and semester to view quotas.</p>
     {:else}
-      <dl aria-label="Quota summary" class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <dl aria-label="Quota summary" class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" data-tour="setup-quotas-projections" data-tour-spotlight>
         <div class="rounded-xl border bg-card p-4"><dt class="flex items-center gap-2 text-sm text-muted-foreground"><Layers class="size-4"/>Programs in view</dt><dd class="mt-1 text-2xl font-semibold">{rows.length}<span class="ml-2 text-xs font-normal text-muted-foreground">of {quota_projections.length} total</span></dd></div>
         <div class="rounded-xl border bg-card p-4"><dt class="flex items-center gap-2 text-sm text-muted-foreground"><CheckCircle2 class="size-4"/>Configured quotas</dt><dd class="mt-1 text-2xl font-semibold">{configured}<span class="text-sm font-normal text-muted-foreground"> / {rows.length}</span></dd></div>
         <div class="rounded-xl border bg-card p-4"><dt class="flex items-center gap-2 text-sm text-muted-foreground"><Users class="size-4"/>Committed / capacity</dt><dd class="mt-1 text-2xl font-semibold">{committed}<span class="text-sm font-normal text-muted-foreground"> / {capacity}</span></dd><div class="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div class="h-full bg-primary" style={`width: ${capacity ? Math.min(100, committed / capacity * 100) : 0}%`}></div></div></div>

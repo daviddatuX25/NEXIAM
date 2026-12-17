@@ -1,0 +1,14 @@
+direction: down
+style.font-size: 20
+applicant: {label: "EXAMINEE\nAttend face-to-face advising encounter"; shape: rectangle}
+counselor: {label: "GUIDANCE COUNSELOR\nOpen applicant advising workbench"; shape: rectangle}
+platform: {label: "NEXIAM / TabFM\nRead 6 subtests, GWA + degree-program benchmarks"; shape: rectangle}
+inference: {label: "In-context CMI inference\nCourse Match Index + primary drivers; 0–100% radar"; shape: rectangle}
+discuss: {label: "GUIDANCE COUNSELOR + EXAMINEE\nDiscuss course fit; confirm program choice"; shape: rectangle}
+record: {label: "GUIDANCE COUNSELOR\nRecord counseling notes + referral endorsement"; shape: rectangle}
+persist: {label: "NEXIAM / TabFM\nPersist advising decision; issue print command"; shape: rectangle}
+certificate: {label: "NEXIAM / TabFM\nGenerate Certificate of Rating document"; shape: rectangle}
+result: {label: "EXAMINEE\nReceive official batch-printed Result Sheet"; shape: rectangle}
+applicant -> counselor -> platform -> inference -> discuss -> record -> persist -> certificate -> result
+inference -> counselor: Display CMI + drivers
+certificate -> counselor: Generated Certificate of Rating

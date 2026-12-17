@@ -124,7 +124,7 @@ Authority detail and scenarios: [GF-11](greenfield-foundation/11-connected-verti
 
 Stable IDs below are promoted from the 2026-08-04 implementation-readiness extraction. Map stories to these IDs plus `REQ-*` (GF-12) and `REQ-VS-*` (GF-11).
 
-### 5.1 Functional requirements (FR-001–FR-085)
+### 5.1 Functional requirements (FR-001–FR-088)
 
 - **FR-001** — NEXIAM shall support the ISPSC Tagudin admission-testing journey: application intake, controlled applicant access, examination scheduling and administration, scoring, result release, and post-examination counseling support. (GF-03 §1)
 - **FR-002** — The system shall create a cycle-scoped admission attempt with validated identity, contact information, preferences, and duplicate controls. (GF-03 §4)
@@ -211,6 +211,11 @@ Stable IDs below are promoted from the 2026-08-04 implementation-readiness extra
 - **FR-083** — Registrar shall stamp `enrolling` on sheet submission after core admission milestones even with open follow-up; `enrolled` shall require terminal PH edge follow-up + signed-sheet verification and may adjust final program to paper truth. Split freeze/reversal rules apply without creating a broader enrollment SIS. (D-091; BR-026/092)
 - **FR-084** — NEXIAM shall expose one universal applicant QR concept across portal and approved print; authenticated scan shall resolve the opaque applicant-attempt locator into a server-authored action hub whose Registrar, Guidance/TA, or PH destinations derive from ordinary capability/duty/scope and never mutate automatically. (D-092)
 - **FR-085** — The consultation workspace shall embed applicant-specific released-score charts/table, preferences, structured consultation evidence, independent future-analysis regions, and human decision/pool/follow-up/history. YuKee artifact/K-Means and transparent deterministic/rule-based plugins remain separate later integrations; no provider/fake engine ships in this cut. (D-093; BR-022/024/025)
+- **FR-086** — New Booklet versions shall default to single Set A; authorized staff may explicitly enable the existing A–D multi-set mode on a draft, and finalization/publication shall require exactly the sets permitted by the version and compatible seating pattern while preserving historical set pins. (Founder decision 2026-10-01; secure-booklet-authoring)
+- **FR-087** — In the Booklet workspace, staff shall see the selected immutable Answer Sheet's actual raster with current valid local answers shaded at their exact question bubbles, missing positions clearly identified, and preview unavailability shown truthfully; the preview shall not claim OMR detection or scoring authority. (Founder decision 2026-10-01; GF-22)
+- **FR-088** — Designated Registrar/Guidance and academic-program publishers shall author shared announcements with separate issuing authority and program attachment, scoped publication/scheduling/correction/withdrawal, and revision/replay/audit boundaries.
+  Homepage title-only alerts shall contain only general Registrar/Guidance notices; any program-attached announcement and program policy shall stay inside its program detail context. The lower homepage news area shall become general public policies; current Privacy Policy and consent authority remain canonical.
+  Program cards shall link to active program details with canonical title, published descriptions/photos and scoped notices/policies. Program heads/deans may edit/publish own-program public content under distinct profile, announcement and policy capabilities. Registrar/Guidance Clerks and leads may publish own-office announcements and new general/program-attached policies; no cross-office/catalog privilege or existing PrivacyPolicy authority expansion. (Latest founder approval; `shared-public-communications`; GF-04 CAP-045–051; GF-21/GF-22)
 
 ### 5.2 Non-functional requirements (NFR-001–NFR-055)
 
@@ -270,7 +275,7 @@ Stable IDs below are promoted from the 2026-08-04 implementation-readiness extra
 - **NFR-054** — Technical evidence and TAM/usability evidence shall remain separate, with limitations and non-claims explicit. (Roadmap E5)
 - **NFR-055** — Result and notification feedback shall use truthful pending/sent/released wording and shall not claim provider success without evidence. (Roadmap risk controls)
 
-### 5.3 Business rules and constraints (BR-001–BR-092)
+### 5.3 Business rules and constraints (BR-001–BR-093)
 
 - **BR-001** — The whole approved NEXIAM capstone concept is the product boundary; the Connected Admission-to-Release Slice is only the first implementation and proof milestone. (GF-03 D-006)
 - **BR-002** — Every other feature shall be deliberately classified, designed, traced to evidence, and sequenced; no capability may be silently omitted. (GF-03 D-006)
@@ -288,7 +293,7 @@ Stable IDs below are promoted from the 2026-08-04 implementation-readiness extra
 - **BR-014** — Queue workers and schedulers have no human authority. (GF-03 §3)
 - **BR-015** — Mail, knowledge/vector, LLM, and inference services shall remain external services behind adapters. (GF-03 §3)
 - **BR-016** — Final actor membership is gated by D-ROLE-01 through D-ROLE-05. (GF-03 §3)
-- **BR-017** — Program Head access is read-only and program-scoped by default. Approved exceptions: own-program quota write (D-087), tiered protected record view (D-080), direct pre-enrolling selection decline, resolution of an already-open follow-up through `enrolling` (D-089), and bounded messaging (D-092). PH never Registrar-Accepts/Dismisses, writes scores/releases, or alters paper-confirmed final enrollment.
+- **BR-017** — Program Head access is read-only and program-scoped by default. Approved exceptions: own-program quota write (D-087), tiered protected record view (D-080), direct pre-enrolling selection decline, resolution of an already-open follow-up through `enrolling` (D-089), bounded messaging (D-092), and scoped own-program announcement/public-profile description-photo publication (FR-088). Public-profile rights do not grant general catalog/setup or policy publication. PH never Registrar-Accepts/Dismisses, writes scores/releases, or alters paper-confirmed final enrollment.
 - **BR-018** — Raw answer sheets, bubble scans, and confidential conversion tables remain unavailable to Program Heads; unrelated counseling notes remain unavailable.
 - **BR-019** — An admission slip is not required for answer-sheet identity. (GF-03 §4)
 - **BR-020** — AI-automated reporting is outside the current capstone commitment. (GF-03 D-008)
@@ -364,6 +369,7 @@ Stable IDs below are promoted from the 2026-08-04 implementation-readiness extra
 - **BR-090** — One universal applicant QR is an opaque locator only; it encodes no feature destination or authority. Scanning returns only actor-authorized destinations and performs no automatic business transition.
 - **BR-091** — Applicant access history records protected PH views; user-facing view notices are deduplicated while complete audit evidence remains retained.
 - **BR-092** — `enrolling` freezes core admission facts/new follow-up/ordinary selection changes but permits existing PH follow-up resolution and Registrar paper finalization; `enrolled` requires ordered reasoned reversal before correction. No automatic cascade rewrites history.
+- **BR-093** — Set policy belongs to one Booklet version: new drafts start with Set A only; multi-set A–D is explicit; finalized versions and historical session/capture Set pins are immutable; session publication must reject seating patterns that require unavailable Sets rather than fabricating or reassigning variants. (Founder decision 2026-10-01; secure-booklet-authoring)
 
 ### PRD Completeness Assessment
 

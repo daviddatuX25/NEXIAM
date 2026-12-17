@@ -12,6 +12,7 @@ use App\Models\Examination\ExamAttendanceRecord;
 use App\Models\Examination\ExamSession;
 use App\Models\Examination\ExamSubmissionRecord;
 use App\Models\Foundation\AcademicCycle;
+use App\Models\Foundation\ApplicationWindow;
 use App\Models\Foundation\Room;
 use App\Models\User;
 use App\Scheduling\AssignmentPlanningMutex;
@@ -61,6 +62,13 @@ final class CreateDirectAssessmentCohort
                         ? null
                         : TestInstrumentVersion::query()->findOrFail($kitVersion->test_instrument_version_id);
 
+                    $lockedWindows = ApplicationWindow::query()
+                        ->where('academic_cycle_id', (int) $cycle->id)
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get()
+                        ->keyBy('id');
+
                     $sessionData = [
                         'academic_cycle_id' => $cycle->id,
                         'code' => 'EX-DIR-'.$cycle->id.'-'.strtolower((string) Str::ulid()),
@@ -86,8 +94,12 @@ final class CreateDirectAssessmentCohort
                             throw new \DomainException("Applicant {$id} does not belong to the active cycle.");
                         }
 
-                        if ($attempt->status !== AdmissionAttempt::STATUS_ACCEPTED) {
-                            throw new \DomainException("Applicant {$attempt->reference_code} is not in accepted status ({$attempt->status}).");
+                        if ($attempt->application_window_id !== null && $lockedWindows->has($attempt->application_window_id)) {
+                            $attempt->setRelation('applicationWindow', $lockedWindows->get($attempt->application_window_id));
+                        }
+
+                        if (! $attempt->isExamEligible()) {
+                            throw new \DomainException("Applicant {$attempt->reference_code} is not eligible for exam participation ({$attempt->status}).");
                         }
 
                         $hasActiveAssignment = ExamAssignment::query()
@@ -103,6 +115,7 @@ final class CreateDirectAssessmentCohort
                             'exam_session_id' => $session->id,
                             'admission_attempt_id' => $attempt->id,
                             'status' => ExamAssignment::STATUS_ASSIGNED,
+                            ...ExamAssignment::optInAuthorizationAttributes($attempt),
                             'source' => ExamAssignment::SOURCE_STAFF_ASSIGNED,
                             'origin' => ExamAssignment::ORIGIN_MANUAL,
                             'version' => 1,

@@ -37,6 +37,12 @@ final class ManageConsultationPolicyAction
             throw new AuthorizationException;
         }
 
+        if (! (bool) config('jitsi.online_consultation_enabled', false)) {
+            throw ValidationException::withMessages([
+                'online' => 'Consultation policy settings are disabled for this deployment.',
+            ]);
+        }
+
         $affectedEncounterIds = [];
         $policy = $this->planningMutex->run(
             AssignmentPlanningMutex::DOMAIN_CONSULTATION,

@@ -1,0 +1,26 @@
+# Compose overlay for attaching the unified PHP-FPM + Caddy stack to the existing
+# local on-prem backing services (postgres, clamav, omr-inference, tabfm-inference,
+# tabfm-regression) and storage volume without hardcoded container IP pins.
+
+services:
+    php-fpm:
+        networks:
+            - onprem-app
+            - onprem-db
+
+    web:
+        ports: !override
+            - '127.0.0.1:${NEXIAM_ONPREM_HTTP_PORT:-18002}:8080'
+
+networks:
+    onprem-app:
+        external: true
+        name: nexiam-document-demo_document_demo_egress
+    onprem-db:
+        external: true
+        name: nexiam-document-demo_document_demo_private
+
+volumes:
+    onprem_storage:
+        external: true
+        name: nexiam-document-demo_document_demo_app_storage

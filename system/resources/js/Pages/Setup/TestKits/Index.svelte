@@ -1,5 +1,6 @@
 <script>
     import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
+    import InfoPopover from '@/Components/kit/InfoPopover.svelte';
     import { Badge } from '@/Components/ui/badge';
     import { Button } from '@/Components/ui/button';
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
@@ -52,15 +53,18 @@
 <svelte:head><title>Test Kits · Exam Materials</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-tour="test-kits-list">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="exam-materials">
         {#snippet headerActions()}
             <Link href={actions.create}>
-                <Button class="min-h-10">Create Test Kit</Button>
+                <Button class="min-h-[44px]">Create Test Kit</Button>
             </Link>
         {/snippet}
-        <PageHeaderBar title="Test Kits" actions={headerActions} />
+        <div data-tour="exam-materials-header" data-tour-spotlight>
+            <PageHeaderBar title="Test Kits" tourKey="exam-materials" context={{ kitCount: test_kits.length }} actions={headerActions} />
+        </div>
 
 
+        <div data-tour="exam-materials-list" data-tour-spotlight>
         {#if test_kits.length === 0}
             <div class="border-y border-border/70 py-8 text-center">
                 <p class="font-medium text-foreground">No Test Kits yet</p>
@@ -84,7 +88,7 @@
                         <Table.Body>
                             {#each test_kits as kit (kit.id)}
                                 {@const state = kitState(kit)}
-                                <Table.Row class="border-b border-border/40 hover:bg-muted/30" data-tour="test-kit-row">
+                                <Table.Row class="border-b border-border/40 hover:bg-muted/30">
                                     <Table.Cell class="font-mono text-xs">{kit.code}</Table.Cell>
                                     <Table.Cell class="font-medium">{kit.name}</Table.Cell>
                                     <Table.Cell>
@@ -99,12 +103,14 @@
                                     <Table.Cell><Badge variant={statusVariant(state)}>{state}</Badge></Table.Cell>
                                     <Table.Cell class="pr-4 text-right">
                                         <div class="inline-flex items-center justify-end gap-3">
-                                            <Link
-                                                href={kit.test_setup_url || `${kit.url}/test-setup?test_kit_id=${kit.id}`}
-                                                class="text-primary text-xs font-medium underline underline-offset-4"
-                                            >
-                                                Test Setup
-                                            </Link>
+                                            {#if kit.test_setup_url}
+                                                <Link
+                                                    href={kit.test_setup_url}
+                                                    class="text-primary focus-visible:ring-ring inline-flex min-h-[44px] min-w-[44px] items-center rounded-md px-1 text-xs font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
+                                                >
+                                                    {kit.preparation?.state === 'preparing' ? 'Configure Test Setup' : 'View locked Test Setup'}
+                                                </Link>
+                                            {/if}
                                             <Link href={kit.url}><Button variant="outline" size="sm">Open Kit</Button></Link>
                                         </div>
                                     </Table.Cell>
@@ -136,14 +142,17 @@
                                 </p>
                                 <div class="mt-auto flex flex-col gap-2">
                                     <Link href={kit.url}>
-                                        <Button variant="outline" size="sm" class="min-h-10 w-full">Open Kit</Button>
+                                        <Button variant="outline" size="sm" class="min-h-[44px] w-full">Open Kit</Button>
                                     </Link>
-                                    <Link
-                                        href={kit.test_setup_url || `${kit.url}/test-setup?test_kit_id=${kit.id}`}
-                                        class="text-primary text-center text-xs font-medium underline underline-offset-4"
-                                    >
-                                        Configure Test Setup →
-                                    </Link>
+                                    {#if kit.test_setup_url}
+                                        <Link
+                                            href={kit.test_setup_url}
+                                            class="text-primary focus-visible:ring-ring inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-md px-1 text-center text-xs font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
+                                        >
+                                            {kit.preparation?.state === 'preparing' ? 'Configure Test Setup' : 'View locked Test Setup'}
+                                            <ArrowRight class="size-4 shrink-0" aria-hidden="true" />
+                                        </Link>
+                                    {/if}
                                 </div>
                             </li>
                         {/each}
@@ -151,15 +160,25 @@
                 {/snippet}
             </SwitchableListView>
         {/if}
+        </div>
 
         <section
             class="border-border/70 space-y-4 border-t pt-6"
             aria-labelledby="independent-exam-materials-heading"
+            data-tour="exam-materials-catalog"
+            data-tour-spotlight
         >
             <div>
-                <h2 id="independent-exam-materials-heading" class="text-base font-semibold">
-                    Independent Exam Materials &amp; Scoring Rules
-                </h2>
+                <div class="flex items-center gap-1.5">
+                    <h2 id="independent-exam-materials-heading" class="text-base font-semibold">
+                        Independent Exam Materials &amp; Scoring Rules
+                    </h2>
+                    <InfoPopover
+                        class="[&>button]:min-h-[44px] [&>button]:min-w-[44px]"
+                        title="Shared catalogs, separate from a Kit"
+                        content="These links open shared Test Setup and material records. To select versions or change a Kit's configuration, use Open Kit above. Locked Kit versions retain their exact selections."
+                    />
+                </div>
                 <p class="text-muted-foreground text-sm">
                     Manage standalone test setups, answer sheets, and question booklets independently of any Test Kit.
                 </p>
@@ -183,11 +202,12 @@
                         </p>
                     </div>
                     <div class="border-border/60 mt-4 border-t pt-3">
-                        <Link href={actions.test_setup || '/setup/test-instruments'} class="block">
-                            <Button variant="outline" size="sm" class="min-h-10 w-full justify-between">
-                                <span>Manage Test Setup &amp; Scoring Rules</span>
-                                <ArrowRight class="size-4" aria-hidden="true" />
-                            </Button>
+                        <Link
+                            href={actions.test_setup || '/setup/test-instruments'}
+                            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-md px-1 text-sm underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
+                        >
+                            <span>Open Test Setup catalog</span>
+                            <ArrowRight class="size-4 shrink-0" aria-hidden="true" />
                         </Link>
                     </div>
                 </article>
@@ -207,11 +227,12 @@
                             </p>
                         </div>
                         <div class="border-border/60 mt-4 border-t pt-3">
-                            <Link href={actions.answer_sheets || '/setup/exam-materials/answer-sheets'} class="block">
-                                <Button variant="outline" size="sm" class="min-h-10 w-full justify-between">
-                                    <span>Manage Answer Sheets</span>
-                                    <ArrowRight class="size-4" aria-hidden="true" />
-                                </Button>
+                            <Link
+                                href={actions.answer_sheets || '/setup/exam-materials/answer-sheets'}
+                                class="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-md px-1 text-sm underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
+                            >
+                                <span>Open Answer Sheet catalog</span>
+                                <ArrowRight class="size-4 shrink-0" aria-hidden="true" />
                             </Link>
                         </div>
                     </article>
@@ -232,11 +253,12 @@
                             </p>
                         </div>
                         <div class="border-border/60 mt-4 border-t pt-3">
-                            <Link href={actions.booklets || '/setup/exam-materials/booklets'} class="block">
-                                <Button variant="outline" size="sm" class="min-h-10 w-full justify-between">
-                                    <span>Manage Question Booklets</span>
-                                    <ArrowRight class="size-4" aria-hidden="true" />
-                                </Button>
+                            <Link
+                                href={actions.booklets || '/setup/exam-materials/booklets'}
+                                class="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-md px-1 text-sm underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
+                            >
+                                <span>Open Booklet catalog</span>
+                                <ArrowRight class="size-4 shrink-0" aria-hidden="true" />
                             </Link>
                         </div>
                     </article>

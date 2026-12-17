@@ -1,0 +1,1167 @@
+
+                                <summary aria-label="Filter by program" class="flex h-14 cursor-pointer list-none items-center justify-between rounded-2xl px-4 text-sm font-medium text-gray-700 transition-all hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#0632A0]/20">
+                                    <span>All Programs</span>
+                                    <span aria-hidden="true" class="text-gray-400">▾</span>
+                                </summary>
+                                <div class="absolute left-0 z-30 mt-2 w-[min(28rem,85vw)] rounded-2xl border border-blue-100 bg-white p-3 shadow-lg">
+                                    <input wire:model.live.debounce.300ms="programSearch" type="search" placeholder="Search programs..." aria-label="Search programs" class="mb-2 w-full rounded-xl border-gray-200 text-sm focus:border-[#0632A0] focus:ring-[#0632A0]/20">
+                                    <div class="max-h-60 space-y-1 overflow-y-auto">
+                                                                                <!--[if BLOCK]><![endif]-->                                            <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Associate Degree in Computer Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="2" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Associate Diploma in Enterprise Development</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="30" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Associate in Automotive Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="34" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Associate in Business Administration</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="51" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Associate in Computer Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="62" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Associate in Electronics Technician</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1805" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor in Human Services</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1721" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor in Industrial Design</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="103" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor in Nursing</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="104" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor in Office Administration</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="109" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor in Physical Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="113" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor in Public Administration</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="119" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor in Science in Entrepreneurship</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="121" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor in Secondary Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="124" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor in Special Needs Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="129" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor in Technical and Vocational Teacher Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="138" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Agricultural Entrepreneurship</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="139" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Agricultural Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="140" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Agriculture</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="144" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Art in Communication</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="146" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1887" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in Arts Classical/Philosophy</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="169" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in Broadcasting</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="182" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in Communication</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="210" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in Economics</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="212" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in English</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="218" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in English Language</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="219" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in English Language Studies</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="241" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in History</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="255" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in Journalism</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="274" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in Literature</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="287" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in Mathematics</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="307" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in Peace Studies</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="311" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in Philosophy</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1829" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in Philosophy Track I: Teaching</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1830" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in Philosophy Track Iii: Foreign Service and International Relation</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="314" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in Political Science</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="320" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in Psychology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="323" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in Religious and Values Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="333" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in Sociology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="340" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Arts in Theology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="343" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Automotive Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="360" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Culture and Arts Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="365" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Drafting Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1708" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Early Childhood Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="366" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Education in Early Childhood Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="369" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Education in Special Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="373" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Elementary Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1740" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Elementary Education with Specialization in Pre-School Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="374" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Engineering Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="383" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Food Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="384" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Forensic Science</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="392" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Industrial Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1779" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Industrial Technology in Apparel and Fashion Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1789" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Industrial Technology in Architectural Drafting Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1780" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Industrial Technology in Automotive Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1786" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Industrial Technology in Culinary Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1781" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Industrial Technology in Electrical Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1782" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Industrial Technology in Electronics Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1783" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Industrial Technology in Food Preparation and Services Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1784" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Industrial Technology in Heating, Ventilating, Airconditioning and Refrigeration Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1785" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Industrial Technology in Mechanical Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1787" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Industrial Technology in Mechatronics Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1788" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Industrial Technology in Welding &amp; Fabrication Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1832" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Industrial Technology in Welding and Fabrication Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="398" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Laws</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="399" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Library and Information Science</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1838" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Library Information Science</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1762" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Music</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1806" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Music in Music Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1807" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Music in Music Performance</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1700" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Physical Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1725" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Public Administration</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1698" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Accountancy</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1935" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Accounting and Information Systems</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1728" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Accounting Information System</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1777" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Accounting Information Systems</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="389" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Accounting Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1774" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Agri-business</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1712" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Agribusiness</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1710" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Agricultural and Biosystems Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1883" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Agricultural Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1709" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Agriculture</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1715" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Agriculture major in Animal Science</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1716" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Agriculture major in Crop Science</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="402" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Agroforestry</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="418" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Applied Mathematics</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="426" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Architecture</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="432" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Automotive Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="450" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Biology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="457" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Business Administration</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1742" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Business Administration,</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1744" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Business Administration, major in Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="466" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Business in Administration</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="472" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Chemistry</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="477" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Civil Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="479" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Civil Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="481" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Clinical Pharmacy</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="483" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Commerce</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="496" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Computer Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="499" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Computer Science</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1697" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Criminology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1929" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Criminology Thru Expanded Tertiary Education Equivalency and Accreditation</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1928" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Custom Administration</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1926" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Customs Administration</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1822" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Development Communication</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1840" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Digital Illustration and Animation</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1743" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Economics</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1818" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Economics (2020)</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1731" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Electrical Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1719" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Electrical Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1808" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Electronics and Communication Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1754" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Electronics and Communications Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1814" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Electronics Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1717" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Electronics Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1792" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Entertainment &amp; Multimedia Computing</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1847" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Entertainment and Multimedia Computing</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1793" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Entertainment Multimedia Computing </span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1878" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Entrepreneurial Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1699" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Entrepreneurship</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1841" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Environmental Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1765" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Environmental Science</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1730" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Exercise and Sports Science</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1986" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Exercise and Sports Sciences</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1776" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Fisheries</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1759" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Food Service and Institutional Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1718" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Food Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="505" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Forestry</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="509" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Geodetic Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="513" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Geology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="529" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Hospitality and Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="532" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Hospitality Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="537" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Hotel and Restaurant Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="549" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Human Resource Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="558" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Industrial Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="565" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Industrial Security Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="566" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Industrial Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="572" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Information Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="574" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Information Systems</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="575" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Information Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="581" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Interior Design</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="583" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Internal Auditing</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1798" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Management Accounting</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1850" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Marine Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1750" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Marine Transportation</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1764" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Mathematics</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1846" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Mechanical Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1720" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Mechanical Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1760" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Medical Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="2232" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Medical Technoogy</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1702" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Midwifery</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1925" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Naval Architecture and Marine Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1741" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Nursing</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1763" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Nutrition and Dietetics</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1707" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Office Administration</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1819" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Pharmacy</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1755" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Physical Therapy</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="606" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Psychology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="613" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Radiologic Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="631" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Sanitary Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="632" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Secondary Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="636" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Social Work</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="639" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Special Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="660" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Tourism</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="664" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Tourism Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="671" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Travel Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="673" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science in Zoology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="677" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science Management Accounting</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="678" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science Marine Biology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="680" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Science Mechanical Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="687" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Secondary Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="2246" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>BACHELOR OF SECONDARY EDUCATION (BSED)</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1706" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Secondary Education Major in English</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1738" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Secondary Education Major in Filipino </span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1735" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Secondary Education Major in Mathematics</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1736" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Secondary Education Major in Science </span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1739" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Secondary Education Major in Social Studies</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1737" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Secondary Education Major in Values Education </span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="688" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Secondary in English</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="692" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Special Needs Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1727" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Technical Vocational Teacher Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1809" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Technical Vocational Teacher Education with especialization in Automotive Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1726" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Technical Vocational Teacher Education with specialization in Computer Hardware Servicing</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="700" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Technical-Vocational Teacher Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="704" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="706" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Technology and Livelihood Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1733" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Bachelor of Technology and Livelihood Education Major in Information and Communication Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1937" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Batsilyer Ng Sining Sa Filipino</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1794" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>BS in Information Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1722" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Certificate as Assistant Electrician</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1918" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Certificate As Electronics Technician</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1723" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Certificate as Junior Electrical Craftsman</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1724" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Certificate as Senior Electrical Craftsman</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="724" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Certificate in Agricultural Science</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="730" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Certificate in Automotive Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="772" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Certificate in Entrepreneurial Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="796" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Certificate in Midwifery</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="798" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Certificate in Office Administration</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="807" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Certificate in Professional Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="809" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Certificate in Professional Teaching</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="851" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Certificate of Proficiency</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="859" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Certificate of Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="868" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Diploma in Agricultural Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="880" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Diploma in Automotive Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="898" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Diploma in College Teaching</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1791" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Diploma in Educational Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="930" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Diploma in Electronics Technician</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1001" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Diploma in Midwifery</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1820" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor in Business Administration</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1068" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor in Business Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1097" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Business Administration</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1098" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Business Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1101" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Dental Medicine</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1104" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1110" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Education in Education Leadership and Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1113" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Education in Language Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1114" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Education in Science Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1129" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Medicine</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1136" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Philosophy</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1167" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Philosophy in Business Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1184" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Philosophy in Criminal Justice</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1198" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Philosophy in Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1204" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Philosophy in Education Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1772" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Philosophy in Educational Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1261" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Philosophy in Language and Literacy Development</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1268" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Philosophy in Major in Education Foundations</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1277" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Philosophy in Mathematics Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1376" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Philosophy Major in Filipino</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1385" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Philosophy Major in Human Resource Development</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1386" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Philosophy Major in Human Resource Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1402" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Philosophy Major in Mathematics Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1440" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Public Administration</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1443" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Public Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1454" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Doctor of Veterinary Medicine</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1704" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Hospitality Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1934" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Junior Secretarial Course</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1701" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>JURIS DOCTOR</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1494" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master in Arts in Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1501" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master in Business Administration</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1507" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master in Business Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1515" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master in Computer Science</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1525" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master in Culture and Arts Studies</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1539" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master in Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1544" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master in Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1594" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master in Information Technology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1611" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master in Language and Literature</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1614" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master in Library and Information Science</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1623" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master in Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1632" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master in Mathematics</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1638" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master in Nursing</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1803" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master in Nursing Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1654" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master in Public Administration</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1657" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master in Public Affairs</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1812" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of arts Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1766" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Agricultural Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1748" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1855" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Education Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1752" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Educational Management</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1767" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in English</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1931" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Filipino</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1778" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Filipino Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1775" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Guidance and Counseling</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1768" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Industrial Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1930" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Library Science</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1773" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Mathematics Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1790" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Nursing</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1836" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Philosophy</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1833" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Psychology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="2011" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Science Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1816" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Teaching</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1769" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Teaching Biology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1770" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Teaching Chemistry</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1771" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Teaching Physics</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1747" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Arts in Theology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1834" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Computer Graphics and Animation</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1824" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Education</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1844" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Engineering</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1869" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Public Administration</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1835" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Science in Accountancy</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1821" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Science in Computer Science</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1843" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Science in Criminal Justice</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1749" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Science in Criminology</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1933" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Science in Environmental Science</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1804" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Master of Science in Social Work</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1705" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Midwifery</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1703" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Nursing</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1946" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Refresher Course</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1753" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Teacher Certificate Program</span>
+                                            </label>
+                                                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-blue-50">
+                                                <input type="checkbox" wire:model.live="selectedProgramIds" value="1924" class="rounded border-gray-300 text-[#0632A0] focus:ring-[#0632A0]">
+                                                <span>Two-Year Course in Hotel and Restaurant Management</span>
+                                            </label>
+                                        <!--[if ENDBLOCK]><![endif]-->                                    </div>
+                                    <!--[if BLOCK]><![endif]--><!--[if ENDBLOCK]><![endif]-->                                </div>
+                            

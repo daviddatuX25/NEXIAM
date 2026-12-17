@@ -197,22 +197,22 @@
             {/each}
         </ul>
 
-        <div class="mt-2 border-t border-border/30 pt-2">
-            <table class="w-full border-collapse text-left text-xs" aria-label="Test subject percentile values">
+        <div class="mt-2 overflow-x-auto border-t border-border/30 pt-2">
+            <table class="w-full min-w-[440px] border-collapse text-left text-xs" aria-label="Test subject percentile values">
                 <thead>
                     <tr class="text-muted-foreground">
-                        <th scope="col" class="px-1.5 py-1.5 font-semibold">Subject</th>
+                        <th scope="col" class="px-2 py-2 font-semibold">Test subject</th>
                         {#each SERIES as series (series.key)}
-                            <th scope="col" class="px-1.5 py-1.5 text-right font-semibold">{series.label}</th>
+                            <th scope="col" class="px-2 py-2 text-right font-semibold">{series.label}</th>
                         {/each}
                     </tr>
                 </thead>
                 <tbody>
                     {#each rows as row (row.key)}
                         <tr class="border-t border-border/30 text-foreground">
-                            <th scope="row" class="px-1.5 py-1.5 font-medium">{row.label}</th>
+                            <th scope="row" class="px-2 py-2 font-medium">{row.label}</th>
                             {#each row.values as value, index (`${row.key}-${index}`)}
-                                <td class="px-1.5 py-1.5 text-right font-mono tabular-nums">{displayValue(value)}</td>
+                                <td class="px-2 py-2 text-right font-mono tabular-nums">{displayValue(value)}</td>
                             {/each}
                         </tr>
                     {/each}

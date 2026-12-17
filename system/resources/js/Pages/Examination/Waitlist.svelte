@@ -52,18 +52,21 @@
 </svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="exam-waitlist">
         <PageHeaderBar
             title="Applicant Waitlist & Pool"
-            description="Applicants awaiting examination session allocation or blocked by intake prerequisites."
+            description="Review current readiness, filters, and applicants awaiting examination session allocation."
+            tourKey="exam-waitlist"
         >
             {#snippet actions()}
+                <div data-tour="exam-waitlist-actions" data-tour-spotlight>
                 <Link href={sessionIndexUrl()}>
                     <Button variant="outline" class="min-h-10 gap-2">
                         <ArrowLeft class="size-4" />
                         Back to Sessions
                     </Button>
                 </Link>
+                </div>
             {/snippet}
         </PageHeaderBar>
 

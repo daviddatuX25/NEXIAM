@@ -35,6 +35,21 @@ final readonly class ExamNotificationPolicy
     }
 
     /**
+     * Institutional baseline policy: send high-value exam schedule publication emails
+     * while keeping automated countdown reminder blasts off by default (inbox reminders
+     * remain active) to conserve outbound email quota.
+     */
+    public static function productionDefaults(): self
+    {
+        return new self(
+            version: 1,
+            publicationEmailEnabled: true,
+            reminderOffsetsMinutes: self::DEFAULT_REMINDER_OFFSETS_MINUTES,
+            reminderEmailEnabled: false,
+        );
+    }
+
+    /**
      * @param  array<string, mixed>|null  $policy
      */
     public static function fromStorage(?array $policy): self

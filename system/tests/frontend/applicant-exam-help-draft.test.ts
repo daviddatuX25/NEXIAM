@@ -35,18 +35,8 @@ const draft = {
     subject: 'Question about exam timing',
     body: 'I would like to ask about an exam timing concern. Please review my request.',
 };
-const programDraft = {
-    reason: 'program_considering' as const,
-    principal_key: 'principal-own',
-    attempt_key: 'attempt-own',
-    office: 'guidance',
-    subject: 'Program plan update',
-    body: 'I am considering a change to my program plan. Please advise me about the current official program-choice process.',
-};
 
-type InquiryDraft = typeof draft | typeof programDraft;
-
-function props(inquiry_draft: InquiryDraft | null = draft) {
+function props(inquiry_draft: typeof draft | null = draft) {
     return {
         inquiries: [],
         next_cursor: null,
@@ -96,17 +86,6 @@ describe('applicant exam help draft', () => {
         await fireEvent.click(screen.getByRole('button', { name: 'Review inquiry' }));
         expect(screen.getByRole('heading', { name: 'Review inquiry before sending' })).toBeTruthy();
         expect(screen.getByText('My edited message')).toBeTruthy();
-        expect(fetchMock).not.toHaveBeenCalled();
-    });
-    it('opens an editable program-plan draft without sending it', async () => {
-        const fetchMock = vi.fn();
-        vi.stubGlobal('fetch', fetchMock);
-        render(OfficeInquiryWorkspace, { props: props(programDraft) });
-
-        await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
-        expect((screen.getByLabelText('Subject') as HTMLInputElement).value).toBe(programDraft.subject);
-        expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe(programDraft.body);
-        expect(screen.getByRole('button', { name: 'Review inquiry' })).toBeTruthy();
         expect(fetchMock).not.toHaveBeenCalled();
     });
 

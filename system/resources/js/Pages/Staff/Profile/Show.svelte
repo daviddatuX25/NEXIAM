@@ -1,5 +1,6 @@
 <script>
   import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
+  import CardCorner from '@/Components/kit/CardCorner.svelte';
   import AvatarSelector from '@/Pages/Staff/Profile/AvatarSelector.svelte';
   import { Button } from '@/Components/ui/button';
   import { Input } from '@/Components/ui/input';
@@ -8,8 +9,10 @@
   import * as Dialog from '@/Components/ui/dialog';
   import { router, useForm } from '@inertiajs/svelte';
   import { csrfHeaders } from '@/lib/utils';
+  import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+  import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+  import { resolvePageGuide } from '@/lib/walkthrough/page-guides';
   import { Check, Clock3, Copy, Link2, Link2Off, Lock, Mail, MapPin, Phone, ShieldCheck, User, X } from 'lucide-svelte';
-
   let { page_state = 'ready', user = null, directory = {}, security = null, email_confirmation = null } = $props();
   let emailRequestOpen = $state(false);
   let googleUnlinkDialogOpen = $state(false);
@@ -27,6 +30,7 @@
   let mfaSecondsRemaining = $state(600);
   let mfaConfirmFormElement = $state(null);
   let mfaRecoveryFormElement = $state(null);
+  let profileGuideOpen = $state(false);
   $effect(() => {
     if (!mfaSetup?.expires_at) {
       mfaSecondsRemaining = 600;
@@ -123,7 +127,13 @@
   }
 
   const breadcrumbs = [{ label: 'Staff', href: '/staff' }, { label: 'My Profile' }];
-  const nameForm = useForm({ name: user?.name ?? '' });
+  const nameForm = useForm({
+    first_name: user?.first_name ?? '',
+    middle_name: user?.middle_name ?? '',
+    last_name: user?.last_name ?? '',
+    suffix: user?.suffix ?? '',
+    credentials: user?.credentials ?? '',
+  });
   const passwordForm = useForm({ current_password: '', password: '', password_confirmation: '', totp_code: '' });
   const emailForm = useForm({ new_email: '', current_password: '', totp_code: '' });
   const confirmationForm = useForm({ current_password: '', totp_code: '' });
@@ -133,6 +143,15 @@
     room_number: directory?.room_number ?? '',
     consultation_hours: directory?.consultation_hours ?? '',
   });
+  const profileGuideContext = $derived({
+    pageState: page_state,
+    mfaEnrolled: Boolean(mfaIsEnrolled),
+    mfaRequired: Boolean(mfaIsRequired),
+    hasUnsavedChanges: Boolean(nameForm.isDirty || directoryForm.isDirty || passwordForm.isDirty || emailForm.isDirty),
+  });
+  const profileGuide = $derived(
+    resolvePageGuide('Staff/Profile/Show', '/staff/profile', { page_state, security }, profileGuideContext),
+  );
 
   const passwordCriteria = $derived([
     { label: 'At least 8 characters', met: passwordForm.password.length >= 8 },
@@ -144,7 +163,17 @@
 
   function submitName(event) {
     event.preventDefault();
-    nameForm.put('/staff/profile/name', { preserveScroll: true });
+    const unstructuredLegacy = !user?.first_name && !user?.middle_name && !user?.last_name && !user?.suffix;
+    nameForm.transform((data) => {
+      const payload = { ...data };
+      if (unstructuredLegacy && !data.first_name && !data.middle_name && !data.last_name && !data.suffix) {
+        delete payload.first_name;
+        delete payload.middle_name;
+        delete payload.last_name;
+        delete payload.suffix;
+      }
+      return payload;
+    }).put('/staff/profile/name', { preserveScroll: true });
   }
   function submitDirectory(event) {
     event.preventDefault();
@@ -325,9 +354,9 @@
 
 <StaffLayout {breadcrumbs}>
   {#if page_state === 'confirm_email'}
-    <div class="craft-card-depth mx-auto w-full max-w-lg rounded-xl border border-border/70 p-6">
-      <div class="mb-6 flex items-center gap-3">
-        <div class="flex size-9 items-center justify-center rounded-lg bg-primary/10">
+    <div class="craft-card-depth mx-auto w-full max-w-lg overflow-hidden rounded-xl p-6">
+      <div class="mb-6 flex items-center gap-3 border-b border-border/60 pb-4">
+        <div class="flex size-10 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 shadow-2xs">
           <Mail class="size-5 text-primary" aria-hidden="true" />
         </div>
         <div>
@@ -357,25 +386,61 @@
       </form>
     </div>
   {:else if page_state === 'ready'}
-    <div class="w-full max-w-7xl space-y-8">
+    <div class="w-full max-w-7xl space-y-8" data-xiam-surface="page:Staff/Profile/Show">
+      <div class="flex items-center gap-2">
+        <h1 class="text-2xl font-semibold tracking-tight">My Profile</h1>
+        {#if profileGuide}
+          <TourTriggerGlyph tourKey={profileGuide.id} pageKey="page:Staff/Profile/Show" location="beside the page heading" onclick={() => (profileGuideOpen = true)} />
+        {/if}
+      </div>
+      {#if profileGuide}
+        <XiamNpcDialog tourKey={profileGuide.id} pageKey="page:Staff/Profile/Show" context={profileGuideContext} definition={profileGuide} bind:open={profileGuideOpen} />
+      {/if}
       <div class="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start">
         <div class="space-y-8">
-      <section class="craft-card-depth rounded-xl border border-border/70 p-6">
-        <div class="mb-6 flex items-center gap-3">
-          <div class="flex size-9 items-center justify-center rounded-lg bg-primary/10">
+      <section class="craft-card-depth group/profile relative isolate overflow-hidden rounded-xl p-6 before:absolute before:inset-x-0 before:top-0 before:z-10 before:h-[2.5px] before:bg-primary/80" data-tour="profile-identity-card" data-tour-spotlight>
+        <CardCorner icon={User} />
+        <div class="mb-6 flex items-center gap-3 border-b border-border/60 pb-4">
+          <div class="flex size-10 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 shadow-2xs">
             <User class="size-5 text-primary" aria-hidden="true" />
           </div>
           <div>
             <h2 class="text-lg font-semibold text-foreground">Profile Information</h2>
-            <p class="text-sm text-muted-foreground">Update your name and email address.</p>
+            <p class="text-sm text-muted-foreground">Update your name parts and professional credentials.</p>
           </div>
         </div>
 
-        <form onsubmit={submitName} class="space-y-4">
+        <form onsubmit={submitName} data-walkthrough-dirty={nameForm.isDirty || nameForm.processing ? 'true' : 'false'} class="space-y-4">
+          {#if !user?.first_name && !user?.middle_name && !user?.last_name && !user?.suffix && user?.name}
+            <p class="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">Current name on file: <span class="font-medium text-foreground">{user.name}</span>. Add structured name parts to update it.</p>
+          {/if}
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="space-y-2">
+              <label for="profile_first_name" class="text-sm font-medium leading-none">First name</label>
+              <Input id="profile_first_name" bind:value={nameForm.first_name} autocomplete="given-name" />
+              {#if nameForm.errors?.first_name}<p class="text-sm text-destructive">{nameForm.errors.first_name}</p>{/if}
+            </div>
+            <div class="space-y-2">
+              <label for="profile_middle_name" class="text-sm font-medium leading-none">Middle name (optional)</label>
+              <Input id="profile_middle_name" bind:value={nameForm.middle_name} autocomplete="additional-name" />
+              {#if nameForm.errors?.middle_name}<p class="text-sm text-destructive">{nameForm.errors.middle_name}</p>{/if}
+            </div>
+            <div class="space-y-2">
+              <label for="profile_last_name" class="text-sm font-medium leading-none">Last name</label>
+              <Input id="profile_last_name" bind:value={nameForm.last_name} autocomplete="family-name" />
+              {#if nameForm.errors?.last_name}<p class="text-sm text-destructive">{nameForm.errors.last_name}</p>{/if}
+            </div>
+            <div class="space-y-2">
+              <label for="profile_suffix" class="text-sm font-medium leading-none">Suffix (optional)</label>
+              <Input id="profile_suffix" bind:value={nameForm.suffix} autocomplete="honorific-suffix" />
+              {#if nameForm.errors?.suffix}<p class="text-sm text-destructive">{nameForm.errors.suffix}</p>{/if}
+            </div>
+          </div>
           <div class="space-y-2">
-            <label for="name" class="text-sm font-medium leading-none">Name</label>
-            <Input id="name" bind:value={nameForm.name} required autocomplete="name" />
-            {#if nameForm.errors?.name}<p class="text-sm text-destructive">{nameForm.errors.name}</p>{/if}
+            <label for="profile_credentials" class="text-sm font-medium leading-none">Credentials (optional)</label>
+            <Input id="profile_credentials" bind:value={nameForm.credentials} placeholder="e.g. RGC, RPm" />
+            {#if nameForm.errors?.credentials}<p class="text-sm text-destructive">{nameForm.errors.credentials}</p>{/if}
+            <p class="text-sm text-muted-foreground">Add or clear professional credentials that appear on your result-sheet signature.</p>
           </div>
           <div class="flex items-center gap-3 pt-2">
             <Button type="submit" disabled={nameForm.processing}>
@@ -385,12 +450,12 @@
           </div>
         </form>
 
-        <div class="mt-6 space-y-4 border-t border-border pt-5">
+        <div class="recessed-well mt-6 space-y-4 rounded-lg p-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Email address</p>
-              <p class="mt-1 flex items-center gap-2 text-sm font-medium">
-                <Mail class="size-4 text-muted-foreground" aria-hidden="true" />{user.email}
+              <p class="mt-1 flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Mail class="size-4 text-primary" aria-hidden="true" />{user.email}
               </p>
             </div>
             {#if security.pending_email}
@@ -443,21 +508,22 @@
           {/if}
 
 
-          <div class="flex flex-wrap gap-2 pt-1" aria-label="Staff assignment details">
-            {#if user.office}<span class="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">Office: {user.office}</span>{/if}
-            {#if user.status}<span class="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">Status: {user.status}</span>{/if}
+          <div class="flex flex-wrap gap-2 border-t border-border/60 pt-3" aria-label="Staff assignment details">
+            {#if user.office}<span class="rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-medium text-foreground shadow-2xs">Office: {user.office}</span>{/if}
+            {#if user.status}<span class="rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-medium text-foreground shadow-2xs">Status: {user.status}</span>{/if}
             {#each user.roles ?? [] as role (typeof role === 'string' ? role : role.name)}
               {@const roleName = typeof role === 'string' ? role : (role.display_name ?? role.name ?? 'Staff')}
-              <span class="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">Role: {roleName.replaceAll('_', ' ').replace(/\b\w/g, (character) => character.toUpperCase())}</span>
+              <span class="rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">Role: {roleName.replaceAll('_', ' ').replace(/\b\w/g, (character) => character.toUpperCase())}</span>
             {/each}
           </div>
         </div>
       </section>
       <AvatarSelector currentAvatar={user.avatar ?? { type: 'initials', preset: null, url: null }} name={user.name ?? ''} />
 
-      <section class="craft-card-depth rounded-xl border border-border/70 p-6">
-        <div class="mb-6 flex items-center gap-3">
-          <div class="flex size-9 items-center justify-center rounded-lg bg-sky-500/10">
+      <section class="craft-card-depth group/profile relative isolate overflow-hidden rounded-xl p-6 before:absolute before:inset-x-0 before:top-0 before:z-10 before:h-[2.5px] before:bg-sky-500/80" data-tour="profile-office-section" data-tour-spotlight>
+        <CardCorner icon={MapPin} tone="info" />
+        <div class="mb-6 flex items-center gap-3 border-b border-border/60 pb-4">
+          <div class="flex size-10 items-center justify-center rounded-lg border border-sky-500/25 bg-sky-500/10 shadow-2xs">
             <MapPin class="size-5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
           </div>
           <div>
@@ -509,9 +575,10 @@
       </section>
         </div>
         <div class="space-y-8">
-          <section class="craft-card-depth rounded-xl border border-border/70 p-6">
-            <div class="mb-6 flex items-center gap-3">
-              <div class="flex size-9 items-center justify-center rounded-lg bg-amber-500/10">
+          <section class="craft-card-depth group/profile relative isolate overflow-hidden rounded-xl p-6 before:absolute before:inset-x-0 before:top-0 before:z-10 before:h-[2.5px] before:bg-amber-500/80">
+            <CardCorner icon={Lock} tone="warning" />
+            <div class="mb-6 flex items-center gap-3 border-b border-border/60 pb-4">
+              <div class="flex size-10 items-center justify-center rounded-lg border border-amber-500/25 bg-amber-500/10 shadow-2xs">
                 <Lock class="size-5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
               </div>
               <div>
@@ -541,9 +608,9 @@
                   {#if passwordForm.errors?.totp_code}<p class="text-sm text-destructive">{passwordForm.errors.totp_code}</p>{/if}
                 </div>
               {/if}
-              <ul class="grid gap-1 text-xs sm:grid-cols-2" aria-label="Password criteria">
+              <ul class="recessed-well grid gap-1.5 rounded-lg p-3 text-xs sm:grid-cols-2" aria-label="Password criteria">
                 {#each passwordCriteria as criterion (criterion.label)}
-                  <li class={criterion.met ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'}>
+                  <li class={criterion.met ? 'font-medium text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'}>
                     <span aria-hidden="true">{criterion.met ? '✓' : '○'}</span> {criterion.label}
                   </li>
                 {/each}
@@ -556,9 +623,10 @@
               </div>
             </form>
           </section>
-      <section id="security" class="craft-card-depth scroll-mt-24 rounded-xl border border-border/70 p-6">
-        <div class="flex items-center gap-3">
-          <div class="flex size-9 items-center justify-center rounded-lg bg-primary/10">
+      <section id="security" class="craft-card-depth group/profile relative isolate scroll-mt-24 overflow-hidden rounded-xl p-6 before:absolute before:inset-x-0 before:top-0 before:z-10 before:h-[2.5px] before:bg-primary/80" data-tour="profile-security-section" data-tour-spotlight>
+        <CardCorner icon={ShieldCheck} />
+        <div class="flex items-center gap-3 border-b border-border/60 pb-4">
+          <div class="flex size-10 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 shadow-2xs">
             <ShieldCheck class="size-5 text-primary" aria-hidden="true" />
           </div>
           <div>
@@ -603,7 +671,7 @@
           </div>
         {/if}
 
-        <div class="mt-5 rounded-lg border border-border/70 bg-muted/20 p-4">
+        <div class="recessed-well mt-5 rounded-lg p-4">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="space-y-1">
               <p class="text-sm font-semibold text-foreground">Two-Factor Login Requirement</p>
@@ -635,9 +703,10 @@
           </div>
         </div>
       </section>
-      <section class="craft-card-depth rounded-xl border border-border/70 p-6">
-        <div class="mb-5 flex items-center gap-3">
-          <div class="flex size-9 items-center justify-center rounded-lg bg-primary/10">
+      <section class="craft-card-depth group/profile relative isolate overflow-hidden rounded-xl p-6 before:absolute before:inset-x-0 before:top-0 before:z-10 before:h-[2.5px] before:bg-foreground/30">
+        <CardCorner icon={Link2} tone="neutral" />
+        <div class="mb-5 flex items-center gap-3 border-b border-border/60 pb-4">
+          <div class="flex size-10 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 shadow-2xs">
             <Link2 class="size-5 text-primary" aria-hidden="true" />
           </div>
           <div>

@@ -7,6 +7,7 @@ use App\Models\Admission\ApplicantAccount;
 use App\Models\Auth\StaffActivationVoucher;
 use App\Models\Auth\StaffAuthenticationState;
 use App\Models\Auth\StaffProviderIdentity;
+use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Department;
 use App\Models\Foundation\Program;
 use Database\Factories\UserFactory;
@@ -140,5 +141,69 @@ class User extends Authenticatable
             activeCycleCode: $profile->active_cycle_code,
             departmentId: $departmentId,
         );
+    }
+
+    public function isInstitutionalSuperadmin(): bool
+    {
+        $profile = $this->staffProfile()->first();
+
+        return $profile !== null
+            && $profile->isActive()
+            && $profile->deactivated_at === null
+            && $profile->institution_id !== null
+            && $profile->office === 'admin'
+            && $this->hasRole('institutional_admin')
+            && ! $this->applicantAccount()->exists();
+    }
+
+    public function resolvedActiveCycle(): ?AcademicCycle
+    {
+        $scope = $this->actorScope();
+        if ($scope->institutionId === null) {
+            return null;
+        }
+
+        if (is_string($scope->activeCycleCode) && $scope->activeCycleCode !== '') {
+            $matched = AcademicCycle::query()
+                ->where('institution_id', $scope->institutionId)
+                ->where('code', $scope->activeCycleCode)
+                ->where('is_active', true)
+                ->first();
+            if ($matched !== null) {
+                return $matched;
+            }
+        }
+
+        if ($this->isInstitutionalSuperadmin()) {
+            return AcademicCycle::query()
+                ->where('institution_id', $scope->institutionId)
+                ->where('is_active', true)
+                ->latest('id')
+                ->first();
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function scopedProgramCodesForAcademicSurface(): array
+    {
+        $scope = $this->actorScope();
+        if ($scope->institutionId === null) {
+            return [];
+        }
+
+        if ($this->isInstitutionalSuperadmin()) {
+            return Program::query()
+                ->where('institution_id', $scope->institutionId)
+                ->where('is_active', true)
+                ->orderBy('code')
+                ->pluck('code')
+                ->all();
+        }
+
+        return $scope->programCodes;
     }
 }

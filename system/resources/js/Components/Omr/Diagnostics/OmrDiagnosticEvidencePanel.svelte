@@ -61,6 +61,7 @@
     } = $props();
 
     const normalizedPage = $derived(normalizeEvidencePage(page));
+    let stencilOpaque = $state(false);
     const identityWriteIn = $derived(
         normalizedPage?.sheet_map?.identity_write_in ?? null,
     );
@@ -1528,6 +1529,7 @@
                                                         <OmrRegionCrop
                                                             item={view}
                                                             machine={view?.machine}
+                                                            stencilOpaque={stencilOpaque}
                                                             expected={blindReview
                                                                 ? { option: null }
                                                                 : view?.expected_evidence}
@@ -1709,6 +1711,14 @@
                         Stencil is unavailable without expected bubble geometry.
                     </p>
                 {/if}
+                {#if activeMode === 'stencil' && !blindReview && stencilTruthAvailable}
+                    <button
+                        type="button"
+                        class="border-border bg-background text-foreground focus-visible:ring-ring mx-3 my-2 min-h-11 self-start rounded-md border px-3 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none"
+                        aria-pressed={!stencilOpaque}
+                        onclick={() => (stencilOpaque = !stencilOpaque)}
+                    >Show other marks</button>
+                {/if}
 
                 <OmrSheetEvidenceCanvas
                     sheetMap={normalizedPage.sheet_map}
@@ -1716,6 +1726,7 @@
                     mode={activeMode}
                     selectedId={selectedSheetItemId}
                     blind={blindReview}
+                    stencilOpaque={stencilOpaque}
                     onSelect={selectSheetItem}
                 />
             </section>
@@ -1916,6 +1927,7 @@
                                         </button>
                                         <div class="queue-bubbles" role="cell">
                                             <OmrRegionCrop
+                                                stencilOpaque={stencilOpaque}
                                                 item={normalizedItem}
                                                 machine={normalizedItem?.machine}
                                                 expected={blindReview &&

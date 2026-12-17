@@ -5,8 +5,10 @@
     import ApplicantLayout from '@/Pages/Applicant/ApplicantLayout.svelte';
     import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
     import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+    import { buildApplicantScheduleTourContext } from '@/lib/walkthrough/tours/applicant-exam-schedule';
     import E2PageState from '@/Pages/Admission/E2PageState.svelte';
     import ReservationSlotList from '@/Components/applicant/ReservationSlotList.svelte';
+    import IcatApplicationFormDownloads from '@/Components/Admission/IcatApplicationFormDownloads.svelte';
     import ReservationConfirmSheet from '@/Components/applicant/ReservationConfirmSheet.svelte';
     import ApplicantScheduleCalendar from '@/Components/applicant/ApplicantScheduleCalendar.svelte';
     import { Badge } from '@/Components/ui/badge';
@@ -30,6 +32,7 @@
         ShieldAlert,
     } from 'lucide-svelte';
     import VenueCompassHud from '@/Components/Wayfinding/VenueCompassHud.svelte';
+    import { displayApplicationNumber } from '@/lib/application-number';
     let {
         page_state = 'denied',
         attempt = null,
@@ -38,24 +41,45 @@
         calendar_days = [],
         slot_switch = null,
         message = '',
+        icat_form = null,
         has_assigned_seat_instruction = false,
+        scheduling_policy = null,
     } = $props();
     const page = usePage();
+    let scheduleSnapshotStatus = $state('checking');
+    let isOnline = $state(false);
+
+    function isValidPublishedScheduleSnapshot(snapshot) {
+        const session = snapshot?.assignment?.session;
+        return snapshot?.page_state === 'assigned_published'
+            && session?.published === true
+            && ['published', 'in_progress', 'completed'].includes(session.status);
+    }
     onMount(() => {
         let active = true;
         let inFlight = false;
         let timer = null;
         const refresh = () => {
-            if (
-                !active ||
-                !assignment?.session ||
-                document.visibilityState !== 'visible' ||
-                !navigator.onLine ||
-                inFlight
-            ) {
+            if (!active) {
                 return;
             }
+            if (!navigator.onLine) {
+                isOnline = false;
+                scheduleSnapshotStatus = 'unknown';
+                return;
+            }
+            isOnline = true;
+            if (!assignment?.session) {
+                scheduleSnapshotStatus = 'unknown';
+                return;
+            }
+            if (document.visibilityState !== 'visible' || inFlight) {
+                return;
+            }
+
             inFlight = true;
+            scheduleSnapshotStatus = 'checking';
+            let responseHandled = false;
             router.reload({
                 only: [
                     'page_state',
@@ -65,11 +89,32 @@
                     'has_assigned_seat_instruction',
                     'pipeline',
                     'message',
+                    'icat_form',
+                    'scheduling_policy',
                 ],
                 preserveState: true,
                 preserveScroll: true,
+                onSuccess: (freshPage) => {
+                    responseHandled = true;
+                    if (!active) {
+                        return;
+                    }
+                    isOnline = navigator.onLine;
+                    scheduleSnapshotStatus = isOnline && isValidPublishedScheduleSnapshot(freshPage.props)
+                        ? 'current'
+                        : 'unknown';
+                },
+                onError: () => {
+                    responseHandled = true;
+                    if (active) {
+                        scheduleSnapshotStatus = 'unknown';
+                    }
+                },
                 onFinish: () => {
                     inFlight = false;
+                    if (active && !responseHandled) {
+                        scheduleSnapshotStatus = 'unknown';
+                    }
                 },
             });
         };
@@ -91,15 +136,27 @@
                 refresh();
                 start();
             } else {
+                scheduleSnapshotStatus = 'unknown';
                 stop();
             }
         };
         const onOnline = () => {
+            isOnline = navigator.onLine;
             refresh();
             start();
         };
-        const onOffline = () => stop();
-        if (document.visibilityState === 'visible' && navigator.onLine) start();
+        const onOffline = () => {
+            isOnline = false;
+            scheduleSnapshotStatus = 'unknown';
+            stop();
+        };
+        isOnline = navigator.onLine;
+        if (isOnline) {
+            refresh();
+            start();
+        } else {
+            scheduleSnapshotStatus = 'unknown';
+        }
         document.addEventListener('visibilitychange', onVisibilityChange);
         window.addEventListener('online', onOnline);
         window.addEventListener('offline', onOffline);
@@ -141,7 +198,7 @@
     function scheduledTimeRange(session) {
         return session.start_time
             ? formatTimeRange(session.start_time, session.end_time)
-            : `${formatInstantTime(session.scheduled_at)}${session.effective_end_at ? ` – ${formatInstantTime(session.effective_end_at)}` : ''}`;
+            : `${formatInstantTime(session.scheduled_at)}${session.scheduled_end_at ? ` – ${formatInstantTime(session.scheduled_end_at)}` : ''}`;
     }
     let confirmOpen = $state(false);
     let selectedSlot = $state(null);
@@ -172,10 +229,6 @@
                   }
                 : null),
     );
-    const allSlots = $derived(
-        (calendar_days ?? []).flatMap((day) => day.slots ?? []),
-    );
-    const availableSlots = $derived(allSlots.filter((slot) => !slot.full));
 
     $effect(() => {
         const selectableDays = activeCalendarDays.filter((day) =>
@@ -232,40 +285,10 @@
             })),
     );
 
-    const scheduleContext = $derived.by(() => {
-        const entityKey = String(attempt?.id ?? 'anonymous');
-        const hasAnySelectable = availableSlots.length > 0;
-        const isPub = Boolean(assignment?.session?.published);
-        const safetyKey = `${page_state}:${application?.needs_correction ? 'correction' : 'ok'}:${isPub ? 'pub' : 'unpub'}:${hasAnySelectable ? 'avail' : 'full'}:${has_assigned_seat_instruction === true ? 'assigned-seat-instruction' : 'no-seat-instruction'}`;
-
-        return {
-            entityKey,
-            safetyKey,
-            freshness: 'current',
-            pageState: page_state,
-            hasAssignedSeatInstruction: has_assigned_seat_instruction === true,
-            message: message || '',
-            needsCorrection: Boolean(application?.needs_correction),
-            canOpenCorrection: Boolean(
-                application?.needs_correction &&
-                application?.actions?.some((a) => a.key === 'fix_application'),
-            ),
-            slotCount: allSlots.length,
-            availableSlotCount: availableSlots.length,
-            reservationError: null,
-            appointment: assignment?.session
-                ? {
-                      date: assignment.session.date ?? null,
-                      startTime: assignment.session.start_time ?? null,
-                      endTime: assignment.session.end_time ?? null,
-                      room: assignment.session.room ?? null,
-                      published: isPub,
-                      source: assignment.source ?? 'unknown',
-                  }
-                : null,
-            schedulingPolicy: null,
-        };
-    });
+    const scheduleContext = $derived(buildApplicantScheduleTourContext({
+        attempt, page_state, assignment, calendar_days, application, message,
+        has_assigned_seat_instruction, scheduling_policy,
+    }));
 
     const headline = $derived.by(() => {
         const map = {
@@ -430,7 +453,7 @@
 <svelte:head><title>Exam Schedule</title></svelte:head>
 
 <ApplicantLayout title="Exam Schedule">
-    <div class="mx-auto max-w-lg space-y-5">
+    <div class="mx-auto max-w-lg space-y-5" data-xiam-surface="applicant-exam-schedule">
         <div class="space-y-1">
             <div class="flex flex-wrap items-center gap-2">
                 <h1 class="text-2xl font-semibold tracking-tight">
@@ -439,13 +462,34 @@
                 <TourTriggerGlyph
                     tourKey="applicant-exam-schedule"
                     label="Need help with your exam schedule? Ask Kuya Xiam!"
+                    location="beside the exam schedule heading"
                     onclick={() => (tourOpen = true)}
                 />
             </div>
             {#if attempt}
                 <p class="text-muted-foreground font-mono text-sm">
-                    Applicant No. {attempt.reference_code}
+                    Application No. {displayApplicationNumber(attempt.reference_code)}
                 </p>
+                <div class="flex flex-wrap items-center gap-2 pt-1" role="status" aria-live="polite">
+                    {#if attempt.status === 'pending'}
+                        <Badge variant="outline">
+                            {attempt.requires_acceptance === false || scheduling_policy?.can_schedule_while_pending
+                                ? 'Exam-Eligible · Docs Pending'
+                                : 'Review pending'}
+                        </Badge>
+                    {:else if attempt.status === 'needs_correction'}
+                        <Badge variant="outline">Needs correction</Badge>
+                    {:else if attempt.status === 'accepted'}
+                        <Badge variant="outline">Accepted</Badge>
+                    {/if}
+                    {#if page_state === 'assigned_tentative'}
+                        <Badge variant="outline">Seat reserved · awaiting publication</Badge>
+                    {:else if page_state === 'assigned_published' && icat_form?.permit_template_id}
+                        <Badge variant="outline">Schedule published · official permit available</Badge>
+                    {:else if page_state === 'assigned_published'}
+                        <Badge variant="outline">Schedule published</Badge>
+                    {/if}
+                </div>
             {/if}
         </div>
 
@@ -467,8 +511,41 @@
             </Card.Root>
         {/if}
 
+        {#if icat_form?.attempt_id && icat_form?.permit_template_id}
+            <Card.Root class="border-primary/20 bg-primary/5" data-tour="exam-schedule-permit" data-tour-spotlight="">
+                <Card.Header class="pb-2">
+                    <Card.Title class="text-base">Optional Form 1b permit copy</Card.Title>
+                </Card.Header>
+                <Card.Content class="space-y-3">
+                    {#if !isOnline || scheduleSnapshotStatus === 'unknown'}
+                        <p class="text-sm text-muted-foreground" role="status">
+                            Could not confirm the latest schedule. Reconnect or refresh before copying any Form 1b date, time, or room.
+                        </p>
+                    {:else if scheduleSnapshotStatus === 'checking'}
+                        <p class="text-sm text-muted-foreground" role="status">
+                            Checking the latest published schedule. Do not copy its date, time, or room until confirmed.
+                        </p>
+                    {:else}
+                        {#if assignment?.session?.published && assignment?.session?.published_interval_available !== false}
+                            <p class="text-sm text-muted-foreground">
+                                Already printed Form 1b? Copy the date, time, and room shown here. No need to reprint.
+                            </p>
+                        {/if}
+                        {#if ['in_progress', 'completed'].includes(assignment?.session?.status)}
+                            <p class="text-sm text-muted-foreground">
+                                Do not copy actual session conduct times onto your paper form.
+                            </p>
+                        {/if}
+                        <IcatApplicationFormDownloads
+                            attemptId={icat_form.attempt_id}
+                            permitTemplateId={icat_form.permit_template_id}
+                        />
+                    {/if}
+                </Card.Content>
+            </Card.Root>
+        {/if}
         {#if application?.needs_correction}
-            <Card.Root class="border-amber-500/40 bg-amber-500/10">
+            <Card.Root class="border-amber-500/40 bg-amber-500/10" data-tour="exam-schedule-correction" data-tour-spotlight="">
                 <Card.Content class="space-y-3 p-4">
                     <p class="font-medium">Registrar needs a correction</p>
                     {#if application.correction_notes}
@@ -490,12 +567,13 @@
             <Card.Root
                 class="overflow-hidden border-amber-500/40 shadow-sm"
                 data-tour="exam-schedule-appointment"
+                data-tour-spotlight=""
             >
                 <Card.Header class="border-b bg-amber-500/10 pb-3">
                     <div
                         class="flex flex-wrap items-center justify-between gap-2"
                     >
-                        <Card.Title class="text-lg">Exam appointment</Card.Title
+                        <Card.Title class="text-lg">Seat reserved · schedule not yet published</Card.Title
                         >
                         <Badge
                             class="border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200"
@@ -504,27 +582,33 @@
                     </div>
                 </Card.Header>
                 <Card.Content class="space-y-4 pt-4">
-                    <div class="flex min-w-0 items-start gap-3">
-                        <CalendarDays
-                            class="text-primary mt-0.5 size-5 shrink-0"
-                        />
-                        <div class="min-w-0 space-y-1">
-                            <p class="font-medium break-words">
-                                {scheduledDateRange(assignment.session)}
-                            </p>
-                            <p
-                                class="text-muted-foreground text-sm break-words"
-                            >
-                                {scheduledTimeRange(assignment.session)}
+                    {#if assignment.session.date || assignment.session.scheduled_at}
+                        <div class="flex min-w-0 items-start gap-3">
+                            <CalendarDays
+                                class="text-primary mt-0.5 size-5 shrink-0"
+                            />
+                            <div class="min-w-0 space-y-1">
+                                <p class="font-medium break-words">
+                                    {scheduledDateRange(assignment.session)}
+                                </p>
+                                <p
+                                    class="text-muted-foreground text-sm break-words"
+                                >
+                                    {scheduledTimeRange(assignment.session)}
+                                </p>
+                            </div>
+                        </div>
+                        <div class="flex min-w-0 items-start gap-3">
+                            <MapPin class="text-primary mt-0.5 size-5 shrink-0" />
+                            <p class="min-w-0 font-medium break-words">
+                                {assignment.session.room ?? 'Room TBD'}
                             </p>
                         </div>
-                    </div>
-                    <div class="flex min-w-0 items-start gap-3">
-                        <MapPin class="text-primary mt-0.5 size-5 shrink-0" />
-                        <p class="min-w-0 font-medium break-words">
-                            {assignment.session.room ?? 'Room TBD'}
+                    {:else}
+                        <p class="text-muted-foreground text-sm leading-relaxed">
+                            Your exam seat is reserved in a draft session. Date, time, and room details will appear here once Guidance publishes the official exam schedule.
                         </p>
-                    </div>
+                    {/if}
                     <p class="text-muted-foreground text-sm leading-relaxed">
                         Need a special schedule arrangement?
                         <Link
@@ -602,6 +686,7 @@
             <Card.Root
                 class="border-primary/25 overflow-hidden shadow-sm"
                 data-tour="exam-schedule-slots"
+                data-tour-spotlight=""
             >
                 <Card.Header class="bg-primary/5 border-b pb-3">
                     <div>
@@ -657,6 +742,7 @@
             <Card.Root
                 class="border-primary/25 overflow-hidden shadow-sm"
                 data-tour="exam-schedule-appointment"
+                data-tour-spotlight=""
             >
                 <Card.Header class="bg-primary/5 border-b pb-3">
                     <Card.Title class="text-lg">
@@ -674,6 +760,11 @@
                 </Card.Header>
                 <Card.Content class="space-y-4 pt-4">
                     {#if assignment.session.status === 'in_progress' || assignment.session.status === 'completed'}
+                        {#if assignment.session.published_interval_available === false}
+                            <p class="text-sm text-muted-foreground" role="status">
+                                {assignment.session.published_interval_guidance}
+                            </p>
+                        {/if}
                         <dl class="space-y-2 text-sm">
                             <div>
                                 <dt class="text-muted-foreground">
@@ -701,6 +792,7 @@
                                     )}
                                 </dd>
                             </div>
+                            {#if assignment.session.published_interval_available !== false}
                             <div>
                                 <dt class="text-muted-foreground">
                                     Original scheduled start
@@ -723,9 +815,14 @@
                                           )}
                                 </dd>
                             </div>
+                            {/if}
                         </dl>
                         <p class="text-muted-foreground text-sm">
                             {assignment.session.code}
+                        </p>
+                    {:else if assignment.session.published_interval_available === false}
+                        <p class="text-sm text-muted-foreground" role="status">
+                            {assignment.session.published_interval_guidance}
                         </p>
                     {:else}
                         <div class="flex items-start gap-3">
@@ -788,7 +885,7 @@
                 </Card.Content>
             </Card.Root>
         {:else if page_state === 'waiting_for_reservation_open'}
-            <Card.Root>
+            <Card.Root data-tour="exam-schedule-status" data-tour-spotlight="">
                 <Card.Content class="space-y-3 p-6 text-center">
                     <CalendarDays
                         class="text-muted-foreground mx-auto size-8"
@@ -803,7 +900,7 @@
                 </Card.Content>
             </Card.Root>
         {:else if page_state === 'pending_acceptance'}
-            <Card.Root>
+            <Card.Root data-tour="exam-schedule-status" data-tour-spotlight="">
                 <Card.Content class="space-y-3 p-6 text-center">
                     <Clock3 class="text-muted-foreground mx-auto size-8" />
                     <p class="font-medium">Acceptance comes first</p>

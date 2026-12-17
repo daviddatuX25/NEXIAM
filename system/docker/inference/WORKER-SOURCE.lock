@@ -1,0 +1,8 @@
+# Recovered from system/storage/app/private/omr-candidate-safety-20261027/source-r2
+# Runtime worker image observed in agent://ReviewLiveCommits: sha256:dd71fb0057323d4b66c659c7a8c2464afc994587d8e135163f45239b57b086be
+# Source hashes identify the recovered selected worker files; they do not reproduce or replace the running image.
+detect.py=9fd5c7096fb9b926622c1e72f9cc99c88e71b41379725074c6dff60c96cadd16
+item_localization.py=5c664c56c4005b96345ef4c7e0fb559f8ab2363d8e68d517313766b4367bf649
+test_item_localization.py=031a2764b5f946778c4525722484fe7b26ebd7058332cb3f955cc29d70d9c7e2
+test_supported_item_geometry.py=38b27be2fcee4f95ed09bb1ffa80237881e7cd55ac28820dedfdefc5fb453264
+test_item_evidence.py=e996151f87129cc8647b2a4cbd80a3eebc13dd9c29f30df6d58d86bc18919b7b

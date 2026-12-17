@@ -467,7 +467,7 @@ class MonitoringRosterQuery
             ->forWorkspace()
             ->where('institution_id', $sessionInstitutionId)
             ->where('academic_cycle_id', $session->academic_cycle_id)
-            ->where('status', AdmissionAttempt::STATUS_ACCEPTED)
+            ->whereExamEligible()
             ->whereDoesntHave('examAssignments', fn ($q) => $q->active()->where('exam_session_id', $session->id))
             ->whereDoesntHave('examAssignments.submissionRecord');
         if ($usedAttemptIds !== []) {

@@ -107,7 +107,7 @@ DTOs must not contain raw passwords/challenge verifiers after the command bounda
 | `PublishExamSession` | Session, expected version | Authorized Test Administrator capability | Published session and audit | Schedule notification job |
 | `AssignProctorDuty` | Session, staff, effective period, reason, expected version, idempotency key | Test Administrator capability | Assignment and audit | Duty notification |
 | `RevokeProctorDuty` | Session, staff duty, reason, expected version | Test Administrator capability or approved duty owner | Revocation and audit | Duty/reconciliation notification |
-| `StartExamSession` | Session, expected version, optional force-open reason | Assigned Proctor or Test Administrator; force-open still requires approved session window | In-progress transition | None |
+| `StartExamSession` | Session, expected version, optional force-open reason | Assigned Proctor or Test Administrator; force-open still requires approved session window | In-progress transition | In-app notice to assigned active proctors and institution-scoped authorized Test Administrators |
 | `ExtendExamSession` | Session, duration/new effective end, reason, expected version | Assigned Proctor or Test Administrator under approved limit | One effective deadline/version update and audit | Roster/monitoring update |
 | `UnpublishExamSession` | Session, reason, expected version | Test Administrator capability before start | Return to draft and audit | Reconciliation/correction notification |
 | `RecordAttendance` | Assignment, outcome, expected version, idempotency key/client key | Active Proctor duty or Test Administrator capability | Idempotent attendance/audit | None |
@@ -457,6 +457,8 @@ Every adapter requires:
 - RAG citation/refusal thresholds and approved policy corpus;
 - YuKee artifact/specification manifest, checksum, loader/runtime contract, and expected-output fixtures;
 - operational SLOs and retry counts.
+
+**Founder decision (2026-10-16):** `StartExamSession` emits an in-app notice to assigned active proctors and institution-scoped authorized Test Administrators after the first successful start, including approved force-open starts. No email is sent. This decision supersedes GF-20:110's prior `None` effect and preserves the event's deduplicated transition semantics.
 
 ## 14. Exit criteria
 

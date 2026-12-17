@@ -48,6 +48,11 @@ use function getimagesizefromstring;
 use function hash;
 use function hash_equals;
 use function is_array;
+use function in_array;
+use function is_int;
+use function is_string;
+use function preg_match;
+use function strtoupper;
 use function round;
 use function strlen;
 
@@ -418,7 +423,7 @@ final class RunOmrSheetAnalysis
         ?OmrPreparedCaptureEvidence $prepared = null,
         int $pageRevision = 1,
     ): OmrProcessingRun {
-        $proposal = $this->project($request, $success, $snapshot, max(1, $pageRevision));
+        $proposal = $this->project($request, $success, $snapshot, max(1, $pageRevision), $runId);
         $alignedFields = $this->alignedFields($success);
         $alignedPath = $alignedFields['aligned_asset_path'] ?? null;
         $discardAlignedAsset = false;
@@ -456,6 +461,30 @@ final class RunOmrSheetAnalysis
                     return $run;
                 }
 
+                $persistedIssues = $success->issues;
+                foreach ((array) ($proposal['items'] ?? []) as $proposalItem) {
+                    if (! is_array($proposalItem) || ($proposalItem['geometry_review_required'] ?? false) !== true) {
+                        continue;
+                    }
+                    $issueExists = false;
+                    foreach ($persistedIssues as $issue) {
+                        if ($issue->code === OmrDetectionIssue::CODE_CANDIDATE_GEOMETRY_REVIEW_REQUIRED
+                            && $issue->areaCode === (string) $proposalItem['area_code']
+                            && $issue->questionNo === (int) $proposalItem['question_no']) {
+                            $issueExists = true;
+                            break;
+                        }
+                    }
+                    if (! $issueExists) {
+                        $persistedIssues[] = new OmrDetectionIssue(
+                            OmrDetectionIssue::CODE_CANDIDATE_GEOMETRY_REVIEW_REQUIRED,
+                            OmrDetectionIssue::SEVERITY_REQUIRED,
+                            (string) $proposalItem['area_code'],
+                            (int) $proposalItem['question_no'],
+                        );
+                    }
+                }
+
                 $sheet->issues()->where('page_no', (int) $run->page_no)->delete();
                 $sheet->issues()->createMany(array_map(fn ($issue): array => [
                     'page_no' => (int) $run->page_no,
@@ -469,7 +498,7 @@ final class RunOmrSheetAnalysis
                         'input_hash' => $request->inputHash,
                     ],
                     'version' => 1,
-                ], $success->issues));
+                ], $persistedIssues));
 
                 $page->update([
                     ...$alignedFields,
@@ -1058,32 +1087,38 @@ final class RunOmrSheetAnalysis
         OmrDetectionSuccess $success,
         OmrPinnedSnapshot $snapshot,
         int $pageRevision,
+        int $attemptId,
     ): array {
         if ($this->hasRequiredMisalignment($success)) {
             return $this->misalignedProposal($request, $success);
         }
 
-        $items = array_map(function (OmrDetectedItem $item) use ($snapshot, $request, $pageRevision): array {
+        $items = array_map(function (OmrDetectedItem $item) use ($snapshot, $request, $pageRevision, $success, $attemptId): array {
             $correctOption = $snapshot->correctOptionsByPosition[$item->position] ?? null;
-            $score = $item->selectedOption !== null && $correctOption !== null && $item->selectedOption === $correctOption ? 1 : 0;
-
+            $registeredGeometry = $this->registeredGeometry($request, $success, $item, $attemptId);
+            $geometryReviewRequired = $this->requiresGeometryReview($success, $item, $registeredGeometry);
+            $score = ! $geometryReviewRequired && $item->selectedOption !== null && $correctOption !== null && $item->selectedOption === $correctOption ? 1 : null;
             return [
                 'position' => $item->position,
                 'area_code' => $item->areaCode,
                 'area_id' => $snapshot->formalSubtestIdsByPosition[$item->position] ?? ($snapshot->areaIdsByCode[$item->areaCode] ?? null),
                 'question_no' => $item->questionNo,
-                'detected_answer' => $item->selectedOption,
+                'detected_answer' => $geometryReviewRequired ? null : $item->selectedOption,
                 'correct_option_code' => $correctOption,
-                'state' => $item->state,
-                'confidence' => $item->confidence,
+                'state' => $geometryReviewRequired ? OmrDetectedItem::STATE_UNREADABLE : $item->state,
+                'confidence' => $geometryReviewRequired ? null : $item->confidence,
                 'region' => $item->region->toArray(),
                 'observed_options' => $item->observedOptions,
                 'option_observations' => array_map(
                     static fn ($observation): array => $observation->toArray(),
                     $item->optionObservations,
                 ),
-                'issue_codes' => $item->issueCodes,
+                'issue_codes' => $geometryReviewRequired
+                    ? [...$item->issueCodes, OmrDetectionIssue::CODE_CANDIDATE_GEOMETRY_REVIEW_REQUIRED]
+                    : $item->issueCodes,
                 'legacy_evidence_limited' => $item->legacyEvidenceLimited,
+                'registered_geometry' => $registeredGeometry,
+                'geometry_review_required' => $geometryReviewRequired,
                 'evidence_hash' => hash('sha256', $item->evidenceHash."\0".$request->inputHash."\0".$pageRevision),
                 'score' => $score,
             ];
@@ -1101,7 +1136,12 @@ final class RunOmrSheetAnalysis
                 continue;
             }
 
-            $score = count(array_filter($areaItems, function (OmrDetectedItem $item) use ($snapshot): bool {
+            $geometryReviewRequired = count(array_filter(
+                $items,
+                static fn (array $item): bool => strtoupper((string) $item['area_code']) === strtoupper((string) $areaCode)
+                    && ($item['geometry_review_required'] ?? false) === true,
+            )) > 0;
+            $score = $geometryReviewRequired ? null : count(array_filter($areaItems, function (OmrDetectedItem $item) use ($snapshot): bool {
                 $correctOption = $snapshot->correctOptionsByPosition[$item->position] ?? null;
 
                 return $item->selectedOption !== null && $correctOption !== null && $item->selectedOption === $correctOption;
@@ -1146,6 +1186,109 @@ final class RunOmrSheetAnalysis
             'sheet_confidence' => $success->sheetConfidence,
             'per_area_scores' => $perArea,
             'items' => $items,
+        ];
+    }
+    /** @param array<string, mixed>|null $registeredGeometry */
+    private function requiresGeometryReview(
+        OmrDetectionSuccess $success,
+        OmrDetectedItem $item,
+        ?array $registeredGeometry,
+    ): bool {
+        if (($registeredGeometry['geometry_review_required'] ?? false) === true
+            || in_array(OmrDetectionIssue::CODE_CANDIDATE_GEOMETRY_REVIEW_REQUIRED, $item->issueCodes, true)) {
+            return true;
+        }
+
+        foreach ($success->issues as $issue) {
+            if ($issue->code === OmrDetectionIssue::CODE_CANDIDATE_GEOMETRY_REVIEW_REQUIRED
+                && ($issue->areaCode === null
+                    || ($issue->areaCode === $item->areaCode && $issue->questionNo === $item->questionNo))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+    /** @return array<string, mixed>|null */
+    private function registeredGeometry(
+        OmrDetectionRequest $request,
+        OmrDetectionSuccess $success,
+        OmrDetectedItem $item,
+        int $attemptId,
+    ): ?array {
+        $registered = null;
+        foreach ($success->registeredItems as $entry) {
+            if (is_array($entry)
+                && strtoupper((string) ($entry['area_code'] ?? '')) === strtoupper($item->areaCode)
+                && (int) ($entry['question_no'] ?? 0) === $item->questionNo) {
+                $registered = $entry;
+                break;
+            }
+        }
+
+        $options = is_array($registered['options'] ?? null) ? $registered['options'] : [];
+        $provenance = is_array($registered['geometry_provenance'] ?? null) ? $registered['geometry_provenance'] : [];
+        $aligned = $success->alignedImage ?? [];
+        $alignedHash = $aligned['hash'] ?? null;
+        $width = $aligned['width'] ?? null;
+        $height = $aligned['height'] ?? null;
+        $mapHash = $request->nativeBundleMetadata['mapping_hash'] ?? null;
+        if ($registered === null
+            || $options === []
+            || count($options) !== count($provenance)
+            || ! is_string($alignedHash)
+            || preg_match('/^[a-f0-9]{64}$/', $alignedHash) !== 1
+            || ! is_int($width)
+            || $width < 1
+            || ! is_int($height)
+            || $height < 1
+            || ! is_string($mapHash)
+            || preg_match('/^[a-f0-9]{64}$/', $mapHash) !== 1) {
+            return null;
+        }
+
+        $options = array_values($options);
+        $itemRegistration = is_array($registered['_registration'] ?? null)
+            ? $registered['_registration']
+            : (is_array($registered['registration'] ?? null) ? $registered['registration'] : []);
+        foreach ($options as $index => $option) {
+            $status = $provenance[$index]['status'] ?? null;
+            $region = $option['region'] ?? null;
+            if (! is_array($option)
+                || ! is_array($region)
+                || ! in_array($status, ['matched', 'inferred'], true)) {
+                return null;
+            }
+            $options[$index] = [
+                'code' => (string) ($option['code'] ?? ''),
+                'region' => $region,
+                'geometry_provenance' => [
+                    'status' => $status,
+                    'uncertainty_px' => is_numeric($provenance[$index]['uncertainty_px'] ?? null)
+                        ? (float) $provenance[$index]['uncertainty_px']
+                        : null,
+                ],
+            ];
+        }
+        $itemRegistration['geometry_review_required'] = ($itemRegistration['geometry_review_required'] ?? false) === true
+            || count(array_filter($options, static fn (array $option): bool => $option['geometry_provenance']['status'] === 'inferred')) > 0;
+
+        return [
+            'attempt_id' => $attemptId,
+            'source_image_hash' => $request->inputHash,
+            'aligned_image_hash' => $alignedHash,
+            'map_hash' => $mapHash,
+            'page_no' => $request->pageNo,
+            'frame' => 'aligned',
+            'page_asset' => [
+                'sha256' => $alignedHash,
+                'width' => $width,
+                'height' => $height,
+            ],
+            'geometry_source' => 'detector_registered_items',
+            'geometry_review_required' => $itemRegistration['geometry_review_required'],
+            'registration' => $itemRegistration,
+            'options' => $options,
         ];
     }
 

@@ -110,15 +110,15 @@ Row shape matches [`../project-context.md`](../project-context.md) §3.1.
 
 | Field | Value |
 |---|---|
-| Legacy source path(s) | `Proctor/` controllers; roster pages; permanent Proctor role (REJECT) |
-| Observed actor / scope | eligible staff via assignment |
-| Visible states | assigned / revoked / closed → denied |
-| Disposition | **REWRITE** |
-| FR/BR / GF links | FR-013; FR-033; GF-11 REQ-VS-006 |
-| Target command / page | `AssignProctorDuty` / `RevokeProctorDuty` |
-| Capability / scope / duty | exam.proctor.duty contextual |
-| Transaction / idempotency / audit | duty grant/revoke audited; disappears after close |
-| Notes / holds | Proctor is assignment-scoped, not permanent role. |
+| Legacy source path(s) | `Admin/ExamSessionController.php` session-edit `proctors()->sync(...)` and `Admin/TestScheduling/EditForm.svelte`; `Proctor/` controllers/roster consume assignments only; permanent Proctor role (REJECT) |
+| Observed actor / scope | Scheduling staff assign personnel; assigned staff consume the roster |
+| Visible states | authorized / denied; historical duty retained without current access |
+| Disposition | **REJECT active duty overlay** — founder supersession 2026-10-20; preserve historical evidence |
+| FR/BR / GF links | FR-013; FR-033; GF-11 REQ-VS-006; REQ-MON-007/008 |
+| Target command / page | Existing Test Administrator session/monitoring actions; remove active assign/revoke controls |
+| Capability / scope / duty | Existing Test Administrator capability, institution/Guidance/workspace scope; no duty prerequisite |
+| Transaction / idempotency / audit | Preserve historical duty/audit rows; ordinary conduct remains actor-attributed and audited |
+| Notes / holds | Owning change `exam-monitoring-attendance-and-walkin-accommodation` task 11 supersedes earlier contextual-duty target. No advance operator assignment required. |
 | Evidence targets | Pest feature + Playwright SCN-VS mapped in GF-11 §6.1 |
 
 ### REQ-VS-007 — Attendance / submission
@@ -135,6 +135,21 @@ Row shape matches [`../project-context.md`](../project-context.md) §3.1.
 | Transaction / idempotency / audit | idempotency key; legal-time window; actor attribution |
 | Notes / holds | Repeat with same key must not duplicate side effects. |
 | Evidence targets | Pest feature + Playwright SCN-VS mapped in GF-11 §6.1 |
+
+### REQ-MON-012 — Calendar-default Exam Monitoring hub
+
+| Field | Value |
+|---|---|
+| Legacy source path(s) | `legacy_codebase/application/resources/js/Pages/Admin/TestScheduling/Monitoring.svelte`; `legacy_codebase/application/app/Http/Controllers/Admin/ExamSessionController.php::monitoring` |
+| Observed actor / scope | Authorized Test Administrator; existing institution, Guidance office, and workspace scope |
+| Visible states | Active Conduct / paginated Conduct History; ready, empty, denied, filter-empty, and offline-stale |
+| Disposition | **ADD** Calendar to the existing greenfield Monitoring hub; preserve the legacy table/card baseline and current greenfield filters, polling, history pagination, and session links |
+| FR/BR / GF links | FR-014/FR-015; GF-11 REQ-VS-007; active change REQ-MON-012 |
+| Target command / page | Existing `ExamMonitoringController::monitoringIndex` projection; `Examination/MonitoringIndex.svelte`; shared `ExamSessionCalendar` |
+| Capability / scope / duty | Existing `guidance.exam.schedule` and institution/Guidance/workspace checks; no session-duty prerequisite or new authority |
+| Transaction / idempotency / audit | Layout/date selection is client-local and adds no write; existing route GET reconciliation and audit behavior remain unchanged |
+| Notes / holds | History calendar groups only the current paginator page. The legacy monitoring page has no calendar; this is an additive greenfield presentation change, not a new domain action. |
+| Evidence targets | Focused MonitoringIndex Vitest coverage plus authenticated 390px/1440px browser proof without session mutations |
 
 ### REQ-VS-008 — Manual scoring fallback
 
@@ -185,31 +200,31 @@ Row shape matches [`../project-context.md`](../project-context.md) §3.1.
 
 | Field | Value |
 |---|---|
-| Legacy source path(s) | legacy result/consultation pages and summary models |
-| Observed actor / scope | Guidance Counselor |
-| Visible states | draft / confirm / defer |
+| Legacy source path(s) | `ConsultationController.php`, `ReleaseController.php`, counseling pages, summary models |
+| Observed actor / scope | Guidance Counselor (`guidance.consultation.decide`) |
+| Visible states | queue / draft / decision-submitted / deferred / referred / online-call |
 | Disposition | **REWRITE** |
-| FR/BR / GF links | FR-023; FR-048; GF-11 REQ-VS-011 |
-| Target command / page | `RecordConsultationDraft` / `ConfirmConsultationDecision` / `Defer*` |
-| Capability / scope / duty | consultation.decide |
-| Transaction / idempotency / audit | human action + rationale; signals provenance only |
-| Notes / holds | Engines optional; counselor owns decision. |
-| Evidence targets | Pest feature + Playwright SCN-VS mapped in GF-11 §6.1 |
+| FR/BR / GF links | FR-023; FR-048; BR-022; BR-024; BR-025; GF-11 REQ-VS-011; SCN-VS-011 |
+| Target command / page | Existing F2F `RecordConsultationDecision`; explicit `POST /consultation/applicants/{attempt}/online/start`; existing Setup policy page and separate online view |
+| Capability / scope / duty | `guidance.consultation.decide` for outcome; `guidance.consultation.plan` for cycle toggle; acting authorized counselor pinned to an online encounter |
+| Transaction / idempotency / audit | Cycle-scoped versioned `online_enabled` toggle; explicit start freshly checks scope, eligible current-prepared attempt and active same-cycle booking if scheduled; direct uses bounded server TTL; no auto-release; preserves five-card modal |
+| Notes / holds | F2F remains default. Existing exception table rows are historical evidence only; no exception CRUD or target authorization. Toggle On alone never changes bookings, notices, or result delivery. Media readiness is separate and must be positively proven; otherwise start denied. Off fences starts/token/admission and media closure stays pending until acknowledged. Handover remains on result-delivery surface. Owning OpenSpec: `consultation-delivery-print-and-online-cohesion`. |
+| Evidence targets | Planned Pest `UnifiedConsultationDecisionTest`, `DirectConsultationTest`, policy/start/readiness cases; no verification claimed by this trace |
 
 ### REQ-VS-012 — Release / unrelease
 
 | Field | Value |
 |---|---|
-| Legacy source path(s) | `ReleaseController`, release pages, release notifications |
-| Observed actor / scope | authorized Guidance release capability |
-| Visible states | prereq-fail / released / reversed |
+| Legacy source path(s) | `ReleaseController`, `ReleasePrintController`, release pages, release notifications |
+| Observed actor / scope | authorized Guidance release capability (`guidance.results.release`) |
+| Visible states | unreleased / printed / physical-delivered / portal-issued / retracted |
 | Disposition | **REWRITE** |
-| FR/BR / GF links | FR-018–FR-022; FR-032; GF-11 REQ-VS-012 |
-| Target command / page | `ReleaseResult` / reverse-unrelease commands |
-| Capability / scope / duty | result.release |
-| Transaction / idempotency / audit | prerequisites gate; history-preserving reversal |
-| Notes / holds | Preserve release history; visibility via supersession event. |
-| Evidence targets | Pest feature + Playwright SCN-VS mapped in GF-11 §6.1 |
+| FR/BR / GF links | FR-018–FR-022; FR-032; BR-017; BR-018; GF-11 REQ-VS-012; SCN-VS-012 |
+| Target command / page | `DeliverResult` / `RetractResultDelivery` / `Release/Index.svelte` / `Release/DeliverModal.svelte` |
+| Capability / scope / duty | `guidance.results.release` |
+| Transaction / idempotency / audit | multi-channel delivery ledger (`physical`, `portal`, `email`); partial unique constraint on active channels per document; physical delivery requires current print confirmation + consultation decision + staff handover attestation; retraction revokes portal access while preserving physical handover history |
+| Notes / holds | Decoupled from consultation prerequisite. No public storage URL. Owning OpenSpec: `consultation-delivery-print-and-online-cohesion`. |
+| Evidence targets | Pest `ConsultationReleaseAuthorityTest`, `ReleaseFlowTest`, `ReleaseWithoutDecisionTest` |
 
 ### REQ-VS-013 — After-commit notifications
 
@@ -217,29 +232,29 @@ Row shape matches [`../project-context.md`](../project-context.md) §3.1.
 |---|---|
 | Legacy source path(s) | notification classes, mail paths, notification pages |
 | Observed actor / scope | system after commit; applicant recipient |
-| Visible states | pending / sent / failed / retry |
+| Visible states | queued / sent / suppressed / failed / retry |
 | Disposition | **PRESERVE intent + REWRITE delivery** |
-| FR/BR / GF links | FR-032; NFR-055; REQ-VS-023; GF-11 REQ-VS-013 |
-| Target command / page | notification outbox after commit |
-| Capability / scope / duty | notify.deliver |
-| Transaction / idempotency / audit | exactly-once emit; observable failure; retryable |
-| Notes / holds | Toast must not claim delivery without evidence. |
-| Evidence targets | Pest feature + Playwright SCN-VS mapped in GF-11 §6.1 |
+| FR/BR / GF links | FR-032; NFR-055; REQ-VS-023; GF-11 REQ-VS-013; SCN-VS-012, SCN-VS-020 |
+| Target command / page | `NotificationIntentDispatcher`, `NotificationBusinessValidity`, canonical events `consultation.*.v1`, `result.paper_ready.v1`, `result.digital_issued.v1` |
+| Capability / scope / duty | `notify.deliver` (workflow-owned dispatch) |
+| Transaction / idempotency / audit | generation-bound consultation events (`schedule_generation`); paper ready on first staff print confirmation of current document; digital issued on portal release; validity worker suppresses invalidated deliveries (cancelled assignment, superseded document, corrected print, retracted portal release) |
+| Notes / holds | Conflated legacy release template removed. Appointment notice never claims paper readiness. Owning OpenSpec: `consultation-delivery-print-and-online-cohesion`. |
+| Evidence targets | Pest `ConsultationDeliveryNotificationsTest`, `NotificationFlowTest` |
 
 ### REQ-VS-014 — Document generation safety
 
 | Field | Value |
 |---|---|
-| Legacy source path(s) | `ReleasePrintController`, templates, PDF/DOCX assets |
+| Legacy source path(s) | `ReleasePrintController`, templates, PDF/DOCX assets, `FillAndConvertJob`, `AssemblePrintJob` |
 | Observed actor / scope | staff prepare/print; applicant retrieve released |
-| Visible states | pending-gen / ready / denied-external |
+| Visible states | pending-gen / ready / printed / print-corrected |
 | Disposition | **PRESERVE behavior + REWRITE ownership** |
-| FR/BR / GF links | FR-030; FR-031; SCN-VS-019; GF-11 REQ-VS-014 |
-| Target command / page | `PrepareResultDocument` + private storage |
-| Capability / scope / duty | result.document |
-| Transaction / idempotency / audit | checksum/template version; encode untrusted values |
-| Notes / holds | Async gen returns AcceptedForProcessing + operation ID. |
-| Evidence targets | Pest feature + Playwright SCN-VS mapped in GF-11 §6.1 |
+| FR/BR / GF links | FR-030; FR-031; SCN-VS-019; GF-11 REQ-VS-014; REQ-VS-032 |
+| Target command / page | `PrepareResultDocument` / `RequestResultSheetPrint` / `MarkResultSheetsPrinted` / `ReleasePrintController` |
+| Capability / scope / duty | `guidance.results.prepare` (preparation); `guidance.results.release` (printing) |
+| Transaction / idempotency / audit | freezes applicant-safe payload snapshot; `attempt.current_result_document_id` pointer updated under lock; `result_document_print_receipts` append-only; manufacturing background jobs (`FillAndConvertJob`, `AssemblePrintJob`) produce artifacts without mutating print timestamps |
+| Notes / holds | Decouples rendering from physical printing. Unreleased and online applicant printing permitted. Owning OpenSpec: `consultation-delivery-print-and-online-cohesion`. |
+| Evidence targets | Pest `ResultDocumentAuthorityTest`, `ResultSheetPrintedTrackingTest`, `PrintJobItemsTest` |
 
 ### REQ-VS-015 — Audit verifiability
 
@@ -350,16 +365,16 @@ Row shape matches [`../project-context.md`](../project-context.md) §3.1.
 
 | Field | Value |
 |---|---|
-| Legacy source path(s) | release print/preview pages |
-| Observed actor / scope | staff internal; applicant external after release |
-| Visible states | watermarked / denied |
+| Legacy source path(s) | release print/preview pages, `PortalAuthController.php` |
+| Observed actor / scope | staff internal (`guidance.results.prepare` / `release`); applicant external via `ApplicantPortalController` |
+| Visible states | internal-watermarked / portal-ready / denied |
 | Disposition | **REWRITE** |
-| FR/BR / GF links | FR-030; FR-031; GF-11 REQ-VS-022 |
-| Target command / page | internal preview query + release gate |
-| Capability / scope / duty | result.preview.internal; result.release |
-| Transaction / idempotency / audit | audited preview; external denied until prereqs |
-| Notes / holds | Watermark + privacy status required. |
-| Evidence targets | Pest feature + Playwright SCN-VS mapped in GF-11 §6.1 |
+| FR/BR / GF links | FR-030; FR-031; GF-11 REQ-VS-022; SCN-VS-014 |
+| Target command / page | `ReleasePrintController::previewDocument` (staff internal preview) vs `ApplicantPortalController::downloadResult` (`channel=portal` release gate) |
+| Capability / scope / duty | `result.preview.internal`; `guidance.results.release`; applicant own-data |
+| Transaction / idempotency / audit | audited preview; external applicant download denied until `portal` channel release exists for current document; manifest checksum verified |
+| Notes / holds | Preliminary HTML/text previews cannot be downloaded as official documents. Owning OpenSpec: `consultation-delivery-print-and-online-cohesion`. |
+| Evidence targets | Pest `ApplicantPortalInterfaceTest`, `ResultDocumentAuthorityTest` |
 
 ### REQ-VS-023 — Applicant notification projection
 

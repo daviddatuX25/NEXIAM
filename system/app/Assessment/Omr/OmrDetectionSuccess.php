@@ -13,9 +13,8 @@ final readonly class OmrDetectionSuccess
      * @param  list<OmrIdentityField>  $identityFields
      * @param  list<OmrDetectedItem>  $items
      * @param  list<OmrDetectionIssue>  $issues
-     * @param  list<array<string, mixed>>  $fieldBlockShifts
-     * @param  array<string, mixed>  $providerDiagnostics
-     * @param  array<string, mixed>|null  $alignedImage
+     * @param  list<array<string, mixed>>  $registeredItems
+     * @param  array<string, mixed>|null  $registration
      */
     public function __construct(
         public string $engineName,
@@ -50,5 +49,7 @@ final readonly class OmrDetectionSuccess
         public ?string $candidateTargetId = null,
         public ?int $expectedPageNo = null,
         public ?array $sourceImage = null,
+        public array $registeredItems = [],
+        public ?array $registration = null,
     ) {}
 }

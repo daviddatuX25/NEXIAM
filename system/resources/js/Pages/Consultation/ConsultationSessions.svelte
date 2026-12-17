@@ -8,6 +8,7 @@
     import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
     import HeaderActions from '@/Components/kit/HeaderActions.svelte';
     import SwitchableListView from '@/Components/kit/SwitchableListView.svelte';
+    import ExamSessionCalendar from '@/Components/Examination/ExamSessionCalendar.svelte';
     import BulkActionBar from '@/Components/kit/BulkActionBar.svelte';
     import { Checkbox } from '@/Components/ui/checkbox';
     import { Badge } from '@/Components/ui/badge';
@@ -18,6 +19,7 @@
     import * as Table from '@/Components/ui/table';
     import { Textarea } from '@/Components/ui/textarea';
     import { Link, router } from '@inertiajs/svelte';
+    import { formatManilaScheduleDateTime, manilaScheduleDateKey, manilaScheduleTimeKey } from '@/lib/date-utils.js';
     import {
         Ban,
         CheckCircle,
@@ -54,6 +56,7 @@
 
     let autoDistributeOpen = $state(false);
     let viewMode = $state('responsive');
+    let calendarSelectedDate = $state(null);
     let filterSearch = $state(filters.search ?? '');
     let filterStatus = $state(filters.status || 'active');
     let filterCycleId = $state(
@@ -61,8 +64,8 @@
     );
     const waitlistCount = $derived(Number(waitlist_counts?.ready ?? 0));
     const waitlistUrl = $derived(
-        typeof route === 'function'
-            ? route('consultation.sessions.waitlist', {
+        typeof globalThis.route === 'function'
+            ? globalThis.route('consultation.sessions.waitlist', {
                 academic_cycle_id: filterCycleId || undefined,
             })
             : (filterCycleId ? `/consultation/sessions/waitlist?academic_cycle_id=${filterCycleId}` : '/consultation/sessions/waitlist')
@@ -115,11 +118,11 @@
                 return session.room?.name ?? session.room?.code ?? null;
             }
             if (sortValue === 'assignment') {
-                return session.booking_mode === 'open_for_reservation'
-                    ? 'Self-booking'
-                    : isDraftStaffOnly(session) && session.auto_assign_enabled
-                      ? 'Auto-Assign'
-                      : 'Staff only';
+                const isAutoAssign = isDraftSession(session) && Boolean(session.auto_assign_enabled);
+                if (session.booking_mode === 'open_for_reservation') {
+                    return isAutoAssign ? 'Self-booking · Auto-Assign' : 'Self-booking';
+                }
+                return isAutoAssign ? 'Auto-Assign' : 'Staff only';
             }
             return Number(session.assigned_count ?? 0);
         };
@@ -318,42 +321,29 @@
         return mode ?? '—';
     }
 
-    function isDraftStaffOnly(session) {
-        return (
-            session.status === 'draft' &&
-            (session.booking_mode === 'staff_only' || !session.booking_mode)
-        );
+    function isDraftSession(session) {
+        return session.status === 'draft';
     }
 
     function toggleAutoAssign(session) {
         const url =
-            typeof route === 'function'
-                ? route('consultation.sessions.toggle-auto-assign', session.id)
+            typeof globalThis.route === 'function'
+                ? globalThis.route('consultation.sessions.toggle-auto-assign', session.id)
                 : `/consultation/sessions/${session.id}/toggle-auto-assign`;
         router.patch(url, {}, { preserveScroll: true });
     }
 
+
     function formatScheduledAt(scheduledAt) {
-        if (!scheduledAt) return '—';
-        try {
-            const d = new Date(
-                scheduledAt.includes('T')
-                    ? scheduledAt
-                    : scheduledAt.replace(' ', 'T'),
-            );
-            if (!isNaN(d.getTime())) {
-                return d.toLocaleDateString(undefined, {
-                    year: 'numeric',
-                    month: 'short',
-                    day: 'numeric',
-                    hour: 'numeric',
-                    minute: '2-digit',
-                });
-            }
-        } catch {
-            // fallback to raw value
-        }
-        return scheduledAt;
+        return scheduledAt ? formatManilaScheduleDateTime(scheduledAt) : '—';
+    }
+
+    function calendarDateForSession(session) {
+        return manilaScheduleDateKey(session.scheduled_at);
+    }
+
+    function calendarStartTimeForSession(session) {
+        return manilaScheduleTimeKey(session.scheduled_at);
     }
 
     function publishSession(session) {
@@ -424,7 +414,7 @@
 <svelte:head><title>Release Day Scheduling · NEXIAM</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="consultation-scheduling">
         <PageHeaderBar
             title="Release Day Scheduling"
             description="Schedule Release Day sessions, assign eligible applicants, and publish session schedules."
@@ -436,10 +426,12 @@
                     {#snippet primaryAction()}
                         <Link href="/consultation/sessions/create">
                             <Button
-                                class="h-9 gap-1.5 px-3 text-xs font-semibold shadow-xs transition-all duration-200 hover:shadow-sm active:scale-[0.98]"
+                                size="cta"
+                                class="shadow-xs transition-all duration-200 hover:shadow-sm active:scale-[0.98]"
                                 data-tour="consultation-create-session"
+                                data-tour-spotlight
                             >
-                                <Plus class="size-3.5" />
+                                <Plus class="size-4" />
                                 <span>Schedule Release Day</span>
                             </Button>
                         </Link>
@@ -449,10 +441,11 @@
                             <Link href={waitlistUrl}>
                                 <Button
                                     variant="outline"
-                                    class="h-9 gap-1.5 px-2.5 sm:px-3 text-xs font-medium border-primary/30 bg-primary/5 hover:bg-primary/10 text-foreground shadow-xs"
+                                    size="cta"
+                                    class="gap-1.5 px-2.5 text-sm font-medium border-primary/30 bg-primary/5 hover:bg-primary/10 text-foreground shadow-xs sm:px-4"
                                     title={`Applicant Waitlist: ${waitlistCount} ready for Release Day`}
                                 >
-                                    <Users class="size-3.5 text-primary" />
+                                    <Users class="size-4 text-primary" />
                                     <span class="hidden sm:inline">Waitlist</span>
                                     <Badge variant="default" class="h-5 px-1.5 text-[10px] font-mono font-semibold">
                                         {waitlistCount}
@@ -465,11 +458,13 @@
                         <Button
                             type="button"
                             variant="outline"
-                            class="group h-9 gap-1.5 px-3 text-xs font-medium shadow-xs transition-all duration-200 hover:shadow-sm active:scale-[0.98]"
+                            size="cta"
+                            class="group shadow-xs transition-all duration-200 hover:shadow-sm active:scale-[0.98]"
                             onclick={() => (autoDistributeOpen = true)}
                             data-tour="consultation-auto-distribute"
+                            data-tour-spotlight
                         >
-                            <Sparkles class="size-3.5 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110" />
+                            <Sparkles class="size-4 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110" />
                             <span>Auto-Distribute</span>
                         </Button>
                         {#if waitlistCount === 0}
@@ -503,7 +498,7 @@
                 You do not have permission to manage Release Day sessions.
             </p>
         {:else}
-            <div class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2">
+            <div class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2" data-tour="consultation-scheduling-filters" data-tour-spotlight>
             <div class="flex flex-wrap items-end gap-3">
                 <div class="relative w-full md:flex-1 md:min-w-[280px]">
                     <label
@@ -628,11 +623,106 @@
                 {/if}
             </div>
             </div>
+            <h2 class="text-foreground text-base font-semibold" data-tour="consultation-session-status" data-tour-spotlight>Session schedule</h2>
 
             {#if sortedSessions.length > 0}
                 <SwitchableListView bind:viewMode overflow="auto">
+                    {#snippet calendar()}
+                        <ExamSessionCalendar
+                            sessions={sortedSessions}
+                            bind:selectedDate={calendarSelectedDate}
+                            dateForSession={calendarDateForSession}
+                            startTimeForSession={calendarStartTimeForSession}
+                            startOnly={true}
+                        >
+                            {#snippet sessionSnippet({ session })}
+                                <article class="border-border bg-card flex min-w-0 flex-col items-start gap-3 rounded-lg border p-3">
+                                    <div class="flex min-w-0 items-start gap-2">
+                                        <input
+                                            type="checkbox"
+                                            aria-label={`Select session ${session.code}`}
+                                            checked={selectedSessionIds.includes(session.id)}
+                                            onchange={() => toggleSession(session.id)}
+                                            class="mt-1 size-4 shrink-0 rounded border-border accent-primary"
+                                        />
+                                        <div class="min-w-0">
+                                            <Link
+                                                href={`/consultation/sessions/${session.id}`}
+                                                class="font-semibold text-sm hover:underline"
+                                            >{session.code}</Link>
+                                            <p class="truncate text-muted-foreground text-sm">
+                                                {session.room?.name ?? session.room?.code ?? '—'}
+                                            </p>
+                                            <div class="mt-1 flex flex-wrap items-center gap-2">
+                                                <Badge variant={statusVariant(session.status)} class="text-[10px]">
+                                                    {statusLabel(session.status)}
+                                                </Badge>
+                                                <span class="text-muted-foreground text-xs">
+                                                    Assigned {session.assigned_count ?? 0}{#if session.room?.capacity} / {session.room.capacity}{/if}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <EntityRowActions
+                                        comfortable={true}
+                                        class="ml-auto"
+                                        primaryAction={{
+                                            label: 'Roster',
+                                            href: `/consultation/sessions/${session.id}`,
+                                            variant: 'outline',
+                                        }}
+                                        overflowItems={[
+                                            session.can_prepare_cmi ? {
+                                                label: 'CMI preparation',
+                                                href: `/consultation/sessions/${session.id}/cmi-preparation`,
+                                                icon: Sparkles,
+                                            } : null,
+                                            session.status === 'draft' ? {
+                                                label: 'Edit Session',
+                                                href: `/consultation/sessions/${session.id}/edit`,
+                                                icon: Pencil,
+                                            } : null,
+                                            isDraftSession(session) ? {
+                                                label: session.auto_assign_enabled
+                                                    ? 'Disable Auto-Assign'
+                                                    : 'Enable Auto-Assign',
+                                                onclick: () => toggleAutoAssign(session),
+                                                icon: Sparkles,
+                                            } : null,
+                                            session.status === 'draft' && (session.assigned_count ?? 0) > 0 ? {
+                                                label: 'Publish Session',
+                                                onclick: () => publishSession(session),
+                                                icon: Send,
+                                            } : null,
+                                            session.status === 'draft' && session.booking_mode === 'open_for_reservation' ? {
+                                                label: 'Close Booking',
+                                                onclick: () => closeBooking(session),
+                                                icon: Lock,
+                                            } : null,
+                                            session.status === 'draft' && session.booking_mode !== 'open_for_reservation' ? {
+                                                label: 'Open Booking',
+                                                onclick: () => openBooking(session),
+                                                icon: LockOpen,
+                                            } : null,
+                                            session.status === 'published' || session.status === 'in_progress' ? {
+                                                label: 'Complete Session',
+                                                onclick: () => completeSession(session),
+                                                icon: CheckCircle,
+                                            } : null,
+                                            session.status !== 'completed' && session.status !== 'cancelled' ? {
+                                                label: 'Cancel Session',
+                                                onclick: () => promptCancel(session),
+                                                destructive: true,
+                                                icon: Ban,
+                                            } : null,
+                                        ]}
+                                    />
+                                </article>
+                            {/snippet}
+                        </ExamSessionCalendar>
+                    {/snippet}
                     {#snippet table()}
-                    <Table.Root class="w-full min-w-205 text-sm" data-tour="consultation-session-list">
+                    <Table.Root class="w-full min-w-205 text-sm">
                     <Table.Header class="bg-muted/40 border-b border-border">
                         <Table.Row class="border-b border-border/40 hover:bg-muted/30 transition-colors">
                                 <Table.Head class="w-12 px-4 py-3">
@@ -693,20 +783,23 @@
                                         >{session.code}</Table.Cell
                                     >
                                     <Table.Cell class="px-4 py-3 text-left whitespace-nowrap">
-                                        {#if session.booking_mode === 'open_for_reservation'}
-                                            <Badge variant="outline" class="text-[10px] text-primary border-primary/30 font-sans">
-                                                Self-booking
-                                            </Badge>
-                                        {:else if isDraftStaffOnly(session) && session.auto_assign_enabled}
-                                            <Badge variant="outline" class="gap-1.5 border-emerald-500/30 bg-emerald-500/10 font-sans text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                                                <span class="size-1.5 rounded-full bg-emerald-500"></span>
-                                                Auto-Assign: ON
-                                            </Badge>
-                                        {:else}
-                                            <Badge variant="outline" class="border-border/60 text-muted-foreground font-sans text-[10px]">
-                                                Staff only
-                                            </Badge>
-                                        {/if}
+                                        <div class="flex flex-wrap items-center gap-1">
+                                            {#if session.booking_mode === 'open_for_reservation'}
+                                                <Badge variant="outline" class="text-[10px] text-primary border-primary/30 font-sans">
+                                                    Self-booking
+                                                </Badge>
+                                            {:else if !(isDraftSession(session) && session.auto_assign_enabled)}
+                                                <Badge variant="outline" class="border-border/60 text-muted-foreground font-sans text-[10px]">
+                                                    Staff only
+                                                </Badge>
+                                            {/if}
+                                            {#if isDraftSession(session) && session.auto_assign_enabled}
+                                                <Badge variant="outline" class="gap-1.5 border-emerald-500/30 bg-emerald-500/10 font-sans text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                                    <span class="size-1.5 rounded-full bg-emerald-500"></span>
+                                                    Auto-Assign: ON
+                                                </Badge>
+                                            {/if}
+                                        </div>
                                     </Table.Cell>
                                     <Table.Cell class="px-4 py-3 text-left whitespace-nowrap">
                                         <Badge
@@ -729,18 +822,24 @@
                                         data-action-cell
                                     >
                                         <EntityRowActions
+                                            comfortable={true}
                                             primaryAction={{
                                                 label: 'Roster',
                                                 href: `/consultation/sessions/${session.id}`,
                                                 variant: 'outline',
                                             }}
                                             overflowItems={[
+                                                session.can_prepare_cmi ? {
+                                                    label: 'CMI preparation',
+                                                    href: `/consultation/sessions/${session.id}/cmi-preparation`,
+                                                    icon: Sparkles,
+                                                } : null,
                                                 session.status === 'draft' ? {
                                                     label: 'Edit Session',
                                                     href: `/consultation/sessions/${session.id}/edit`,
                                                     icon: Pencil,
                                                 } : null,
-                                                isDraftStaffOnly(session) ? {
+                                                isDraftSession(session) ? {
                                                     label: session.auto_assign_enabled
                                                         ? 'Disable Auto-Assign'
                                                         : 'Enable Auto-Assign',
@@ -797,8 +896,6 @@
                         </div>
                         <ul
                             class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
-                            role="list"
-                            data-tour="consultation-session-list"
                         >
                             {#each sortedSessions as session (session.id)}
                                 <li
@@ -846,14 +943,15 @@
                                                 <Badge variant="outline" class="text-[10px] text-primary border-primary/30">
                                                     Self-booking
                                                 </Badge>
-                                            {:else if isDraftStaffOnly(session) && session.auto_assign_enabled}
+                                            {:else if !(isDraftSession(session) && session.auto_assign_enabled)}
+                                                <Badge variant="outline" class="border-border/60 text-muted-foreground font-sans text-[10px]">
+                                                    Staff only
+                                                </Badge>
+                                            {/if}
+                                            {#if isDraftSession(session) && session.auto_assign_enabled}
                                                 <Badge variant="outline" class="gap-1.5 border-emerald-500/30 bg-emerald-500/10 font-sans text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
                                                     <span class="size-1.5 rounded-full bg-emerald-500"></span>
                                                     Auto-Assign: ON
-                                                </Badge>
-                                            {:else}
-                                                <Badge variant="outline" class="border-border/60 text-muted-foreground font-sans text-[10px]">
-                                                    Staff only
                                                 </Badge>
                                             {/if}
                                         </div>
@@ -864,26 +962,33 @@
                                             / {session.room.capacity}{/if}
                                     </p>
                                     <div
-                                        class="mt-auto pt-3 border-t border-border/40 flex items-center justify-between"
+                                        class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/40 pt-3"
                                         onclick={(e) => e.stopPropagation()}
                                         role="presentation"
                                     >
-                                        <span class="text-xs text-muted-foreground font-mono">
+                                        <span class="shrink-0 text-xs text-muted-foreground font-mono">
                                             {session.assigned_count ?? 0}{#if session.room?.capacity} / {session.room.capacity} seats{/if}
                                         </span>
                                         <EntityRowActions
+                                            comfortable={true}
+                                            class="ml-auto"
                                             primaryAction={{
                                                 label: 'Review Roster',
                                                 href: `/consultation/sessions/${session.id}`,
                                                 variant: 'outline',
                                             }}
                                             overflowItems={[
+                                                session.can_prepare_cmi ? {
+                                                    label: 'CMI preparation',
+                                                    href: `/consultation/sessions/${session.id}/cmi-preparation`,
+                                                    icon: Sparkles,
+                                                } : null,
                                                 session.status === 'draft' ? {
                                                     label: 'Edit Session',
                                                     href: `/consultation/sessions/${session.id}/edit`,
                                                     icon: Pencil,
                                                 } : null,
-                                                isDraftStaffOnly(session) ? {
+                                                isDraftSession(session) ? {
                                                     label: session.auto_assign_enabled
                                                         ? 'Disable Auto-Assign'
                                                         : 'Enable Auto-Assign',
@@ -927,7 +1032,6 @@
             {:else if hasNarrowingFilters}
                 <div
                     class="border-border bg-card space-y-2 rounded-xl border p-8 text-center"
-                    data-tour="consultation-session-list"
                 >
                     <p class="text-foreground text-sm font-medium">
                         No Release Day sessions match your current filter
@@ -947,7 +1051,6 @@
             {:else}
                 <div
                     class="border-border bg-card space-y-4 rounded-2xl border p-8 text-center shadow-xs"
-                    data-tour="consultation-session-list"
                 >
                     <div
                         class="bg-muted/60 text-muted-foreground mx-auto flex size-12 items-center justify-center rounded-full"
@@ -970,8 +1073,8 @@
                         class="flex flex-wrap items-center justify-center gap-3 pt-2"
                     >
                         <Link href="/consultation/sessions/create">
-                            <Button variant="default" size="sm">
-                                <Plus class="mr-1.5 size-3.5" />
+                            <Button variant="default" size="cta">
+                                <Plus class="size-4" />
                                 <span>Schedule Release Day</span>
                             </Button>
                         </Link>

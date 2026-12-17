@@ -39,7 +39,6 @@ class ReconcileOverdueExamSessions
         }
 
         $this->handle($grace, (int) $session->id, true);
-
         return $session->fresh() ?? $session;
     }
 

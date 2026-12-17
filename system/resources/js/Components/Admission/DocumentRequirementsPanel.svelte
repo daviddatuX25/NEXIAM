@@ -5,6 +5,7 @@
     import { Textarea } from '@/Components/ui/textarea';
     import * as Dialog from '@/Components/ui/dialog';
     import DocumentRequirementCard from '@/Components/Admission/DocumentRequirementCard.svelte';
+    import AdmissionDocumentCopyReview from '@/Components/Admission/AdmissionDocumentCopyReview.svelte';
     import BulkActionBar from '@/Components/kit/BulkActionBar.svelte';
     import EntityRowActions from '@/Components/kit/EntityRowActions.svelte';
     import ReasonSuggestionChips from '@/Components/kit/ReasonSuggestionChips.svelte';
@@ -42,6 +43,11 @@
         columns = 1,
     } = $props();
     const page = usePage();
+    const digitalByItemId = $derived(new Map((checklist?.digital_submissions ?? []).map((row) => [row.item_id, row])));
+    const historicDigitalItems = $derived((checklist?.digital_submissions ?? []).filter((row) => !row.is_current_set && row.current_submission));
+    const canReconcile = $derived(!readOnly && checklist?.documents_reconcile === true && Boolean(checklist?.reconcile_url) && !isClearanceConfirmed);
+    let reconcileOpen = $state(false);
+    let reconcileReason = $state('');
 
     const permissions = $derived(
         flags ??
@@ -677,6 +683,21 @@
         });
     }
 
+    function reconcileRequirements(event) {
+        event.preventDefault();
+        const reason = reconcileReason.trim();
+        if (!reason || !canReconcile) return;
+        post(checklist.reconcile_url, {
+            expected_version: expectedVersion,
+            previous_set_id: checklist.reconciliation_source_set_id,
+            reason,
+            idempotency_key: idempotencyKeyFor(`reconcile:${expectedVersion}:${checklist.reconciliation_source_set_id}:${reason}`),
+        }, () => {
+            reconcileOpen = false;
+            reconcileReason = '';
+        });
+    }
+
 
     function saveFinding(item, status) {
         if (!verifyEndpoint || !canVerify || isSubmitting) return;
@@ -923,6 +944,11 @@
                         </Badge>
                     {/if}
                 </div>
+            {/if}
+            {#if canReconcile}
+                <Button type="button" variant="outline" class="mt-3 min-h-11 w-fit" disabled={isSubmitting} onclick={() => { fieldErrors = {}; reconcileOpen = true; }}>
+                    Review requirement changes
+                </Button>
             {/if}
         </Card.Header>
         <Card.Content class="min-w-0 space-y-4 pt-4">
@@ -1339,10 +1365,36 @@
                                             {/if}
                                         {/snippet}
                                     </DocumentRequirementCard>
+                                    {#if digitalByItemId.has(item.id)}
+                                        <AdmissionDocumentCopyReview
+                                            item={digitalByItemId.get(item.id)}
+                                            mode={readOnly ? 'portal' : 'staff'}
+                                            expectedAttemptVersion={digitalByItemId.get(item.id).expected_attempt_version}
+                                            onChanged={() => new Promise((resolve) => {
+                                                let refreshed = false;
+                                                router.reload({
+                                                    preserveScroll: true,
+                                                    onSuccess: () => { refreshed = true; },
+                                                    onFinish: () => resolve(refreshed),
+                                                });
+                                            })}
+                                        />
+                                    {/if}
                                 </li>
                             {/each}
                         </ul>
                     {/if}
+                {/if}
+                {#if historicDigitalItems.length}
+                    <details class="space-y-3 border-t pt-4">
+                        <summary class="min-h-11 cursor-pointer py-2 text-sm font-semibold">Files from previous requirement sets</summary>
+                        {#each historicDigitalItems as digitalItem (digitalItem.item_id)}
+                            <div class="space-y-2">
+                                <h3 class="text-sm font-medium">{digitalItem.label} · Checklist revision {digitalItem.set_revision}</h3>
+                                <AdmissionDocumentCopyReview item={digitalItem} mode="history" />
+                            </div>
+                        {/each}
+                    </details>
                 {/if}
                 {#if items.some((item) => item.history?.length > 1)}
                     <section
@@ -1490,6 +1542,30 @@
             >Document checklist is not available for this record.</Card.Content
         ></Card.Root
     >
+{/if}
+
+{#if reconcileOpen}
+    <Dialog.Root bind:open={reconcileOpen}>
+        <Dialog.Content class="max-h-[90dvh] overflow-y-auto">
+            <Dialog.Header>
+                <Dialog.Title>Review requirement changes</Dialog.Title>
+                <Dialog.Description>Create a reviewed checklist from the current definitions and applicant facts. Previous files, copy reviews and physical inspections remain historical; they are not automatically transferred or marked verified.</Dialog.Description>
+            </Dialog.Header>
+            <form class="space-y-4" onsubmit={reconcileRequirements}>
+                <label class="block space-y-2 text-sm font-medium">
+                    Review reason
+                    <Textarea bind:value={reconcileReason} required maxlength="2000" rows={4} disabled={isSubmitting} />
+                </label>
+                {#each Object.entries(fieldErrors) as [key, message] (key)}
+                    <p role="alert" class="text-sm text-destructive">{message}</p>
+                {/each}
+                <div class="flex flex-wrap justify-end gap-2">
+                    <Button type="button" variant="outline" disabled={isSubmitting} onclick={() => { reconcileOpen = false; }}>Cancel</Button>
+                    <Button type="submit" disabled={isSubmitting || !reconcileReason.trim()}>Create reviewed checklist</Button>
+                </div>
+            </form>
+        </Dialog.Content>
+    </Dialog.Root>
 {/if}
 <Dialog.Root bind:open={bulkVerifyDialogOpen}>
     <Dialog.Content class="sm:max-w-md">

@@ -24,12 +24,23 @@
       output_value: r.output_value,
     })),
   );
-
   let pasteOpen = $state(false);
   let pasteText = $state('');
   let pasteError = $state('');
   let localError = $state('');
   let saving = $state(false);
+  const scoringDirty = $derived(
+    Number(maxItems) !== Number(area.max_items ?? 100)
+      || rows.length !== conversion_rows.length
+      || rows.some((row, index) => {
+        const original = conversion_rows[index];
+        return !original
+          || String(row.min_score ?? '') !== String(original.min_score ?? '')
+          || String(row.max_score ?? '') !== String(original.max_score ?? '')
+          || String(row.output_value ?? '') !== String(original.output_value ?? '');
+      }),
+  );
+
 
   const breadcrumbs = [
     { label: 'Setup', href: '/setup' },
@@ -185,10 +196,19 @@
 <svelte:head><title>{area.code ?? 'Area'} scoring · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 w-full max-w-6xl space-y-6 p-4 sm:p-6">
-    <PageHeaderBar title="Scoring configuration" description={`${area.name ?? ''} (${area.code ?? ''}) · v${area.version ?? 1}`}>
+  <div class="min-w-0 w-full max-w-6xl space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/AptitudeScoring" data-walkthrough-dirty={scoringDirty || saving || pasteOpen ? 'true' : 'false'}>
+    <PageHeaderBar
+      tourKey="page:Setup/AptitudeScoring"
+      description={`${area.name ?? ''} (${area.code ?? ''}) · v${area.version ?? 1}`}
+      context={{ dirty: scoringDirty, saving, pasteOpen }}
+    >
+      {#snippet title()}
+        <h1 data-tour="setup-aptitude-scoring-heading" data-tour-spotlight class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">Scoring configuration</h1>
+      {/snippet}
       {#snippet actions()}
-        <Link href="/setup/aptitude"><Button variant="outline" size="sm">Back to aptitude areas</Button></Link>
+        <div data-tour="setup-aptitude-scoring-back" data-tour-spotlight>
+          <Link href="/setup/aptitude"><Button variant="outline" size="sm">Back to aptitude areas</Button></Link>
+        </div>
       {/snippet}
     </PageHeaderBar>
 
@@ -209,7 +229,7 @@
         save();
       }}
     >
-      <div class="grid gap-4 sm:grid-cols-2">
+      <div class="grid gap-4 sm:grid-cols-2" data-tour="setup-aptitude-scoring-max-score" data-tour-spotlight>
         <div class="space-y-1.5">
           <Label for="max-items">Maximum raw score</Label>
           <Input id="max-items" type="number" min="1" max="1000" bind:value={maxItems} class="min-h-10 w-32" />
@@ -227,7 +247,7 @@
         </div>
       </div>
 
-      <div class="space-y-2">
+      <div class="space-y-2" data-tour="setup-aptitude-scoring-table" data-tour-spotlight>
         <div class="flex items-center justify-between">
           <Label>Conversion table</Label>
           <Button type="button" variant="outline" size="sm" class="gap-2" onclick={addRow}>
@@ -241,7 +261,7 @@
             No rows yet — add a row or paste a table (e.g. <code class="font-mono">0-10 [tab] 85th</code>).
           </div>
         {:else}
-          <div class="space-y-2">
+          <div class="space-y-2" data-tour="setup-aptitude-scoring-table" data-tour-spotlight>
             {#each rows as row, i (i)}
               <div class="grid grid-cols-[7rem_7rem_1fr_auto] items-center gap-2">
                 <Input

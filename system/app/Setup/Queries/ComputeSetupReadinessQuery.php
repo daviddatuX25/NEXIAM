@@ -6,6 +6,8 @@ use App\Ai\Knowledge\EvidenceBundle;
 use App\Ai\Policy\EmergencyStop;
 use App\Ai\Policy\UsageBudgetService;
 use App\Assessment\Support\TestKitEligibility;
+use App\Authorization\CapabilityAuthorizer;
+use App\Authorization\CapabilityCatalog;
 use App\Models\Admission\AdmissionBenchmarkActivation;
 use App\Models\Ai\KnowledgeSourceVersion;
 use App\Models\Ai\XiamUsageReservation;
@@ -23,6 +25,8 @@ use App\Models\Foundation\ProgramQuota;
 use App\Models\Foundation\Room;
 use App\Models\ResultSheet\ResultSheetTemplate;
 use App\Models\User;
+use App\Setup\Contracts\SetupDomainDefinition;
+use App\Setup\Definitions\EducationCatalogDefinition;
 use App\Setup\Registry\SetupReadinessRegistry;
 use App\Staffing\Queries\StaffAccountReadiness;
 
@@ -97,7 +101,14 @@ final class ComputeSetupReadinessQuery
         $total = $all->count();
         $passed = $all->where('passed', true)->count();
 
-        $definitions = $this->registry->forInstitution($institution);
+        $canManageEducationCatalogs = (bool) config('education_catalogs.management_enabled', false)
+            && app(CapabilityAuthorizer::class)->decideFresh($actor, CapabilityCatalog::SETUP_EDUCATION_CATALOGS_MANAGE, [
+                'institution_id' => (int) $institution->getKey(),
+            ])->allowed;
+        $definitions = array_values(array_filter(
+            $this->registry->forInstitution($institution),
+            static fn (SetupDomainDefinition $definition): bool => ! ($definition instanceof EducationCatalogDefinition) || $canManageEducationCatalogs,
+        ));
         $stages = [];
         $cards = [];
 
@@ -226,7 +237,7 @@ final class ComputeSetupReadinessQuery
                     $policies > 0,
                     'attention',
                     $policies > 0 ? "{$policies} published public policy/policies." : 'Publish institutional or program-specific public policies.',
-                    '/communications/policies',
+                    '/communications/policies/public',
                     'Manage public policies',
                     'public_policies',
                 ),
@@ -473,7 +484,7 @@ final class ComputeSetupReadinessQuery
         return $this->category(
             key: 'privacy',
             label: 'Application Privacy Policy',
-            href: '/communications/policies',
+            href: '/communications/policies/public',
             capability: 'communications.policies.manage',
             checks: [
                 $this->check(
@@ -631,7 +642,7 @@ final class ComputeSetupReadinessQuery
         return $this->category(
             key: 'xiam_knowledge_governance',
             label: 'Admissions Policies & AI Assistant',
-            href: '/knowledge',
+            href: '/communications/policies/internal',
             capability: 'knowledge',
             checks: [
                 $this->check(
@@ -641,7 +652,7 @@ final class ComputeSetupReadinessQuery
                     $hasDesignatedPrivacyPolicy
                         ? 'A same-institution designated published PublicPolicy revision is available.'
                         : 'No designated published privacy revision is available; public applications remain unavailable until an authorized publisher selects one.',
-                    '/communications/policies',
+                    '/communications/policies/public',
                     'Open public policies',
                     'public_policies',
                 ),
@@ -651,8 +662,8 @@ final class ComputeSetupReadinessQuery
                     'critical',
                     $activeKnowledgeSources > 0
                         ? "{$activeKnowledgeSources} institution-scoped approved procedure/FAQ source(s) are active and indexed. Applicant retrieval remains separately gated."
-                        : 'No procedure/FAQ source is active and indexed. Review retained sources in Setup → FAQs & Internal Procedures; applicant retrieval remains separately gated and publication does not enable applicant AI answers.',
-                    '/knowledge',
+                        : 'No procedure/FAQ source is active and indexed. Review retained sources in Communications & Support → Policies & Procedures or FAQs; applicant retrieval remains separately gated and publication does not enable applicant AI answers.',
+                    '/communications/policies/internal',
                     'Manage Policies & FAQs',
                     'knowledge',
                 ),

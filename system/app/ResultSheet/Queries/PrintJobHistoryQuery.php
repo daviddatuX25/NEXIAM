@@ -19,7 +19,7 @@ class PrintJobHistoryQuery
      */
     public function forSession(GradingSession $session, int $limit = 10): array
     {
-        $attemptIds = $session->scoredAttemptIds();
+        $attemptIds = $session->scoreRecords()->pluck('admission_attempt_id')->unique()->all();
         $releaseIds = ResultRelease::query()->whereIn('admission_attempt_id', $attemptIds)->pluck('id')->all();
         $documentIds = ResultDocument::query()->whereIn('admission_attempt_id', $attemptIds)->pluck('id')->all();
 

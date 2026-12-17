@@ -1,10 +1,12 @@
 <script lang="ts">
   import ApplicantLayout from '@/Pages/Applicant/ApplicantLayout.svelte';
+  import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
   import * as Card from '@/Components/ui/card';
   import { Link } from '@inertiajs/svelte';
   import { Button } from '@/Components/ui/button';
   import { CheckCircle2, CircleAlert, FileCheck2, MessageSquareText, BellOff } from 'lucide-svelte';
-  import { getCurrentSubscription, unsubscribeFromPush, subscribeToPush } from '@/lib/push-notifications';
+  import { unsubscribeFromPush, subscribeToPush } from '@/lib/push-notifications';
+  import { error } from '@/lib/toast';
 
   type Requirement = {
     id: number;
@@ -54,8 +56,12 @@
   async function disablePush() {
     pushProcessing = true;
     try {
-      await unsubscribeFromPush();
-      pushDisabled = true;
+      const result = await unsubscribeFromPush();
+      if (result.success) {
+        pushDisabled = true;
+      } else {
+        error(result.error ?? 'Could not disable device alerts.');
+      }
     } finally {
       pushProcessing = false;
     }
@@ -67,6 +73,8 @@
       const res = await subscribeToPush();
       if (res.success) {
         pushDisabled = false;
+      } else {
+        error(res.error ?? 'Could not enable device alerts.');
       }
     } finally {
       pushProcessing = false;
@@ -104,10 +112,10 @@
 <svelte:head><title>Admission Clearance</title></svelte:head>
 
 <ApplicantLayout title="Admission Clearance" breadcrumbs={[{ label: 'Admission Clearance' }]}>
-  <div class="space-y-4">
-    <h1 class="text-2xl font-semibold tracking-tight">Admission Clearance</h1>
+  <div class="space-y-4" data-xiam-surface="page:Applicant/AdmissionClearance">
+    <PageHeaderBar title="Admission Clearance" tourKey="page:Applicant/AdmissionClearance" />
     {#if page_state === 'no_attempt' || clearance === null}
-      <Card.Root class="shadow-sm">
+      <Card.Root class="shadow-sm" data-tour="clearance-no-application" data-tour-spotlight>
         <Card.Header class="">
           <h2 class="text-lg font-semibold tracking-tight">No application found</h2>
           <Card.Description class="">There is no application linked to this account. Contact the Registrar if you need help.</Card.Description>
@@ -119,7 +127,7 @@
         </Card.Content>
       </Card.Root>
     {:else}
-      <Card.Root class="shadow-sm">
+      <Card.Root class="shadow-sm" data-tour="clearance-status-heading" data-tour-spotlight>
         <Card.Header class="">
           <div class="flex items-start gap-3">
             {#if clearance.status === 'confirmed'}
@@ -163,18 +171,29 @@
           </Card.Header>
           <Card.Content class="pt-0 space-y-3">
             {#if pushDisabled}
-              <p class="text-sm text-muted-foreground">Alerts have been disabled for this browser. <button type="button" class="text-primary underline hover:text-primary/80 font-medium" onclick={enablePush}>Enable</button></p>
+              <p class="text-sm text-muted-foreground" role="status">Alerts have been disabled for this browser. <button type="button" class="text-primary underline hover:text-primary/80 font-medium" onclick={enablePush}>Enable</button></p>
             {:else}
               <Button type="button" variant="outline" class="min-h-11" disabled={pushProcessing} onclick={disablePush}>
                 {pushProcessing ? 'Disabling…' : 'Turn off alerts on this device'}
               </Button>
             {/if}
-            <p class="text-xs text-muted-foreground">If installed as an app, you can now remove it from your home screen without affecting your records.</p>
+            <details class="rounded-lg border border-border/60 p-3">
+              <summary class="min-h-14 cursor-pointer py-2 text-sm font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">How to remove NEXIAM from this device</summary>
+              <div class="space-y-2 pt-2 text-sm text-muted-foreground">
+                <p>Removal is managed by your phone or browser. Use the button above before removal if you want NEXIAM to turn off this device’s alerts.</p>
+                <ul class="list-disc space-y-2 pl-5">
+                  <li><span class="font-medium text-foreground">iPhone or iPad:</span> Touch and hold the NEXIAM icon on your Home Screen, choose Remove Bookmark or Remove from Home Screen, then confirm.</li>
+                  <li><span class="font-medium text-foreground">Android:</span> Touch and hold the NEXIAM icon and choose the device’s Remove or Uninstall option. The wording depends on how it was added.</li>
+                  <li><span class="font-medium text-foreground">Other devices:</span> Use the device’s app or shortcut menu to remove NEXIAM from its Home Screen or launcher.</li>
+                </ul>
+                <p>Removing the app or shortcut does not delete your account, application, clearance records, or notification history.</p>
+              </div>
+            </details>
           </Card.Content>
         </Card.Root>
       {/if}
 
-      <Card.Root class="shadow-sm">
+      <Card.Root class="shadow-sm" data-tour="clearance-documents" data-tour-spotlight>
         <Card.Header class="">
           <h2 class="text-lg font-semibold tracking-tight">Document checklist</h2>
           <Card.Description class="">Current applicant-visible requirements and verification status.</Card.Description>
@@ -224,7 +243,7 @@
         </details>
       {/if}
 
-      <p class="text-sm text-muted-foreground">
+      <p class="text-sm text-muted-foreground" data-tour="clearance-help" data-tour-spotlight>
         Need help with these records? <Link href="/applicant/admission-support?group=offices" class="font-medium text-primary underline underline-offset-4">Message the Registrar</Link>.
       </p>
     {/if}

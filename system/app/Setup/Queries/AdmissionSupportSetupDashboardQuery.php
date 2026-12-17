@@ -269,7 +269,6 @@ final class AdmissionSupportSetupDashboardQuery
         foreach ([
             CapabilityCatalog::PROGRAM_QUOTA_READ,
             CapabilityCatalog::PROGRAM_QUOTA_MANAGE,
-            CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_QUOTA_READ,
             CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_QUOTA_SEND,
             CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_QUOTA_MANAGE_STATE,
         ] as $capability) {
@@ -345,6 +344,7 @@ final class AdmissionSupportSetupDashboardQuery
             ->where('institution_id', $institution->id)
             ->where('program_id', $selectedProgram->id)
             ->where('academic_cycle_id', $selectedCycle->id)
+            ->where('draft_protocol', 'legacy')
             ->first() : null;
         $currentRevision = $draft?->currentRevision();
         $aptitudeAreasById = collect($aptitudeAreas)->keyBy('id');
@@ -387,6 +387,36 @@ final class AdmissionSupportSetupDashboardQuery
             if (! $schemaValid || ! $baseMatches || ! $compatible) {
                 $sourceProblem = 'schema_conflict';
             }
+        }
+
+        $draftRebase = ['status' => 'no_saved_revision'];
+        if ($sourceProblem === 'integrity_failure') {
+            $draftRebase = ['status' => 'integrity_failure'];
+        } elseif ($draft !== null && $currentRevision !== null && $set !== null) {
+            $draftSchema = BenchmarkInputSchema::schemaForDraft($draft, $currentRevision);
+            $draftSchemaDigest = BenchmarkInputSchema::digest($draftSchema);
+            $draftSchemaMatches = hash_equals((string) $draft->feature_schema_digest, $draftSchemaDigest)
+                && hash_equals((string) $currentRevision->feature_schema_digest, $draftSchemaDigest)
+                && (int) $currentRevision->base_benchmark_set_id === (int) $draft->base_benchmark_set_id;
+
+            if (! $draftSchemaMatches) {
+                $draftRebase = ['status' => 'draft_schema_conflict'];
+            } elseif ((int) $draft->base_benchmark_set_id === (int) $set->id) {
+                $draftRebase = ['status' => 'current'];
+            } else {
+                $pinnedBase = AdmissionBenchmarkSet::query()->with('features')->find($draft->base_benchmark_set_id);
+                $pinnedBaseIntact = $pinnedBase !== null
+                    && hash_equals((string) $pinnedBase->schema_sha256, $pinnedBase->computedSchemaDigest())
+                    && hash_equals((string) $pinnedBase->content_sha256, $pinnedBase->computedContentDigest());
+                $activeSchema = BenchmarkInputSchema::schemaForSet($set);
+                $canRebase = $pinnedBaseIntact
+                    && BenchmarkInputSchema::isCanonicalFeatureSchema($draftSchema)
+                    && BenchmarkInputSchema::isCanonicalFeatureSchema($activeSchema)
+                    && BenchmarkInputSchema::isRebaseCompatibleSuccessor($draftSchema, $activeSchema);
+                $draftRebase = ['status' => $pinnedBaseIntact ? ($canRebase ? 'available' : 'incompatible_schema') : 'integrity_failure'];
+            }
+        } elseif ($set === null && $sourceProblem !== null) {
+            $draftRebase = ['status' => $sourceProblem];
         }
         $recoveryMetadata = null;
         if ($isHistoricalSource && $hasBenchmarkAccess) {
@@ -508,11 +538,19 @@ final class AdmissionSupportSetupDashboardQuery
                 'created_at' => $revision->created_at?->toIso8601String(),
             ])->all() ?? [];
 
+        $benchmarkProblem = $sourceProblem;
+        if ($sourceProblem === 'schema_conflict' && ($draftRebase['status'] ?? null) === 'available') {
+            $benchmarkProblem = 'published_base_changed';
+        }
+
         return [
             'programs' => $programs->map(static fn (Program $program): array => $program->only(['id', 'code', 'name']))->all(),
             'cycles' => $cycles->map(static fn (AcademicCycle $item): array => [...$item->only(['id', 'code', 'name', 'is_active']), 'staff_label' => $item->staffLabel()])->all(),
             'selected_program' => $selectedProgram->only(['id', 'code', 'name']),
             'selected_cycle' => [...$selectedCycle->only(['id', 'code', 'name', 'is_active']), 'staff_label' => $selectedCycle->staffLabel()],
+            'successor_authoring_enabled' => (bool) config('admission_engine.successor_authoring_enabled', false),
+            'profile_generation_enabled' => (bool) config('admission_engine.profile_generation_enabled', false),
+            'cmi_enabled' => (bool) config('admission_engine.cmi_enabled', false),
             'can_import' => $canImport,
             'benchmark_snapshot' => $isHistoricalSource
                 ? ['set_id' => $sourceSet->id, 'version' => $sourceSet->version, 'usable' => false, 'requires_recovery' => true]
@@ -536,6 +574,7 @@ final class AdmissionSupportSetupDashboardQuery
             'active_content' => $activeContent,
             'comparison' => $this->deanComparison($actor, $selectedProgram, $selectedCycle, $set, $activeSchema, $authorizer),
             'draft' => $draft === null ? null : ['id' => $draft->id, 'current_version' => $draft->current_version, 'current_revision_id' => $currentRevision?->id, 'base_benchmark_set_id' => $draft->base_benchmark_set_id, 'feature_schema_digest' => $draft->feature_schema_digest, 'content' => $currentRevision?->content],
+            'draft_rebase' => $draftRebase,
             'benchmark_revision_history' => $revisionHistory,
             'capabilities' => $capabilities,
             'notes' => $noteBoard,
@@ -545,7 +584,7 @@ final class AdmissionSupportSetupDashboardQuery
                     $sourceSet?->features ?? collect(),
                     $isHistoricalSource,
                     $draft === null,
-                    $sourceProblem,
+                    $benchmarkProblem,
                 ) : null,
                 'notes' => $noteBoard['counts'] ?? null,
                 'discussion' => $discussion === [] ? null : ['unread_threads' => $unreadThreads, 'thread_count' => $readableThreadCount],
@@ -558,7 +597,9 @@ final class AdmissionSupportSetupDashboardQuery
     private function benchmarkBadge(?array $content, Collection $features, bool $historical, bool $noDraft, ?string $problem = null): array
     {
         if ($problem !== null) {
-            return ['state' => $problem, 'label' => $problem === 'schema_conflict' ? 'Needs review' : 'Unavailable', 'missing_required_count' => 0, 'partial_range_count' => 0];
+            return ['state' => $problem, 'label' => match ($problem) {
+                'schema_conflict' => 'Needs review', 'published_base_changed' => 'Rebase needed', default => 'Unavailable'
+            }, 'missing_required_count' => 0, 'partial_range_count' => 0];
         }
         if ($features->isEmpty()) {
             return ['state' => 'schema_unavailable', 'label' => 'Needs setup', 'missing_required_count' => 0, 'partial_range_count' => 0];
@@ -709,6 +750,7 @@ final class AdmissionSupportSetupDashboardQuery
             CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_BENCHMARK_READ,
             CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_BENCHMARK_SEND,
             CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_BENCHMARK_MANAGE_STATE,
+            CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_QUOTA_READ,
             CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_ADVISING_READ,
             CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_ADVISING_SEND,
             CapabilityCatalog::ADMISSION_GOVERNANCE_DISCUSSION_ADVISING_MANAGE_STATE,

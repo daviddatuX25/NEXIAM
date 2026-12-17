@@ -1,8 +1,13 @@
 <?php
 
+use App\Assessment\Actions\AssembleTestKitPreparation;
+use App\Assessment\Actions\CreateTestKitPreparation;
 use App\Assessment\Actions\Omr\Operational\CompareOmrDiagnosticRun;
 use App\Assessment\Actions\Omr\Operational\CompleteOmrDiagnosticRun;
 use App\Assessment\Actions\RecordTestKitAcceptanceReceipt;
+use App\Assessment\Actions\SaveTestKitPreparation;
+use App\Assessment\Actions\StartTestKitPreparation;
+use App\Assessment\Support\KitCompositionContext;
 use App\Assessment\Support\TestKitEligibility;
 use App\Models\Assessment\TestKit;
 use App\Models\Assessment\TestKitPreparation;
@@ -16,6 +21,255 @@ use Mockery\MockInterface;
 
 beforeEach(function (): void {
     seedE2Foundation();
+});
+
+test('matching saves the actual preparation projection and reopens it without weakening stale guards', function (): void {
+    require_once __DIR__.'/../../Support/TestKitHelpers.php';
+    $guidance = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
+    $fixture = testKitAcceptanceFixture($guidance, Institution::current(), assemble: false, scenario: 'opaque-swapped');
+    $kit = $fixture['kit'];
+    $url = route('setup.exam-materials.test-kits.preparation.composition', ['testKit' => $kit->id]);
+    $projection = actingAsAdmissionSupportStaff($this, $guidance)->getJson($url)
+        ->assertOk()
+        ->assertHeader('Cache-Control', 'no-store, private')
+        ->json();
+    $resolved = app(KitCompositionContext::class)->resolvePreparation($fixture['preparation']->fresh());
+
+    expect($projection['component_vector'])->toBe($resolved['component_vector'])
+        ->and($projection['context']['component_vector_sha256'])->toBe($resolved['component_vector_sha256'])
+        ->and($projection['rows'])->toHaveCount(2);
+    actingAsAdmissionSupportStaff($this, $guidance)
+        ->get(route('setup.exam-materials.test-kits.show', ['testKit' => $kit->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('composition.component_vector', $projection['component_vector'])
+            ->where('composition.context', $projection['context']));
+
+    $payload = [
+        'preparation_id' => $projection['preparation_id'],
+        'expected_revision' => $projection['revision'],
+        'component_vector' => $projection['component_vector'],
+        'rows' => [$projection['rows'][0]],
+        'idempotency_key' => (string) Str::uuid(),
+    ];
+    $partial = actingAsAdmissionSupportStaff($this, $guidance)
+        ->putJson($projection['save_url'], $payload)
+        ->assertOk()
+        ->assertJsonPath('map_complete', false)
+        ->assertJsonPath('matched', 1)
+        ->json();
+    $completePayload = [
+        ...$payload,
+        'expected_revision' => $partial['revision'],
+        'component_vector' => $partial['component_vector'],
+        'rows' => $projection['rows'],
+        'idempotency_key' => (string) Str::uuid(),
+    ];
+    $saved = actingAsAdmissionSupportStaff($this, $guidance)
+        ->putJson($partial['save_url'], $completePayload)
+        ->assertOk()
+        ->assertJsonPath('map_complete', true)
+        ->assertJsonPath('matched', 2)
+        ->assertJsonPath('revision', $projection['revision'] + 2)
+        ->json();
+    $reopened = actingAsAdmissionSupportStaff($this, $guidance)->getJson($url)->assertOk()->json();
+    expect($reopened['component_vector'])->toBe($projection['component_vector'])
+        ->and($reopened['rows'])->toBe($projection['rows'])
+        ->and($reopened['context'])->toBe($saved['context']);
+
+    actingAsAdmissionSupportStaff($this, $guidance)
+        ->putJson($projection['save_url'], [...$payload, 'idempotency_key' => (string) Str::uuid()])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('expected_revision');
+    $staleVector = $reopened['component_vector'];
+    $staleVector['profile']['content_sha256'] = str_repeat('0', 64);
+    actingAsAdmissionSupportStaff($this, $guidance)
+        ->putJson($reopened['save_url'], [
+            ...$completePayload,
+            'expected_revision' => $reopened['revision'],
+            'component_vector' => $staleVector,
+            'idempotency_key' => (string) Str::uuid(),
+        ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('component_vector');
+    expect((int) $fixture['preparation']->fresh()->revision)->toBe($saved['revision'])
+        ->and(TestKitVersion::query()->where('test_kit_id', $kit->id)->count())->toBe(0);
+});
+
+test('generated Test Setup links pin the latest locked edition or open draft and reject wrong Kit context', function (): void {
+    require_once __DIR__.'/../../Support/TestKitHelpers.php';
+    $guidance = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
+    $fixture = testKitAcceptanceFixture($guidance, Institution::current());
+    $kit = $fixture['kit'];
+    $version = $fixture['version'];
+    $secondFixture = testKitAcceptanceFixture($guidance, Institution::current());
+    $secondProfile = $secondFixture['profile'];
+    $secondPreparation = app(StartTestKitPreparation::class)->handle($guidance, (int) $kit->id, [
+        'expected_family_version' => (int) $version->version_number,
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+    $secondPreparation = app(SaveTestKitPreparation::class)->handle($guidance, (int) $kit->id, [
+        'preparation_id' => (int) $secondPreparation->id,
+        'expected_revision' => (int) $secondPreparation->revision,
+        'idempotency_key' => (string) Str::uuid(),
+        'answer_sheet_draft_id' => null,
+        'test_instrument_version_id' => (int) $secondProfile->id,
+        'norm_package_version_id' => null,
+        'template_version_id' => (int) $secondFixture['sheet']->id,
+        'booklet_version_id' => (int) $secondFixture['booklet']->id,
+        'booklet_set_id' => (int) $secondFixture['set']->id,
+    ]);
+    $secondComposition = app(\App\Assessment\Queries\TestKitCompositionQuery::class)
+        ->forPreparation($guidance, $kit, $secondPreparation);
+    $secondRows = app(\App\Assessment\Queries\TestKitCompositionQuery::class)
+        ->forVersion($guidance, $secondFixture['kit'], $secondFixture['version'])['rows'];
+    $secondPreparation = app(\App\Assessment\Actions\SaveTestKitComposition::class)->handle($guidance, (int) $kit->id, [
+        'preparation_id' => (int) $secondPreparation->id,
+        'expected_revision' => (int) $secondPreparation->revision,
+        'component_vector' => $secondComposition['component_vector'],
+        'rows' => $secondRows,
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+    $secondVersion = app(AssembleTestKitPreparation::class)->handle($guidance, (int) $kit->id, [
+        'preparation_id' => (int) $secondPreparation->id,
+        'expected_revision' => (int) $secondPreparation->revision,
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+    expect((int) $secondProfile->id)->not->toBe((int) $fixture['profile']->id)
+        ->and((int) $secondVersion->test_kit_id)->toBe((int) $kit->id)
+        ->and((int) $secondVersion->version_number)->toBe(2)
+        ->and($kit->fresh()->openPreparation)->toBeNull();
+
+    $latestLockedUrl = route('setup.exam-materials.test-kits.test-setup', [
+        'testKit' => $kit->id,
+        'test_kit_id' => $kit->id,
+        'test_kit_version_id' => $secondVersion->id,
+    ], absolute: false);
+    $lockedUrl = route('setup.exam-materials.test-kits.test-setup', [
+        'testKit' => $kit->id,
+        'test_kit_id' => $kit->id,
+        'test_kit_version_id' => $version->id,
+    ], absolute: false);
+    actingAsAdmissionSupportStaff($this, $guidance)
+        ->get(route('setup.exam-materials.test-kits.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('test_kits', function (Collection $kits) use ($kit, $secondVersion, $latestLockedUrl): bool {
+                $card = $kits->firstWhere('id', $kit->id);
+
+                return $card['preparation'] === null
+                    && $card['latest_version']['id'] === (int) $secondVersion->id
+                    && $card['latest_version']['version_number'] === 2
+                    && $card['test_setup_url'] === $latestLockedUrl;
+            })
+            ->where('actions.test_setup', route('setup.test-instruments.index', [], false)));
+    actingAsAdmissionSupportStaff($this, $guidance)->get($latestLockedUrl)
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Setup/TestKits/TestSetup')
+            ->where('kit_context.test_kit_version_id', (int) $secondVersion->id)
+            ->where('kit_context.preparation_id', null)
+            ->where('kit_context.read_only', true)
+            ->where('test_setup.instrument.version_id', (int) $secondProfile->id)
+            ->where('read_only', true)
+            ->where('actions.save', null)
+            ->where('actions.save_preparation', null));
+    actingAsAdmissionSupportStaff($this, $guidance)
+        ->get(route('setup.exam-materials.test-kits.show', ['testKit' => $kit->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('test_kit_version.id', (int) $secondVersion->id)
+            ->where('test_kit_version.version_number', 2)
+            ->where('actions.test_setup', $latestLockedUrl));
+    expect($kit->fresh()->openPreparation)->toBeNull();
+    actingAsAdmissionSupportStaff($this, $guidance)->get($lockedUrl)
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Setup/TestKits/TestSetup')
+            ->where('kit_context.test_kit_version_id', (int) $version->id)
+            ->where('kit_context.preparation_id', null)
+            ->where('kit_context.read_only', true)
+            ->where('test_setup.instrument.version_id', (int) $fixture['profile']->id)
+            ->where('read_only', true)
+            ->where('actions.save', null)
+            ->where('actions.save_preparation', null));
+
+    $preparation = app(StartTestKitPreparation::class)->handle($guidance, (int) $kit->id, [
+        'expected_family_version' => (int) $secondVersion->version_number,
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+    $draftUrl = route('setup.exam-materials.test-kits.test-setup', [
+        'testKit' => $kit->id,
+        'test_kit_id' => $kit->id,
+        'preparation_id' => $preparation->id,
+    ], absolute: false);
+    actingAsAdmissionSupportStaff($this, $guidance)
+        ->get(route('setup.exam-materials.test-kits.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('test_kits', fn (Collection $kits): bool => $kits->firstWhere('id', $kit->id)['test_setup_url'] === $draftUrl));
+    actingAsAdmissionSupportStaff($this, $guidance)->get($draftUrl)
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('kit_context.preparation_id', (int) $preparation->id)
+            ->where('kit_context.test_kit_version_id', null)
+            ->where('kit_context.read_only', false)
+            ->where('preparation.id', (int) $preparation->id)
+            ->where('test_setup.instrument.version_id', (int) $secondProfile->id));
+    actingAsAdmissionSupportStaff($this, $guidance)
+        ->get(route('setup.exam-materials.test-kits.show', ['testKit' => $kit->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('actions.test_setup', $draftUrl));
+    actingAsAdmissionSupportStaff($this, $guidance)
+        ->get(route('setup.exam-materials.test-kits.show', ['testKit' => $kit->id, 'version' => $version->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('actions.test_setup', $lockedUrl));
+    actingAsAdmissionSupportStaff($this, $guidance)->get($lockedUrl)
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('kit_context.test_kit_version_id', (int) $version->id)
+            ->where('kit_context.preparation_id', null)
+            ->where('kit_context.read_only', true)
+            ->where('test_setup.instrument.version_id', (int) $fixture['profile']->id)
+            ->where('read_only', true)
+            ->where('actions.save', null)
+            ->where('actions.save_preparation', null));
+
+    $otherPreparation = app(CreateTestKitPreparation::class)->handle($guidance, [
+        'code' => 'WRONG-CONTEXT-'.Str::upper(Str::random(8)),
+        'name' => 'Different Kit context',
+        'expected_revision' => 0,
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+    foreach ([
+        ['testKit' => $kit->id, 'test_kit_id' => $kit->id],
+        ['testKit' => $kit->id, 'test_kit_id' => $kit->id, 'preparation_id' => $otherPreparation->id],
+        ['testKit' => $otherPreparation->test_kit_id, 'test_kit_id' => $otherPreparation->test_kit_id, 'test_kit_version_id' => $version->id],
+        ['testKit' => $otherPreparation->test_kit_id, 'test_kit_id' => $kit->id, 'test_kit_version_id' => $version->id],
+        ['testKit' => $kit->id, 'test_kit_id' => $kit->id, 'test_kit_version_id' => $version->id, 'preparation_id' => $preparation->id],
+    ] as $parameters) {
+        actingAsAdmissionSupportStaff($this, $guidance)
+            ->get(route('setup.exam-materials.test-kits.test-setup', $parameters))
+            ->assertNotFound();
+    }
+});
+
+test('Kit index omits a contextual Test Setup link when no draft or locked version exists', function (): void {
+    $guidance = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
+    $kit = TestKit::query()->create([
+        'public_id' => (string) Str::uuid(),
+        'institution_id' => (int) Institution::current()->id,
+        'code' => 'NO-CONTEXT-'.Str::upper(Str::random(8)),
+        'name' => 'Kit without a setup context',
+        'is_synthetic' => false,
+        'created_by_user_id' => (int) $guidance->id,
+    ]);
+
+    actingAsAdmissionSupportStaff($this, $guidance)
+        ->get(route('setup.exam-materials.test-kits.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('test_kits', fn (Collection $kits): bool => $kits->firstWhere('id', $kit->id)['test_setup_url'] === null));
 });
 
 test('test kit index and create pages require the assessment catalog capability', function (): void {

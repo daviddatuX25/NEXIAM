@@ -151,7 +151,7 @@ final class PassingReportSurface implements DocumentSurfaceInterface
     {
         return [
             ['key' => 'row_no', 'label' => '#'],
-            ['key' => 'reference_code', 'label' => 'Reference'],
+            ['key' => 'reference_code', 'label' => 'Application No.'],
             ['key' => 'applicant_name', 'label' => 'Applicant'],
             ['key' => 'program_code', 'label' => 'Program'],
             ['key' => 'composite_score', 'label' => 'Score'],

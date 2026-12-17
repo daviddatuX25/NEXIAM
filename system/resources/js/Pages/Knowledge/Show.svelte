@@ -4,18 +4,17 @@
      * Verified review, cryptographic approval evidence, and publication control.
      */
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
-    import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
-    import { Badge } from '@/Components/ui/badge';
+    import CommunicationsGuideTrigger from '@/Components/kit/Walkthrough/CommunicationsGuideTrigger.svelte';
     import { Button } from '@/Components/ui/button';
     import { Input } from '@/Components/ui/input';
     import * as Table from '@/Components/ui/table';
     import { Link, router, usePage } from '@inertiajs/svelte';
+    import { formatManilaDateTime } from '@/lib/date-utils';
     import {
         AlertCircle,
         ArrowLeft,
         Ban,
         BookOpen,
-        Bot,
         Check,
         CheckCircle2,
         Clock,
@@ -25,7 +24,6 @@
         FileText,
         Globe,
         HelpCircle,
-        Key,
         Lock,
         RefreshCw,
         Send,
@@ -42,10 +40,13 @@
         source = {},
         version = null,
         message = null,
+        publishedVersion = null,
         current_office = null,
         consensusSignatures: pageConsensusSignatures = null,
         governingPolicyDependencies: pageGoverningPolicyDependencies = null,
         requiredOffices: pageRequiredOffices = [],
+        workspace = 'faqs',
+        routes = {},
         capabilities = {
             manage: false,
             approve: false,
@@ -55,6 +56,7 @@
             establish_cross_office_current_version: false,
             publish_current_version: false,
             revoke_current_version: false,
+            revoke_active_publication: false,
             extract_current_version: false,
             can_recertify: false,
         },
@@ -64,7 +66,7 @@
     const flashStatus = $derived(page.props.flash?.status ?? null);
     const flashError = $derived(page.props.flash?.error ?? null);
     const isCrossOffice = $derived(source?.audience === 'cross_office_staff');
-    const isFaq = $derived(source?.source_class === 'public_faq');
+    const isFaq = $derived(workspace === 'faqs');
     const officeApprovals = $derived(
         Array.isArray(version?.cross_office_approvals)
             ? version.cross_office_approvals
@@ -97,10 +99,13 @@
         const offices =
             pageRequiredOffices.length > 0
                 ? pageRequiredOffices
-                : Array.isArray(source?.participating_offices) &&
-                    source.participating_offices.length > 0
-                  ? source.participating_offices
-                  : consensusSignatures.map((signature) => signature.office);
+                : Array.isArray(version?.consensus_required_offices) &&
+                    version.consensus_required_offices.length > 0
+                  ? version.consensus_required_offices
+                  : Array.isArray(source?.participating_offices) &&
+                      source.participating_offices.length > 0
+                    ? source.participating_offices
+                    : consensusSignatures.map((signature) => signature.office);
 
         return offices.map((office) => {
             const signature = consensusSignatures.find(
@@ -193,19 +198,6 @@
         );
     }
 
-    function formatTimestamp(value) {
-        if (typeof value !== 'string' || value === '') return 'Not recorded';
-        const timestamp = new Date(value);
-        if (Number.isNaN(timestamp.getTime())) return value;
-        return new Intl.DateTimeFormat('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-        }).format(timestamp);
-    }
-
     function statusConfig(status) {
         switch (status) {
             case 'active':
@@ -215,7 +207,9 @@
                         'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
                     dotClass: 'bg-emerald-500',
                     icon: Sparkles,
-                    desc: 'Live in Xiam RAG retrieval and cited for applicant queries.',
+                    desc: isFaq
+                        ? 'Live in Xiam RAG retrieval and cited for applicant queries.'
+                        : 'Published for authorized staff only.',
                 };
             case 'review_required':
                 return {
@@ -288,94 +282,82 @@
         }
     }
 
-    // Stepper state
-    const currentStep = $derived.by(() => {
-        if (!version) return 1;
-        if (version.status === 'draft') return 1;
-        if (['extracting', 'review_required'].includes(version.status))
-            return 2;
-        if (version.status === 'approved') return 3;
-        if (version.status === 'active') return 4;
-        return 2;
-    });
+    function sourceUrl(template, id = source.id) {
+        return (
+            template?.replace('__SOURCE__', encodeURIComponent(String(id))) ??
+            '#'
+        );
+    }
 
     function extract() {
-        router.post(`/knowledge/${source.id}/extract`, {
-            version_id: version.id,
-        });
+        router.post(sourceUrl(routes.extract), { version_id: version.id });
     }
 
     function establishCrossOffice() {
-        router.post(`/knowledge/${source.id}/cross-office`, {
-            version_id: version.id,
-        });
+        router.post(sourceUrl(routes.cross_office), { version_id: version.id });
     }
 
     function approve() {
-        router.post(`/knowledge/${source.id}/approve`, {
-            version_id: version.id,
-        });
+        router.post(sourceUrl(routes.approve), { version_id: version.id });
     }
 
     function publish() {
-        router.post(`/knowledge/${source.id}/publish`, {
-            version_id: version.id,
-        });
+        router.post(sourceUrl(routes.publish), { version_id: version.id });
     }
 
-    function revoke() {
+    function revoke(versionId) {
+        const versionKind =
+            publishedVersion?.id === versionId ? 'published' : 'current';
         if (
             !confirm(
-                'Revoke this active version? Knowledge retrieval will deny immediately.',
+                `Revoke ${versionKind} version ${versionId}? Knowledge retrieval will deny it immediately.`,
             )
         )
             return;
-        router.post(`/knowledge/${source.id}/revoke`, {
-            version_id: version.id,
+        router.post(sourceUrl(routes.revoke), {
+            version_id: versionId,
             reason: revokeReason || 'revoked',
         });
     }
+
     function recertifyPolicyDependency() {
-        router.post(route('knowledge.recertify', source.id), {
-            version_id: version.id,
-        });
+        router.post(sourceUrl(routes.recertify), { version_id: version.id });
     }
 
-    const breadcrumbs = [
-        { label: 'Setup', href: '/setup' },
-        { label: 'FAQs & Internal Procedures', href: '/knowledge' },
+    const workspaceTitle = $derived(isFaq ? 'FAQs' : 'Internal procedures');
+    const breadcrumbs = $derived([
+        { label: 'Communications & Support' },
+        { label: workspaceTitle, href: routes.index },
         {
             label:
                 page_state === 'denied'
                     ? 'Unavailable'
                     : (source?.title ?? 'Item'),
         },
-    ];
+    ]);
 </script>
 
 <svelte:head>
     <title
         >{page_state === 'denied'
             ? 'Source Unavailable'
-            : (source?.title ?? 'Knowledge Detail')} · Xiam Knowledge & Rules · NEXIAM</title
+            : (source?.title ?? 'Knowledge Detail')} · NEXIAM</title
     >
 </svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="mx-auto max-w-7xl min-w-0 space-y-6 p-4 sm:p-6 lg:p-8">
+    <div class="min-w-0 space-y-4" data-xiam-surface={isFaq ? 'page:Knowledge/Show' : 'page:Knowledge/Internal/Show'}>
         <!-- Top Return & Action Bar -->
-        <div
-            class="border-border/70 flex flex-col justify-between gap-4 border-b pb-4 sm:flex-row sm:items-center"
-        >
+        <div class="border-border/70 flex flex-col justify-between gap-4 border-b pb-4 sm:flex-row sm:items-center" data-tour="knowledge-detail-bar" data-tour-spotlight>
             <div class="flex items-center gap-3">
-                <Link href="/knowledge">
+                <Link href={routes.index}>
                     <Button
                         variant="outline"
                         size="sm"
-                        class="h-9 gap-1.5 text-xs font-medium"
+                        class="min-h-11 gap-2 text-sm font-medium"
                     >
                         <ArrowLeft class="size-3.5" />
-                        FAQs & Internal Procedures
+                        {workspaceTitle}
                     </Button>
                 </Link>
                 <div class="bg-border/80 h-4 w-px"></div>
@@ -388,12 +370,24 @@
 
             <!-- Quick Action Buttons -->
             {#if version && page_state === 'ready'}
-                <div class="flex flex-wrap items-center gap-2">
+                <div data-tour="content-detail-actions" data-tour-spotlight class="flex flex-wrap items-center gap-2">
+                    <CommunicationsGuideTrigger />
+                    {#if isFaq && capabilities.manage}
+                        <Link href={sourceUrl(routes.edit)}>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                class="min-h-11 gap-2 text-sm"
+                            >
+                                Edit FAQ
+                            </Button>
+                        </Link>
+                    {/if}
                     {#if canExtract}
                         <Button
                             size="sm"
                             variant="outline"
-                            class="min-h-9 gap-1.5 text-xs"
+                            class="min-h-11 gap-2 text-sm"
                             onclick={extract}
                         >
                             <RefreshCw class="size-3.5" />
@@ -405,7 +399,7 @@
                         <Button
                             size="sm"
                             variant="outline"
-                            class="min-h-9 gap-1.5 text-xs"
+                            class="min-h-11 gap-2 text-sm"
                             onclick={establishCrossOffice}
                         >
                             <Users class="size-3.5" />
@@ -415,8 +409,10 @@
 
                     {#if version.status === 'review_required' && canApproveVersion}
                         <Button
+                            data-tour="knowledge-review"
+                            data-tour-spotlight
                             size="sm"
-                            class="min-h-9 gap-1.5 bg-amber-600 text-xs text-white shadow-xs hover:bg-amber-700"
+                            class="min-h-11 gap-2 text-sm"
                             onclick={approve}
                         >
                             <CheckCircle2 class="size-3.5" />
@@ -426,17 +422,22 @@
                         </Button>
                     {/if}
 
-
                     {#if canPublishVersion}
                         <Button
+                            data-tour="knowledge-publication"
+                            data-tour-spotlight
                             size="sm"
-                            class="min-h-9 gap-1.5 bg-emerald-600 text-xs text-white shadow-xs hover:bg-emerald-700"
+                            class="min-h-11 gap-2 text-sm"
                             onclick={publish}
                         >
                             <Send class="size-3.5" />
                             Publish to Active Corpus
                         </Button>
                     {/if}
+                </div>
+            {:else if page_state === 'ready'}
+                <div class="flex items-center">
+                    <CommunicationsGuideTrigger />
                 </div>
             {/if}
         </div>
@@ -503,9 +504,11 @@
         {:else}
             {@const status = statusConfig(version.status)}
 
-            <!-- Header Card with Governance Stepper -->
+            <!-- Source status -->
             <section
-                class="border-border/80 bg-card space-y-6 rounded-2xl border p-5 shadow-xs sm:p-6 dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]"
+                data-tour="knowledge-detail-status"
+                data-tour-spotlight
+                class="border-border/80 bg-card space-y-6 rounded-xl border p-5 shadow-xs sm:p-6"
             >
                 <div
                     class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center"
@@ -555,124 +558,6 @@
                         >
                             v{version.version}
                         </span>
-                    </div>
-                </div>
-
-                <!-- 4-Stage Governance Stepper -->
-                <div class="border-border/60 border-t pt-4">
-                    <p
-                        class="text-muted-foreground mb-3 font-mono text-[11px] font-bold tracking-wider uppercase"
-                    >
-                        Governance Lifecycle Pipeline
-                    </p>
-                    <div
-                        class="grid grid-cols-2 gap-2.5 text-xs sm:gap-3 md:grid-cols-4"
-                    >
-                        <!-- Stage 1 -->
-                        <div
-                            class="flex items-center gap-2.5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-emerald-700 dark:text-emerald-300"
-                        >
-                            <div
-                                class="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/20"
-                            >
-                                <Check
-                                    class="size-3.5 text-emerald-600 dark:text-emerald-400"
-                                />
-                            </div>
-                            <div class="min-w-0">
-                                <p class="text-foreground font-semibold">
-                                    1. Draft Created
-                                </p>
-                                <p
-                                    class="text-muted-foreground truncate text-[10px]"
-                                >
-                                    Authoring complete
-                                </p>
-                            </div>
-                        </div>
-
-                        <!-- Stage 2 -->
-                        <div
-                            class={`flex items-center gap-2.5 rounded-xl border p-3 ${currentStep >= 2 ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300' : 'bg-muted/30 border-border/60 text-muted-foreground'}`}
-                        >
-                            <div
-                                class={`flex size-6 shrink-0 items-center justify-center rounded-full ${currentStep >= 2 ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'bg-muted text-muted-foreground'}`}
-                            >
-                                {#if currentStep > 2}
-                                    <Check class="size-3.5" />
-                                {:else if currentStep === 2}
-                                    <span
-                                        class="size-2 animate-ping rounded-full bg-amber-500"
-                                    ></span>
-                                {:else}
-                                    <span class="font-mono text-[10px]">2</span>
-                                {/if}
-                            </div>
-                            <div class="min-w-0">
-                                <p class="text-foreground font-semibold">
-                                    2. Extraction & Digest
-                                </p>
-                                <p
-                                    class="text-muted-foreground truncate text-[10px]"
-                                >
-                                    Digest fixture sealed
-                                </p>
-                            </div>
-                        </div>
-
-                        <!-- Stage 3 -->
-                        <div
-                            class={`flex items-center gap-2.5 rounded-xl border p-3 ${currentStep >= 3 ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300' : currentStep === 2 ? 'border-amber-500/30 bg-amber-500/5' : 'bg-muted/30 border-border/60 text-muted-foreground'}`}
-                        >
-                            <div
-                                class={`flex size-6 shrink-0 items-center justify-center rounded-full ${currentStep >= 3 ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' : currentStep === 2 ? 'bg-amber-500/20 text-amber-600' : 'bg-muted text-muted-foreground'}`}
-                            >
-                                {#if currentStep >= 3}
-                                    <Check class="size-3.5" />
-                                {:else if currentStep === 2}
-                                    <Clock class="size-3.5" />
-                                {:else}
-                                    <span class="font-mono text-[10px]">3</span>
-                                {/if}
-                            </div>
-                            <div class="min-w-0">
-                                <p class="text-foreground font-semibold">
-                                    3. Office Review
-                                </p>
-                                <p
-                                    class="text-muted-foreground truncate text-[10px]"
-                                >
-                                    {isCrossOffice
-                                        ? `${signedJointOfficeCount}/2 Signatures`
-                                        : 'Supervisor signoff'}
-                                </p>
-                            </div>
-                        </div>
-
-                        <!-- Stage 4 -->
-                        <div
-                            class={`flex items-center gap-2.5 rounded-xl border p-3 ${currentStep >= 4 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-muted/30 border-border/60 text-muted-foreground'}`}
-                        >
-                            <div
-                                class={`flex size-6 shrink-0 items-center justify-center rounded-full ${currentStep >= 4 ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'bg-muted text-muted-foreground'}`}
-                            >
-                                {#if currentStep >= 4}
-                                    <Sparkles class="size-3.5" />
-                                {:else}
-                                    <span class="font-mono text-[10px]">4</span>
-                                {/if}
-                            </div>
-                            <div class="min-w-0">
-                                <p class="text-foreground font-semibold">
-                                    4. Active Corpus
-                                </p>
-                                <p
-                                    class="text-muted-foreground truncate text-[10px]"
-                                >
-                                    Live in Xiam RAG
-                                </p>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </section>
@@ -788,21 +673,29 @@
                                 <ul class="space-y-2">
                                     {#each governingPolicyDependencies as dependency}
                                         {@const reviewNeeded =
-                                            dependency.status === 'needs_review'}
+                                            dependency.status ===
+                                            'needs_review'}
                                         <li
                                             class="border-border/60 bg-muted/20 flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"
                                         >
                                             <div class="min-w-0">
-                                                <p class="text-foreground text-sm font-medium">
+                                                <p
+                                                    class="text-foreground text-sm font-medium"
+                                                >
                                                     {dependency.title ??
                                                         dependency.policy_title ??
-                                                        dependency.policy?.title ??
+                                                        dependency.policy
+                                                            ?.title ??
                                                         'Governing policy'}
                                                 </p>
-                                                <p class="text-muted-foreground mt-0.5 text-xs">
+                                                <p
+                                                    class="text-muted-foreground mt-0.5 text-xs"
+                                                >
                                                     Revision
                                                     {dependency.revision_label ??
-                                                        dependency.public_policy_revision?.revision_label ??
+                                                        dependency
+                                                            .public_policy_revision
+                                                            ?.revision_label ??
                                                         dependency.public_policy_revision_id ??
                                                         '—'}
                                                 </p>
@@ -833,7 +726,6 @@
                                 {/if}
                             </section>
                         {/if}
-
                     {:else}
                         <!-- Policy Document Canvas -->
                         <div
@@ -847,7 +739,7 @@
                                     <h3
                                         class="text-muted-foreground font-mono text-xs font-bold tracking-wider uppercase"
                                     >
-                                        Governing Policy Content
+                                        Internal Procedure Content
                                     </h3>
                                 </div>
                                 <span class="text-muted-foreground text-xs"
@@ -859,96 +751,99 @@
                             >
                                 {version.body_text ||
                                     version.extraction_text ||
-                                    'No policy text available.'}
+                                    'No procedure text available.'}
                             </div>
                         </div>
                     {/if}
 
                     <!-- AI Grounding & Retrieval Verification -->
-                    <div
+                    <details
                         class="border-border/80 bg-card space-y-3 rounded-xl border p-5 shadow-xs"
                     >
-                        <div
-                            class="text-foreground flex items-center gap-2 text-sm font-semibold"
+                        <summary
+                            class="text-foreground min-h-11 cursor-pointer text-sm font-semibold"
                         >
-                            <Bot class="text-primary size-4.5" />
-                            <span>Xiam Grounding & Retrieval Contract</span>
-                        </div>
-                        <p
-                            class="text-muted-foreground text-xs leading-relaxed"
-                        >
-                            {#if source.audience === 'staff_and_applicant_inquiry'}
-                                When published and active, this source is
-                                indexed for authenticated applicant inquiry and
-                                staff portals. It is strictly cited through
-                                groundings and evidence bundles.
-                            {:else if source.audience === 'cross_office_staff'}
-                                Restricted to authorized staff in Registrar and
-                                Guidance offices. It requires dual-office head
-                                signatures before any AI retrieval can reference
-                                it.
-                            {:else}
-                                Internal to the {owningOffice} office only. General
-                                staff outside this office and applicants cannot retrieve
-                                this content.
-                            {/if}
-                        </p>
-                    </div>
-
-                    <!-- Citation Probes (Fixtures) -->
-                    {#if (version.fixtures ?? []).length > 0}
-                        <div
-                            class="border-border/80 bg-card space-y-3 rounded-xl border p-5 shadow-xs"
-                        >
-                            <div class="flex items-center justify-between">
-                                <h3
-                                    class="text-muted-foreground font-mono text-xs font-bold tracking-wider uppercase"
-                                >
-                                    Verification Probes ({version.fixtures
-                                        .length})
-                                </h3>
-                                <span class="text-muted-foreground text-[11px]"
-                                    >Sealed digest test vectors</span
-                                >
-                            </div>
-                            <div
-                                class="border-border/60 overflow-x-auto rounded-lg border"
+                            Retrieval and verification details
+                        </summary>
+                        <div class="space-y-3 pt-3">
+                            <p
+                                class="text-muted-foreground text-xs leading-relaxed"
                             >
-                                <Table.Root class="w-full text-xs">
-                                    <Table.Header class="bg-muted/40">
-                                        <Table.Row>
-                                            <Table.Head class="px-3 py-2"
-                                                >Kind</Table.Head
-                                            >
-                                            <Table.Head class="px-3 py-2"
-                                                >Probe Query</Table.Head
-                                            >
-                                            <Table.Head class="px-3 py-2"
-                                                >Expected Outcome</Table.Head
-                                            >
-                                        </Table.Row>
-                                    </Table.Header>
-                                    <Table.Body>
-                                        {#each version.fixtures as fix (fix.id)}
+                                {#if source.audience === 'staff_and_applicant_inquiry'}
+                                    When published and active, this source is
+                                    indexed for authenticated applicant inquiry
+                                    and staff portals. It is strictly cited
+                                    through groundings and evidence bundles.
+                                {:else if source.audience === 'cross_office_staff'}
+                                    Restricted to authorized staff in Registrar
+                                    and Guidance offices. It requires
+                                    dual-office head signatures before any AI
+                                    retrieval can reference it.
+                                {:else}
+                                    Internal to the {owningOffice} office only. General
+                                    staff outside this office and applicants cannot
+                                    retrieve this content.
+                                {/if}
+                            </p>
+                        </div>
+
+                        <!-- Citation Probes (Fixtures) -->
+                        {#if (version.fixtures ?? []).length > 0}
+                            <div
+                                class="border-border/80 bg-card space-y-3 rounded-xl border p-5 shadow-xs"
+                            >
+                                <div class="flex items-center justify-between">
+                                    <h3
+                                        class="text-muted-foreground font-mono text-xs font-bold tracking-wider uppercase"
+                                    >
+                                        Verification Probes ({version.fixtures
+                                            .length})
+                                    </h3>
+                                    <span
+                                        class="text-muted-foreground text-[11px]"
+                                        >Sealed digest test vectors</span
+                                    >
+                                </div>
+                                <div
+                                    class="border-border/60 overflow-x-auto rounded-lg border"
+                                >
+                                    <Table.Root class="w-full text-xs">
+                                        <Table.Header class="bg-muted/40">
                                             <Table.Row>
-                                                <Table.Cell
-                                                    class="px-3 py-2 font-mono font-semibold"
-                                                    >{fix.kind}</Table.Cell
+                                                <Table.Head class="px-3 py-2"
+                                                    >Kind</Table.Head
                                                 >
-                                                <Table.Cell class="px-3 py-2"
-                                                    >{fix.query_text}</Table.Cell
+                                                <Table.Head class="px-3 py-2"
+                                                    >Probe Query</Table.Head
                                                 >
-                                                <Table.Cell
-                                                    class="text-muted-foreground px-3 py-2"
-                                                    >{fix.expected_outcome}</Table.Cell
+                                                <Table.Head class="px-3 py-2"
+                                                    >Expected Outcome</Table.Head
                                                 >
                                             </Table.Row>
-                                        {/each}
-                                    </Table.Body>
-                                </Table.Root>
+                                        </Table.Header>
+                                        <Table.Body>
+                                            {#each version.fixtures as fix (fix.id)}
+                                                <Table.Row>
+                                                    <Table.Cell
+                                                        class="px-3 py-2 font-mono font-semibold"
+                                                        >{fix.kind}</Table.Cell
+                                                    >
+                                                    <Table.Cell
+                                                        class="px-3 py-2"
+                                                        >{fix.query_text}</Table.Cell
+                                                    >
+                                                    <Table.Cell
+                                                        class="text-muted-foreground px-3 py-2"
+                                                        >{fix.expected_outcome}</Table.Cell
+                                                    >
+                                                </Table.Row>
+                                            {/each}
+                                        </Table.Body>
+                                    </Table.Root>
+                                </div>
                             </div>
-                        </div>
-                    {/if}
+                        {/if}
+                    </details>
 
                     <!-- Revoke Controls (for active versions) -->
                     {#if capabilities.approve && ['active', 'approved', 'indexing'].includes(version.status)}
@@ -976,7 +871,7 @@
                                     variant="destructive"
                                     size="sm"
                                     class="min-h-9 shrink-0 gap-1.5 text-xs font-medium"
-                                    onclick={revoke}
+                                    onclick={() => revoke(version.id)}
                                 >
                                     <Ban class="size-3.5" />
                                     Revoke Version
@@ -984,20 +879,54 @@
                             </div>
                         </div>
                     {/if}
+                    {#if capabilities.revoke_active_publication && publishedVersion && publishedVersion.id !== version?.id}
+                        <section
+                            aria-labelledby="active-publication-revoke-heading"
+                            class="space-y-3 rounded-xl border border-rose-500/30 bg-rose-500/[0.03] p-5"
+                        >
+                            <h3
+                                id="active-publication-revoke-heading"
+                                class="font-mono text-xs font-bold tracking-wider text-rose-600 uppercase dark:text-rose-400"
+                            >
+                                Current published version · v{publishedVersion.version}
+                            </h3>
+                            <p class="text-muted-foreground text-xs">
+                                This publication remains available while its
+                                successor draft is reviewed. Revoking it affects
+                                only this active version; the pending draft is
+                                unchanged.
+                            </p>
+                            <div class="flex flex-col gap-2 sm:flex-row">
+                                <Input
+                                    class="min-h-9 text-xs"
+                                    placeholder="Reason for revocation"
+                                    bind:value={revokeReason}
+                                />
+                                <Button
+                                    variant="destructive"
+                                    size="sm"
+                                    class="min-h-9 shrink-0 gap-1.5 text-xs font-medium"
+                                    aria-label={`Revoke published version ${publishedVersion.version}`}
+                                    onclick={() => revoke(publishedVersion.id)}
+                                >
+                                    Revoke Published Version
+                                </Button>
+                            </div>
+                        </section>
+                    {/if}
                 </div>
 
                 <!-- Provenance & Governance Column (4 cols) -->
                 <div class="space-y-5 lg:col-span-4">
                     <!-- Bento Card: Cryptographic Fingerprint -->
-                    <div
+                    <details
                         class="border-border/80 bg-card space-y-4 rounded-xl border p-5 shadow-xs"
                     >
-                        <div
-                            class="text-foreground flex items-center gap-2 text-sm font-semibold"
+                        <summary
+                            class="text-foreground min-h-11 cursor-pointer text-sm font-semibold"
                         >
-                            <Key class="text-primary size-4" />
-                            <span>Cryptographic Provenance</span>
-                        </div>
+                            Version verification details
+                        </summary>
 
                         <div class="space-y-3 text-xs">
                             <div>
@@ -1079,7 +1008,7 @@
                                 </p>
                             </div>
                         </div>
-                    </div>
+                    </details>
 
                     <!-- Dual Office Approvals Card (for Cross-Office) -->
                     {#if isCrossOffice}
@@ -1138,7 +1067,7 @@
                                             <p
                                                 class="text-muted-foreground text-[11px]"
                                             >
-                                                Approved: {formatTimestamp(
+                                                Approved: {formatManilaDateTime(
                                                     approval.approved_at,
                                                 )}
                                             </p>
@@ -1156,7 +1085,7 @@
                         <h3
                             class="text-muted-foreground font-mono text-xs font-bold tracking-wider uppercase"
                         >
-                            Audit & Governance Trail
+                            History · Manila time (UTC+8)
                         </h3>
                         <dl class="space-y-3 text-xs">
                             <div
@@ -1164,7 +1093,7 @@
                             >
                                 <dt class="text-muted-foreground">Created</dt>
                                 <dd class="text-foreground font-medium">
-                                    {formatTimestamp(version.created_at)}
+                                    {formatManilaDateTime(version.created_at)}
                                 </dd>
                             </div>
                             <div
@@ -1172,7 +1101,7 @@
                             >
                                 <dt class="text-muted-foreground">Approved</dt>
                                 <dd class="text-foreground font-medium">
-                                    {formatTimestamp(version.approved_at)}
+                                    {formatManilaDateTime(version.approved_at)}
                                 </dd>
                             </div>
                             <div
@@ -1180,7 +1109,7 @@
                             >
                                 <dt class="text-muted-foreground">Published</dt>
                                 <dd class="text-foreground font-medium">
-                                    {formatTimestamp(version.published_at)}
+                                    {formatManilaDateTime(version.published_at)}
                                 </dd>
                             </div>
                             {#if version.revoked_at}
@@ -1189,7 +1118,9 @@
                                 >
                                     <dt>Revoked</dt>
                                     <dd class="font-medium">
-                                        {formatTimestamp(version.revoked_at)}
+                                        {formatManilaDateTime(
+                                            version.revoked_at,
+                                        )}
                                     </dd>
                                 </div>
                             {/if}

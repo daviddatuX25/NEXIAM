@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Staff;
 
+use App\Authorization\CapabilityCatalog;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Staff\BatchProvisionStaffRequest;
 use App\Http\Requests\Staff\TransitionStaffCycleDispositionRequest;
@@ -72,11 +73,17 @@ final class StaffCycleDispositionController extends Controller
             'can_manage' => $ceiling->canManageUser($actor, $user),
         ]);
 
+        $display = CapabilityCatalog::personnelRoleDisplayNames();
+
         return Inertia::render('Staff/Personnel/Rollover', [
             'cycles' => $cycles,
             'target_cycle_code' => $targetCycleCode,
             'personnel' => $personnel,
             'programs' => $programs,
+            'roles' => collect($ceiling->assignableRoleHelpers($actor))->map(fn (string $name) => [
+                'name' => $name,
+                'display_name' => $display[$name] ?? $name,
+            ])->values(),
             'can_full_hr' => $ceiling->isFullHr($actor),
             'actor_office' => $actor->staffProfile?->office,
         ]);

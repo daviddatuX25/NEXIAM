@@ -3,7 +3,6 @@
 namespace App\Assessment\Omr\Operational;
 
 use App\Assessment\Omr\OmrRecoveryCatalog;
-use App\Assessment\Support\TestKitMockSession;
 use App\Models\Assessment\OmrCaptureBatch;
 use App\Models\Assessment\OmrDiagnosticRun;
 use App\Models\Assessment\OmrPendingCapturePageAnalysis;
@@ -37,7 +36,7 @@ final class OmrPendingCaptureTarget
             ->whereIn('status', [OmrPendingCaptureSet::STATUS_PENDING, OmrPendingCaptureSet::STATUS_CAPTURED, OmrPendingCaptureSet::STATUS_READY])
             ->where('expires_at', '>', now());
         if ($run->hasMockContext()) {
-            $target = app(TestKitMockSession::class)->captureTarget($run);
+            $target = app(\App\Assessment\Support\TestKitMockSession::class)->captureTarget($run);
             if (! is_array($target) || ! is_string($target['instance_id'] ?? null) || ! is_string($target['pending_capture_id'] ?? null)) {
                 return null;
             }

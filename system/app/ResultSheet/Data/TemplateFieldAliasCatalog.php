@@ -46,6 +46,8 @@ final class TemplateFieldAliasCatalog
         return [
             'applicant_number' => 'applicant_reference',
             'applicant_no' => 'applicant_reference',
+            'application_number' => 'applicant_reference',
+            'application_no' => 'applicant_reference',
             'examinee_no' => 'examinee_number',
             'seq_no' => 'sequence_number',
             'ref' => 'applicant_reference',
@@ -60,6 +62,7 @@ final class TemplateFieldAliasCatalog
             'qr_code' => 'verification_qr',
             'verification_url' => 'verification_qr',
             'full_name' => 'applicant_name',
+            'full_name_and_credentials' => 'guidance_counselor_full_name_and_credentials',
             'fn' => 'first_name',
             'first' => 'first_name',
             'ln' => 'family_name',
@@ -152,20 +155,22 @@ final class TemplateFieldAliasCatalog
             'applicant_name' => 'Full name of applicant',
             'applicant_photo_2x2' => 'Applicant 2x2 photo or verified intake image',
             'verification_qr' => '300-DPI verification or candidate locator QR code',
-            'applicant_reference' => 'Application reference number',
+            'applicant_reference' => 'Application number',
             'examinee_number' => '5-digit examinee number (e.g. 00001)',
             'sequence_number' => 'Compact sequence number (e.g. 1)',
-            'applicant_number' => 'Application reference (alias)',
-            'applicant_no' => 'Application reference (alias)',
+            'applicant_number' => 'Application number (alias)',
+            'applicant_no' => 'Application number (alias)',
+            'application_number' => 'Application number (alias)',
+            'application_no' => 'Application number (alias)',
             'family_name' => 'Family / last name',
             'first_name' => 'First name',
             'middle_name' => 'Middle name',
             'suffix' => 'Name suffix',
             'sex' => 'Sex (M/F)',
-            'gwa' => 'General weighted average (0–100 institutional scale)',
-            'gwa_original' => 'Original reported GWA on school grading scale',
-            'gwa_scale' => 'Original GWA grading scale label',
-            'gwa_display' => 'GWA on 0–100 scale with original reported value when converted',
+            'gwa' => 'General weighted average on the canonical 0–100 scale',
+            'gwa_original' => 'General weighted average as originally reported',
+            'gwa_scale' => 'Original grading scale label',
+            'gwa_display' => 'General weighted average with original-scale context',
             'course_applied' => 'Preferred program name',
             'course_applied_code' => 'Preferred program code',
             'last_school_enrolled' => 'Last school — full name',
@@ -204,6 +209,8 @@ final class TemplateFieldAliasCatalog
             'guidance_counselor_name' => 'Guidance counselor name',
             'guidance_counselor_title' => 'Guidance counselor title',
             'guidance_counselor_credentials' => 'Guidance counselor credentials',
+            'guidance_counselor_full_name_and_credentials' => 'Guidance counselor full name and credentials',
+            'full_name_and_credentials' => 'Guidance counselor full name and credentials (alias)',
             'testing_coordinator_name' => 'Testing coordinator name',
             'testing_coordinator_title' => 'Testing coordinator title',
             'testing_coordinator_credentials' => 'Testing coordinator credentials',
@@ -251,7 +258,7 @@ final class TemplateFieldAliasCatalog
     public static function staticKeys(): array
     {
         $keys = [
-            'applicant_name', 'applicant_reference', 'applicant_number', 'applicant_no',
+            'applicant_name', 'applicant_reference', 'applicant_number', 'applicant_no', 'application_number', 'application_no',
             'examinee_number', 'sequence_number',
             'family_name', 'first_name', 'middle_name', 'suffix',
             'sex', 'gwa', 'gwa_original', 'gwa_scale', 'gwa_display', 'course_applied', 'course_applied_code', 'last_school_enrolled', 'last_school_short', 'strand',
@@ -269,7 +276,7 @@ final class TemplateFieldAliasCatalog
 
         foreach (['guidance_counselor', 'testing_coordinator', 'dean', 'registrar',
             'vp_academic_affairs', 'campus_director', 'college_president'] as $role) {
-            foreach (['name', 'title', 'credentials'] as $field) {
+            foreach (['name', 'title', 'credentials', 'full_name_and_credentials'] as $field) {
                 $keys[] = $role.'_'.$field;
             }
         }

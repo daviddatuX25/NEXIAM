@@ -54,6 +54,7 @@ vi.mock('@inertiajs/svelte', async (importOriginal) => {
 
 import TestInstrumentEditor from '../../resources/js/Pages/Setup/TestInstruments/TestInstrumentEditor.svelte';
 import TestInstrumentShow from '../../resources/js/Pages/Setup/TestInstruments/Show.svelte';
+import { walkthroughLaunchBlocked } from '../../resources/js/lib/walkthrough/coordinator';
 
 const requestId = '960af2d6-c4ee-4c3f-a72b-40f5e4d5f500';
 
@@ -299,12 +300,22 @@ describe('test instrument material applicability', () => {
                 ],
             },
         });
-        const intervals = formHarness.submissions[0].data.tables.VOCABULARY_RAW;
-        expect(intervals.map((row) => ({
-            min_score: Number(row.min_score),
-            max_score: Number(row.max_score),
-            output_value: Number(row.output_value),
-        }))).toEqual([
+        const tablePayload = formHarness.submissions[0]?.data['tables'];
+        expect(tablePayload).toBeDefined();
+        if (typeof tablePayload !== 'object' || tablePayload === null || !('VOCABULARY_RAW' in tablePayload) || !Array.isArray(tablePayload.VOCABULARY_RAW)) {
+            throw new Error('Saved material table must contain generated vocabulary intervals.');
+        }
+        const intervals: unknown[] = tablePayload.VOCABULARY_RAW;
+        expect(intervals.map((row: unknown) => {
+            if (typeof row !== 'object' || row === null || !('min_score' in row) || !('max_score' in row) || !('output_value' in row)) {
+                throw new Error('Each saved material interval must contain its complete numeric range.');
+            }
+            return {
+                min_score: Number(row.min_score),
+                max_score: Number(row.max_score),
+                output_value: Number(row.output_value),
+            };
+        })).toEqual([
             { min_score: 0, max_score: 0, output_value: 50 },
             { min_score: 1, max_score: 1, output_value: 50 },
             { min_score: 2, max_score: 2, output_value: 50 },
@@ -519,5 +530,47 @@ describe('test instrument material applicability', () => {
         });
         expect(formHarness.submissions[0].data.subtests).toEqual([]);
         expect(formHarness.submissions[0].data.tables).toEqual({ VERBAL_FINAL: [] });
+    });
+
+    it('blocks walkthrough launch while a metric editor is open before applying it', async () => {
+        const view = render(TestInstrumentEditor, {
+            props: {
+                mode: 'edit',
+                instrument: { id: 2, code: 'TEST-01' },
+                version: {
+                    id: 2,
+                    lock_version: 1,
+                    profile: { code: 'TEST-01', display_name: 'Test Instrument' },
+                    subtests: [],
+                    metrics: [],
+                    tables: [],
+                },
+                request_id: requestId,
+                constructs: [],
+            },
+        });
+        const form = view.container.querySelector('form')!;
+        Object.defineProperty(form, 'getBoundingClientRect', {
+            configurable: true,
+            value: () => ({
+                x: 0,
+                y: 0,
+                top: 0,
+                right: 100,
+                bottom: 100,
+                left: 0,
+                width: 100,
+                height: 100,
+                toJSON: () => ({}),
+            }),
+        });
+
+        expect(form.getAttribute('data-walkthrough-dirty')).toBe('false');
+
+        await fireEvent.click(view.getByRole('button', { name: /Aptitude Areas/i }));
+        await fireEvent.click(view.getByRole('button', { name: /Add Aptitude Area/i }));
+
+        expect(form.getAttribute('data-walkthrough-dirty')).toBe('true');
+        expect(walkthroughLaunchBlocked()).toBe(true);
     });
 });

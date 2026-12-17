@@ -1,0 +1,163 @@
+erDiagram
+    INSTITUTION {
+        bigint id PK
+        string code
+        string name
+    }
+
+    ACADEMIC_CYCLE {
+        bigint id PK
+        string code
+        string school_year
+        boolean is_active
+    }
+
+    USER {
+        bigint id PK
+        string email
+        string role_rank
+    }
+
+    STAFF_PROFILE {
+        bigint id PK
+        bigint user_id FK
+        string employee_number
+        string department
+    }
+
+    PROGRAM {
+        bigint id PK
+        string code
+        string name
+        string department
+    }
+
+    PROGRAM_QUOTA {
+        bigint id PK
+        bigint academic_cycle_id FK
+        bigint program_id FK
+        int capacity
+    }
+
+    APPLICANT_IDENTITY {
+        bigint id PK
+        string normalized_key
+        string first_name
+        string last_name
+    }
+
+    ADMISSION_ATTEMPT {
+        bigint id PK
+        bigint applicant_identity_id FK
+        bigint academic_cycle_id FK
+        string reference_code
+        string status
+    }
+
+    PROGRAM_PREFERENCE {
+        bigint id PK
+        bigint admission_attempt_id FK
+        bigint program_id FK
+        int rank_order
+    }
+
+    EXAM_SESSION {
+        bigint id PK
+        bigint academic_cycle_id FK
+        string code
+        datetime starts_at
+    }
+
+    PROCTOR_DUTY {
+        bigint id PK
+        bigint exam_session_id FK
+        bigint staff_profile_id FK
+        string status
+    }
+
+    EXAM_ASSIGNMENT {
+        bigint id PK
+        bigint exam_session_id FK
+        bigint admission_attempt_id FK
+        string seat_label
+        string status
+    }
+
+    EXAM_ATTENDANCE {
+        bigint id PK
+        bigint exam_assignment_id FK
+        string outcome
+    }
+
+    GRADING_SESSION {
+        bigint id PK
+        bigint exam_session_id FK
+        string status
+    }
+
+    SCORE_RECORD {
+        bigint id PK
+        bigint grading_session_id FK
+        bigint admission_attempt_id FK
+        decimal raw_score
+        decimal converted_score
+    }
+
+    CONSULTATION_DECISION {
+        bigint id PK
+        bigint admission_attempt_id FK
+        bigint counselor_profile_id FK
+        string decision_type
+    }
+
+    RESULT_RELEASE {
+        bigint id PK
+        bigint admission_attempt_id FK
+        bigint certifier_profile_id FK
+        datetime released_at
+    }
+
+    PROGRAM_SELECTION {
+        bigint id PK
+        bigint admission_attempt_id FK
+        bigint program_id FK
+        string status
+    }
+
+    ENROLLMENT_STAMP {
+        bigint id PK
+        bigint program_selection_id FK
+        bigint registrar_profile_id FK
+        string final_program_code
+        string stamp_status
+    }
+
+    INSTITUTION ||--o{ ACADEMIC_CYCLE : governs
+    INSTITUTION ||--o{ USER : employs
+    USER ||--o| STAFF_PROFILE : profiles
+    
+    ACADEMIC_CYCLE ||--o{ PROGRAM : offers
+    PROGRAM ||--o{ PROGRAM_QUOTA : defines
+    
+    ACADEMIC_CYCLE ||--o{ APPLICANT_IDENTITY : registers
+    APPLICANT_IDENTITY ||--o{ ADMISSION_ATTEMPT : submits
+    ADMISSION_ATTEMPT ||--o{ PROGRAM_PREFERENCE : ranks
+    
+    ACADEMIC_CYCLE ||--o{ EXAM_SESSION : schedules
+    STAFF_PROFILE ||--o{ PROCTOR_DUTY : performs
+    PROCTOR_DUTY ||--o{ EXAM_SESSION : oversees
+    
+    EXAM_SESSION ||--o{ EXAM_ASSIGNMENT : allocates
+    ADMISSION_ATTEMPT ||--o{ EXAM_ASSIGNMENT : receives
+    EXAM_ASSIGNMENT ||--o| EXAM_ATTENDANCE : logs
+    
+    EXAM_SESSION ||--o| GRADING_SESSION : initiates
+    GRADING_SESSION ||--o{ SCORE_RECORD : evaluates
+    EXAM_ASSIGNMENT ||--o{ SCORE_RECORD : earns
+    
+    SCORE_RECORD ||--o{ RESULT_RELEASE : publishes
+    RESULT_RELEASE ||--o{ CONSULTATION_DECISION : guides
+    CONSULTATION_DECISION ||--o{ PROGRAM_SELECTION : advises
+    
+    PROGRAM_QUOTA ||--o{ PROGRAM_SELECTION : limits
+    PROGRAM_SELECTION ||--o| ENROLLMENT_STAMP : seals

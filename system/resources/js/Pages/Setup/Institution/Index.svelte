@@ -201,12 +201,23 @@
 </svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="mx-auto max-w-7xl space-y-6 pb-16">
+    <div class="mx-auto max-w-7xl space-y-6 pb-16" data-xiam-surface="page:Setup/Institution/Index">
         <!-- Header Bar -->
-        <PageHeaderBar>
+        <PageHeaderBar
+            tourKey="page:Setup/Institution/Index"
+            context={{
+                hasLogo: Boolean(institution.logo_url),
+                isDirty,
+                isSaving: saving,
+                isUploadingLogo: uploadingLogo,
+            }}
+        >
             {#snippet title()}
                 <div class="flex flex-wrap items-center gap-3">
                     <h1
+                        id="setup-institution-profile-heading"
+                        data-tour="setup-institution-profile-heading"
+                        data-tour-spotlight
                         class="text-foreground text-xl font-bold tracking-tight sm:text-2xl sm:text-3xl"
                     >
                         Institution Profile & Logo
@@ -228,7 +239,7 @@
             {/snippet}
 
             {#snippet actions()}
-                <div class="flex items-center gap-2.5">
+                <div class="flex items-center gap-2.5" data-tour="setup-institution-profile-actions" data-tour-spotlight>
                     <Button
                         type="button"
                         variant="outline"
@@ -393,6 +404,8 @@
                 <!-- Live Interface Simulation Card -->
                 <div
                     class="border-border/80 bg-card space-y-3 rounded-xl border p-5 shadow-sm"
+                    data-tour="setup-institution-profile-preview"
+                    data-tour-spotlight
                 >
                     <div
                         class="border-border/50 flex items-center gap-2 border-b pb-2.5"
@@ -450,10 +463,12 @@
 
             <!-- Right Rail: Identity & Contact Channels (lg:col-span-7 xl:col-span-8) -->
             <div class="space-y-6 lg:col-span-7 xl:col-span-8">
-                <form onsubmit={saveProfile} class="space-y-6">
+                <form onsubmit={saveProfile} data-walkthrough-dirty={isDirty || saving || uploadingLogo ? 'true' : 'false'} class="space-y-6">
                     <!-- Card 1: Official Corporate Identity -->
                     <div
                         class="border-border/80 bg-card space-y-4 rounded-xl border p-5 shadow-sm"
+                        data-tour="setup-institution-profile-identity"
+                        data-tour-spotlight
                     >
                         <div
                             class="border-border/50 flex items-center gap-2 border-b pb-3"

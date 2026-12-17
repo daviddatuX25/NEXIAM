@@ -21,6 +21,8 @@ final class RenderResultSheetThumbnailJob implements ShouldBeUnique, ShouldQueue
     use Queueable;
     use SerializesModels;
 
+    public const THUMBNAIL_RENDER_VERSION = 'result-sheet-thumbnail-v2';
+
     public int $tries = 1;
 
     public function __construct(
@@ -56,7 +58,13 @@ final class RenderResultSheetThumbnailJob implements ShouldBeUnique, ShouldQueue
                 return;
             }
 
-            $thumbnailService->store('result_sheet', $this->templateId, $this->sourceChecksum, $pdfBytes);
+            $thumbnailService->store(
+                'result_sheet',
+                $this->templateId,
+                $this->sourceChecksum,
+                $pdfBytes,
+                self::THUMBNAIL_RENDER_VERSION,
+            );
         } catch (Throwable) {
             // Thumbnail failures are non-critical and must not retry indefinitely.
         }

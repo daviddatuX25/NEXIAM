@@ -1,0 +1,609 @@
+{
+  "domain": "identity",
+  "prefix": "IDN",
+  "title": "Identity, staff authentication, personnel, and session lifecycle",
+  "routes": [
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "auth/google",
+      "name": "auth.google.redirect",
+      "action": "App\\Http\\Controllers\\Auth\\GoogleAuthController@redirect",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0040",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "auth/google/callback",
+      "name": "auth.google.callback",
+      "action": "App\\Http\\Controllers\\Auth\\GoogleAuthController@callback",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0041",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "auth/google/redirect",
+      "name": null,
+      "action": "App\\Http\\Controllers\\Auth\\GoogleAuthController@redirect",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0042",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "login",
+      "name": "login",
+      "action": "App\\Http\\Controllers\\Auth\\AuthenticatedSessionController@create",
+      "middleware": [
+        "web",
+        "guest"
+      ],
+      "path": null,
+      "route_id": "R0190",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "login",
+      "name": "login.store",
+      "action": "Laravel\\Fortify\\Http\\Controllers\\AuthenticatedSessionController@store",
+      "middleware": [
+        "web",
+        "guest",
+        "throttle:5,1"
+      ],
+      "path": null,
+      "route_id": "R0191",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "logout",
+      "name": "logout",
+      "action": "App\\Http\\Controllers\\Auth\\AuthenticatedSessionController@destroy",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0192",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "staff/account-setup",
+      "name": "staff.account-setup",
+      "action": "App\\Http\\Controllers\\Staff\\AccountSetupController@setup",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0469",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/account-setup/complete",
+      "name": "staff.account-setup.complete",
+      "action": "App\\Http\\Controllers\\Staff\\AccountSetupController@complete",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0470",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/account-setup/password",
+      "name": "staff.account-setup.password",
+      "action": "App\\Http\\Controllers\\Staff\\AccountSetupController@password",
+      "middleware": [
+        "web",
+        "throttle:5,1"
+      ],
+      "path": null,
+      "route_id": "R0471",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/account-setup/two-factor",
+      "name": "staff.account-setup.two-factor",
+      "action": "App\\Http\\Controllers\\Staff\\AccountSetupController@beginTwoFactor",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0472",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/account-setup/two-factor/confirm",
+      "name": "staff.account-setup.two-factor.confirm",
+      "action": "App\\Http\\Controllers\\Staff\\AccountSetupController@confirmTwoFactor",
+      "middleware": [
+        "web",
+        "throttle:5,1"
+      ],
+      "path": null,
+      "route_id": "R0473",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "staff/activate",
+      "name": "staff.activate",
+      "action": "App\\Http\\Controllers\\Staff\\AccountSetupController@activate",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0474",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/activate",
+      "name": "staff.activate.redeem",
+      "action": "App\\Http\\Controllers\\Staff\\AccountSetupController@redeem",
+      "middleware": [
+        "web",
+        "throttle:5,1"
+      ],
+      "path": null,
+      "route_id": "R0475",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "staff/personnel",
+      "name": "staff.personnel.index",
+      "action": "App\\Http\\Controllers\\Staff\\PersonnelController@index",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0478",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/personnel",
+      "name": "staff.personnel.store",
+      "action": "App\\Http\\Controllers\\Staff\\PersonnelController@store",
+      "middleware": [
+        "web",
+        "auth",
+        "App\\Http\\Middleware\\EnsurePersonnelAccess"
+      ],
+      "path": null,
+      "route_id": "R0479",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "staff/personnel/create",
+      "name": "staff.personnel.create",
+      "action": "App\\Http\\Controllers\\Staff\\PersonnelController@create",
+      "middleware": [
+        "web",
+        "auth",
+        "App\\Http\\Middleware\\EnsurePersonnelAccess"
+      ],
+      "path": null,
+      "route_id": "R0480",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "staff/personnel/{user}",
+      "name": "staff.personnel.update",
+      "action": "App\\Http\\Controllers\\Staff\\PersonnelController@update",
+      "middleware": [
+        "web",
+        "auth",
+        "App\\Http\\Middleware\\EnsurePersonnelAccess"
+      ],
+      "path": null,
+      "route_id": "R0481",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/personnel/{user}/activate",
+      "name": "staff.personnel.activate",
+      "action": "App\\Http\\Controllers\\Staff\\PersonnelController@activate",
+      "middleware": [
+        "web",
+        "auth",
+        "App\\Http\\Middleware\\EnsurePersonnelAccess"
+      ],
+      "path": null,
+      "route_id": "R0482",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/personnel/{user}/deactivate",
+      "name": "staff.personnel.deactivate",
+      "action": "App\\Http\\Controllers\\Staff\\PersonnelController@deactivate",
+      "middleware": [
+        "web",
+        "auth",
+        "App\\Http\\Middleware\\EnsurePersonnelAccess"
+      ],
+      "path": null,
+      "route_id": "R0483",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "staff/personnel/{user}/edit",
+      "name": "staff.personnel.edit",
+      "action": "App\\Http\\Controllers\\Staff\\PersonnelController@edit",
+      "middleware": [
+        "web",
+        "auth",
+        "App\\Http\\Middleware\\EnsurePersonnelAccess"
+      ],
+      "path": null,
+      "route_id": "R0484",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/personnel/{user}/grant-ta",
+      "name": "staff.personnel.grant-ta",
+      "action": "App\\Http\\Controllers\\Staff\\TestAdministratorController@grant",
+      "middleware": [
+        "web",
+        "auth",
+        "App\\Http\\Middleware\\EnsurePersonnelAccess",
+        "capability:guidance.ta.delegate"
+      ],
+      "path": null,
+      "route_id": "R0485",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/personnel/{user}/revoke-ta",
+      "name": "staff.personnel.revoke-ta",
+      "action": "App\\Http\\Controllers\\Staff\\TestAdministratorController@revoke",
+      "middleware": [
+        "web",
+        "auth",
+        "App\\Http\\Middleware\\EnsurePersonnelAccess",
+        "capability:guidance.ta.delegate"
+      ],
+      "path": null,
+      "route_id": "R0486",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/personnel/{user}/vouchers",
+      "name": "staff.personnel.vouchers.store",
+      "action": "App\\Http\\Controllers\\Staff\\VoucherController@store",
+      "middleware": [
+        "web",
+        "auth",
+        "App\\Http\\Middleware\\EnsurePersonnelAccess"
+      ],
+      "path": null,
+      "route_id": "R0487",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/personnel/{user}/vouchers/reissue",
+      "name": "staff.personnel.vouchers.reissue",
+      "action": "App\\Http\\Controllers\\Staff\\VoucherController@reissue",
+      "middleware": [
+        "web",
+        "auth",
+        "App\\Http\\Middleware\\EnsurePersonnelAccess"
+      ],
+      "path": null,
+      "route_id": "R0488",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "staff/personnel/{user}/vouchers/{voucher}",
+      "name": "staff.personnel.vouchers.destroy",
+      "action": "App\\Http\\Controllers\\Staff\\VoucherController@destroy",
+      "middleware": [
+        "web",
+        "auth",
+        "App\\Http\\Middleware\\EnsurePersonnelAccess"
+      ],
+      "path": null,
+      "route_id": "R0489",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "staff/profile",
+      "name": "staff.profile",
+      "action": "App\\Http\\Controllers\\Staff\\ProfileController@show",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0490",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/profile/avatar",
+      "name": "staff.profile.avatar.update",
+      "action": "App\\Http\\Controllers\\Staff\\ProfileController@updateAvatar",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0491",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/profile/directory",
+      "name": "staff.profile.directory.update",
+      "action": "App\\Http\\Controllers\\Staff\\ProfileController@updateDirectory",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0492",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "staff/profile/email/cancel",
+      "name": "staff.profile.email.cancel",
+      "action": "App\\Http\\Controllers\\Staff\\ProfileController@cancelEmailChange",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0493",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "staff/profile/email/confirm/{token}",
+      "name": "staff.profile.email.confirm",
+      "action": "App\\Http\\Controllers\\Staff\\ProfileController@confirmEmailChange",
+      "middleware": [
+        "web",
+        "throttle:10,1"
+      ],
+      "path": null,
+      "route_id": "R0494",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/profile/email/confirm/{token}",
+      "name": "staff.profile.email.confirm",
+      "action": "App\\Http\\Controllers\\Staff\\ProfileController@confirmEmailChange",
+      "middleware": [
+        "web",
+        "auth",
+        "throttle:5,1"
+      ],
+      "path": null,
+      "route_id": "R0495",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/profile/email/request",
+      "name": "staff.profile.email.request",
+      "action": "App\\Http\\Controllers\\Staff\\ProfileController@requestEmailChange",
+      "middleware": [
+        "web",
+        "auth",
+        "throttle:5,1"
+      ],
+      "path": null,
+      "route_id": "R0496",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/profile/google/unlink",
+      "name": "staff.profile.google.unlink",
+      "action": "App\\Http\\Controllers\\Staff\\ProfileController@unlinkGoogle",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0497",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/profile/mfa/re-enroll/begin",
+      "name": "staff.profile.mfa.re-enroll.begin",
+      "action": "App\\Http\\Controllers\\Staff\\ProfileController@beginTwoFactorReEnrollment",
+      "middleware": [
+        "web",
+        "auth",
+        "throttle:5,1"
+      ],
+      "path": null,
+      "route_id": "R0498",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/profile/mfa/re-enroll/confirm",
+      "name": "staff.profile.mfa.re-enroll.confirm",
+      "action": "App\\Http\\Controllers\\Staff\\ProfileController@confirmTwoFactorReEnrollment",
+      "middleware": [
+        "web",
+        "auth",
+        "throttle:5,1"
+      ],
+      "path": null,
+      "route_id": "R0499",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/profile/mfa/recovery-codes",
+      "name": "staff.profile.mfa.recovery-codes",
+      "action": "App\\Http\\Controllers\\Staff\\ProfileController@regenerateRecoveryCodes",
+      "middleware": [
+        "web",
+        "auth",
+        "throttle:5,1"
+      ],
+      "path": null,
+      "route_id": "R0500",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "staff/profile/name",
+      "name": "staff.profile.name",
+      "action": "App\\Http\\Controllers\\Staff\\ProfileController@updateName",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0501",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "staff/profile/password",
+      "name": "staff.profile.password",
+      "action": "App\\Http\\Controllers\\Staff\\ProfileController@updatePassword",
+      "middleware": [
+        "web",
+        "auth",
+        "throttle:5,1"
+      ],
+      "path": null,
+      "route_id": "R0502",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/session-keepalive",
+      "name": "staff.session.keepalive",
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": "routes/web.php:171",
+      "route_id": "R0513",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "two-factor-challenge",
+      "name": "two-factor.login",
+      "action": "App\\Http\\Controllers\\Auth\\TwoFactorChallengeController@create",
+      "middleware": [
+        "web",
+        "guest"
+      ],
+      "path": null,
+      "route_id": "R0522",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "two-factor-challenge",
+      "name": "two-factor.login.store",
+      "action": "App\\Http\\Controllers\\Auth\\TwoFactorChallengeController@store",
+      "middleware": [
+        "web",
+        "guest",
+        "throttle:5,1"
+      ],
+      "path": null,
+      "route_id": "R0523",
+      "audit_domain": "identity"
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "two-factor-challenge",
+      "name": "two-factor.cancel",
+      "action": "App\\Http\\Controllers\\Auth\\TwoFactorChallengeController@destroy",
+      "middleware": [
+        "web",
+        "guest"
+      ],
+      "path": null,
+      "route_id": "R0524",
+      "audit_domain": "identity"
+    }
+  ]
+}

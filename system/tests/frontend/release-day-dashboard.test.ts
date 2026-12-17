@@ -9,6 +9,7 @@ import {
     within,
 } from '@testing-library/svelte';
 import { afterEach, expect, it, vi } from 'vitest';
+import { buildConsultationHubTour } from '../../resources/js/lib/walkthrough/tours/consultation-hub';
 
 vi.mock('@inertiajs/svelte', async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
@@ -75,6 +76,7 @@ it('keeps applicant populations grouped, stateful, and metric-linked across four
         },
     });
 
+
     await fireEvent.click(screen.getByRole('button', { name: 'Applicants' }));
     const search = screen.getByRole('textbox', { name: 'Search Release Day applicants' });
     const sidebar = screen.getByRole('region', { name: 'Release Day sidebar queues' });
@@ -117,6 +119,50 @@ it('keeps applicant populations grouped, stateful, and metric-linked across four
     await fireEvent.click(screen.getByRole('button', { name: 'Pending Release 3 applicants' }));
     expect(within(sidebar).getByRole('tab', { name: 'Unscheduled' }).getAttribute('aria-selected')).toBe('true');
     expect((screen.getByRole('textbox', { name: 'Search Release Day applicants' }) as HTMLInputElement).value).toBe('');
+});
+it('provides one aggregate-only Release Day guide target and no applicant spotlight target', () => {
+    const view = render(Dashboard, {
+        dashboard: {
+            stats: { pending_release: 0, released: 0, followups: 0, today_scheduled: 0 },
+            today_schedule: [],
+            scheduled_applicants: [],
+            unscheduled_applicants: [],
+            released_applicants: [],
+            followup_applicants: [],
+            not_yet_scheduled: [],
+            re_advising: [],
+            other_sessions: { total_count: 0, items: [] },
+        },
+        page_state: 'ready',
+    });
+    expect(view.container.querySelectorAll('[data-xiam-surface="consultation-hub"]')).toHaveLength(1);
+    expect(view.container.querySelectorAll('[data-tour="consultation-hub-summary"]')).toHaveLength(1);
+    expect(view.container.querySelectorAll('[data-tour="consultation-hub-summary"][data-tour-spotlight]')).toHaveLength(1);
+    expect(view.container.querySelectorAll('[data-tour="consultation-metrics-grid"], [data-tour="release-day-applicants"]')).toHaveLength(0);
+});
+
+it('scopes the Release Day summary guide target to its declared page surface', () => {
+    const target = buildConsultationHubTour().steps.find((step) => step.id === 'triage-concept')?.target;
+    expect(typeof target).toBe('function');
+    if (typeof target === 'function') {
+        expect(target({
+            entityKey: 'consultation-hub',
+            safetyKey: 'ready',
+            freshness: 'current',
+            pageState: 'ready',
+            pendingReleaseCount: 0,
+            scheduledCount: 0,
+            unscheduledCount: 0,
+            releasedCount: 0,
+            followUpsCount: 0,
+            todayScheduledCount: 0,
+            todaySessionsCount: 0,
+            canPlan: false,
+        })).toEqual({
+            dataTour: 'consultation-hub-summary',
+            scopeKey: 'consultation-hub',
+        });
+    }
 });
 
 it('keeps session-grouped scheduled rosters and early-open actions alongside applicant tabs and print state', async () => {

@@ -26,7 +26,7 @@ final class ListAdmissionAttemptsQuery
      *   attempts: LengthAwarePaginator,
      *   filters: array{search: ?string, status: ?string, cycle: ?string, sort: string, dir: string},
      *   statuses: list<array{value: string, label: string}>,
-     *   cycles: list<array{id: int, is_active: bool, value: string, label: string}>,
+     *   cycles: list<array{id:int,value:string,label:string,is_active:bool}>,
      *   status_counts: array<string, int>,
      *   sort_options: list<array{value: string, label: string}>
      * }
@@ -50,6 +50,7 @@ final class ListAdmissionAttemptsQuery
             ->with([
                 'identity:id,first_name,middle_name,last_name,suffix,email,phone',
                 'academicCycle:id,code,name',
+                'applicationWindow:id,academic_cycle_id,exam_scheduling_requires_acceptance',
             ]);
 
         $statusCounts = [
@@ -155,16 +156,25 @@ final class ListAdmissionAttemptsQuery
             ->orderByDesc('opens_on')
             ->get(['id', 'code', 'name', 'is_active'])
             ->map(fn (AcademicCycle $c): array => [
-                'id' => (int) $c->id,
-                'is_active' => (bool) $c->is_active,
+                'id' => (int) $c->getKey(),
                 'value' => $c->code,
                 'label' => $c->name,
+                'is_active' => (bool) $c->is_active,
             ])
             ->values()
             ->all();
 
+        $selectedCycle = $cycle !== null
+            ? AcademicCycle::query()->where('institution_id', $institutionId)->where('code', $cycle)->first()
+            : AcademicCycle::query()->where('institution_id', $institutionId)->where('is_active', true)->first();
+        $requiresAcceptance = $selectedCycle?->primaryWindow()?->requiresAcceptanceForExamScheduling() ?? true;
+
         return [
             'attempts' => $attempts,
+            'cycle_policy' => [
+                'exam_scheduling_requires_acceptance' => $requiresAcceptance,
+                'direct_to_exam_enabled' => ! $requiresAcceptance,
+            ],
             'filters' => [
                 'search' => $search,
                 'status' => $status,
@@ -173,7 +183,10 @@ final class ListAdmissionAttemptsQuery
                 'dir' => $resolvedSort['dir'],
             ],
             'statuses' => [
-                ['value' => AdmissionAttempt::STATUS_PENDING, 'label' => 'Pending'],
+                [
+                    'value' => AdmissionAttempt::STATUS_PENDING,
+                    'label' => ! $requiresAcceptance ? 'Direct-to-Exam (Docs Pending)' : 'Pending',
+                ],
                 ['value' => AdmissionAttempt::STATUS_NEEDS_CORRECTION, 'label' => 'Needs correction'],
                 ['value' => AdmissionAttempt::STATUS_ACCEPTED, 'label' => 'Accepted'],
                 ['value' => AdmissionAttempt::STATUS_DISMISSED, 'label' => 'Dismissed'],
@@ -184,7 +197,7 @@ final class ListAdmissionAttemptsQuery
             'sort_options' => [
                 ['value' => 'created_at', 'label' => 'Date Applied'],
                 ['value' => 'name', 'label' => 'Applicant Name'],
-                ['value' => 'reference_code', 'label' => 'Reference No.'],
+                ['value' => 'reference_code', 'label' => 'Application No.'],
                 ['value' => 'status', 'label' => 'Status'],
                 ['value' => 'preferred_program_code', 'label' => 'Program'],
             ],
@@ -260,6 +273,7 @@ final class ListAdmissionAttemptsQuery
             'id' => $attempt->id,
             'reference_code' => $attempt->reference_code,
             'status' => $attempt->status,
+            'exam_scheduling_requires_acceptance' => $attempt->requiresAcceptanceForExamScheduling(),
             'version' => $attempt->version,
             'applicant_name' => $name !== '' ? $name : 'Unknown',
             'contact_email' => $attempt->contact_email ?? $identity?->email,

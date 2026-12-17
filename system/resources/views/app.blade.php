@@ -4,6 +4,10 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        @if(filled(config('sentry.frontend_dsn')))
+            <meta name="sentry-dsn" content="{{ config('sentry.frontend_dsn') }}">
+            <meta name="sentry-environment" content="{{ config('sentry.environment') ?: app()->environment() }}">
+        @endif
         <script>
             (function() {
                 var t = null;
@@ -23,9 +27,10 @@
 
         <title inertia>{{ config('app.name', 'NEXIAM System') }}</title>
         <link rel="icon" type="image/x-icon" href="/favicon.ico">
-        <link rel="icon" type="image/png" sizes="32x32" href="/assets/branding/nexiam/nexiam-logo-only.png">
-        <link rel="apple-touch-icon" href="/assets/branding/nexiam/nexiam-logo-only.png">
-        <link rel="preload" as="image" href="/assets/branding/nexiam/nexiam-logo-only.webp" type="image/webp">
+        <link rel="icon" type="image/png" sizes="32x32" href="/assets/branding/nexiam/favicon-32x32.png">
+        <link rel="icon" type="image/png" sizes="192x192" href="/assets/branding/nexiam/nexiam-xiam-icon-192.png">
+        <link rel="apple-touch-icon" sizes="512x512" href="/assets/branding/nexiam/nexiam-xiam-icon-512.png">
+        <link rel="preload" as="image" href="/assets/branding/nexiam/nexiam-xiam-icon-512.webp" type="image/webp">
         <link rel="manifest" href="/manifest.webmanifest">
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
@@ -45,19 +50,15 @@
 
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-
-        <!-- Preload institutional backdrops into browser memory cache -->
-        <link rel="preload" as="image" href="/assets/branding/ispsc/backgrounds/campus-hero.webp" type="image/webp" media="(min-width: 640px)">
-        <link rel="preload" as="image" href="/assets/branding/ispsc/backgrounds/campus-hero-mobile.webp" type="image/webp" media="(max-width: 639px)">
+        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
         @vite(['resources/js/app.ts'])
         @inertiaHead
     </head>
     <body class="antialiased">
         <!-- NEXIAM Cold-Start Splash (First visit per session, self-dismissing, non-blocking) -->
-        <div id="nexiam-app-splash" aria-hidden="true" style="display:none;position:fixed;inset:0;z-index:99999;flex-direction:column;align-items:center;justify-content:center;background-color:#ffffff;pointer-events:none;transition:opacity 0.35s ease-out, visibility 0.35s ease-out;">
+        <div id="nexiam-app-splash" aria-hidden="true" style="display:none;position:fixed;inset:0;z-index:99999;flex-direction:column;align-items:center;justify-content:center;background-color:#f6f6f3;pointer-events:none;transition:opacity 0.35s ease-out, visibility 0.35s ease-out;">
             <style>
-                html.dark #nexiam-app-splash { background-color: #09090b !important; }
+                html.dark #nexiam-app-splash { background-color: #0d1110 !important; }
                 @keyframes nexiamSplashPulse {
                     0%, 100% { transform: scale(1); opacity: 0.92; }
                     50% { transform: scale(1.05); opacity: 1; }
@@ -73,9 +74,9 @@
                     animation: nexiamSplashPulse 1.8s ease-in-out infinite;
                 }
                 .nexiam-splash-bar {
-                    width: 48px;
-                    height: 2px;
-                    background: rgba(37,99,235,0.18);
+                    width: 56px;
+                    height: 2.5px;
+                    background: rgba(141,27,46,0.18);
                     border-radius: 9999px;
                     overflow: hidden;
                     position: relative;
@@ -86,7 +87,7 @@
                     left: 0;
                     bottom: 0;
                     width: 50%;
-                    background: #2563eb;
+                    background: #8d1b2e;
                     border-radius: 9999px;
                     animation: nexiamSplashBar 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
                 }
@@ -109,13 +110,21 @@
                     try {
                         var seen = sessionStorage.getItem('nexiam_splash_v1');
                         var el = document.getElementById('nexiam-app-splash');
-                        if (!el) return;
+                        if (!el) {
+                            window.__nexiamSplashActive = false;
+                            window.__nexiamSplashDismissed = true;
+                            return;
+                        }
                         if (seen) {
                             el.remove();
+                            window.__nexiamSplashActive = false;
+                            window.__nexiamSplashDismissed = true;
                             return;
                         }
                         sessionStorage.setItem('nexiam_splash_v1', '1');
                         el.style.display = 'flex';
+                        window.__nexiamSplashActive = true;
+                        window.__nexiamSplashDismissed = false;
 
                         var dismissed = false;
                         function dismiss() {
@@ -124,6 +133,11 @@
                             el.classList.add('splash-dismissed');
                             setTimeout(function() {
                                 if (el.parentNode) el.parentNode.removeChild(el);
+                                window.__nexiamSplashActive = false;
+                                window.__nexiamSplashDismissed = true;
+                                try {
+                                    window.dispatchEvent(new CustomEvent('nexiam:splash-dismissed'));
+                                } catch (e) {}
                             }, 380);
                         }
                         window.__dismissNexiamSplash = dismiss;
@@ -131,6 +145,8 @@
                     } catch (e) {
                         var fallbackEl = document.getElementById('nexiam-app-splash');
                         if (fallbackEl) fallbackEl.remove();
+                        window.__nexiamSplashActive = false;
+                        window.__nexiamSplashDismissed = true;
                     }
                 })();
             </script>

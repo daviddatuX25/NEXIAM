@@ -1,16 +1,42 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Leaflet from 'leaflet';
 import VenueCompassHud from '../../resources/js/Components/Wayfinding/VenueCompassHud.svelte';
+const mapEvents = vi.hoisted(() => ({
+    click: null as null | ((event: Leaflet.LeafletMouseEvent) => void),
+}));
+
+function dispatchMapClick(latitude: number, longitude: number): void {
+    const click = mapEvents.click;
+    if (!click) {
+        throw new Error('The adjusted map must register its click handler.');
+    }
+    click({
+        type: 'click',
+        popup: null,
+        target: null,
+        sourceTarget: null,
+        propagatedFrom: null,
+        layer: null,
+        latlng: Leaflet.latLng(latitude, longitude),
+        layerPoint: Leaflet.point(0, 0),
+        containerPoint: Leaflet.point(0, 0),
+        originalEvent: new MouseEvent('click'),
+    });
+}
 vi.mock('leaflet', () => {
     const map = {
         setView: vi.fn().mockReturnThis(),
         fitBounds: vi.fn().mockReturnThis(),
         addLayer: vi.fn().mockReturnThis(),
         remove: vi.fn(),
-        on: vi.fn().mockReturnThis(),
+        on: vi.fn((eventName: string, handler: (event: Leaflet.LeafletMouseEvent) => void) => {
+            if (eventName === 'click') {
+                mapEvents.click = handler;
+            }
+        }),
         off: vi.fn().mockReturnThis(),
         invalidateSize: vi.fn().mockReturnThis(),
     };
@@ -31,8 +57,8 @@ vi.mock('leaflet', () => {
         tileLayer: vi.fn(() => layer),
         marker: vi.fn(() => layer),
         polyline: vi.fn(() => route),
-        divIcon: vi.fn(() => ({})),
-        icon: vi.fn(() => ({})),
+        latLng: vi.fn((lat: number, lng: number) => ({ lat, lng })),
+        point: vi.fn((x: number, y: number) => ({ x, y })),
     };
 
     return { ...leaflet, default: leaflet };
@@ -40,6 +66,7 @@ vi.mock('leaflet', () => {
 
 
 beforeEach(() => {
+    mapEvents.click = null;
     vi.clearAllMocks();
     window.matchMedia = vi.fn().mockReturnValue({
         matches: false,
@@ -68,12 +95,44 @@ afterEach(() => {
 });
 
 describe('VenueCompassHud destinations', () => {
+    it('offers destination-only Google Maps navigation without sharing origin or applicant context', async () => {
+        localStorage.setItem('nexiam_wayfinding_consent_v1', 'granted');
+        vi.stubGlobal('navigator', { geolocation: undefined });
+        const fetchMock = vi.fn().mockResolvedValue({ json: async () => [] });
+        vi.stubGlobal('fetch', fetchMock);
+        render(VenueCompassHud, {
+            open: true,
+            venue: { ...venues[0], latitude: 14.002, longitude: 120 },
+            onClose: vi.fn(),
+        });
+
+        const link = await screen.findByRole('link', { name: 'Open destination in Google Maps (external)' });
+        const url = new URL(link.getAttribute('href')!);
+        expect(url.origin).toBe('https://www.google.com');
+        expect(url.pathname).toBe('/maps/dir/');
+        expect([...url.searchParams.keys()]).toEqual(['api', 'destination']);
+        expect(url.searchParams.get('destination')).toBe('14.002,120');
+        expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+        expect(link.getAttribute('referrerpolicy')).toBe('no-referrer');
+        expect(fetchMock.mock.calls.some(([url]) => String(url).includes('google.com'))).toBe(false);
+    });
+
+    it.each([
+        [null, 120], ['', 120], [95, 120], [14, 181], ['not-a-coordinate', 120],
+    ])('withholds external navigation for invalid destination coordinates %s, %s', async (latitude, longitude) => {
+        localStorage.setItem('nexiam_wayfinding_consent_v1', 'granted');
+        vi.stubGlobal('navigator', { geolocation: undefined });
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: async () => [] }));
+        render(VenueCompassHud, { open: true, venue: { ...venues[0], latitude, longitude }, onClose: vi.fn() });
+
+        expect(screen.queryByRole('link', { name: 'Open destination in Google Maps (external)' })).toBeNull();
+    });
     it('opens the requested department office from the loaded directory without selecting another venue', async () => {
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: async () => venues }));
         render(VenueCompassHud, { open: true, roomId: 2, onClose: vi.fn() });
 
-        expect(await screen.findByRole('dialog', { name: 'Library', exact: true })).toBeTruthy();
-        expect(screen.queryByRole('dialog', { name: 'Guidance Office', exact: true })).toBeNull();
+        expect(await screen.findByRole('dialog', { name: 'Library' })).toBeTruthy();
+        expect(screen.queryByRole('dialog', { name: 'Guidance Office' })).toBeNull();
         expect(screen.getByRole('button', { name: 'Back to Map' })).toBeTruthy();
     });
 
@@ -82,7 +141,7 @@ describe('VenueCompassHud destinations', () => {
         render(VenueCompassHud, { open: true, roomId: 999, onClose: vi.fn() });
 
         expect(await screen.findByRole('status')).toHaveProperty('textContent', expect.stringContaining('not available'));
-        expect(screen.getByRole('dialog', { name: 'Campus Compass', exact: true })).toBeTruthy();
+        expect(screen.getByRole('dialog', { name: 'Campus Compass' })).toBeTruthy();
         expect(screen.queryByRole('button', { name: 'Back to Map' })).toBeNull();
     });
 
@@ -287,6 +346,125 @@ describe('VenueCompassHud destinations', () => {
         expect(screen.getByText('N')).toBeTruthy();
     });
 
+    it('keeps manual pin accuracy separate from live GPS and restores the latest GPS fix on reset', async () => {
+        localStorage.setItem('nexiam_wayfinding_consent_v1', 'granted');
+        let onGpsUpdate: ((position: { coords: { latitude: number; longitude: number; accuracy: number } }) => void) | undefined;
+        vi.stubGlobal('navigator', {
+            geolocation: {
+                watchPosition: vi.fn((callback: typeof onGpsUpdate) => {
+                    onGpsUpdate = callback;
+                    return 1;
+                }),
+                clearWatch: vi.fn(),
+            },
+        });
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: async () => [] }));
+        const destination = { ...venues[0], latitude: 14.002, longitude: 120 };
+        render(VenueCompassHud, { open: true, venue: destination, onClose: vi.fn() });
+
+        await waitFor(() => expect(onGpsUpdate).toBeTypeOf('function'));
+        const gpsUpdate = onGpsUpdate!;
+        await act(() => {
+            gpsUpdate({ coords: { latitude: 14, longitude: 120, accuracy: 5 } });
+        });
+        await waitFor(() => {
+            expect(screen.getByText('GPS accuracy ±5m')).toBeTruthy();
+            expect(screen.getByText('222 m')).toBeTruthy();
+        });
+
+        await fireEvent.click(await screen.findByRole('button', { name: /adjust my location/i }));
+        await waitFor(() => expect(vi.mocked(Leaflet.map)).toHaveBeenCalled());
+        dispatchMapClick(14.00205, 120);
+        await waitFor(() => {
+            expect(screen.getByText(/Manual Location Active/)).toBeTruthy();
+            expect(screen.getByText('6 m')).toBeTruthy();
+        });
+
+        await act(() => {
+            gpsUpdate({ coords: { latitude: 14.0021, longitude: 120, accuracy: 4 } });
+        });
+
+        await waitFor(() => {
+            expect(screen.getByText('GPS accuracy unavailable for manual location')).toBeTruthy();
+            expect(screen.queryByText(/GPS accuracy ±\d+m/)).toBeNull();
+            expect(screen.queryByText('Near Venue')).toBeNull();
+            expect(screen.queryByText(/GPS places you near the entrance/)).toBeNull();
+            expect(screen.getByText('6 m')).toBeTruthy();
+        });
+        expect(screen.getByText(/Manual Location Active/)).toBeTruthy();
+
+        await fireEvent.click(screen.getByRole('button', { name: 'Reset to GPS' }));
+        await waitFor(() => {
+            expect(screen.queryByRole('button', { name: 'Reset to GPS' })).toBeNull();
+            expect(screen.getByText('11 m')).toBeTruthy();
+            expect(screen.getByText('GPS accuracy ±4m')).toBeTruthy();
+            expect(screen.getByText('GPS places you near the entrance! Match the door photo and sign before checking in.')).toBeTruthy();
+        });
+    });
+
+    it('preserves a manual pin after a GPS error and resets to unavailable GPS', async () => {
+        localStorage.setItem('nexiam_wayfinding_consent_v1', 'granted');
+        let onGpsUpdate: ((position: { coords: { latitude: number; longitude: number; accuracy: number } }) => void) | undefined;
+        let onGpsError: (() => void) | undefined;
+        vi.stubGlobal('navigator', {
+            geolocation: {
+                watchPosition: vi.fn((onSuccess: typeof onGpsUpdate, onError: typeof onGpsError) => {
+                    onGpsUpdate = onSuccess;
+                    onGpsError = onError;
+                    return 1;
+                }),
+                clearWatch: vi.fn(),
+            },
+        });
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: async () => [] }));
+        render(VenueCompassHud, {
+            open: true,
+            venue: { ...venues[0], latitude: 14.002, longitude: 120 },
+            onClose: vi.fn(),
+        });
+
+        await waitFor(() => {
+            expect(onGpsUpdate).toBeTypeOf('function');
+            expect(onGpsError).toBeTypeOf('function');
+        });
+        const gpsUpdate = onGpsUpdate!;
+        const gpsError = onGpsError!;
+        await act(() => {
+            gpsUpdate({ coords: { latitude: 14, longitude: 120, accuracy: 5 } });
+        });
+        await waitFor(() => {
+            expect(screen.getByText('GPS accuracy ±5m')).toBeTruthy();
+            expect(screen.getByText('222 m')).toBeTruthy();
+        });
+
+        await fireEvent.click(await screen.findByRole('button', { name: /adjust my location/i }));
+        await waitFor(() => expect(vi.mocked(Leaflet.map)).toHaveBeenCalled());
+        dispatchMapClick(14.00205, 120);
+        await waitFor(() => {
+            expect(screen.getByText(/Manual Location Active/)).toBeTruthy();
+            expect(screen.getByText('6 m')).toBeTruthy();
+        });
+
+        await act(() => {
+            gpsError();
+        });
+        await waitFor(() => {
+            expect(screen.getByText('GPS accuracy unavailable for manual location')).toBeTruthy();
+            expect(screen.getByText('6 m')).toBeTruthy();
+        });
+        expect(screen.getByText(/Manual Location Active/)).toBeTruthy();
+
+        await fireEvent.click(screen.getByRole('button', { name: 'Reset to GPS' }));
+        await waitFor(() => {
+            expect(screen.queryByRole('button', { name: 'Reset to GPS' })).toBeNull();
+            expect(screen.queryByText('GPS accuracy unavailable for manual location')).toBeNull();
+            expect(screen.getByText('GPS accuracy unavailable')).toBeTruthy();
+            expect(screen.getByText('Distance unavailable')).toBeTruthy();
+            expect(screen.getByText('Location is unavailable. You can still use the entrance photo and landmark directions.')).toBeTruthy();
+        });
+    });
+
+
     it('allows manual location adjustment on map tap', async () => {
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: async () => [] }));
         render(VenueCompassHud, { open: true, venue: venues[0], onClose: vi.fn() });
@@ -294,13 +472,8 @@ describe('VenueCompassHud destinations', () => {
         await fireEvent.click(await screen.findByRole('button', { name: /adjust my location/i }));
 
         await waitFor(() => expect(vi.mocked(Leaflet.map)).toHaveBeenCalled());
-        const map = vi.mocked(Leaflet.map).mock.results.at(-1)?.value;
-        const mapClick = vi.mocked(map.on).mock.calls.find(([eventName]) => eventName === 'click')?.[1] as
-            | ((event: { latlng: { lat: number; lng: number } }) => void)
-            | undefined;
-        expect(mapClick).toBeTypeOf('function');
-
-        mapClick?.({ latlng: { lat: 14.123, lng: 120.456 } });
+        expect(mapEvents.click).toBeTypeOf('function');
+        dispatchMapClick(14.123, 120.456);
 
         await waitFor(() => expect(vi.mocked(Leaflet.marker)).toHaveBeenCalledWith(
             [14.123, 120.456],

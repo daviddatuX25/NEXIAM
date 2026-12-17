@@ -9,8 +9,8 @@ use App\Models\Admission\AdmissionAttempt;
 use App\Models\Admission\ProgramSelection;
 use App\Models\Foundation\Operation;
 use App\Models\User;
-use App\Scheduling\AssignmentPlanningMutex;
 use Illuminate\Support\Facades\DB;
+use App\Scheduling\AssignmentPlanningMutex;
 use RuntimeException;
 
 /**

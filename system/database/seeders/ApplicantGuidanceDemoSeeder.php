@@ -13,10 +13,16 @@ use App\Models\Admission\ProgramFollowUp;
 use App\Models\Admission\ProgramPool;
 use App\Models\Admission\ProgramPoolOption;
 use App\Models\Admission\ProgramSelection;
+use App\Models\Consultation\ConsultationAssignment;
+use App\Models\Consultation\ConsultationSession;
+use App\Models\Examination\ExamAssignment;
+use App\Models\Examination\ExamAttendanceRecord;
+use App\Models\Examination\ExamSession;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\ApplicationWindow;
 use App\Models\Foundation\Institution;
 use App\Models\Foundation\Program;
+use App\Models\Foundation\Room;
 use App\Models\Release\ConsultationDecision;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -36,6 +42,8 @@ final class ApplicantGuidanceDemoSeeder extends Seeder
         'Cleared' => 'GDES-7N7P',
         'Application' => 'GDES-8N7P',
         'Deferred' => 'GDES-9N7P',
+        'Appointment' => 'GDES-3N7P',
+        'Scheduled' => 'GDES-2N7P',
     ];
 
     public function run(): void
@@ -103,6 +111,12 @@ final class ApplicantGuidanceDemoSeeder extends Seeder
                 if ($case === 'Application') {
                     return;
                 }
+                if (in_array($case, ['Appointment', 'Scheduled'], true)) {
+                    $this->seedAppointment($attempt, $cycle, $guidance, $case === 'Appointment');
+                    if ($case === 'Scheduled') {
+                        return;
+                    }
+                }
                 ConsultationDecision::query()->create([
                     'admission_attempt_id' => $attempt->id,
                     'counselor_user_id' => $guidance->id,
@@ -150,5 +164,54 @@ final class ApplicantGuidanceDemoSeeder extends Seeder
             });
             $this->command?->line($case.': '.$key.' / '.self::BIRTHDATE);
         }
+    }
+
+    private function seedAppointment(AdmissionAttempt $attempt, AcademicCycle $cycle, User $guidance, bool $completed): void
+    {
+        $room = Room::query()->where('institution_id', $attempt->institution_id)->where('is_active', true)->orderBy('id')->firstOrFail();
+        $scheduledAt = $completed ? now()->subDay()->setTime(9, 0) : now()->addDays(3)->setTime(9, 0);
+        $session = ConsultationSession::query()->create([
+            'academic_cycle_id' => $cycle->id,
+            'room_id' => $room->id,
+            'code' => $completed ? 'RD-GUIDANCE-QA-COMPLETED' : 'RD-GUIDANCE-QA-SCHEDULED',
+            'status' => $completed ? ConsultationSession::STATUS_COMPLETED : ConsultationSession::STATUS_DRAFT,
+            'booking_mode' => ConsultationSession::BOOKING_STAFF_ONLY,
+            'scheduled_at' => $scheduledAt,
+            'completed_at' => $completed ? $scheduledAt->copy()->addHour() : null,
+            'version' => 1,
+        ]);
+        ConsultationAssignment::query()->create([
+            'admission_attempt_id' => $attempt->id,
+            'consultation_session_id' => $session->id,
+            'status' => $completed ? ConsultationAssignment::STATUS_CONSULTED : ConsultationAssignment::STATUS_ASSIGNED,
+            'source' => ConsultationAssignment::SOURCE_STAFF_ASSIGNED,
+            'consulted_at' => $completed ? $session->completed_at : null,
+        ]);
+        if (! $completed) {
+            return;
+        }
+        $examStartedAt = $scheduledAt->copy()->subDays(2);
+        $exam = ExamSession::query()->create([
+            'academic_cycle_id' => $cycle->id,
+            'room_id' => $room->id,
+            'code' => 'EX-GUIDANCE-QA-COMPLETED',
+            'status' => ExamSession::STATUS_COMPLETED,
+            'starts_at' => $examStartedAt,
+            'effective_end_at' => $examStartedAt->copy()->addHours(2),
+            'started_at' => $examStartedAt,
+            'closed_at' => $examStartedAt->copy()->addHours(2),
+        ]);
+        $assignment = ExamAssignment::query()->create([
+            'admission_attempt_id' => $attempt->id,
+            'exam_session_id' => $exam->id,
+            'status' => ExamAssignment::STATUS_ASSIGNED,
+        ]);
+        ExamAttendanceRecord::query()->create([
+            'exam_assignment_id' => $assignment->id,
+            'recorded_by_user_id' => $guidance->id,
+            'outcome' => ExamAttendanceRecord::OUTCOME_PRESENT,
+            'recorded_at' => $examStartedAt,
+            'idempotency_key' => 'guidance-qa-completed-exam-attendance',
+        ]);
     }
 }

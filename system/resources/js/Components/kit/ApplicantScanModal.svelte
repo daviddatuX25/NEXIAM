@@ -1,12 +1,10 @@
 <script>
     /* global route */
     /**
-     * The optional purpose is honored only when it matches a destination in
-     * the server projection. QR, reference and name use the same resolver.
-     * Lookup never performs a domain mutation.
+     * QR, reference and name lookups share one resolver and always require an
+     * explicit destination choice. Lookup never performs a domain mutation.
      */
     import { Button } from '@/Components/ui/button';
-    import { Badge } from '@/Components/ui/badge';
     import { Input } from '@/Components/ui/input';
     import {
         Dialog,
@@ -15,11 +13,11 @@
         DialogDescription,
     } from '@/Components/ui/dialog';
     import { router, usePage } from '@inertiajs/svelte';
-    import { ArrowRight, Camera, QrCode, Search, AlertCircle, RefreshCw, CheckCircle2 } from 'lucide-svelte';
+    import { ArrowRight, Camera, QrCode, Search, AlertCircle, RefreshCw } from 'lucide-svelte';
     import { QrScanner } from '@/Components/qr';
     import PrintDocumentsSlot from '@/Components/DocumentTemplate/PrintDocumentsSlot.svelte';
     import ApplicantLookupSearch from '@/Components/Admission/ApplicantLookupSearch.svelte';
-    import { groupApplicantDestinations } from '@/lib/applicant-actions';
+    import ApplicantDestinationChooser from '@/Components/kit/ApplicantDestinationChooser.svelte';
     import { classifyLoginQr } from '@/lib/login-qr-classifier.js';
 
     let {
@@ -35,7 +33,7 @@
     let message = $state('');
     let scannedAttempt = $state(null);
     let destinations = $state([]);
-    let defaultDestination = $state(null);
+    let suggestedDestinationKey = $state(null);
     let inputMode = $state('camera');
     let code = $state('');
     let requestVersion = 0;
@@ -57,7 +55,7 @@
         stage = 'idle';
         scannedAttempt = null;
         destinations = [];
-        defaultDestination = null;
+        suggestedDestinationKey = null;
         code = '';
         message = '';
         voucherTarget = '';
@@ -102,30 +100,17 @@
             return;
         }
         stage = 'resolving';
+        scannedAttempt = null;
+        destinations = [];
+        suggestedDestinationKey = null;
         try {
             const { data } = await window.axios.post(resolveUrl, { code: trimmed });
             if (version !== requestVersion) return;
             scannedAttempt = data.scanned_attempt ?? null;
             destinations = Array.isArray(data.destinations) ? data.destinations : [];
-            defaultDestination = data.default_destination ?? null;
+            suggestedDestinationKey = typeof data.suggested_destination_key === 'string' ? data.suggested_destination_key : null;
 
             if (data.scan_result?.state === 'resolved' && scannedAttempt) {
-                const requested = preselect?.key
-                    ? destinations.find((destination) => destination.key === preselect.key)
-                    : null;
-                const authorizedDefault = defaultDestination
-                    ? destinations.find((destination) => destination.key === defaultDestination.key)
-                    : null;
-                if (requested) {
-                    router.visit(requested.url);
-                    onOpenChange(false);
-                    return;
-                }
-                if (!data.requires_choice && authorizedDefault) {
-                    router.visit(authorizedDefault.url);
-                    onOpenChange(false);
-                    return;
-                }
                 stage = 'resolved';
                 return;
             }
@@ -144,6 +129,7 @@
     }
 
     function selectSearchResult(result) {
+        reset();
         code = result.reference_code;
         void resolveCode(result.reference_code);
     }
@@ -155,7 +141,6 @@
         else router.visit(destination.url);
     }
 
-    const groupedDestinations = $derived(groupApplicantDestinations(destinations));
 
     $effect(() => {
         const context = lookupContextKey;
@@ -194,7 +179,7 @@
                     </button>
                     {#if canResolveApplicant}
                     <button type="button" role="tab" aria-selected={inputMode === 'manual'} class="flex items-center justify-center gap-2 py-1.5 rounded-lg transition-all duration-200 {inputMode === 'manual' ? 'bg-background text-foreground shadow-xs font-bold' : 'text-muted-foreground hover:text-foreground'}" onclick={() => { inputMode = 'manual'; message = ''; }}>
-                        <QrCode class="size-3.5" /><span>Reference</span>
+                        <QrCode class="size-3.5" /><span>Application No.</span>
                     </button>
                     <button type="button" role="tab" aria-selected={inputMode === 'search'} class="flex items-center justify-center gap-2 py-1.5 rounded-lg transition-all duration-200 {inputMode === 'search' ? 'bg-background text-foreground shadow-xs font-bold' : 'text-muted-foreground hover:text-foreground'}" onclick={() => { inputMode = 'search'; message = ''; }}>
                         <Search class="size-3.5" /><span>Name</span>
@@ -216,40 +201,15 @@
             {:else if stage === 'resolved'}
                 <!-- ACTION CHOOSER VIEW: Server-authorized destinations for this staff member -->
                 <div class="w-full max-w-[440px] mx-auto space-y-4 py-2">
-                    <div class="flex items-center justify-between rounded-xl border border-border/60 bg-muted/30 p-3">
-                        <div class="space-y-0.5">
-                            <p class="text-xs font-bold uppercase tracking-wider text-muted-foreground">Applicant resolved</p>
-                            <p class="text-sm font-mono font-bold text-foreground">{scannedAttempt?.reference_code}</p>
-                            <p class="text-sm text-muted-foreground">{scannedAttempt?.name}</p>
-                        </div>
-                        <Badge variant="outline" class="border-emerald-500/40 text-emerald-600 bg-emerald-500/10 font-bold text-xs gap-1">
-                            <CheckCircle2 class="size-3" /> Resolved
-                        </Badge>
-                    </div>
-                    <div class="space-y-2">
-                        <p class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Choose an authorized destination:</p>
-                        {#if destinations.length > 0}
-                            {#each groupedDestinations as [group, links] (group)}
-                                <section class="space-y-1.5">
-                                    <h3 class="px-1 text-xs font-semibold text-muted-foreground">{group}</h3>
-                                    {#each links as destination (destination.key + destination.url)}
-                                        <button type="button" class="flex w-full items-center justify-between gap-3 rounded-xl border border-border/70 p-3.5 text-left text-sm font-semibold transition-colors hover:bg-muted/60 hover:border-primary/50" onclick={() => goTo(destination)}>
-                                            <span>{destination.label}</span><ArrowRight class="size-4 text-muted-foreground shrink-0" />
-                                        </button>
-                                    {/each}
-                                </section>
-                            {/each}
-                        {:else}
-                            <div class="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">No applicant destinations are available for your current duty or scope.</div>
-                        {/if}
-                    </div>
-                    <PrintDocumentsSlot slotKey="applicant_qr_scan_modal" attemptIds={scannedAttempt?.id ? [scannedAttempt.id] : []} autoStart={true} />
-                    <div class="pt-3 border-t border-border/40 flex items-center justify-between gap-2">
-                        <Button type="button" variant="outline" size="sm" class="text-xs font-semibold gap-1.5" onclick={reset}>
-                            <RefreshCw class="size-3" /> Scan another applicant
-                        </Button>
-                        <Button type="button" variant="ghost" size="sm" class="text-xs font-medium" onclick={() => onOpenChange(false)}>Done</Button>
-                    </div>
+                    <ApplicantDestinationChooser
+                        attempt={scannedAttempt}
+                        {destinations}
+                        {suggestedDestinationKey}
+                        onOpen={goTo}
+                        onCancel={() => onOpenChange(false)}
+                        onReset={reset}
+                    />
+                    <PrintDocumentsSlot slotKey="applicant_qr_scan_modal" attemptIds={scannedAttempt?.id ? [scannedAttempt.id] : []} autoStart={false} />
                 </div>
             {:else}
                 <!-- SCANNING / INPUT VIEW -->
@@ -288,12 +248,12 @@
                         {#if canResolveApplicant}
                         <div class="w-full max-w-[440px] mx-auto rounded-xl border border-border/60 bg-muted/20 p-3 space-y-1.5">
                             <div class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground text-center sm:text-left">
-                                Can't scan QR? Enter Applicant Number
+                                Can't scan QR? Enter Application Number
                             </div>
                             <div class="flex gap-2">
                                 <Input
                                     bind:value={code}
-                                    placeholder="e.g. APP-2026-00005"
+                                    placeholder="e.g. ICAT-TC2026-0005"
                                     class="h-9 text-xs font-mono uppercase"
                                     disabled={stage === 'resolving'}
                                     onkeydown={(e) => { if (e.key === 'Enter') resolveCode(); }}
@@ -321,18 +281,18 @@
                     <div class="w-full max-w-[440px] mx-auto space-y-4 py-2">
                         <div class="space-y-1.5">
                             <label for="manual-locator-entry" class="block text-xs font-semibold text-foreground">
-                                Applicant Locator or Reference Code
+                                Applicant Locator or Application Number
                             </label>
                             <Input
                                 id="manual-locator-entry"
                                 bind:value={code}
-                                placeholder="e.g. APP-2026-00005"
+                                placeholder="e.g. ICAT-TC2026-0005"
                                 class="h-10 font-mono text-sm uppercase"
                                 disabled={stage === 'resolving'}
                                 onkeydown={(e) => { if (e.key === 'Enter') resolveCode(); }}
                             />
                             <p class="text-[11px] text-muted-foreground">
-                                Type the full applicant reference number or locator code printed on their pass.
+                                Type the full application number or locator code printed on their pass.
                             </p>
                         </div>
 

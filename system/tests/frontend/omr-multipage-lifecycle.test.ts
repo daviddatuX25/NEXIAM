@@ -10,6 +10,7 @@ afterEach(() => {
 });
 import {
     createComponent,
+    DEFAULT_SHEET_HTML_DECORATIONS,
     renderFullSheetHtml,
 } from '../../resources/js/lib/omrComponents';
 import {
@@ -22,13 +23,16 @@ describe('OMR multipage authoring contracts', () => {
     it('renders stable fixed-size page containers and scopes components by page', () => {
         const first = createComponent('custom_text', { pageNo: 1 });
         const second = createComponent('custom_text', { pageNo: 2 });
+        if (first.type !== 'custom_text' || second.type !== 'custom_text') {
+            throw new Error('Custom text creation must produce custom-text components.');
+        }
         first.text = 'FIRST PAGE';
         second.text = 'SECOND PAGE';
 
         const html = renderFullSheetHtml(
             [second, first],
             undefined,
-            { showFiducials: false, qr: { visible: false } },
+            { showFiducials: false, qr: { ...DEFAULT_SHEET_HTML_DECORATIONS.qr, visible: false } },
             2,
         );
 
@@ -118,6 +122,9 @@ describe('OMR multipage authoring contracts', () => {
     it('isolates components for active page single-page canvas HTML preview', () => {
         const page1Component = createComponent('custom_text', { pageNo: 1 });
         const page2Component = createComponent('custom_text', { pageNo: 2 });
+        if (page1Component.type !== 'custom_text' || page2Component.type !== 'custom_text') {
+            throw new Error('The page fixture must contain custom-text components.');
+        }
         page1Component.text = 'FIRST PAGE ONLY';
         page2Component.text = 'SECOND PAGE ONLY';
 
@@ -130,7 +137,7 @@ describe('OMR multipage authoring contracts', () => {
         const p1Html = renderFullSheetHtml(
             p1Components.map((c) => ({ ...c, page_no: 1 })),
             undefined,
-            { showFiducials: false, qr: { visible: false } },
+            { showFiducials: false, qr: { ...DEFAULT_SHEET_HTML_DECORATIONS.qr, visible: false } },
             1,
         );
         expect(p1Html).toContain('FIRST PAGE ONLY');
@@ -144,7 +151,7 @@ describe('OMR multipage authoring contracts', () => {
         const p2Html = renderFullSheetHtml(
             p2Components.map((c) => ({ ...c, page_no: 1 })),
             undefined,
-            { showFiducials: false, qr: { visible: false } },
+            { showFiducials: false, qr: { ...DEFAULT_SHEET_HTML_DECORATIONS.qr, visible: false } },
             1,
         );
         expect(p2Html).toContain('SECOND PAGE ONLY');

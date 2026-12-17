@@ -6,7 +6,6 @@ use App\Models\Foundation\Program;
 use App\Models\Foundation\ProgramQuota;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
-use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(function (): void {
     $this->withoutVite();
@@ -34,7 +33,7 @@ test('read-only program head follows quota settings back to the same program and
     foreach ($actor->roles as $role) {
         $role->revokePermissionTo(CapabilityCatalog::PROGRAM_QUOTA_MANAGE);
     }
-    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
     $program = Program::query()->where('code', 'BSIT')->firstOrFail();
     $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
     ProgramQuota::query()->create(['program_id' => $program->id, 'academic_cycle_id' => $cycle->id, 'slots' => 42]);

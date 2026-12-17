@@ -1,0 +1,10 @@
+schema_version: 1
+id: web-push-pwa-lifecycle
+title: Web Push Notification Channel, PWA Integration, and Post-Admission Offboarding
+status: in_progress
+created_at: 2026-10-22
+authors:
+  - NEXIAM Core Architecture
+dependencies:
+  - notification-policy-and-delivery-cohesion
+  - admission-clearance-boundary-and-workflow-cohesion

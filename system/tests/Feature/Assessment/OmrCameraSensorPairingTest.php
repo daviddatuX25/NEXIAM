@@ -1,20 +1,15 @@
 <?php
 
-use App\Assessment\Actions\DiscardTestKitPreparation;
-use App\Assessment\Actions\StartTestKitPreparation;
-use App\Assessment\Support\KitCompositionContext;
-use App\Assessment\Support\TestKitEligibility;
+use App\Assessment\Actions\Omr\StartOmrPendingCaptureSet;
+use App\Assessment\Actions\Omr\Camera\OmrCameraProtocol;
 use App\Models\Assessment\OmrAnswerSheetTemplateVersion;
-use App\Models\Assessment\OmrCameraFrame;
 use App\Models\Assessment\OmrCameraPairing;
 use App\Models\Assessment\OmrDiagnosticRun;
 use App\Models\Assessment\OmrQuestionBookletVersion;
-use App\Models\Assessment\TestKitPreparation;
-use App\Models\Foundation\AcademicCycle;
-use App\Models\Foundation\Institution;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
+
 
 it('creates and consumes a pairing code for an authorized diagnostic workbench', function (): void {
     Storage::fake('sensitive');
@@ -154,7 +149,7 @@ it('creates and consumes a pairing code for an authorized diagnostic workbench',
             'command_id' => $capture->json('command_id'), 'frame_id' => $acquired->json('frame_id'),
             'target_key' => $target['targetKey'], 'frame' => $original,
         ])->assertCreated();
-    $frame = OmrCameraFrame::query()->where('public_id', $acquired->json('frame_id'))->firstOrFail();
+    $frame = \App\Models\Assessment\OmrCameraFrame::query()->where('public_id', $acquired->json('frame_id'))->firstOrFail();
     expect($frame->asset_disk)->toBe('sensitive')
         ->and($frame->asset_hmac)->toBeString()
         ->and(Storage::disk('sensitive')->get($frame->asset_path))->not->toBe($originalBytes);
@@ -192,22 +187,22 @@ it('discards an open Test Kit preparation draft cleanly without mutating locked 
     $fixture = buildOmrGradingFixture($this);
     $actor = $fixture['guidance'];
     require_once base_path('tests/Support/TestKitHelpers.php');
-    $kit = testKitAcceptanceFixture($actor, Institution::current());
+    $kit = testKitAcceptanceFixture($actor, \App\Models\Foundation\Institution::current());
     $v1 = $kit['version'];
     $v1HashBefore = $v1->manifest_sha256;
 
-    $prep = app(StartTestKitPreparation::class)->handle($actor, (int) $v1->test_kit_id, [
+    $prep = app(\App\Assessment\Actions\StartTestKitPreparation::class)->handle($actor, (int) $v1->test_kit_id, [
         'expected_family_version' => 1,
-        'idempotency_key' => (string) Str::uuid(),
+        'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
     ]);
-    expect($prep->state)->toBe(TestKitPreparation::STATE_PREPARING);
+    expect($prep->state)->toBe(\App\Models\Assessment\TestKitPreparation::STATE_PREPARING);
 
-    $discarded = app(DiscardTestKitPreparation::class)->handle($actor, (int) $v1->test_kit_id, [
+    $discarded = app(\App\Assessment\Actions\DiscardTestKitPreparation::class)->handle($actor, (int) $v1->test_kit_id, [
         'preparation_id' => (int) $prep->id,
         'expected_revision' => (int) $prep->revision,
-        'idempotency_key' => (string) Str::uuid(),
+        'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
     ]);
-    expect($discarded->state)->toBe(TestKitPreparation::STATE_DISCARDED)
+    expect($discarded->state)->toBe(\App\Models\Assessment\TestKitPreparation::STATE_DISCARDED)
         ->and($v1->fresh()->manifest_sha256)->toBe($v1HashBefore);
 
     $guide = $this->actingAs($actor)
@@ -230,7 +225,7 @@ it('discards an open Test Kit preparation draft cleanly without mutating locked 
             'instance_count' => 2,
             'pattern_mode' => 'perfect_set_a',
             'expected_mock_manifest_sha256' => $manifestSha,
-            'idempotency_key' => (string) Str::uuid(),
+            'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
         ])
         ->assertOk()
         ->assertJsonPath('context.diagnostic_purpose', 'mock_rehearsal')
@@ -264,9 +259,9 @@ it('rehearses optional mapped materials without granting production OMR applicab
     $fixture = buildOmrGradingFixture($this);
     $actor = $fixture['guidance'];
     require_once base_path('tests/Support/TestKitHelpers.php');
-    $kit = testKitAcceptanceFixture($actor, Institution::current(), scenario: 'optional-attachment');
+    $kit = testKitAcceptanceFixture($actor, \App\Models\Foundation\Institution::current(), scenario: 'optional-attachment');
     $version = $kit['version'];
-    $composition = app(KitCompositionContext::class)->resolveVersion($version);
+    $composition = app(\App\Assessment\Support\KitCompositionContext::class)->resolveVersion($version);
     expect($composition['requirements']['omr_applicable'])->toBeFalse()
         ->and($composition['attachment_state'])->toBe('complete');
 
@@ -283,7 +278,7 @@ it('rehearses optional mapped materials without granting production OMR applicab
         ...$payload,
         'diagnostic_purpose' => 'mock_rehearsal',
         'expected_mock_manifest_sha256' => $guide->json('manifest_sha256'),
-        'idempotency_key' => (string) Str::uuid(),
+        'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
     ];
     $start = $this->postJson(route('setup.exam-materials.omr-test.runs.start'), $startPayload)
         ->assertOk()
@@ -294,89 +289,9 @@ it('rehearses optional mapped materials without granting production OMR applicab
         ->assertOk()
         ->assertJsonPath('context.public_id', $start->json('context.public_id'));
 
-    $eligibility = app(TestKitEligibility::class);
-    $cycle = AcademicCycle::query()->findOrFail($fixture['session']->academic_cycle_id);
+    $eligibility = app(\App\Assessment\Support\TestKitEligibility::class);
+    $cycle = \App\Models\Foundation\AcademicCycle::query()->findOrFail($fixture['session']->academic_cycle_id);
     $production = $eligibility->evaluate($version, $cycle, $eligibility::PURPOSE_NEW_USE, operation: 'omr');
     expect(array_column($production['blockers'], 'code'))->toContain('omr_not_applicable');
     expect(OmrDiagnosticRun::query()->where('public_id', $start->json('context.public_id'))->firstOrFail()->acceptance_plan_id)->toBeNull();
-});
-
-it('cancelling a Mock run revokes only its camera pairing and blocks later join, signal, and heartbeat', function (): void {
-    config(['omr-camera.remote_enabled' => true]);
-    $fixture = buildOmrGradingFixture($this);
-    $actor = $fixture['guidance'];
-    require_once base_path('tests/Support/TestKitHelpers.php');
-    $kit = testKitAcceptanceFixture($actor, Institution::current());
-    $version = $kit['version'];
-    $startMock = function () use ($actor, $version): OmrDiagnosticRun {
-        $payload = [
-            'test_kit_version_id' => $version->id,
-            'expected_revision' => $version->revision,
-            'instance_count' => 2,
-            'pattern_mode' => 'perfect_set_a',
-        ];
-        $guide = $this->actingAs($actor)
-            ->getJson(route('setup.exam-materials.omr-test.runs.mock-guide', $payload))
-            ->assertOk();
-        $started = $this->actingAs($actor)->postJson(route('setup.exam-materials.omr-test.runs.start'), [
-            ...$payload,
-            'diagnostic_purpose' => 'mock_rehearsal',
-            'expected_mock_manifest_sha256' => $guide->json('manifest_sha256'),
-            'idempotency_key' => (string) Str::uuid(),
-        ])->assertOk();
-
-        return OmrDiagnosticRun::query()->where('public_id', $started->json('context.public_id'))->firstOrFail();
-    };
-
-    $run = $startMock();
-    $otherRun = $startMock();
-    $pairing = $this->actingAs($actor)->postJson(route('grading.omr.sensor.pair.create'), [
-        'workbench_id' => 'diagnostic:'.$run->public_id,
-    ])->assertCreated();
-    $otherPairing = $this->actingAs($actor)->postJson(route('grading.omr.sensor.pair.create'), [
-        'workbench_id' => 'diagnostic:'.$otherRun->public_id,
-    ])->assertCreated();
-    $controllerHeaders = [
-        'X-Omr-Camera-Role' => 'controller',
-        'X-Omr-Camera-Token' => $pairing->json('controller_token'),
-        'X-Omr-Camera-Generation' => (string) $pairing->json('controller_generation'),
-    ];
-
-    $this->actingAs($actor)->postJson(route('setup.exam-materials.omr-test.runs.cancel', ['run' => $run->public_id]), [
-        'expected_revision' => (int) $run->revision,
-        'reason' => 'Close this Mock scanner session.',
-        'idempotency_key' => (string) Str::uuid(),
-    ])->assertOk();
-
-    $join = $this->actingAs($actor)->postJson(route('grading.omr.sensor.pair.join'), [
-        'pair_code' => $pairing->json('pair_code'),
-    ]);
-    $signal = $this->actingAs($actor)->withHeaders($controllerHeaders)->postJson(
-        route('grading.omr.sensor.pair.signal', $pairing->json('pairing_id')),
-        [
-            'kind' => 'offer',
-            'generation' => (int) $pairing->json('controller_generation'),
-            'payload' => ['type' => 'offer', 'sdp' => 'v=0'],
-        ],
-    );
-    $heartbeat = $this->actingAs($actor)->withHeaders($controllerHeaders)->postJson(
-        route('grading.omr.sensor.pair.heartbeat', $pairing->json('pairing_id')),
-        [
-            'protocol_version' => config('omr-camera.protocol_version'),
-            'ready' => true,
-            'sequence' => 1,
-            'source_generation' => (int) $pairing->json('source_generation'),
-            'target_key' => (string) $pairing->json('target.targetKey'),
-        ],
-    );
-    $revokedPairing = OmrCameraPairing::query()->where('public_id', $pairing->json('pairing_id'))->first();
-    $untouchedPairing = OmrCameraPairing::query()->where('public_id', $otherPairing->json('pairing_id'))->first();
-
-    expect($revokedPairing)->not->toBeNull()
-        ->and($revokedPairing->revoked_at)->not->toBeNull()
-        ->and($untouchedPairing)->not->toBeNull()
-        ->and($untouchedPairing->revoked_at)->toBeNull()
-        ->and($join->status())->toBe(404)
-        ->and($signal->status())->toBe(404)
-        ->and($heartbeat->status())->toBe(404);
 });

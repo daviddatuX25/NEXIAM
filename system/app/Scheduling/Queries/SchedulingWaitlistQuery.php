@@ -45,10 +45,16 @@ final class SchedulingWaitlistQuery
 
         if ($domain === 'exam') {
             $readyQuery = (clone $baseQuery)
-                ->where('status', AdmissionAttempt::STATUS_ACCEPTED)
+                ->whereExamEligible()
                 ->whereDoesntHave('examAssignments', fn ($query) => $query->blockingScheduling());
             $notReadyQuery = (clone $baseQuery)
-                ->whereIn('status', [AdmissionAttempt::STATUS_PENDING, AdmissionAttempt::STATUS_NEEDS_CORRECTION, 'submitted']);
+                ->whereIn('status', [AdmissionAttempt::STATUS_PENDING, AdmissionAttempt::STATUS_NEEDS_CORRECTION, 'submitted'])
+                ->where(function (EloquentBuilder $blocked): void {
+                    $blocked->where('status', '!=', AdmissionAttempt::STATUS_PENDING)
+                        ->orWhereDoesntHave('applicationWindow', fn (EloquentBuilder $w) => $w
+                            ->whereColumn('application_windows.academic_cycle_id', 'admission_attempts.academic_cycle_id')
+                            ->where('application_windows.exam_scheduling_requires_acceptance', false));
+                });
             $readyCount = (int) $readyQuery->count();
             $notReadyCount = (int) $notReadyQuery->count();
         } else {
@@ -220,14 +226,20 @@ final class SchedulingWaitlistQuery
         ?int $focusAttemptId,
         array $filters,
     ): array {
-        // Ready bucket: accepted and no active exam assignments
+        // Ready bucket: accepted or opted-in pending, and no blocking active exam assignments
         $readyBase = (clone $baseQuery)
-            ->where('status', AdmissionAttempt::STATUS_ACCEPTED)
+            ->whereExamEligible()
             ->whereDoesntHave('examAssignments', fn ($q) => $q->blockingScheduling());
 
-        // Not Ready bucket: pending, needs_correction, submitted
+        // Not Ready bucket: pending requiring acceptance, needs_correction, submitted
         $notReadyBase = (clone $baseQuery)
-            ->whereIn('status', [AdmissionAttempt::STATUS_PENDING, AdmissionAttempt::STATUS_NEEDS_CORRECTION, 'submitted']);
+            ->whereIn('status', [AdmissionAttempt::STATUS_PENDING, AdmissionAttempt::STATUS_NEEDS_CORRECTION, 'submitted'])
+            ->where(function (EloquentBuilder $blocked): void {
+                $blocked->where('status', '!=', AdmissionAttempt::STATUS_PENDING)
+                    ->orWhereDoesntHave('applicationWindow', fn (EloquentBuilder $w) => $w
+                        ->whereColumn('application_windows.academic_cycle_id', 'admission_attempts.academic_cycle_id')
+                        ->where('application_windows.exam_scheduling_requires_acceptance', false));
+            });
 
         // Blocker counts for Not Ready bucket
         $hasReconsideredCol = Schema::hasColumn('admission_attempts', 'reconsidered_at');
@@ -330,11 +342,16 @@ final class SchedulingWaitlistQuery
                     $stageLabel = 'Ready · Reschedule Needed';
                     $stageTone = 'primary';
                     $detailHint = 'Prior exam assignment cancelled or removed';
-                } else {
+                } elseif ($attempt->status === AdmissionAttempt::STATUS_ACCEPTED) {
                     $stageCode = 'ready_first_time';
                     $stageLabel = 'Ready · NOA Issued';
                     $stageTone = 'emerald';
                     $detailHint = 'Notice of Admission issued';
+                } else {
+                    $stageCode = 'ready_pending_review';
+                    $stageLabel = 'Ready · Pending Review';
+                    $stageTone = 'primary';
+                    $detailHint = 'Pending Registrar review · exam scheduling enabled for intake';
                 }
                 $blockingOffice = 'Guidance / Testing Office';
                 $canSelect = true;

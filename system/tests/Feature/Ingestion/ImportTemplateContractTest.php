@@ -1,6 +1,7 @@
 <?php
 
 use App\Admission\Queries\ListAdmissionAttemptsQuery;
+use App\Ingestion\Services\SpreadsheetParser;
 use App\Assessment\Actions\ApproveTestInstrumentVersion;
 use App\Assessment\Actions\RevokeTestKitVersion;
 use App\Assessment\Support\TestInstrumentDraftWriter;
@@ -20,6 +21,7 @@ use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\AptitudeArea;
 use App\Models\Foundation\Institution;
 use App\Models\Foundation\IntakeFieldPolicy;
+use App\Models\Foundation\Program;
 use App\Models\Ingestion\ImportBatch;
 use App\Models\StaffProfile;
 use App\Models\User;
@@ -71,6 +73,15 @@ test('applicant template schema uses default policy without seeding and exports 
         'closes_on' => now()->addYear()->toDateString(),
         'is_active' => true,
     ]);
+    foreach (['TPL-A', 'TPL-B'] as $code) {
+        Program::query()->create([
+            'institution_id' => $institution->id,
+            'code' => $code,
+            'name' => $code,
+            'is_active' => true,
+            'is_admission_offered' => true,
+        ]);
+    }
 
     $before = IntakeFieldPolicy::query()->count();
     $schema = app(ImportTemplateCatalog::class)->schema(
@@ -84,10 +95,32 @@ test('applicant template schema uses default policy without seeding and exports 
         ->and($schema['type'])->toBe(ImportBatch::TYPE_APPLICANTS_ONLY)
         ->and($schema['academic_cycle'])->toBe(['id' => $cycle->id, 'label' => $cycle->name])
         ->and($schema['revision'])->toMatch('/^[a-f0-9]{64}$/')
-        ->and($schema['default_headers'])->toContain('first_name', 'last_name', 'birthdate', 'sex', 'course_preference_1')
-        ->and(collect($schema['fields'])->firstWhere('header', 'first_name')['required'])->toBeTrue()
-        ->and($schema['default_headers'])->not->toContain('applicant_number')
-        ->and(collect($schema['fields'])->pluck('aliases')->flatten()->map(fn (string $alias): string => strtolower($alias))->all())->not->toContain('lrn', 'learner reference number');
+        ->and($schema['default_headers'])->toContain(
+            'first_name', 'last_name', 'birthdate', 'sex', 'course_preference_1', 'course_preference_2',
+            'citizenship', 'place_of_birth', 'shs_completion_status', 'shs_school_address',
+            'shs_completion_month', 'shs_completion_year', 'prior_school_address',
+            'prior_attended_month', 'prior_attended_year', 'als_provider_name',
+            'als_provider_address', 'als_completion_month', 'als_completion_year',
+            'cultural_minority_group',
+        )
+        ->and($schema['default_headers'])->not->toContain('applicant_number', 'course_preference_3')
+        ->and(collect($schema['fields'])->firstWhere('header', 'course_preference_2')['required'])->toBeTrue()
+        ->and(collect($schema['fields'])->firstWhere('header', 'citizenship')['required'])->toBeTrue()
+        ->and(collect($schema['fields'])->firstWhere('header', 'place_of_birth')['required'])->toBeTrue()
+        ->and(collect($schema['fields'])->firstWhere('header', 'shs_completion_month')['required'])->toBeFalse()
+        ->and(collect($schema['fields'])->firstWhere('header', 'cultural_minority_group')['required'])->toBeFalse()
+        ->and($schema['default_headers'])->toContain('lrn')
+        ->and(collect($schema['fields'])->pluck('aliases')->flatten()->map(fn (string $alias): string => strtolower($alias))->all())->not->toContain('applicant_no', 'reference_no');
+    expect(SpreadsheetParser::normalizeHeader('lrn'))->toBe('lrn');
+    expect(collect($schema['fields'])->firstWhere('header', 'course_preference_1')['example'])->not->toBe(
+        collect($schema['fields'])->firstWhere('header', 'course_preference_2')['example'],
+    );
+    $analysis = ResolvedImportContract::compile($institution, $cycle)->analyzeHeaders(
+        ['first_name', 'last_name', 'birthdate', 'sex', 'course_preference_1', 'course_preference_2'],
+        1, 'csv', 100,
+    );
+    expect($analysis['missing_required'])->toContain('citizenship', 'place_of_birth')
+        ->not->toContain('strand', 'last_school_enrolled');
 });
 
 test('selected CSV headers preserve selected order and contain no data rows', function (): void {
@@ -326,7 +359,16 @@ test('score and combined HTTP schemas use only the selected kits direct importab
         'effective_end_at' => now()->subHour(),
         'version' => 1,
     ]);
-    $values = array_column($combined['fields'], 'example', 'header');
+    $values = array_replace(array_column($combined['fields'], 'example', 'header'), [
+        'applicant_type' => 'new',
+        'last_school_enrolled' => 'Synthetic Senior High School',
+        'citizenship' => 'Filipino',
+        'place_of_birth' => 'Candon',
+        'shs_completion_status' => 'graduated',
+        'shs_school_address' => '1 Synthetic School Road',
+        'shs_completion_month' => '5',
+        'shs_completion_year' => '2023',
+    ]);
     $stream = fopen('php://temp', 'w+b');
     fputcsv($stream, array_keys($values));
     fputcsv($stream, array_values($values));

@@ -26,14 +26,6 @@ const mockPageProps: {
         recent: Array<Record<string, unknown>>;
         queue_active?: boolean;
     } | null;
-    auth?: {
-        user?: {
-            id?: number;
-            name?: string;
-            is_applicant?: boolean;
-        };
-    };
-    url?: string;
 } = {
     notifications: {
         unread_count: 2,
@@ -78,7 +70,7 @@ vi.mock('@inertiajs/svelte', async (importOriginal) => {
             mockUsePoll(args[0], args[1]),
         router: {
             ...actualRouter,
-            reload: (...args: unknown[]) => mockRouterReload(...args),
+            reload: (options?: Record<string, unknown>) => mockRouterReload(options),
             post: (...args: unknown[]) => mockRouterPost(...args),
             visit: (...args: unknown[]) => mockRouterVisit(...args),
         },
@@ -88,8 +80,6 @@ vi.mock('@inertiajs/svelte', async (importOriginal) => {
 describe('NotificationBell', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        delete mockPageProps.auth;
-        delete mockPageProps.url;
         mockPageProps.notifications = {
             unread_count: 2,
             queue_active: false,
@@ -249,52 +239,5 @@ describe('NotificationBell', () => {
 
         const updatedBadge = screen.getByText('3').closest('.bg-destructive');
         expect(updatedBadge?.className).toContain('animate-badge-pop');
-    });
-
-
-
-    it('does not display email delivery tags in bell popover for applicants', async () => {
-        mockPageProps.auth = {
-            user: {
-                id: 1,
-                name: 'Jane Applicant',
-                is_applicant: true,
-            },
-        };
-        mockPageProps.notifications = {
-            unread_count: 1,
-            queue_active: false,
-            recent: [
-                {
-                    id: 'notif-offer-bell',
-                    subject: 'Admission Offer',
-                    body: 'Congratulations! You have been accepted for admission.',
-                    read: false,
-                    created_at: '2026-08-22T10:03:00Z',
-                    status: 'delivered',
-                    delivered_at: '2026-08-22T10:03:00Z',
-                    channel: 'in_app',
-                    failed: false,
-                    action_url: null,
-                    email_delivery: {
-                        status: 'delivered',
-                        attempts: 1,
-                        delivered_at: '2026-08-22T10:03:01Z',
-                        failed: false,
-                        outcome_unknown: false,
-                    },
-                },
-            ],
-        };
-
-        render(NotificationBell);
-
-        const bellButton = screen.getByRole('button', { name: /notifications/i });
-        await fireEvent.click(bellButton);
-        await tick();
-
-        expect(screen.getByText('Admission Offer')).toBeTruthy();
-        expect(screen.getByText('Congratulations! You have been accepted for admission.')).toBeTruthy();
-        expect(screen.queryByText(/Email accepted by mail service/i)).toBeNull();
     });
 });

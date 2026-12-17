@@ -3,7 +3,7 @@
     import { onMount } from 'svelte';
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
     import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
-    import HeaderActions from '@/Components/kit/HeaderActions.svelte';
+    import ResponsiveSessionActions from '@/Components/kit/ResponsiveSessionActions.svelte';
     import SwitchableListView from '@/Components/kit/SwitchableListView.svelte';
     import ModeBanner from '@/Components/kit/ModeBanner.svelte';
     import FilterToolbar from '@/Components/kit/FilterToolbar.svelte';
@@ -339,7 +339,7 @@
 <svelte:head><title>Scoring</title></svelte:head>
 
 <StaffLayout breadcrumbs={[{ label: 'Scoring' }]}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="assessment-grading-dashboard">
 
         {#if page_state === 'denied'}
             <p class="text-muted-foreground text-sm">
@@ -360,40 +360,45 @@
             <PageHeaderBar
                 title="Scoring"
                 description="Manage scoring sessions, enter examinee raw scores, and review converted aptitude results."
+                class="sm:flex-wrap [&>div:first-child]:sm:min-w-[min(100%,20rem)] [&>div:last-child]:ml-auto [&>div:last-child]:justify-end"
                 tourKey="assessment-grading-dashboard"
                 context={gradingContext}
             >
                 {#snippet actions()}
-                    <HeaderActions>
-                        {#snippet primaryAction()}
-                            {#if scanner_url}
-                                <Link href={scanner_url}>
-                                    <Button class="min-h-10 w-full gap-2 font-medium sm:w-auto">
-                                        <ScanLine class="size-4" />
-                                        <span>Scan any paper</span>
-                                    </Button>
-                                </Link>
-                            {/if}
+                    <div
+                        data-tour={can_import_scores ? 'grading-import-scores' : undefined}
+                        data-tour-spotlight={can_import_scores ? '' : undefined}
+                    >
+                    <ResponsiveSessionActions compact={true}>
+                        {#snippet primary()}
+                            <div class="[&_a]:min-h-[44px]" data-tour="grading-setup-links" data-tour-spotlight>
+                                <ScoringSetupNavigation {can_manage_catalog} {setup_links} />
+                            </div>
                         {/snippet}
-                        {#snippet secondaryActions()}
-                            <ScoringSetupNavigation {can_manage_catalog} {setup_links} />
+                        <div class="flex w-full flex-col gap-2">
+                            {#if scanner_url}
+                                <Button href={scanner_url} variant="outline" class="min-h-[44px] gap-2">
+                                    <ScanLine class="size-4" />
+                                    <span>Scan any paper</span>
+                                </Button>
+                            {/if}
                             {#if can_import_scores}
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    class="min-h-10 w-full gap-2 sm:w-auto"
-                                    data-tour="grading-import-scores"
+                                    class="min-h-[44px] w-full gap-2"
                                     onclick={() => (importModalOpen = true)}
                                 >
                                     <FileSpreadsheet class="size-4" />
                                     <span>Import CSV scores</span>
                                 </Button>
                             {/if}
-                        {/snippet}
-                    </HeaderActions>
+                        </div>
+                    </ResponsiveSessionActions>
+                    </div>
                 {/snippet}
             </PageHeaderBar>
-            <div class="space-y-3 pb-2">
+            <div class="space-y-3 pb-2" data-tour="grading-filters" data-tour-spotlight>
                 <FilterToolbar
                     class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2 space-y-3"
                     mobileFilterCount={activeFilterCount}
@@ -560,7 +565,16 @@
                 {/if}
             </div>
 
-            <div data-tour="grading-sessions-list">
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2
+                        class="text-foreground text-sm font-semibold"
+                        data-tour="grading-sessions-list"
+                        data-tour-spotlight
+                    >
+                        Scoring Sessions
+                    </h2>
+                </div>
                 <SwitchableListView bind:viewMode overflow="auto">
                     {#snippet table()}
                         <Table.Root class="w-full min-w-205 text-sm">

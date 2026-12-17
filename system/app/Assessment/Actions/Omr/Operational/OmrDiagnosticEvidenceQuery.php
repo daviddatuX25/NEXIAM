@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Assessment\Actions\Omr\Operational;
 
+use App\Assessment\Omr\Review\OmrItemReviewReasonCatalog;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
+use App\Models\Assessment\OmrDiagnosticCapture;
 use App\Models\Assessment\OmrDiagnosticReviewRevision;
 use App\Models\Assessment\OmrDiagnosticRun;
 use App\Models\Assessment\OmrTemplateAsset;
@@ -61,6 +63,11 @@ final class OmrDiagnosticEvidenceQuery
         foreach ($resolved->captures as $capture) {
             $captureIds[] = (int) $capture->id;
             $itemEvidence = [];
+            $captureReviewable = ! $resolved->isTerminal()
+                && in_array($capture->status, [
+                    OmrDiagnosticCapture::STATUS_NEEDS_REVIEW,
+                    OmrDiagnosticCapture::STATUS_REVIEWED,
+                ], true);
             foreach ($capture->evidenceItems as $item) {
                 $reviews = $item->reviewRevisions
                     ->sortByDesc(static fn (OmrDiagnosticReviewRevision $revision): int => (int) $revision->revision)
@@ -70,6 +77,10 @@ final class OmrDiagnosticEvidenceQuery
                 $itemEvidence[] = [
                     'id' => (int) $item->id,
                     'item_key' => (string) $item->item_key,
+                    'capture_id' => (int) $capture->id,
+                    'reviewable' => $captureReviewable,
+                    'parent_version' => (int) $capture->version,
+                    'item_revision' => (int) ($latestReview?->revision ?? 0),
                     'page_no' => (int) $item->page_no,
                     'area_code' => $item->area_code,
                     'question_no' => $item->question_no === null ? null : (int) $item->question_no,
@@ -80,6 +91,9 @@ final class OmrDiagnosticEvidenceQuery
                     'evidence_hash' => (string) $item->evidence_hash,
                     'evidence_version' => (string) $item->evidence_version,
                     'latest_review' => $latestReview?->toSafeArray(),
+                    'recommended_review_reason' => is_string($latestReview?->reason) && $latestReview->reason !== ''
+                        ? (string) $latestReview->reason
+                        : OmrItemReviewReasonCatalog::RECOMMENDED,
                 ];
             }
 
@@ -149,6 +163,8 @@ final class OmrDiagnosticEvidenceQuery
             'captures' => $captures,
             'evidence' => $evidence,
             'identities' => $identity,
+            'review_reasons' => OmrItemReviewReasonCatalog::all(),
+            'recommended_review_reason' => OmrItemReviewReasonCatalog::RECOMMENDED,
         ];
     }
 

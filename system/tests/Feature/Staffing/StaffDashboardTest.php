@@ -8,7 +8,10 @@ use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Program;
 use App\Models\Foundation\ProgramQuota;
 use App\Models\User;
+use App\Setup\Queries\ComputeSetupReadinessQuery;
+use App\Staff\Queries\AcademicProgramQuotaScopeQuery;
 use App\Staff\Queries\CoursePlacementAggregateQuery;
+use App\Support\Navigation\StaffNavigationBuilder;
 use App\Testing\PracticeWorkspace;
 
 test('unauthenticated users cannot view staff dashboard', function (): void {
@@ -236,4 +239,182 @@ test('dean receives department aggregated quota and program metrics on dashboard
             ->where('dashboard.guidance', null)
             ->where('dashboard.setup_readiness', null)
         );
+});
+
+test('dashboard preference demand excludes historical third choices', function (): void {
+    seedE2Foundation();
+    $head = User::query()->where('email', 'program.head.bsit@nexiam.test')->firstOrFail();
+    $cycle = AcademicCycle::active();
+    $institutionId = (int) $head->actorScope()->institutionId;
+    $query = app(AcademicProgramQuotaScopeQuery::class);
+    $before = collect($query->for($head, (int) $cycle->id, $institutionId, false)['programs'])->firstWhere('code', 'BSIT');
+    $session = ['auth.surface' => 'staff', 'auth.session_version' => (int) $head->authenticationState->session_version];
+    $initial = $this->actingAs($head)->withSession($session)->get('/staff')->inertiaProps('dashboard.program_head.all_choice_candidates');
+
+    foreach (['first', 'second', 'historical'] as $slot) {
+        $attempt = submitSyntheticApplicant("dashboard-choice-{$slot}@example.test", "DashboardChoice{$slot}")['attempt'];
+        $attempt->forceFill([
+            'preferred_program_code' => $slot === 'first' ? 'BSIT' : 'BSN',
+            'program_preference_1_code' => $slot === 'first' ? 'BSIT' : 'BSN',
+            'program_preference_2_code' => $slot === 'second' ? 'BSIT' : null,
+            'program_preference_3_code' => $slot === 'historical' ? 'BSIT' : null,
+        ])->save();
+    }
+
+    $after = collect($query->for($head, (int) $cycle->id, $institutionId, false)['programs'])->firstWhere('code', 'BSIT');
+    expect($after['first_choice_demand'])->toBe($before['first_choice_demand'] + 1)
+        ->and($after['second_choice_demand'])->toBe($before['second_choice_demand'] + 1)
+        ->and($after['total_choice_demand'])->toBe($before['total_choice_demand'] + 2);
+    $this->actingAs($head)->withSession($session)->get('/staff')->assertOk()
+        ->assertInertia(fn ($page) => $page->where('dashboard.program_head.all_choice_candidates', $initial + 2));
+    expect($attempt->fresh()->program_preference_3_code)->toBe('BSIT');
+});
+
+test('hr administrator receives dedicated hr_operations payload without admissions or quota clutter', function (): void {
+    seedE2Foundation();
+    $hr = User::query()->where('email', 'hr.admin@nexiam.test')->firstOrFail();
+
+    $response = $this->actingAs($hr)->withSession([
+        'auth.surface' => 'staff',
+        'auth.session_version' => (int) $hr->authenticationState->session_version,
+    ])->get('/staff');
+
+    $response->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Staff/Home')
+            ->where('dashboard.role_profile', 'hr_administrator')
+            ->has('dashboard.hr_operations.kpis.total_staff')
+            ->has('dashboard.hr_operations.office_distribution')
+            ->has('dashboard.setup_readiness.scoped_categories')
+            ->where('dashboard.registrar', null)
+            ->where('dashboard.guidance', null)
+            ->where('dashboard.course_placement', null)
+        );
+});
+
+test('guidance counselor retains guidance role profile and receives rooms config readiness even with setup.rooms.edit', function (): void {
+    seedE2Foundation();
+    $guidance = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
+
+    $response = $this->actingAs($guidance)->withSession([
+        'auth.surface' => 'staff',
+        'auth.session_version' => (int) $guidance->authenticationState->session_version,
+    ])->get('/staff');
+
+    $response->assertOk()
+        ->assertInertia(function ($page): void {
+            $page->component('Staff/Home')
+                ->where('dashboard.role_profile', 'guidance_counselor')
+                ->has('dashboard.guidance.kpis.scheduled_sessions');
+            $cats = collect($page->toArray()['props']['dashboard']['setup_readiness']['scoped_categories'] ?? []);
+            expect($cats->firstWhere('key', 'rooms'))->not->toBeNull()
+                ->and($cats->firstWhere('key', 'rooms')['href'])->toContain('/setup/rooms');
+        });
+});
+
+test('institutional admin and registrar expose cycle acceptance policy cleanly', function (): void {
+    seedE2Foundation();
+    $admin = User::query()->where('email', 'admin.lead@nexiam.test')->firstOrFail();
+    $registrar = User::query()->where('email', 'registrar.admin@nexiam.test')->firstOrFail();
+    $cycle = AcademicCycle::active();
+    $window = $cycle?->primaryWindow();
+    expect($window)->not->toBeNull();
+    $window->forceFill(['exam_scheduling_requires_acceptance' => false])->save();
+
+    $this->actingAs($admin)->withSession([
+        'auth.surface' => 'staff',
+        'auth.session_version' => (int) $admin->authenticationState->session_version,
+    ])->get('/staff')->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('dashboard.role_profile', 'institutional_admin')
+            ->has('dashboard.hr_operations.kpis.total_staff')
+            ->has('dashboard.setup_readiness.scoped_categories')
+            ->where('dashboard.cycle_policy.direct_to_exam_enabled', true)
+        );
+
+    $this->actingAs($registrar)->withSession([
+        'auth.surface' => 'staff',
+        'auth.session_version' => (int) $registrar->authenticationState->session_version,
+    ])->get('/staff')->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('dashboard.role_profile', 'registrar_admin')
+            ->where('dashboard.cycle_policy.direct_to_exam_enabled', true)
+            ->has('dashboard.setup_readiness.scoped_categories')
+        );
+});
+
+test('all role dashboards and sidebar links resolve to accessible routes without 404 or 403', function (): void {
+    seedE2Foundation();
+    $this->withoutVite();
+
+    $emails = [
+        'admin.lead@nexiam.test',
+        'hr.admin@nexiam.test',
+        'registrar.admin@nexiam.test',
+        'registrar.clerk@nexiam.test',
+        'guidance.counselor@nexiam.test',
+        'guidance.clerk@nexiam.test',
+        'cas.dean@nexiam.test',
+        'program.head.bsit@nexiam.test',
+    ];
+
+    foreach ($emails as $email) {
+        $user = User::query()->where('email', $email)->firstOrFail();
+        $session = [
+            'auth.surface' => 'staff',
+            'auth.session_version' => (int) $user->authenticationState->session_version,
+        ];
+
+        $response = $this->actingAs($user)->withSession($session)->get('/staff');
+        $response->assertOk();
+
+        $props = $response->inertiaProps();
+        $dashboard = $props['dashboard'] ?? [];
+        $navSections = app(StaffNavigationBuilder::class)->for($user);
+
+        $hrefs = collect([
+            ...collect($dashboard['setup_readiness']['scoped_categories'] ?? [])->pluck('href')->all(),
+            ...collect($dashboard['program_head']['config_readiness'] ?? [])->pluck('href')->all(),
+            ...collect($dashboard['hr_operations']['attention_items'] ?? [])->pluck('href')->all(),
+            ...collect($navSections)->flatMap(fn (array $section): array => $section['items'] ?? [])->pluck('href')->all(),
+        ])->filter(fn ($href): bool => is_string($href) && $href !== '')->unique()->values();
+
+        expect($hrefs)->not->toBeEmpty("Expected links for {$email}");
+
+        foreach ($hrefs as $href) {
+            $targetResponse = $this->actingAs($user)->withSession($session)->get($href);
+            $status = $targetResponse->getStatusCode();
+            expect($status)->not->toBe(404, "Dead route [{$href}] for [{$email}]")
+                ->and($status)->not->toBe(403, "Forbidden dashboard route [{$href}] for [{$email}]")
+                ->and($status)->toBeLessThan(400, "Failed route [{$href}] (status {$status}) for [{$email}]");
+        }
+    }
+
+    $readiness = app(ComputeSetupReadinessQuery::class)->handle(
+        User::query()->where('email', 'admin.lead@nexiam.test')->firstOrFail(),
+    );
+    $allReadinessHrefs = collect($readiness['groups'] ?? [])
+        ->flatMap(fn (array $group): array => $group['categories'] ?? [])
+        ->flatMap(function (array $category): array {
+            return [
+                $category['href'] ?? null,
+                ...collect($category['checks'] ?? [])->pluck('action_href')->all(),
+            ];
+        })
+        ->merge(collect($readiness['cards'] ?? [])->pluck('href'))
+        ->merge(collect($readiness['cards'] ?? [])->flatMap(fn (array $card): array => collect($card['checks'] ?? [])->pluck('action_href')->all()))
+        ->filter(fn ($href): bool => is_string($href) && $href !== '')
+        ->unique()
+        ->values();
+
+    $admin = User::query()->where('email', 'admin.lead@nexiam.test')->firstOrFail();
+    $adminSession = [
+        'auth.surface' => 'staff',
+        'auth.session_version' => (int) $admin->authenticationState->session_version,
+    ];
+    foreach ($allReadinessHrefs as $href) {
+        $status = $this->actingAs($admin)->withSession($adminSession)->get($href)->getStatusCode();
+        expect($status)->not->toBe(404, "Dead readiness route [{$href}]")
+            ->and($status)->toBeLessThan(500, "Server error on readiness route [{$href}]");
+    }
 });

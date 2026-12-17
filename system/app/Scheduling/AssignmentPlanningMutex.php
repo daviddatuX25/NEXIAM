@@ -11,7 +11,6 @@ final class AssignmentPlanningMutex
     public const DOMAIN_EXAM = 'exam';
 
     public const DOMAIN_CONSULTATION = 'consultation';
-
     public const DOMAIN_QUOTA = 'quota';
 
     /**

@@ -145,6 +145,8 @@
         onOpenGallery?: (() => void) | null;
         allowUpload?: boolean;
         singleUpload?: boolean;
+        allowCropReview?: boolean;
+        preserveOriginalUpload?: boolean;
         preflightState?: 'idle' | 'checking' | 'validated' | 'rejected' | 'error';
         preflight?: OmrCapturePreflight | null;
         preflightError?: string;
@@ -190,6 +192,8 @@
         onOpenGallery = null,
         allowUpload = true,
         singleUpload = false,
+        allowCropReview = true,
+        preserveOriginalUpload = false,
         preflightState = 'idle',
         preflight = null,
         preflightError = '',
@@ -386,7 +390,7 @@
     }
 
     function cropReviewRequiredForCamera(): boolean {
-        return registrationMode === 'document_bound' &&
+        return allowCropReview && registrationMode === 'document_bound' &&
             (mode === 'manual' || (mode === 'batch' && batchTrigger === 'manual_qr'));
     }
 
@@ -540,6 +544,12 @@
         if (frameState?.phase !== 'frame_awaiting_review' || !frameState.frame) {
             cropPreviewFile = null;
             cropPreviewError = null;
+            return;
+        }
+        if (!allowCropReview) {
+            cropPreviewFile = null;
+            cropPreviewError = null;
+            void lifecycle?.confirmCrop({ policy: 'keep_original', quad: null });
             return;
         }
         if (frameState.frame.kind === 'raw') {
@@ -1140,7 +1150,7 @@
         let width: number | null = null;
         let height: number | null = null;
         let orientation: 1 | null = null;
-        if (typeof globalThis.createImageBitmap === 'function' && ['image/jpeg', 'image/png', 'image/webp'].includes(file.type.toLowerCase())) {
+        if (!preserveOriginalUpload && typeof globalThis.createImageBitmap === 'function' && ['image/jpeg', 'image/png', 'image/webp'].includes(file.type.toLowerCase())) {
             const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
             try {
                 width = bitmap.width;
@@ -1404,6 +1414,7 @@
         fileBatchCurrent = 0;
         fileBatchTotal = selectedFiles.length;
         const requiresCropReview =
+            allowCropReview &&
             selectedFiles.length === 1 &&
             registrationMode === 'document_bound' &&
             mode === 'manual';
@@ -1685,7 +1696,9 @@
                     <p class="settings-source" role="status">
                         {pairingUnavailableReason === 'omr_camera_remote_disabled'
                             ? 'Phone pairing is disabled on this deployment. An administrator must configure and verify the remote-camera service before enabling it. Local camera and image upload remain available.'
-                            : 'The remote-camera protocol is unavailable for this workbench. Ask an administrator to complete its camera deployment.'}
+                            : pairingUnavailableReason === 'pre_session_intake'
+                              ? 'Phone pairing is unavailable before an authorized session-bound workbench exists. Use this station’s local camera or select an original image.'
+                              : 'The remote-camera protocol is unavailable for this workbench. Ask an administrator to complete its camera deployment.'}
                     </p>
                 {/if}
                 {#if cameraPairing}
@@ -1994,7 +2007,7 @@
                         <span>Capture will wait for the card to leave the frame and a fresh sheet view.</span>
                         <button type="button" onclick={cancelCapture}>Cancel command</button>
                     </div>
-                {:else if lifecycleState?.phase === 'frame_awaiting_review'}
+                {:else if allowCropReview && lifecycleState?.phase === 'frame_awaiting_review'}
                     <div class="capture-preview-status" role="status" aria-live="polite">
                         <strong>Review the original frame</strong>
                         <span>Choose the crop or keep the original before submission.</span>
@@ -2032,7 +2045,7 @@
                         <span>{lifecycleState.message}</span>
                     </div>
                 {/if}
-                {#if lifecycleState?.phase === 'frame_awaiting_review' && cropPreviewError}
+                {#if allowCropReview && lifecycleState?.phase === 'frame_awaiting_review' && cropPreviewError}
                     <div class="capture-preview-status" role="alert" aria-live="assertive">
                         <strong>{cropPreviewError}</strong>
                         {#if lifecycleState.frame?.kind === 'staged'}
@@ -2231,7 +2244,7 @@
             onchange={handleFileChange}
         />
     {/if}
-    {#if lifecycleState?.phase === 'frame_awaiting_review' && cropPreviewFile}
+    {#if allowCropReview && lifecycleState?.phase === 'frame_awaiting_review' && cropPreviewFile}
         <OmrCropCheckModal
             file={cropPreviewFile}
             initialQuad={lifecycleState.crop?.quad ?? null}

@@ -2,6 +2,7 @@
 
 namespace App\Examination\Actions;
 
+use App\Examination\Support\PublishedExamInterval;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Admission\ApplicantIdentity;
 use App\Models\Examination\ExamAssignment;
@@ -68,24 +69,42 @@ class RevertStartedExamSession
                 ? NotificationRecipients::assignedApplicantsFor($session)
                 : collect();
 
-            $durationMinutes = 90;
-            if ($session->started_at !== null && $session->effective_end_at !== null) {
-                $diff = (int) $session->started_at->diffInMinutes($session->effective_end_at, false);
-                $durationMinutes = $diff >= 15 && $diff <= 480 ? $diff : $session->scheduledDurationMinutes();
+            $publishedInterval = PublishedExamInterval::resolve($session);
+            if ($publishedInterval !== null) {
+                $restoredEffectiveEnd = $publishedInterval['ends_at'];
             } else {
-                $durationMinutes = $session->scheduledDurationMinutes();
+                $durationMinutes = 90;
+                if ($session->started_at !== null && $session->effective_end_at !== null) {
+                    $diff = (int) $session->started_at->diffInMinutes($session->effective_end_at, false);
+                    $durationMinutes = $diff >= 15 && $diff <= 480 ? $diff : $session->scheduledDurationMinutes();
+                } else {
+                    $durationMinutes = $session->scheduledDurationMinutes();
+                }
+                $restoredEffectiveEnd = $session->starts_at !== null
+                    ? $session->starts_at->copy()->addMinutes($durationMinutes)
+                    : $session->effective_end_at;
             }
 
-            $restoredEffectiveEnd = $session->starts_at !== null
-                ? $session->starts_at->copy()->addMinutes($durationMinutes)
-                : $session->effective_end_at;
-
+            $scheduleSnapshot = $session->published_schedule_snapshot;
+            if ($publishedInterval === null) {
+                $scheduleSnapshot = [
+                    'schema_version' => 1,
+                    'state' => 'provenance_unavailable',
+                    'session_id' => (int) $session->id,
+                    'academic_cycle_id' => (int) $session->academic_cycle_id,
+                    'institution_id' => (int) $session->academicCycle?->institution_id,
+                    'published_at' => $session->published_at?->toIso8601String(),
+                    'publication_version' => $session->notification_policy_snapshot['session_version'] ?? null,
+                    'schedule_version' => $session->version + 1,
+                ];
+            }
             $session->update([
                 'status' => ExamSession::STATUS_PUBLISHED,
                 'started_at' => null,
                 'closed_at' => null,
                 'effective_end_at' => $restoredEffectiveEnd,
                 'version' => $session->version + 1,
+                ...($publishedInterval === null ? ['published_schedule_snapshot' => $scheduleSnapshot] : []),
             ]);
 
             if ($earlyStart) {
@@ -110,7 +129,9 @@ class RevertStartedExamSession
                         templateKey: 'exam.session_start_reverted',
                         payload: [
                             'subject' => "Exam session {$session->code} returned to its published schedule",
-                            'body' => "Exam session {$session->code} has returned to its published appointment. Please follow the scheduled date and time shown in your schedule.",
+                            'body' => $publishedInterval === null
+                                ? "The start of exam session {$session->code} was reverted. ".PublishedExamInterval::UNAVAILABLE_GUIDANCE
+                                : "Exam session {$session->code} has returned to its published appointment. Please follow the scheduled date and time shown in your schedule.",
                             'action_label' => 'View schedule',
                             'action_url' => AdmissionExaminationNoticeContext::url('applicant.schedule'),
                             'session_id' => (int) $session->id,

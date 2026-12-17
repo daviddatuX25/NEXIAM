@@ -132,7 +132,9 @@ class VoucherSlipPrintService
             'purpose_label' => $purposeLabel,
             'activation_url' => url('/staff/activate'),
             'issued_at' => $voucher->created_at?->format('F j, Y g:i A') ?? now()->format('F j, Y g:i A'),
-            'issued_by_name' => $issuer?->name ?? 'Campus Administrator',
+            'issued_by_name' => $voucher->issuer_type === 'bootstrap_operator'
+                ? 'Server bootstrap operator'
+                : ($issuer?->name ?? 'Campus Administrator'),
             'voucher_qr' => $qrDataUri,
             'page_i' => '1',
             'page_all' => '1',
@@ -225,32 +227,41 @@ class VoucherSlipPrintService
         $defaultPage = $surface->groupedGridBlueprint($paperSize, $orientation)['page'];
         $marginMm = (float) data_get($template?->builder_json, 'page.margin_mm', $defaultPage['margin_mm']);
         $compiler = new DocumentBlueprintCompiler(ComponentRendererRegistry::withDefaults());
+        $combined = $layout === 'combined';
+        $chunkSize = $combined ? ($orientation === 'landscape' ? 4 : 6) : 4;
         $groups = [];
-        foreach ($cards as $card) {
-            $profile = $card['user']->staffProfile;
-            $key = implode('|', [
-                $profile?->office ?? '',
-                (string) ($profile?->department_id ?? ''),
-                implode(',', $profile?->program_codes ?? []),
-            ]);
-            $groups[$key]['label'] = implode(' · ', array_filter([
-                match ($profile?->office) {
-                    'registrar' => 'Registrar Office',
-                    'guidance' => 'Guidance Office',
-                    'program' => 'Academic Department / Program',
-                    'admin' => 'Administrative & HR Office',
-                    default => 'University Office',
-                },
-                $profile?->department?->name,
-                implode(', ', $profile?->program_codes ?? []),
-            ]));
-            $groups[$key]['cards'][] = $card;
+        if ($combined) {
+            $groups['combined'] = [
+                'label' => 'All Selected Offices (Combined · '.count($cards).' '.(count($cards) === 1 ? 'slip' : 'slips').')',
+                'cards' => $cards,
+            ];
+        } else {
+            foreach ($cards as $card) {
+                $profile = $card['user']->staffProfile;
+                $key = implode('|', [
+                    $profile?->office ?? '',
+                    (string) ($profile?->department_id ?? ''),
+                    implode(',', $profile?->program_codes ?? []),
+                ]);
+                $groups[$key]['label'] = implode(' · ', array_filter([
+                    match ($profile?->office) {
+                        'registrar' => 'Registrar Office',
+                        'guidance' => 'Guidance Office',
+                        'program' => 'Academic Department / Program',
+                        'admin' => 'Administrative & HR Office',
+                        default => 'University Office',
+                    },
+                    $profile?->department?->name,
+                    implode(', ', $profile?->program_codes ?? []),
+                ]));
+                $groups[$key]['cards'][] = $card;
+            }
         }
 
         $timezone = (string) config('app.timezone', 'UTC');
         $markup = '';
         foreach ($groups as $group) {
-            foreach (array_chunk($group['cards'], 4) as $pageCards) {
+            foreach (array_chunk($group['cards'], $chunkSize) as $pageCards) {
                 $blueprint = $surface->groupedGridBlueprint($paperSize, $orientation, count($pageCards), $marginMm);
                 $blueprint['page']['margin_mm'] = $marginMm;
                 $blueprint['components'][0]['w'] = (float) $blueprint['page']['width_mm'] - ($marginMm * 2);
@@ -297,10 +308,13 @@ class VoucherSlipPrintService
             }
         }
 
+        $printButtonLabel = $combined ? 'Print combined slips' : 'Print grouped slips';
+        $printTitle = $combined ? 'Staff Access Voucher Combined Grid' : 'Staff Access Voucher Grid';
+        $pdfFilename = $combined ? 'NEXIAM-Staff-Access-Voucher-Combined.pdf' : 'NEXIAM-Staff-Access-Voucher-Grid.pdf';
         $printActions = $format === 'pdf'
             ? ''
-            : '<nav class="print-actions"><button type="button" onclick="window.print()">Print grouped slips</button></nav>';
-        $html = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Staff Access Voucher Grid</title><style>'
+            : '<nav class="print-actions"><button type="button" onclick="window.print()">'.$printButtonLabel.'</button></nav>';
+        $html = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.$printTitle.'</title><style>'
             .'@page{size:'.$paperSize.' '.$orientation.';margin:'.$marginMm.'mm}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#142536;font-family:Arial,Helvetica,sans-serif}'
             .'.voucher-group{page-break-inside:avoid}.voucher-group + .voucher-group{page-break-before:always}.voucher-group h1{font-size:10pt;margin:0 0 2mm;padding-bottom:1mm;border-bottom:1px solid #94a3b8}'
             .'.voucher-grid{width:100%;border-collapse:collapse;table-layout:fixed;color:#182a3a}'
@@ -320,7 +334,7 @@ class VoucherSlipPrintService
 
             return response($pdf, 200, [
                 'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'attachment; filename="NEXIAM-Staff-Access-Voucher-Grid.pdf"',
+                'Content-Disposition' => 'attachment; filename="'.$pdfFilename.'"',
                 'Cache-Control' => 'no-store, private',
             ]);
         }

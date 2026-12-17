@@ -1,6 +1,6 @@
 # D-080 — Program Head candidate and protected-record visibility
 
-**Status:** APPROVED — founder decisions reconciled 2026-08-15
+**Status:** APPROVED — founder decisions reconciled 2026-08-15; referral-path amendment approved in the 2026-10-21 implementation conversation
 **Closes:** GF-04 CAP-002/024/036 individual-data gate · REQ-REP-001 individual-view hold
 **OpenSpec:** `2026-08-15-admission-model-program-head`
 
@@ -14,13 +14,14 @@ Preference alone does **not** expose scores, result document, counselor notes, m
 
 ### Tier B — Protected admission-support record
 
-Full record access requires:
+Protected record access requires current assigned-program authorization and an accepted applicant, plus either:
 
-1. assigned program scope;
-2. released result; and
-3. an applicant-acknowledged current selection for this program **or** an explicit targeted follow-up routed to this program by Guidance.
+1. an effective unresolved targeted follow-up routed to this program by Guidance (open or appearance-requested, excluding effective digital/paper resolution), without waiting for applicant-facing issuance; or
+2. a released result and the existing qualifying applicant-acknowledged selection or targeted program relationship.
 
-Preference/pool membership alone never crosses this gate. A Guidance default remains insufficient until the applicant acknowledges it, unless Guidance separately opens a targeted follow-up.
+The founder-approved amendment is implemented under `academic-referral-review-and-messaging-cohesion` design/tasks §13. F2F Refer initiates the existing exact-current portal-copy issuance path, but review access, actual result issuance, referral resolution and clearance remain independent. Defer is unchanged; no historical bulk issuance or physical-handover inference.
+
+Preference/pool membership alone never crosses this gate. A Guidance default remains insufficient until the applicant acknowledges it, unless Guidance separately opens an effective targeted follow-up.
 
 Allowed:
 
@@ -35,7 +36,7 @@ Never exposed:
 
 - raw answer sheets / bubble scans;
 - confidential conversion tables;
-- pre-release scores;
+- pre-release scores without the effective unresolved target-program referral authority above;
 - counseling notes unrelated to program requirements/decision;
 - other program names/options, cross-program selection history, case records, or internal threads.
 

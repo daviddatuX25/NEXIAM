@@ -22,6 +22,8 @@
 | SCH-15 | Cancel only from `in_progress` | Published uses unpublish/delete | PRESERVE staff journey; clarify Cancel vs Unpublish | Explicit CancelExamSession / UnpublishExamSession |
 | SCH-16 | No proctor time-conflict check | Proctors synced by checkbox only | SPIKE / later | Optional in this cut; do not claim conflict-safe proctors yet |
 | SCH-17 | Publish notifications | ExamSessionPublished mail+db; reminders cron | PRESERVE seam | After-commit notify on publish; reminder jobs later if needed |
+| SCH-18 | No legacy bulk-create equivalent found; `Admin/TestScheduling/Create.svelte` and `ExamSessionController::store` remain single-session | No legacy bulk layout or code recommendation observed | ADD a separate greenfield Bulk Create page; preserve the single-session Create/Edit journey | `/exams/sessions/bulk-create` under `exam-monitoring-attendance-and-walkin-accommodation` task 16 |
+
 
 ## Greenfield prerequisites already landed
 

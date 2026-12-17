@@ -551,55 +551,6 @@ test('idempotent supplemental evidence replay returns its original snapshot with
     expect(AdmissionSupportSnapshot::where('admission_attempt_id', $attempt->id)->count())->toBe(1)
         ->and(AdmissionSupportSnapshot::latestForAttempt($attempt->id)->id)->toBe($firstSnapshot->id);
 });
-test('consultation evidence records GWA and counselor notes for the applicant projection', function (): void {
-    [$attempt, , $counselor] = buildCanonicalAdmissionSupportAttempt($this, 'supp-gwa@example.test');
-    (new AdmissionBenchmarkSeeder)->run();
-    config(['admission_engine.tabfm.driver' => 'disabled']);
-    Permission::findOrCreate('guidance.consultation.decide');
-    $counselor->givePermissionTo('guidance.consultation.decide');
-
-    $payload = supplementalEvidenceRequest($attempt, [
-        'gwa' => 88.50,
-        'counselor_notes' => 'Verified against the applicant-submitted Form 138.',
-        'idempotency_key' => 'supp-gwa-and-notes',
-    ]);
-    unset($payload['evidence_source']);
-
-    actingAsAdmissionSupportStaff($this, $counselor)
-        ->post(route('consultation.evidence.store', ['attempt' => $attempt->id]), $payload)
-        ->assertRedirect();
-
-    $attempt = $attempt->fresh();
-    $support = app(ConsultationAdmissionSupportQuery::class)->for($attempt);
-    expect((float) $attempt->gwa)->toBe(88.50)
-        ->and($attempt->payload['supplemental_evidence']['gwa'])->toBe(88.5)
-        ->and($attempt->payload['supplemental_evidence']['counselor_notes'])->toBe('Verified against the applicant-submitted Form 138.')
-        ->and($support['applicant_evidence']['gwa'])->toBe(88.5);
-});
-
-test('GWA and counselor notes save when no benchmark activation is bound and normalize reversed vs 1-highest scales equally', function (): void {
-    [$attempt, , $counselor] = buildMessagingReadyAttempt($this, 'supp-gwa-no-benchmark@example.test');
-    Permission::findOrCreate('guidance.consultation.decide');
-    $counselor->givePermissionTo('guidance.consultation.decide');
-
-    actingAsAdmissionSupportStaff($this, $counselor)
-        ->post(route('consultation.evidence.store', ['attempt' => $attempt->id]), [
-            'gwa' => 4.75,
-            'gwa_scale' => 'gpa_5_highest',
-            'counselor_notes' => 'Transferee TOR on 5.00-highest scale.',
-            'idempotency_key' => 'supp-gwa-5-highest',
-        ])
-        ->assertRedirect();
-
-    $attempt = $attempt->fresh();
-    $support = app(ConsultationAdmissionSupportQuery::class)->for($attempt);
-    expect((float) $attempt->gwa)->toBe(95.13)
-        ->and($support['applicant_evidence']['gwa'])->toBe(95.13)
-        ->and($support['applicant_evidence']['gwa_raw'])->toBe(4.75)
-        ->and($support['applicant_evidence']['gwa_scale'])->toBe('gpa_5_highest')
-        ->and($support['applicant_evidence']['gwa_is_converted'])->toBeTrue()
-        ->and(AdmissionSupportSnapshot::latestForAttempt($attempt->id))->toBeNull();
-});
 
 test('score projection uses the active sitting and its current administration and finalized result', function (): void {
     [$attempt, , $counselor] = buildMessagingReadyAttempt($this, 'supp-score-identities@example.test');

@@ -314,6 +314,8 @@ const MAX_RECORD_KEYS = 256;
 const MAX_VALUE_DEPTH = 10;
 const WORKBENCH_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const PRODUCTION_ID_PATTERN = /^production:[1-9][0-9]*:[1-9][0-9]*$/;
+const PRODUCTION_INTAKE_ID_PATTERN =
+    /^production-intake:([1-9][0-9]*):([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
 const DIAGNOSTIC_ID_PATTERN = /^diagnostic:[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -397,9 +399,51 @@ function isWorkbenchIdentity(
         return false;
     }
 
-    return executionKind === 'production'
-        ? PRODUCTION_ID_PATTERN.test(value)
-        : DIAGNOSTIC_ID_PATTERN.test(value);
+    if (executionKind === 'diagnostic') {
+        return DIAGNOSTIC_ID_PATTERN.test(value);
+    }
+
+    return (
+        PRODUCTION_ID_PATTERN.test(value) ||
+        PRODUCTION_INTAKE_ID_PATTERN.test(value)
+    );
+}
+
+
+function validIntakeContext(
+    workbenchId: string,
+    context: OmrWorkbenchContext,
+): boolean {
+    const match = PRODUCTION_INTAKE_ID_PATTERN.exec(workbenchId);
+    if (match === null) {
+        return context.intake !== true;
+    }
+
+    const actorId = Number(match[1]);
+    const target = context.capture_target;
+    const unboundContext = [
+        'session_id',
+        'run_id',
+        'batch_id',
+        'grading_session_id',
+        'template_version_id',
+        'booklet_version_id',
+    ].every((key) => context[key] === undefined);
+    return (
+        context.intake === true &&
+        context.execution_kind === 'production' &&
+        context.actor_id === actorId &&
+        Number.isSafeInteger(actorId) &&
+        String(actorId) === match[1] &&
+        unboundContext &&
+        isRecord(target) &&
+        typeof target.client_capture_id === 'string' &&
+        target.client_capture_id.toLowerCase() === match[2].toLowerCase() &&
+        target.page_no === 1 &&
+        target.target_revision === 1 &&
+        target.instance_id === null &&
+        target.sheet_id === null
+    );
 }
 
 function isProgress(value: unknown): value is OmrWorkbenchProgress {
@@ -1111,6 +1155,12 @@ export function isOmrWorkbenchProjection(
         return false;
     }
     if (!isContext(value.context, executionKind)) {
+        return false;
+    }
+    if (
+        typeof value.workbench_id !== 'string' ||
+        !validIntakeContext(value.workbench_id, value.context)
+    ) {
         return false;
     }
     if (

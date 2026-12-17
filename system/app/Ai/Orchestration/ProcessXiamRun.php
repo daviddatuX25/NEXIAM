@@ -13,11 +13,13 @@ use App\Ai\Gateway\AssistantToolCatalog;
 use App\Ai\Grants\TaskGrantService;
 use App\Ai\Policy\EmergencyStop;
 use App\Ai\Policy\UsageBudgetService;
+use App\Ai\Support\XiamMoodTag;
 use App\Ai\Telemetry\GenAiTelemetryContext;
 use App\Models\Ai\XiamConversation;
 use App\Models\Ai\XiamProposal;
 use App\Models\Ai\XiamRun;
 use App\Models\Ai\XiamRunStep;
+use App\Models\Ai\XiamTaskGrant;
 use App\Models\Ai\XiamTurn;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -79,10 +81,9 @@ final class ProcessXiamRun
         $actorType = $context->actorType;
         $activeSkill = null;
         if ($context->grantId !== null && $context->grantId !== '') {
-            $grant = $this->grants->findActive($context->grantId);
-            $activeSkill = $grant?->skill_name;
-            if ($activeSkill === null) {
-                $activeSkill = $this->resolveActiveSkill($grant?->skill_key);
+            $grant = XiamTaskGrant::query()->find($context->grantId);
+            if ($grant?->isUsable()) {
+                $activeSkill = $grant->skill_name ?? $this->resolveActiveSkill($grant->skill_key);
             }
         }
         if ($activeSkill === null) {
@@ -200,12 +201,9 @@ final class ProcessXiamRun
 
                         return;
                     }
-                    $assembledContent = $assembled;
-                    $extractedMood = null;
-                    if (preg_match('/<!--\s*xiam:mood\s*=\s*(["\'])([a-zA-Z0-9_-]+)\1\s*-->/i', $assembledContent, $matches)) {
-                        $extractedMood = strtolower($matches[2]);
-                        $assembledContent = preg_replace('/<!--\s*xiam:mood\s*=\s*(["\'])[a-zA-Z0-9_-]+\1\s*-->/i', '', $assembledContent) ?? $assembledContent;
-                    }
+                    $extracted = XiamMoodTag::extractAndStrip($assembled);
+                    $assembledContent = $extracted['content'];
+                    $extractedMood = $extracted['mood'];
 
                     $safe = $this->firewall->validateProtectedResponse(trim($assembledContent));
                     if ($safe !== null) {
@@ -395,7 +393,7 @@ final class ProcessXiamRun
         if ($pagePack?->surface->value !== $actorType) {
             $pagePack = null;
         }
-        $grant = $this->grants->findActiveForActor(
+        $grant = $this->grants->findForDiscovery(
             actorType: $actorType,
             actorId: $actorId,
             surfaceKey: (string) ($conversation->surface_key ?: $actorType),

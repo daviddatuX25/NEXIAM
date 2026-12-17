@@ -13,6 +13,7 @@ import {
     type OmrCaptureTargetIdentity,
     shouldRunOmrCameraSource,
 } from '../../resources/js/lib/omrCameraAcquisition';
+import type { OmrFailedUpload } from '../../resources/js/lib/omrCameraAcquisition';
 
 function target(
     overrides: Partial<OmrCaptureTargetIdentity> = {},

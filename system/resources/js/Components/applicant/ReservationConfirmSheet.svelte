@@ -9,7 +9,7 @@
   import * as Dialog from '@/Components/ui/dialog';
 
   let {
-    open = $bindable(false),
+    open = false,
     title = 'Confirm reservation',
     description = '',
     rows = [],
@@ -19,16 +19,9 @@
     onConfirm = () => {},
     onClose = () => {},
   } = $props();
-
-  function handleOpenChange(isOpen) {
-    open = isOpen;
-    if (!isOpen) {
-      onClose();
-    }
-  }
 </script>
 
-<Dialog.Root bind:open onOpenChange={handleOpenChange}>
+<Dialog.Root bind:open>
   <Dialog.Content class="sm:max-w-md">
     <Dialog.Header>
       <Dialog.Title>{title}</Dialog.Title>

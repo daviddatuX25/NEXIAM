@@ -30,6 +30,7 @@ class AdmissionBenchmarkSeeder extends Seeder
             ['BSIT', 'BSEd', 'BEEd', 'BPEd', 'BSBA', 'BSEntrep', 'BSMath', 'BA-EL', 'BA-Psych', 'BASS', 'BPA'],
         );
 
+
         if (AdmissionBenchmarkActivation::currentForCycle((int) $cycle->id) !== null) {
             return;
         }

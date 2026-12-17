@@ -10,7 +10,7 @@ describe('newIdempotencyKey', () => {
         try {
             // Simulate a LAN-IP / older-browser context: no randomUUID.
             Object.defineProperty(globalThis, 'crypto', {
-                value: { getRandomValues: (bytes) => bytes.map(() => Math.floor(Math.random() * 256)) },
+                value: { getRandomValues: (bytes: Uint8Array) => bytes.map(() => Math.floor(Math.random() * 256)) },
                 configurable: true,
             });
 
@@ -74,13 +74,13 @@ describe('newIdempotencyKey', () => {
         try {
             Object.defineProperty(globalThis, 'crypto', {
                 value: {
-                    getRandomValues: (bytes) => bytes.map((_, index) => index),
+                    getRandomValues: (bytes: Uint8Array) => bytes.map((_, index) => index),
                 },
                 configurable: true,
             });
 
             const composer = createNoticeMessageComposer(props, {
-                fetch: fetcher as typeof fetch,
+                fetch: fetcher,
             });
             await composer.save();
 
@@ -98,7 +98,7 @@ describe('newIdempotencyKey', () => {
         try {
             Object.defineProperty(globalThis, 'crypto', {
                 value: {
-                    getRandomValues: (bytes) => bytes.map((_, index) => index),
+                    getRandomValues: (bytes: Uint8Array) => bytes.map((_, index) => index),
                 },
                 configurable: true,
             });

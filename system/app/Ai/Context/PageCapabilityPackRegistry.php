@@ -29,8 +29,11 @@ final class PageCapabilityPackRegistry
             return null;
         }
 
-        if (str_starts_with($routeName, 'knowledge.')) {
-            return $this->byRoute['knowledge.index'] ?? null;
+        if (str_starts_with($routeName, 'communications.faqs.')) {
+            return $this->byRoute['communications.faqs.index'] ?? null;
+        }
+        if (str_starts_with($routeName, 'communications.policies.internal.')) {
+            return $this->byRoute['communications.policies.internal.index'] ?? null;
         }
 
         return $this->byRoute[$routeName] ?? null;
@@ -192,14 +195,25 @@ final class PageCapabilityPackRegistry
             new PageCapabilityPack(
                 key: 'staff.knowledge.sources@1',
                 version: 1,
-                pageIdentity: 'knowledge.index',
+                pageIdentity: 'communications.faqs.index',
                 privacyClass: 'staff_operational_minimized',
                 capabilities: [
                     'knowledge.search@1',
                 ],
                 surface: SurfaceProfileKey::Staff,
                 uiIntents: [
-                    ['type' => 'navigate', 'route_key' => 'knowledge.index', 'label' => 'Open Knowledge'],
+                    ['type' => 'navigate', 'route_key' => 'communications.faqs.index', 'label' => 'Open FAQs'],
+                ],
+            ),
+            new PageCapabilityPack(
+                key: 'staff.knowledge.internal-procedures@1',
+                version: 1,
+                pageIdentity: 'communications.policies.internal.index',
+                privacyClass: 'staff_operational_minimized',
+                capabilities: ['knowledge.search@1'],
+                surface: SurfaceProfileKey::Staff,
+                uiIntents: [
+                    ['type' => 'navigate', 'route_key' => 'communications.policies.internal.index', 'label' => 'Open Internal Procedures'],
                 ],
             ),
             new PageCapabilityPack(

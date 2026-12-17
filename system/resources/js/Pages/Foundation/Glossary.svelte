@@ -1,6 +1,7 @@
 <script>
   import { Link } from '@inertiajs/svelte';
   import { Badge } from '@/Components/ui/badge';
+  import ManualPageGuideTrigger from '@/Components/kit/Walkthrough/ManualPageGuideTrigger.svelte';
 
   let {
     groups = [],
@@ -147,17 +148,20 @@
   />
 </svelte:head>
 
-<div class="min-h-screen bg-slate-950 text-slate-100">
+<div class="min-h-screen bg-slate-950 text-slate-100" data-xiam-surface="page:Foundation/Glossary">
   <main class="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:px-10">
     <!-- Header -->
-    <header class="flex flex-col gap-6 border-b border-slate-800 pb-8 lg:flex-row lg:items-end lg:justify-between">
+    <header class="flex flex-col gap-6 border-b border-slate-800 pb-8 lg:flex-row lg:items-end lg:justify-between" data-tour="glossary-header" data-tour-spotlight>
       <div>
         <div class="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-[0.18em] uppercase">
           <Link href="/capstone/status" class="text-slate-400 transition hover:text-white">Feature Roadmap</Link>
           <span class="text-slate-600" aria-hidden="true">/</span>
           <span class="text-blue-300">Master Vocabulary Registry</span>
         </div>
-        <h1 class="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-5xl">Vocabulary &amp; Term Crosswalk</h1>
+        <div class="mt-3 flex items-center gap-3">
+          <h1 class="text-3xl font-semibold tracking-tight text-white sm:text-5xl">Vocabulary &amp; Term Crosswalk</h1>
+          <ManualPageGuideTrigger tourKey="page:Foundation/Glossary" label="Glossary Guide" location="beside the glossary heading" />
+        </div>
         <p class="mt-4 max-w-4xl text-base leading-7 text-slate-300">
           The single source of truth for all terminology across NEXIAM. Classifies every term as
           <span class="text-emerald-300 font-medium">Preferred Standard</span>,
@@ -185,7 +189,7 @@
     </header>
 
     <!-- Triage KPI Summary Cards -->
-    <section class="mt-8 grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" aria-label="Vocabulary triage overview">
+    <section class="mt-8 grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" aria-label="Vocabulary triage overview" data-tour="glossary-triage-cards" data-tour-spotlight>
       <button
         type="button"
         class={`text-left rounded-2xl border p-4 transition ${
@@ -272,7 +276,7 @@
     </section>
 
     <!-- Filter & Triage Bar -->
-    <section class="mt-8 rounded-2xl border border-slate-800 bg-slate-900/80 p-5 shadow-2xl shadow-slate-950/20 sm:p-6" aria-labelledby="filters-title">
+    <section class="mt-8 rounded-2xl border border-slate-800 bg-slate-900/80 p-5 shadow-2xl shadow-slate-950/20 sm:p-6" aria-labelledby="filters-title" data-tour="glossary-filters" data-tour-spotlight>
       <div class="flex flex-col gap-4 lg:flex-row lg:items-end">
         <div class="min-w-0 flex-1">
           <label for="glossary-search" id="filters-title" class="text-xs font-semibold tracking-[0.18em] text-slate-400 uppercase">

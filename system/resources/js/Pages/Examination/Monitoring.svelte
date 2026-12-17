@@ -17,6 +17,7 @@
   } from '@/lib/exam-monitoring-offline.js';
   import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
   import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
+  import ResponsiveSessionActions from '@/Components/kit/ResponsiveSessionActions.svelte';
   import { Badge } from '@/Components/ui/badge';
   import { Button } from '@/Components/ui/button';
   import * as Dialog from '@/Components/ui/dialog';
@@ -36,6 +37,7 @@
   import { ArrowLeft, CheckCircle2, UserCheck, UserX, UserPlus, ArrowRightLeft, QrCode, Play, Clock, XCircle, Undo2, Grid3X3, List, Wifi, WifiOff, Calendar, AlertTriangle, Camera, BookOpen, Search, SlidersHorizontal, EllipsisVertical, FileCheck } from 'lucide-svelte';
   import { QrScanner } from '@/Components/qr';
   import SessionAccommodationModal from '@/Components/Examination/SessionAccommodationModal.svelte';
+  import PrintDocumentsSlot from '@/Components/DocumentTemplate/PrintDocumentsSlot.svelte';
   import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.svelte';
   let {
     session,
@@ -901,28 +903,44 @@
     { label: 'Exam Monitoring', href: '/exams/monitoring' },
     { label: session?.code ?? 'Session' },
   ];
+  const monitoringSessionContext = $derived({
+    entityKey: `exam-monitoring:${session?.id ?? 'session'}`,
+    safetyKey: `${page_state}:${session?.status ?? 'unknown'}:${isOnline ? 'online' : 'offline'}`,
+    freshness: isOnline ? 'current' : 'stale',
+    pageState: page_state,
+    isLive: session?.status === 'in_progress',
+    sessionsCount: 1,
+    activeRoomsCount: session?.status === 'in_progress' ? 1 : 0,
+    totalRoomsCount: 1,
+    totalScheduled: roster.length,
+    presentCount: roster.filter((row) => row.attendance_outcome === 'present').length,
+    absentCount: roster.filter((row) => row.attendance_outcome === 'absent').length,
+    absencePercent: 0,
+    absenceWarning: false,
+    canManage: Boolean(can_manage),
+    isSessionDetail: true,
+    sessionCode: session?.code ?? null,
+    sessionStatus: session?.status ?? null,
+    isOnline,
+    pendingSyncCount: outboxEntries.filter((entry) => entry.state === 'pending').length,
+    conflictCount: outboxEntries.filter((entry) => entry.state === 'conflict').length,
+  });
 </script>
 
 <svelte:head><title>{session?.code ?? 'Session'} · Monitoring</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-6 p-4 sm:p-6">
+  <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="exam-monitoring">
     <PageHeaderBar
       title={`${session.code} · Monitoring`}
       description="Record attendance for each assigned applicant. Close the room to proceed to scoring."
+      class="sm:flex-wrap [&>div:first-child]:sm:min-w-[min(100%,20rem)] [&>div:last-child]:ml-auto [&>div:last-child]:justify-end"
+      tourKey="exam-monitoring"
+      context={monitoringSessionContext}
+      canAskAi={false}
     >
       {#snippet actions()}
-        <div class="flex flex-wrap items-center gap-2">
-          {#if return_to}
-            <Button variant="outline" onclick={() => router.visit(return_to)}>
-              <ArrowLeft class="size-4" /> Return to OMR scan
-            </Button>
-          {/if}
-          {#if canViewDistribution}
-            <Button variant="outline" onclick={openDistribution} disabled={!isOnline} class="gap-1.5">
-              <BookOpen class="size-4" aria-hidden="true" /> Booklet distribution list
-            </Button>
-          {/if}
+        <div class="flex flex-wrap items-center gap-2" data-tour="monitoring-controls" data-tour-spotlight>
           {#if session.status === 'in_progress' && session.effective_end_at}
             <div class="flex items-center gap-2 font-mono text-xs px-3 py-1.5 rounded-xl bg-muted/60 border border-border">
               <span class="text-[10px] text-muted-foreground uppercase font-bold">Time Left:</span>
@@ -939,11 +957,27 @@
             </div>
           {/if}
           <Badge variant={statusVariant(session.status)}>{statusLabel(session.status)}</Badge>
+          {#if return_to || canViewDistribution}
+            <ResponsiveSessionActions compact={true}>
+              <div class="flex w-full flex-col gap-2">
+                {#if return_to}
+                  <Button variant="outline" onclick={() => router.visit(return_to)} class="min-h-[44px] gap-1.5">
+                    <ArrowLeft class="size-4" /> Return to OMR scan
+                  </Button>
+                {/if}
+                {#if canViewDistribution}
+                  <Button variant="outline" onclick={openDistribution} disabled={!isOnline} class="min-h-[44px] gap-1.5">
+                    <BookOpen class="size-4" aria-hidden="true" /> Booklet distribution list
+                  </Button>
+                {/if}
+              </div>
+            </ResponsiveSessionActions>
+          {/if}
         </div>
       {/snippet}
     </PageHeaderBar>
 
-    <div role="status" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 font-mono text-xs {isOnline ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-amber-500/30 bg-amber-500/5'}">
+    <div role="status" data-tour="monitoring-telemetry" data-tour-spotlight class="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 font-mono text-xs {isOnline ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-amber-500/30 bg-amber-500/5'}">
       <div class="flex flex-wrap items-center gap-2">
         {#if isOnline}
           <Wifi class="size-4 text-emerald-600 dark:text-emerald-400" />
@@ -1120,13 +1154,21 @@
             <FileCheck class="size-4" /> Proceed to Scoring
           </Button>
         {/if}
+        <PrintDocumentsSlot
+          slotKey="exam_session_show"
+          sessionId={session?.id ?? null}
+          sessionKind="exam"
+          label="Print roster"
+          disabled={!['published', 'in_progress', 'completed'].includes(session?.status)}
+          disabledReason="Publish the exam session schedule before printing official rosters."
+        />
       </div>
     {/if}
 
     {#if page_state === 'denied'}
       <p class="text-sm text-muted-foreground">You do not have permission to monitor this session.</p>
     {:else}
-      <section class="min-w-0 space-y-4">
+      <section class="min-w-0 space-y-4" data-tour="monitoring-checkin" data-tour-spotlight>
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 class="text-lg font-semibold tracking-tight">Conduct roster</h2>

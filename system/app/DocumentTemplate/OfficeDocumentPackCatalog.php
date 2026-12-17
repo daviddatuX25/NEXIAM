@@ -19,7 +19,7 @@ final class OfficeDocumentPackCatalog
                 office: 'registrar',
                 officeLabel: 'Registrar Office',
                 title: 'Admission Slip',
-                description: 'Applicant admission slip with reference code, program preferences, exam assignment context, and applicant locator QR.',
+                description: 'Applicant admission slip with application number, program preferences, exam assignment context, and applicant locator QR.',
                 repeatKey: 'program_preferences',
                 institutionTags: $institutionTags,
                 cycleTags: $cycleTags,
@@ -30,7 +30,7 @@ final class OfficeDocumentPackCatalog
                     ['key' => 'program_name', 'label' => 'Program Name', 'align' => 'left'],
                 ],
                 metrics: [
-                    ['binding' => 'reference_code', 'label' => 'Reference Code'],
+                    ['binding' => 'reference_code', 'label' => 'Application Number'],
                     ['binding' => 'applicant_name', 'label' => 'Applicant Name'],
                     ['binding' => 'admission_status', 'label' => 'Admission Status'],
                     ['binding' => 'first_choice_code', 'label' => 'First Choice'],
@@ -89,7 +89,7 @@ final class OfficeDocumentPackCatalog
                 ],
                 metrics: [
                     ['binding' => 'clearance_receipt_number', 'label' => 'Clearance Receipt No.'],
-                    ['binding' => 'reference_code', 'label' => 'Reference Code'],
+                    ['binding' => 'reference_code', 'label' => 'Application Number'],
                     ['binding' => 'applicant_name', 'label' => 'Applicant Name'],
                     ['binding' => 'program_code', 'label' => 'Qualified Program'],
                     ['binding' => 'clearance_status', 'label' => 'Clearance Status'],
@@ -126,7 +126,7 @@ final class OfficeDocumentPackCatalog
                 paginationTags: $paginationTags,
                 columns: [
                     ['key' => 'row_no', 'label' => '#', 'align' => 'right'],
-                    ['key' => 'reference_code', 'label' => 'Reference', 'align' => 'left'],
+                    ['key' => 'reference_code', 'label' => 'Application No.', 'align' => 'left'],
                     ['key' => 'applicant_name', 'label' => 'Applicant', 'align' => 'left'],
                     ['key' => 'strand', 'label' => 'Strand', 'align' => 'left'],
                     ['key' => 'gwa', 'label' => 'GWA', 'align' => 'right'],
@@ -159,7 +159,7 @@ final class OfficeDocumentPackCatalog
                 cycleTags: $cycleTags,
                 paginationTags: $paginationTags,
                 columns: [
-                    ['key' => 'reference_code', 'label' => 'Reference', 'align' => 'left'],
+                    ['key' => 'reference_code', 'label' => 'Application No.', 'align' => 'left'],
                     ['key' => 'applicant_name', 'label' => 'Applicant', 'align' => 'left'],
                     ['key' => 'admission_status', 'label' => 'Status', 'align' => 'left'],
                     ['key' => 'first_choice', 'label' => 'First Choice', 'align' => 'left'],
@@ -368,7 +368,7 @@ final class OfficeDocumentPackCatalog
                 cycleTags: $cycleTags,
                 paginationTags: $paginationTags,
                 columns: [
-                    ['key' => 'reference_code', 'label' => 'Reference', 'align' => 'left'],
+                    ['key' => 'reference_code', 'label' => 'Application No.', 'align' => 'left'],
                     ['key' => 'applicant_name', 'label' => 'Applicant', 'align' => 'left'],
                     ['key' => 'sex', 'label' => 'Sex', 'align' => 'left'],
                     ['key' => 'strand', 'label' => 'Strand', 'align' => 'left'],
@@ -530,7 +530,7 @@ final class OfficeDocumentPackCatalog
                 cycleTags: $cycleTags,
                 paginationTags: $paginationTags,
                 columns: [
-                    ['key' => 'reference_code', 'label' => 'Reference', 'align' => 'left'],
+                    ['key' => 'reference_code', 'label' => 'Application No.', 'align' => 'left'],
                     ['key' => 'applicant_name', 'label' => 'Applicant', 'align' => 'left'],
                     ['key' => 'follow_up_status', 'label' => 'Follow-up Status', 'align' => 'left'],
                     ['key' => 'disposition', 'label' => 'Disposition', 'align' => 'left'],
@@ -609,6 +609,40 @@ final class OfficeDocumentPackCatalog
                         '{{voucher_qr}}',
                     ],
                 ],
+            ),
+            self::definition(
+                key: 'guidance.release_session_roster',
+                office: 'guidance',
+                officeLabel: 'Guidance & Testing Office',
+                title: 'Release Day Session Roster',
+                description: 'Release Day appointments, advising decisions, and result issuance status for a scheduled session.',
+                repeatKey: 'consultation_or_placement_roster',
+                institutionTags: $institutionTags,
+                cycleTags: $cycleTags,
+                paginationTags: $paginationTags,
+                columns: [],
+                metrics: [],
+                grain: MountSlotRegistry::GRAIN_SESSION,
+                purpose: 'consultation',
+                defaultMountedSlots: ['consultation_session_show'],
+                surfaceKey: 'custom_document',
+            ),
+            self::definition(
+                key: 'guidance.release_advising_slip',
+                office: 'guidance',
+                officeLabel: 'Guidance & Testing Office',
+                title: 'Individual Release & Advising Slip',
+                description: 'Individual applicant Release Day schedule, advising decision, and result issuance details.',
+                repeatKey: 'aptitude_subtest_scores',
+                institutionTags: $institutionTags,
+                cycleTags: $cycleTags,
+                paginationTags: $paginationTags,
+                columns: [],
+                metrics: [],
+                grain: MountSlotRegistry::GRAIN_STUDENT,
+                purpose: 'consultation',
+                defaultMountedSlots: ['guidance_applicant_support'],
+                surfaceKey: 'custom_document',
             ),
             self::definition(
                 key: 'shared.institution',
@@ -777,6 +811,31 @@ final class OfficeDocumentPackCatalog
                 'office_label' => 'Custom Office Document',
                 'grain' => MountSlotRegistry::GRAIN_STUDENT,
                 'default_mounted_slots' => [],
+                'default_selected_leaves' => [],
+            ];
+        }
+
+        if ($surfaceKey === 'icat_application_form') {
+            $grain = MountSlotRegistry::GRAIN_STUDENT;
+
+            return [
+                'key' => $surfaceKey,
+                'pack_key' => $surfaceKey,
+                'surface_key' => $surfaceKey,
+                'office' => 'registrar',
+                'office_label' => 'Registrar Office',
+                'title' => 'ICAT Form 1a / 1b',
+                'description' => 'Official applicant-owned Form 1a / 1b output.',
+                'repeat_key' => '',
+                'tags' => [],
+                'columns' => [],
+                'metrics' => [],
+                'grain' => $grain,
+                'grain_label' => MountSlotRegistry::grainLabel($grain),
+                'purpose' => 'official_application',
+                'default_mounted_slots' => ['admissions_applicant_show'],
+                'compatible_slots' => MountSlotRegistry::forGrain($grain, 'registrar'),
+                'included_packs' => [],
                 'default_selected_leaves' => [],
             ];
         }

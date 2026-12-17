@@ -397,13 +397,14 @@ final class ProgramHeadApplicantQueries
         $profile = $freshActor?->staffProfile()->first();
         $scope = $freshActor?->actorScope();
         $cycle = AcademicCycle::query()->find($attempt->academic_cycle_id);
+        $isSuperadmin = $freshActor !== null && $freshActor->isInstitutionalSuperadmin();
 
         if ($freshActor === null
             || $profile === null
             || ! $profile->isActive()
             || $profile->deactivated_at !== null
             || $attempt->status !== AdmissionAttempt::STATUS_ACCEPTED
-            || $profile->office !== 'program'
+            || ($profile->office !== 'program' && ! $isSuperadmin)
             || (int) $profile->institution_id !== (int) $attempt->institution_id
             || (int) $program->institution_id !== (int) $attempt->institution_id
             || ! $program->is_active
@@ -411,8 +412,8 @@ final class ProgramHeadApplicantQueries
             || ! $cycle->is_active
             || $scope?->institutionId !== (int) $attempt->institution_id
             || ! AdmissionAttempt::query()->forWorkspace()->whereKey($attempt->id)->exists()
-            || $scope->activeCycleCode !== $cycle->code
-            || ! in_array($program->code, $scope->programCodes, true)
+            || (! $isSuperadmin && $scope->activeCycleCode !== $cycle->code)
+            || (! $isSuperadmin && ! in_array($program->code, $scope->programCodes, true))
             || ! $this->authorizer->decideFresh($freshActor, CapabilityCatalog::PROGRAM_HEAD_VIEW, [
                 'institution_id' => $attempt->institution_id,
                 'program' => $program->code,

@@ -51,23 +51,38 @@
 <svelte:head><title>Result Sheet Templates · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/ResultSheetTemplates/Index">
         <PageHeaderBar
             title="Result Sheet Templates"
-            description="Configure institutional score reports and official result sheet templates for print and distribution."
+            description="Manage result-sheet template configuration. Template setup and sample preview do not release results or deliver documents."
+            tourKey="page:Setup/ResultSheetTemplates/Index"
+            context={{ deleteDialogOpen: deleteTarget !== null, state: templates.length > 0 ? 'populated' : 'empty', enabled: true }}
         >
             {#snippet actions()}
-                <Link href="/setup/result-templates/create">
-                    <Button class="min-h-10 gap-2">
-                        <Plus class="size-4" />
-                        New template
-                    </Button>
-                </Link>
+                <div data-tour="setup-result-sheet-templates-actions" data-tour-spotlight>
+                    <Link href="/setup/result-templates/create">
+                        <Button class="min-h-10 gap-2">
+                            <Plus class="size-4" />
+                            New template
+                        </Button>
+                    </Link>
+                </div>
             {/snippet}
         </PageHeaderBar>
+        <div>
+            <p
+                data-tour="setup-result-sheet-templates-overview"
+                data-tour-spotlight
+                class="text-muted-foreground text-sm"
+            >
+                Review template setup and status here. Template configuration does not release applicant results or deliver documents.
+            </p>
+        </div>
 
         {#if templates.length === 0}
             <section
+                data-tour="setup-result-sheet-templates-catalog"
+                data-tour-spotlight
                 class="border-border bg-card rounded-xl border border-dashed px-6 py-14 text-center"
             >
                 <div
@@ -93,6 +108,8 @@
             </section>
         {:else}
             <section
+                data-tour="setup-result-sheet-templates-catalog"
+                data-tour-spotlight
                 class="border-border bg-card divide-border divide-y overflow-hidden rounded-xl border"
                 aria-label="Result sheet templates"
             >
@@ -204,7 +221,7 @@
             role="dialog"
             aria-modal="true"
         >
-            <div class="bg-card w-full max-w-sm rounded-lg p-6 shadow-lg">
+            <div data-walkthrough-dirty="true" class="bg-card w-full max-w-sm rounded-lg p-6 shadow-lg">
                 <h2 class="text-base font-semibold">Delete template</h2>
                 <p class="text-muted-foreground mt-2 text-sm">
                     Delete “{deleteTarget.name}”? Printed sheets already

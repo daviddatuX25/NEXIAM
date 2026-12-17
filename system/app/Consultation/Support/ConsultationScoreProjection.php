@@ -108,6 +108,7 @@ final class ConsultationScoreProjection
         $grading = $sessionId === null ? null : GradingSession::query()
             ->where('exam_session_id', $sessionId)
             ->first();
+        $gradingFinalized = $grading !== null && $grading->status === GradingSession::STATUS_FINALIZED;
 
         $resultSets = $profileBound && $administrationMatchesSession && $grading !== null
             ? AssessmentResultSet::query()
@@ -120,7 +121,7 @@ final class ConsultationScoreProjection
             : collect();
         $resultSet = $resultSets->count() === 1 ? $resultSets->first() : null;
 
-        $legacyRecords = ! $profileBound && $grading !== null
+        $legacyRecords = ! $profileBound && $grading !== null && $gradingFinalized
             ? ScoreRecord::query()
                 ->where('grading_session_id', $grading->id)
                 ->where('admission_attempt_id', $attempt->id)
@@ -217,9 +218,9 @@ final class ConsultationScoreProjection
             $source = $profileBound
                 ? ($manualConverted ? 'manual_converted' : (is_string($rawEntry['source'] ?? null) ? $rawEntry['source'] : null))
                 : (is_string($legacyRecord?->source) ? $legacyRecord->source : null);
-            $legacyPercentile = ($legacyConvertedScore !== null && $legacyConvertedScore >= 0.0 && $legacyConvertedScore <= 100.0)
-                ? $legacyConvertedScore
-                : null;
+            $legacyPercentile = $legacyConvertedScore === null
+                ? null
+                : min(100.0, max(0.0, $legacyConvertedScore));
             if (! $profileBound && $legacyRecord !== null) {
                 $legacyConvertedLabel = is_string($legacyConverted) ? trim($legacyConverted) : null;
                 if ($legacyConvertedLabel === '' || is_numeric($legacyConvertedLabel)) {
@@ -403,7 +404,8 @@ final class ConsultationScoreProjection
                 'version' => 1,
                 'status' => $resultSet !== null
                     ? 'finalized'
-                    : (! $profileBound && $grading !== null ? 'legacy_untyped' : 'unavailable'),
+                    : (! $profileBound && $gradingFinalized ? 'legacy_untyped' : 'unavailable'),
+                'profile_bound' => $profileBound,
                 'capture_mode' => $captureMode,
                 'instrument_name' => $administration?->testInstrumentVersion?->display_name ?? null,
                 'form_code' => $administration?->testInstrumentVersion?->form_code ?? null,

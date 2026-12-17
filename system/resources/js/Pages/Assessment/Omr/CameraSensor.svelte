@@ -12,6 +12,9 @@
     import { createOmrViewfinderSession } from '@/lib/omrViewfinderSession';
     import { createOmrQrCommandDetector, type OmrQrCommand } from '@/lib/omrCapturePlugins';
     import type { ViewfinderResult } from '@/lib/omrViewfinderWorker';
+    import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+    import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+    import { buildOmrCameraSensorGuide } from '@/lib/walkthrough/tours/operations-lifecycle-guides';
 
     let {
         pairingId = null,
@@ -691,18 +694,41 @@
         qrDetector.dispose();
         releaseCamera();
     });
+
+    let tourOpen = $state(false);
+    const guideDefinition = $derived(
+        buildOmrCameraSensorGuide({
+            sensorState,
+            hasPairingId: Boolean(pairingId),
+        }),
+    );
 </script>
 
 <svelte:head>
     <title>Paired OMR Camera · NEXIAM</title>
 </svelte:head>
 
-<main class="relative flex min-h-screen flex-col bg-slate-950 text-white" data-omr-remote-camera-node>
+<main
+    class="relative flex min-h-screen flex-col bg-slate-950 text-white"
+    data-omr-remote-camera-node
+    data-xiam-surface="page:Assessment/Omr/CameraSensor"
+    data-walkthrough-blocker={Boolean(cameraStream) || sensorState === 'permission' || sensorState === 'joining' ? 'true' : undefined}
+>
     <header class="border-b border-white/10 bg-slate-950 px-4 py-4">
         <div class="mx-auto flex w-full max-w-2xl items-center gap-3">
             <Camera class="size-6 shrink-0 text-emerald-300" />
-            <div>
-                <h1 class="text-base font-semibold">Paired OMR camera</h1>
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                    <h1 class="text-base font-semibold">Paired OMR camera</h1>
+                    <TourTriggerGlyph
+                        tourKey={guideDefinition.id}
+                        pageKey="page:Assessment/Omr/CameraSensor"
+                        revision={guideDefinition.revision}
+                        label={guideDefinition.title}
+                        location="beside the page heading"
+                        onclick={() => (tourOpen = true)}
+                    />
+                </div>
                 <p class="mt-1 text-xs text-white/65">Keep this page open. The authorized desktop controls capture.</p>
             </div>
         </div>
@@ -749,4 +775,11 @@
             <p class="text-center text-xs text-white/40">Session {pairingId.slice(0, 8)}</p>
         {/if}
     </section>
+    <XiamNpcDialog
+        tourKey={guideDefinition.id}
+        pageKey="page:Assessment/Omr/CameraSensor"
+        definition={guideDefinition}
+        canAskAi={false}
+        bind:open={tourOpen}
+    />
 </main>

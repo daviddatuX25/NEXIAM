@@ -8,6 +8,7 @@
   import SwitchableListView from '@/Components/kit/SwitchableListView.svelte';
   import ActiveFilterChips from '@/Components/kit/ActiveFilterChips.svelte';
   import SimplePagination from '@/Components/kit/SimplePagination.svelte';
+  import { formatManilaDateTime } from '@/lib/date-utils.js';
   import {
     History,
     Search,
@@ -19,6 +20,9 @@
     ArrowDown,
     Filter,
   } from 'lucide-svelte';
+  import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+  import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+  import { resolveApplicantAccessHistoryGuide } from '@/lib/walkthrough/tours/applicant-access-history';
 
   type Category = 'all' | 'application' | 'examination' | 'results_release' | 'clearance' | 'security';
   type ActorOffice = 'all' | 'registrar' | 'guidance' | 'program_head' | 'self' | 'system';
@@ -66,6 +70,12 @@
   let viewMode = $state('responsive');
   let searchText = $state(filters.search ?? '');
   let mobileFiltersOpen = $state(false);
+  let guideOpen = $state(false);
+  const guideDefinition = $derived(resolveApplicantAccessHistoryGuide({
+    hasHistory: events.total > 0,
+    hasVisibleResults: events.data.length > 0,
+    filters,
+  }));
 
   $effect(() => {
     searchText = filters.search ?? '';
@@ -138,14 +148,7 @@
   }
 
   function formatDateTime(value: string | null): string {
-    if (!value) return '—';
-    return new Date(value).toLocaleString(undefined, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    return formatManilaDateTime(value);
   }
 
   const activeSecondaryCount = $derived(
@@ -189,20 +192,25 @@
 </svelte:head>
 
 <ApplicantLayout title="Access history">
-  <div class="mx-auto max-w-5xl space-y-6">
+  <div class="mx-auto max-w-5xl space-y-6" data-xiam-surface="page:Applicant/AccessHistory">
     <div class="flex items-start justify-between gap-4">
-      <div class="space-y-1">
+      <div class="space-y-1" data-tour="access-history-heading" data-tour-spotlight>
         <div class="flex items-center gap-2">
           <History class="size-5 text-muted-foreground" />
           <h1 class="text-2xl font-semibold tracking-tight text-foreground">Privacy &amp; access history</h1>
+          {#if guideDefinition}
+            <TourTriggerGlyph tourKey={guideDefinition.id} revision={guideDefinition.revision} label={guideDefinition.title} location="beside Privacy & access history" onclick={() => (guideOpen = true)} />
+            <XiamNpcDialog tourKey={guideDefinition.id} pageKey="page:Applicant/AccessHistory" definition={guideDefinition} bind:open={guideOpen} />
+          {/if}
         </div>
         <p class="text-sm text-muted-foreground">A plain-language record of activity on your applications and actions by you.</p>
+        <p class="text-sm text-muted-foreground">Times are shown in Manila time (UTC+08:00).</p>
       </div>
       <Button variant="outline" size="sm" href={back_url} class="shrink-0">Back to Messages</Button>
     </div>
 
     <!-- Canvas-first Search and Filters Toolbar -->
-    <div class="sticky top-0 z-20 space-y-3 rounded-xl border border-border/40 bg-background/95 p-3 backdrop-blur-md shadow-xs sm:p-4">
+    <div data-tour="access-history-filters" data-tour-spotlight class="sticky top-0 z-20 space-y-3 rounded-xl border border-border/40 bg-background/95 p-3 backdrop-blur-md shadow-xs sm:p-4">
       <div class="flex flex-col gap-3 md:flex-row md:items-end">
         <!-- Search Input -->
         <div class="relative w-full flex-1 md:min-w-[280px]">
@@ -303,7 +311,7 @@
       </div>
 
       <!-- Categories Segmented Filter Nav -->
-      <div class="border-t border-border/40 pt-2.5">
+      <div data-tour="access-history-categories" data-tour-spotlight class="border-t border-border/40 pt-2.5">
         <nav aria-label="Activity categories" class="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
           {#each categories as category (category.value)}
             {@const isActive = filters.category === category.value}
@@ -338,13 +346,13 @@
 
     <!-- Content / State Display -->
     {#if events.total === 0 && filters.category === 'all' && filters.actor_office === 'all' && !filters.search}
-      <div class="rounded-xl border border-dashed border-border bg-card p-12 text-center">
+      <div data-tour="access-history-empty" data-tour-spotlight class="rounded-xl border border-dashed border-border bg-card p-12 text-center">
         <ShieldCheck class="mx-auto mb-3 size-10 text-muted-foreground/60" />
         <h2 class="text-base font-semibold text-foreground">No privacy or access activity recorded yet</h2>
         <p class="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">Activity by you and administrative offices on your applications will appear here.</p>
       </div>
     {:else if events.data.length === 0}
-      <div class="rounded-xl border border-dashed border-border bg-card p-12 text-center">
+      <div data-tour="access-history-empty" data-tour-spotlight class="rounded-xl border border-dashed border-border bg-card p-12 text-center">
         <Search class="mx-auto mb-3 size-10 text-muted-foreground/60" />
         <h2 class="text-base font-semibold text-foreground">No matching activity found</h2>
         <p class="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">No access logs match your active search or filter criteria. Try clearing filters or selecting another category.</p>

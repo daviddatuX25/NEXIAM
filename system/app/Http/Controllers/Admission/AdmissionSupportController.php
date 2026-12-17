@@ -6,6 +6,7 @@ use App\Admission\Queries\CaseConversationQuery;
 use App\Admission\Support\AttemptProgramFacts;
 use App\Admission\Support\QuotaReservation;
 use App\Admission\Support\RecordThreadService;
+use App\AdmissionEngine\Support\CmiBenchmarkContext;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
 use App\Authorization\GovernanceAuthorizer;
@@ -68,7 +69,7 @@ class AdmissionSupportController extends Controller
             $program = Program::query()->where('institution_id', $attempt->institution_id)
                 ->where('code', $programCode)->where('is_active', true)->first();
             abort_unless($cycle !== null && $program !== null && $this->attemptIsRelatedToProgram($attempt, $program), 404);
-            if (! $isGuidance) {
+            if (! $isGuidance || $user->isInstitutionalSuperadmin()) {
                 $authorizedProgram = $this->phProgramFor($attempt, $user, $programCode);
                 abort_unless($authorizedProgram !== null && (int) $authorizedProgram->id === (int) $program->id, 404);
 
@@ -108,7 +109,7 @@ class AdmissionSupportController extends Controller
         }
         $this->auditProjectionOpen($attempt, $request->user(), 'guidance');
 
-        return response()->json(['support' => $this->support->for($attempt)]);
+        return response()->json(['support' => $this->support->forRecorded($attempt)]);
     }
 
     private function render(Request $request, AdmissionAttempt $attempt, string $role, ?Program $program = null, ?int $onlineEncounterId = null): Response
@@ -123,6 +124,7 @@ class AdmissionSupportController extends Controller
             'threads',
             'selected_conversation',
             'published_advising_notes',
+            'cmi',
         ]) === [];
         if (! $backgroundShellPoll) {
             $this->auditProjectionOpen($attempt, $request->user(), $role, $program);
@@ -134,7 +136,7 @@ class AdmissionSupportController extends Controller
                 return $memo;
             }
 
-            $support = $isGuidance ? $this->support->for($attempt) : null;
+            $support = $isGuidance ? $this->support->forRecorded($attempt) : null;
             $onlineConsultation = $isGuidance
                 ? $this->onlineConsultation->forGuidance($attempt, $request->user())
                 : ['visible' => false, 'can_start' => false, 'reason' => null, 'exception_mode' => false, 'encounter_url' => null];
@@ -185,6 +187,9 @@ class AdmissionSupportController extends Controller
                 'threads' => $threadProps['threads'],
                 'selected_conversation' => $threadProps['selected_conversation'],
                 'published_advising_notes' => $publishedAdvisingNotes,
+                'cmi' => (! $isGuidance && ($phRecord['tier'] ?? null) !== 'B')
+                    ? null
+                    : $this->cmiConfiguration($attempt, $request->user(), $program),
             ];
         };
 
@@ -208,9 +213,48 @@ class AdmissionSupportController extends Controller
             'threads' => fn () => $resolvePageData()['threads'],
             'selected_conversation' => fn () => $resolvePageData()['selected_conversation'],
             'published_advising_notes' => fn () => $resolvePageData()['published_advising_notes'],
+            'cmi' => fn () => $resolvePageData()['cmi'],
         ];
 
         return Inertia::render('Admission/ApplicantAdmissionSupport', $props);
+    }
+
+    /** @return array<string, mixed> */
+    private function cmiConfiguration(AdmissionAttempt $attempt, User $actor, ?Program $scopedProgram): array
+    {
+        $cycle = AcademicCycle::query()
+            ->whereKey($attempt->academic_cycle_id)
+            ->where('institution_id', $attempt->institution_id)
+            ->where('is_active', true)
+            ->firstOrFail();
+        $programs = Program::query()
+            ->where('institution_id', $attempt->institution_id)
+            ->where('is_active', true)
+            ->where('is_admission_offered', true)
+            ->when($scopedProgram !== null, fn ($query) => $query->whereKey($scopedProgram->id))
+            ->orderBy('name')
+            ->get()
+            ->filter(fn (Program $candidate): bool => $this->governance->allows(
+                $actor,
+                CapabilityCatalog::ADMISSION_BENCHMARK_GOVERNANCE_VIEW,
+                $candidate,
+                $cycle,
+            ))
+            ->map(fn (Program $candidate): array => [
+                ...$candidate->only(['id', 'code', 'name']),
+                'status_url' => route('admission-support.cmi.course-status', ['attempt' => $attempt->id, 'program' => $candidate->id], false),
+                'comparison_url' => route('admission-support.cmi.show', ['attempt' => $attempt->id, 'program' => $candidate->id], false),
+                'evaluation_url' => route('admission-support.cmi.evaluate', ['attempt' => $attempt->id, 'program' => $candidate->id], false),
+            ])->values()->all();
+
+        return [
+            'practice_data' => app(CmiBenchmarkContext::class)->isFictional($attempt),
+            'attempt_id' => (int) $attempt->getKey(),
+            'preparation_url' => route('admission-support.cmi.preparation', ['attempt' => $attempt->getKey()], false),
+            'context_key' => hash('sha256', $actor->id.':'.$attempt->id.':'.$attempt->institution_id.':'.$attempt->academic_cycle_id),
+            'programs' => $programs,
+            'initial_program_id' => $scopedProgram?->id,
+        ];
     }
 
     /** @return list<array<string, mixed>> */
@@ -310,17 +354,17 @@ class AdmissionSupportController extends Controller
         $profile = $user->staffProfile()->first();
         $scope = $user->actorScope();
         $cycle = AcademicCycle::query()->find($attempt->academic_cycle_id);
+        $isSuperadmin = $user->isInstitutionalSuperadmin();
 
         return $profile !== null
             && $profile->isActive()
             && $profile->deactivated_at === null
-            && $profile->office === 'guidance'
+            && ($profile->office === 'guidance' || $isSuperadmin)
             && (int) $profile->institution_id === (int) $attempt->institution_id
             && $scope->institutionId === (int) $attempt->institution_id
             && $cycle !== null
             && $cycle->is_active
-            && $scope->activeCycleCode !== null
-            && $scope->activeCycleCode === $cycle->code;
+            && ($isSuperadmin || ($scope->activeCycleCode !== null && $scope->activeCycleCode === $cycle->code));
     }
 
     private function threadProjection(Request $request, AdmissionAttempt $attempt, ?Program $program): array
@@ -412,13 +456,14 @@ class AdmissionSupportController extends Controller
         $profile = $user->staffProfile()->first();
         $scope = $user->actorScope();
         $cycle = AcademicCycle::query()->find($attempt->academic_cycle_id);
-        if ($profile === null || ! $profile->isActive() || $profile->office !== 'program'
+        $isSuperadmin = $user->isInstitutionalSuperadmin();
+        if ($profile === null || ! $profile->isActive() || ($profile->office !== 'program' && ! $isSuperadmin)
             || (int) $profile->institution_id !== (int) $attempt->institution_id
             || $scope->institutionId !== (int) $attempt->institution_id || $cycle === null
-            || ! $cycle->is_active || $scope->activeCycleCode !== $cycle->code) {
+            || ! $cycle->is_active || (! $isSuperadmin && $scope->activeCycleCode !== $cycle->code)) {
             return null;
         }
-        $scopedCodes = $scope->programCodes;
+        $scopedCodes = $user->scopedProgramCodesForAcademicSurface();
         if ($scopedCodes === []) {
             return null;
         }

@@ -472,8 +472,8 @@
 </script>
 <svelte:head><title>{family.name} · Message composer</title></svelte:head>
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-5 p-4 pb-28 sm:p-6 sm:pb-28" inert={publishConfirm}>
-        <PageHeaderBar title={family.name} description={family.description ?? 'Configure candidate email and Portal notification.'}>
+    <div data-xiam-surface="page:Setup/Notifications/Templates/Message" class="min-w-0 space-y-5 p-4 pb-28 sm:p-6 sm:pb-28" inert={publishConfirm}>
+        <PageHeaderBar title={family.name} description={family.description ?? 'Configure candidate email and Portal notification.'} tourKey="page:Setup/Notifications/Templates/Message" context={{ pageState: 'ready', status: snapshot?.status, readOnly: read_only, supportsPdf: supports_pdf }}>
             {#snippet actions()}
                 <div class="flex items-center gap-2">
                     <span

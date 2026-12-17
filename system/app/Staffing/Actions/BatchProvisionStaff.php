@@ -8,11 +8,12 @@ use App\Authorization\CapabilityCatalog;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Auth\StaffVoucherBatchRowReceipt;
 use App\Models\Foundation\AcademicCycle;
-use App\Models\Foundation\Institution;
 use App\Models\Foundation\Program;
 use App\Models\Staffing\StaffAccountOperationReceipt;
 use App\Models\StaffProfile;
 use App\Models\User;
+use App\Staffing\Data\StaffIdentityData;
+use App\Staffing\Support\StaffAuthorityFence;
 use App\Staffing\Support\StaffRoleCeiling;
 use App\Staffing\Support\StaffVoucherLifetime;
 use Carbon\Carbon;
@@ -47,6 +48,7 @@ final class BatchProvisionStaff
         private readonly IssueStaffActivationVoucher $issueVoucher,
         private readonly StaffRoleCeiling $ceiling,
         private readonly RecordAuditEvent $recordAuditEvent,
+        private readonly StaffAuthorityFence $authorityFence,
     ) {}
 
     /**
@@ -104,16 +106,14 @@ final class BatchProvisionStaff
         $timezone = (string) config('app.timezone', 'UTC');
 
         return DB::transaction(function () use ($actor, $institutionId, $destinationCycleCode, $voucherMode, $operationId, $recipients, $timezone): array {
-            Institution::query()->whereKey($institutionId)->lockForUpdate()->firstOrFail();
-
-            $freshActor = User::query()
-                ->with(['roles', 'permissions', 'staffProfile.department'])
-                ->whereKey($actor->id)
-                ->first();
-            $freshProfile = $freshActor?->staffProfile;
-            if ($freshActor === null || $freshProfile === null || ! $freshProfile->isActive()
-                || (int) $freshProfile->institution_id !== $institutionId
-                || ! $this->ceiling->canManagePersonnel($freshActor)) {
+            $fenced = $this->authorityFence->lock($actor);
+            $freshActor = $fenced['actor'];
+            if ($fenced['institution_id'] !== $institutionId || ! $this->ceiling->canManagePersonnel($freshActor)) {
+                throw new AuthorizationException('Current staff authority is required to provision personnel.');
+            }
+            $freshActor->loadMissing('staffProfile.department');
+            $freshProfile = $freshActor->staffProfile;
+            if ($freshProfile === null || ! $freshProfile->isActive() || (int) $freshProfile->institution_id !== $institutionId) {
                 throw new AuthorizationException('Current staff authority is required to provision personnel.');
             }
 
@@ -221,7 +221,7 @@ final class BatchProvisionStaff
                     ): array {
                         $user = $this->createStaffAccount->handle(
                             actor: $freshActor,
-                            name: $recipient['name'],
+                            identity: $recipient['identity'],
                             email: null,
                             roles: $recipient['roles'],
                             office: $recipient['office'],
@@ -319,14 +319,30 @@ final class BatchProvisionStaff
 
     /**
      * @param  array<string, mixed>  $row
-     * @return array{name: string, office: string, roles: list<string>, program_codes: list<string>}
+     * @return array{identity: StaffIdentityData, office: string, roles: list<string>, program_codes: list<string>}
      */
     private function validateRecipient(User $actor, int $institutionId, array $row): array
     {
-        $name = is_string($row['name'] ?? null) ? trim($row['name']) : '';
-        if (mb_strlen($name) < 2 || mb_strlen($name) > 100) {
-            throw new RuntimeException('Enter a staff name between 2 and 100 characters.');
+        $firstName = is_string($row['first_name'] ?? null) ? trim($row['first_name']) : '';
+        $lastName = is_string($row['last_name'] ?? null) ? trim($row['last_name']) : '';
+        if ($firstName === '' || $lastName === '') {
+            throw new RuntimeException('Enter the staff member’s first and last names.');
         }
+        foreach (['middle_name' => 100, 'suffix' => 30, 'credentials' => 100] as $field => $maximumLength) {
+            if (isset($row[$field]) && (! is_string($row[$field]) || mb_strlen(trim($row[$field])) > $maximumLength)) {
+                throw new RuntimeException("Enter a valid staff {$field}.");
+            }
+        }
+        if (array_key_exists('credentials', $row) && ! $this->ceiling->isFullHr($actor)) {
+            throw new RuntimeException('Only HR may set professional credentials.');
+        }
+        $identity = StaffIdentityData::fromArray([
+            'first_name' => $firstName,
+            'middle_name' => is_string($row['middle_name'] ?? null) ? $row['middle_name'] : null,
+            'last_name' => $lastName,
+            'suffix' => is_string($row['suffix'] ?? null) ? $row['suffix'] : null,
+            'credentials' => is_string($row['credentials'] ?? null) ? $row['credentials'] : null,
+        ]);
 
         $requestedOffice = is_string($row['office'] ?? null) ? $row['office'] : '';
         $office = $this->ceiling->resolveCreateOffice($actor, $requestedOffice);
@@ -412,7 +428,7 @@ final class BatchProvisionStaff
         }
 
         return [
-            'name' => $name,
+            'identity' => $identity,
             'office' => $office,
             'roles' => array_values($roles),
             'program_codes' => $programCodes,
@@ -431,7 +447,11 @@ final class BatchProvisionStaff
     ): string {
         $recipient = [
             'operation_id' => $row['operation_id'] ?? null,
-            'name' => is_string($row['name'] ?? null) ? trim($row['name']) : ($row['name'] ?? null),
+            'first_name' => is_string($row['first_name'] ?? null) ? trim($row['first_name']) : ($row['first_name'] ?? null),
+            'middle_name' => is_string($row['middle_name'] ?? null) ? trim($row['middle_name']) : ($row['middle_name'] ?? null),
+            'last_name' => is_string($row['last_name'] ?? null) ? trim($row['last_name']) : ($row['last_name'] ?? null),
+            'suffix' => is_string($row['suffix'] ?? null) ? trim($row['suffix']) : ($row['suffix'] ?? null),
+            'credentials' => is_string($row['credentials'] ?? null) ? trim($row['credentials']) : ($row['credentials'] ?? null),
             'office' => $row['office'] ?? null,
             'roles' => $row['roles'] ?? [],
             'program_codes' => $row['program_codes'] ?? [],

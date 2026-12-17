@@ -139,14 +139,7 @@ function submitSyntheticApplicant(?string $email = null, string $lastName = 'App
         sex: 'male',
         contactEmail: $email ?? 'applicant.'.uniqid('', true).'@example.test',
         applicantType: 'new',
-        programPreferenceCodes: ['BSIT'],
-        grades: [
-            'GWA' => '1.75',
-            'ENG' => '88.00',
-            'FIL' => '90.00',
-            'MATH' => '85.00',
-            'SCI' => '87.00',
-        ],
+        programPreferenceCodes: ['BSIT', 'BA-Psych'],
         middleName: null,
         suffix: null,
         contactPhone: '09171234567',
@@ -160,6 +153,16 @@ function submitSyntheticApplicant(?string $email = null, string $lastName = 'App
         publicPolicyId: (int) $policy->getKey(),
         publicPolicyRevisionId: (int) $revision->getKey(),
         publicPolicyRevisionDigest: $revision->contentDigest(),
+        indigenousPeoplesStatus: 'no',
+        pwdStatus: 'no',
+        soloParentStatus: 'no',
+        fourPsStatus: 'no',
+        placeOfBirth: 'Tagudin, Ilocos Sur',
+        citizenship: 'Filipino',
+        shsCompletionStatus: 'graduated',
+        shsSchoolAddress: 'Tagudin, Ilocos Sur',
+        shsCompletionMonth: 5,
+        shsCompletionYear: 2020,
     );
 
     return app(SubmitAdmissionAttempt::class)->handle(

@@ -2,15 +2,20 @@
 
 use App\Authorization\CapabilityCatalog;
 use App\Http\Controllers\Admission\AdmissionActionController;
+use App\Http\Controllers\Admission\AdmissionDocumentController;
 use App\Http\Controllers\Admission\AdmissionDocumentCorrectionRequestController;
 use App\Http\Controllers\Admission\AdmissionReviewController;
 use App\Http\Controllers\Admission\AdmissionSupportController;
 use App\Http\Controllers\Admission\ApplicantApplyController;
+use App\Http\Controllers\Admission\ApplicantCmiPreparationController;
 use App\Http\Controllers\Admission\ApplicantOfficeInquiryController;
 use App\Http\Controllers\Admission\ApplicationOpeningAlertController;
 use App\Http\Controllers\Admission\CaseConversationController;
+use App\Http\Controllers\Admission\CmiController;
+use App\Http\Controllers\Admission\EducationCatalogOptionsController;
 use App\Http\Controllers\Admission\ProgramPoolController;
 use App\Http\Controllers\Admission\PublicOfficeInquiryController;
+use App\Http\Controllers\Admission\SchoolSuggestionOptionsController;
 use App\Http\Controllers\Applicant\ApplicantAdmissionClearanceController;
 use App\Http\Controllers\Applicant\ApplicantAuditLogController;
 use App\Http\Controllers\Applicant\ApplicantConsultationController;
@@ -22,6 +27,7 @@ use App\Http\Controllers\Applicant\ApplicantQrController;
 use App\Http\Controllers\Applicant\ApplicantReleaseDayController;
 use App\Http\Controllers\Applicant\ApplicantResultController;
 use App\Http\Controllers\Applicant\ApplicantScheduleController;
+use App\Http\Controllers\Assessment\GenericOmrWorkbenchController;
 use App\Http\Controllers\Assessment\GradingController;
 use App\Http\Controllers\Assessment\GradingScoreController;
 use App\Http\Controllers\Assessment\OmrBlankInstanceController;
@@ -34,9 +40,11 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Communications\HomepageStudioController;
+use App\Http\Controllers\Communications\OfficeCoordinationController;
 use App\Http\Controllers\Communications\PublicPoliciesController;
 use App\Http\Controllers\Communications\StaffCommunicationsController;
 use App\Http\Controllers\Communications\StaffPublicPoliciesController;
+use App\Http\Controllers\Consultation\CmiPreparationController;
 use App\Http\Controllers\Consultation\ConsultationDashboardController;
 use App\Http\Controllers\Consultation\ConsultationDecisionController;
 use App\Http\Controllers\Consultation\ConsultationEncounterController;
@@ -91,6 +99,7 @@ use App\Http\Controllers\Setup\ApplicationOpeningSubscriberController;
 use App\Http\Controllers\Setup\ApplicationSuggestionListController;
 use App\Http\Controllers\Setup\ApplicationWindowController;
 use App\Http\Controllers\Setup\AptitudeAreaController;
+use App\Http\Controllers\Setup\BenchmarkSuccessorDraftController;
 use App\Http\Controllers\Setup\ConsultationPolicyController;
 use App\Http\Controllers\Setup\CycleNotificationPolicyController;
 use App\Http\Controllers\Setup\DepartmentController;
@@ -122,6 +131,8 @@ use App\Http\Controllers\Setup\ResultSheetTemplateController;
 use App\Http\Controllers\Setup\RoomController;
 use App\Http\Controllers\Setup\SeatingArrangementController;
 use App\Http\Controllers\Setup\SetupDashboardController;
+use App\Http\Controllers\Setup\SuccessorBenchmarkPublicationController;
+use App\Http\Controllers\Setup\SuccessorBenchmarkPublicationPreviewController;
 use App\Http\Controllers\Setup\TestInstrumentController;
 use App\Http\Controllers\Setup\TestKitController;
 use App\Http\Controllers\Staff\AccountSetupController;
@@ -138,6 +149,7 @@ use App\Http\Controllers\Staff\SetupDelegationController;
 use App\Http\Controllers\Staff\StaffCycleDispositionController;
 use App\Http\Controllers\Staff\TestAdministratorController;
 use App\Http\Controllers\Staff\VoucherController;
+use App\Http\Controllers\System\UtilityRouteController;
 use App\Http\Controllers\Xiam\XiamConversationController;
 use App\Http\Controllers\Xiam\XiamModeController;
 use App\Http\Controllers\Xiam\XiamProposalController;
@@ -145,20 +157,14 @@ use App\Http\Controllers\Xiam\XiamRunController;
 use App\Http\Controllers\Xiam\XiamTurnController;
 use App\Http\Middleware\EnsureDemoEnvironment;
 use App\Http\Middleware\EnsurePersonnelAccess;
-use App\Models\Assessment\GradingSession;
-use App\Models\Assessment\OmrCaptureBatch;
-use App\Models\Assessment\OmrQuestionBooklet;
-use App\PublicSite\Queries\PublicHomeProjection;
+use App\Http\Middleware\EnsureSuccessorAuthoringEnabled;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController as FortifyAuthenticatedSessionController;
 
-Route::get('/', function (PublicHomeProjection $projection) {
-    return Inertia::render('Home', $projection->toArray());
-})->name('home');
+Route::get('/', [UtilityRouteController::class, 'home'])->name('home');
+Route::get('/nexiam', [UtilityRouteController::class, 'aboutNexiam'])->name('about.nexiam');
+Route::get('/app', [UtilityRouteController::class, 'appLaunch'])->name('app.launch');
 Route::get('/programs/{code}', [PublicCommunicationsController::class, 'program'])->name('programs.public.show');
 Route::get('/programs/{code}/announcements', [PublicCommunicationsController::class, 'programAnnouncements'])->name('programs.public.announcements');
 Route::get('/programs/{code}/policies', [PublicPoliciesController::class, 'forProgram'])->name('programs.public.policies');
@@ -188,12 +194,8 @@ Route::get('/institution/logo', [PublicInstitutionLogoController::class, 'show']
 
 Route::get('/api/wayfinding/venues', WayfindingVenuesController::class)->name('api.wayfinding.venues');
 Route::get('/health', HealthController::class)->name('health');
-Route::get('/omr-preview', function () {
-    return response()->file(public_path('omr-split-preview.html'));
-});
-Route::get('/original-preview', function () {
-    return response()->file(public_path('original-preview.html'));
-});
+Route::get('/omr-preview', [UtilityRouteController::class, 'omrPreview']);
+Route::get('/original-preview', [UtilityRouteController::class, 'originalPreview']);
 
 Route::get('/scan/applicant/{code}', [ApplicantScanEntryController::class, 'show'])
     ->middleware('throttle:60,1')
@@ -201,7 +203,17 @@ Route::get('/scan/applicant/{code}', [ApplicantScanEntryController::class, 'show
 
 Route::prefix('apply')->group(function () {
     Route::get('/', [ApplicantApplyController::class, 'applyForm'])->name('apply.form');
+    Route::get('/education-options', EducationCatalogOptionsController::class)
+        ->middleware('throttle:search-suggestions')->name('apply.education-options');
+    Route::get('/school-suggestions', SchoolSuggestionOptionsController::class)
+        ->middleware('throttle:search-suggestions')->name('apply.school-suggestions');
     Route::post('/', [ApplicantApplyController::class, 'submit'])->middleware('throttle:intake-apply')->name('apply.submit');
+    Route::post('/documents/requirements', [AdmissionDocumentController::class, 'requirements'])->middleware('throttle:60,1')->name('apply.documents.requirements');
+    Route::post('/documents/draft', [AdmissionDocumentController::class, 'draft'])->middleware('throttle:10,1')->name('apply.documents.draft');
+    Route::post('/documents/stage', [AdmissionDocumentController::class, 'stage'])->middleware('throttle:12,1')->name('apply.documents.stage');
+    Route::post('/documents/photo-purpose', [AdmissionDocumentController::class, 'acceptApplyPhotoPurpose'])->middleware('throttle:12,1')->name('apply.documents.photo-purpose');
+    Route::post('/documents/photo-preview', [AdmissionDocumentController::class, 'applyPhotoPreview'])->middleware('throttle:12,1')->name('apply.documents.photo-preview');
+    Route::post('/documents/photo-selection', [AdmissionDocumentController::class, 'applyPhotoSelection'])->middleware('throttle:12,1')->name('apply.documents.photo-selection');
     Route::get('/confirmation', [ApplicantApplyController::class, 'confirmation'])->name('apply.confirmation');
     Route::post('/opening-alerts', [ApplicationOpeningAlertController::class, 'store'])
         ->middleware('throttle:application-opening-signup')->name('apply.opening-alerts.store');
@@ -216,6 +228,11 @@ Route::prefix('apply')->group(function () {
         ->name('apply.confirmation.enter');
     Route::get('/confirmation/print', [ApplicantApplyController::class, 'printConfirmationSlip'])->name('apply.confirmation.print');
 });
+
+Route::get('/document-requirements/{requirement}/samples/{sample}', [AdmissionDocumentController::class, 'sample'])
+    ->whereNumber(['requirement', 'sample'])->name('document-requirements.samples.show');
+Route::get('/document-requirements/{requirement}/samples/{sample}/preview/{page}', [AdmissionDocumentController::class, 'samplePreview'])
+    ->whereNumber(['requirement', 'sample', 'page'])->name('document-requirements.samples.preview');
 
 Route::middleware('guest')->prefix('applicant')->group(function () {
     Route::get('/login', [ApplicantPortalController::class, 'loginForm'])->name('applicant.login');
@@ -291,40 +308,9 @@ Route::get('/demo', [DemoStageController::class, 'index'])
 Route::post('/demo/generate', [DemoStageController::class, 'generate'])
     ->middleware(EnsureDemoEnvironment::class)
     ->name('demo.generate');
-Route::get('/manuscript', function () {
-    $token = null;
-    $tokenPath = storage_path('app/private/manuscript-review-token');
-    if (file_exists($tokenPath)) {
-        $candidate = trim((string) file_get_contents($tokenPath));
-        if (preg_match('/^[a-f0-9]{48}$/', $candidate)) {
-            $token = $candidate;
-        }
-    }
+Route::get('/manuscript', [UtilityRouteController::class, 'manuscript'])->name('manuscript.index');
 
-    if ($token === null) {
-        $directories = glob(public_path('manuscript-review/*'), GLOB_ONLYDIR) ?: [];
-        foreach ($directories as $dir) {
-            $dirName = basename($dir);
-            if (preg_match('/^[a-f0-9]{48}$/', $dirName) && file_exists("{$dir}/index.html")) {
-                $token = $dirName;
-                break;
-            }
-        }
-    }
-    if ($token === null && file_exists(public_path('manuscript-review/85733ec6bc596d730a1f49c07529efa40e5dc86980120222/index.html'))) {
-        $token = '85733ec6bc596d730a1f49c07529efa40e5dc86980120222';
-    }
-
-    if ($token !== null) {
-        return redirect("/manuscript-review/{$token}/index.html");
-    }
-
-    abort(404);
-})->name('manuscript.index');
-
-Route::get('/manuscript-review', function () {
-    return redirect()->route('manuscript.index');
-})->name('manuscript.review');
+Route::redirect('/manuscript-review', '/manuscript')->name('manuscript.review');
 Route::prefix('/api/dev/manuscript-annotations')->group(function () {
     Route::get('/', [ManuscriptAnnotationController::class, 'index'])->name('dev.manuscript.annotations.index');
     Route::post('/', [ManuscriptAnnotationController::class, 'store'])->name('dev.manuscript.annotations.store');
@@ -353,10 +339,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/{announcement}/publish', [StaffCommunicationsController::class, 'publish'])->whereNumber('announcement')->name('publish');
         Route::post('/{announcement}/withdraw', [StaffCommunicationsController::class, 'withdraw'])->whereNumber('announcement')->name('withdraw');
     });
-    Route::prefix('communications/policies')->name('communications.policies.')->group(function (): void {
+    Route::prefix('communications/policies/public')->name('communications.policies.public.')->group(function (): void {
         Route::get('/', [StaffPublicPoliciesController::class, 'index'])->name('index');
         Route::get('/create', [StaffPublicPoliciesController::class, 'create'])->name('create');
         Route::post('/', [StaffPublicPoliciesController::class, 'store'])->name('store');
+        Route::post('/save-and-publish', [StaffPublicPoliciesController::class, 'storeAndPublish'])->name('store-and-publish');
+        Route::post('/{policy}/save-and-publish', [StaffPublicPoliciesController::class, 'updateAndPublish'])->whereNumber('policy')->name('update-and-publish');
         Route::post('/{policy}/designate-intake', [StaffPublicPoliciesController::class, 'designateIntake'])
             ->whereNumber('policy')->name('designate-intake');
         Route::get('/{policy}/edit', [StaffPublicPoliciesController::class, 'edit'])->whereNumber('policy')->name('edit');
@@ -413,11 +401,26 @@ Route::middleware('auth')->group(function () {
         Route::post('/proposals/{proposal}/cancel', [XiamProposalController::class, 'cancel'])->name('proposals.cancel');
     });
 
-    Route::prefix('knowledge')->name('knowledge.')->group(function (): void {
-        Route::get('/', [KnowledgeSourceController::class, 'index'])->name('index');
-        Route::get('/create', [KnowledgeSourceController::class, 'create'])->name('create');
-        Route::post('/', [KnowledgeSourceController::class, 'store'])->name('store');
-        Route::get('/{source}', [KnowledgeSourceController::class, 'show'])->name('show');
+    Route::prefix('communications/faqs')->name('communications.faqs.')->group(function (): void {
+        Route::get('/', [KnowledgeSourceController::class, 'indexFaqs'])->name('index');
+        Route::get('/create', [KnowledgeSourceController::class, 'createFaq'])->name('create');
+        Route::post('/', [KnowledgeSourceController::class, 'storeFaq'])->name('store');
+        Route::get('/{source}/edit', [KnowledgeSourceController::class, 'editFaq'])->whereUuid('source')->name('edit');
+        Route::put('/{source}', [KnowledgeSourceController::class, 'updateFaq'])->whereUuid('source')->name('update');
+        Route::get('/{source}', [KnowledgeSourceController::class, 'showFaq'])->whereUuid('source')->name('show');
+        Route::post('/{source}/extract', [KnowledgeSourceController::class, 'extract'])->name('extract');
+        Route::post('/{source}/approve', [KnowledgeSourceController::class, 'approve'])->name('approve');
+        Route::post('/{source}/publish', [KnowledgeSourceController::class, 'publish'])->name('publish');
+        Route::post('/{source}/cross-office', [KnowledgeSourceController::class, 'establishCrossOffice'])->name('cross-office');
+        Route::post('/{source}/recertify', [KnowledgeSourceController::class, 'recertify'])->name('recertify');
+        Route::post('/{source}/consensus-sign', [KnowledgeSourceController::class, 'consensusSign'])->name('consensus-sign');
+        Route::post('/{source}/revoke', [KnowledgeSourceController::class, 'revoke'])->name('revoke');
+    });
+    Route::prefix('communications/policies/internal')->name('communications.policies.internal.')->group(function (): void {
+        Route::get('/', [KnowledgeSourceController::class, 'indexInternalProcedures'])->name('index');
+        Route::get('/create', [KnowledgeSourceController::class, 'createInternalProcedure'])->name('create');
+        Route::post('/', [KnowledgeSourceController::class, 'storeInternalProcedure'])->name('store');
+        Route::get('/{source}', [KnowledgeSourceController::class, 'showInternalProcedure'])->whereUuid('source')->name('show');
         Route::post('/{source}/extract', [KnowledgeSourceController::class, 'extract'])->name('extract');
         Route::post('/{source}/approve', [KnowledgeSourceController::class, 'approve'])->name('approve');
         Route::post('/{source}/publish', [KnowledgeSourceController::class, 'publish'])->name('publish');
@@ -437,9 +440,10 @@ Route::middleware('auth')->group(function () {
     Route::match(['GET', 'POST'], '/setup/ai-center/models/discover', [AiControlCenterController::class, 'discoverModels'])->name('setup.ai-center.models.discover');
     Route::post('/setup/ai-center/provider', [AiControlCenterController::class, 'updateProvider'])->name('setup.ai-center.provider.update');
     Route::post('/setup/ai-center/tariffs', [AiControlCenterController::class, 'upsertTariff'])->name('setup.ai-center.tariffs.upsert');
+    Route::post('/setup/ai-center/tariffs/sync', [AiControlCenterController::class, 'syncReferenceTariffs'])->name('setup.ai-center.tariffs.sync');
     Route::post('/setup/ai-center/tools/toggle', [AiControlCenterController::class, 'toggleTool'])->name('setup.ai-center.tools.toggle');
-    Route::get('/setup/booklets', fn () => redirect()->route('setup.exam-materials.booklets.index'));
-    Route::get('/setup/test-kits', fn () => redirect()->route('setup.exam-materials.test-kits.index'));
+    Route::redirect('/setup/booklets', '/setup/exam-materials/booklets');
+    Route::redirect('/setup/test-kits', '/setup/exam-materials/test-kits');
 
     Route::get('/setup/exam-materials/omr-test', [ExamMaterialsController::class, 'omrTest'])
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_SCORING_OMR)
@@ -448,30 +452,7 @@ Route::middleware('auth')->group(function () {
     Route::redirect('/setup/exam-materials/answer-sheets/test', '/setup/exam-materials/omr-test')
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_SCORING_OMR)
         ->name('setup.exam-materials.answer-sheets.test');
-    Route::get('/setup/exam-materials/omr-scoring-workbench', function (): RedirectResponse {
-        $batch = OmrCaptureBatch::query()
-            ->where('status', OmrCaptureBatch::STATUS_OPEN)
-            ->whereHas('gradingSession', fn ($query) => $query->where('status', 'open'))
-            ->orderByDesc('id')
-            ->first();
-
-        if ($batch !== null) {
-            return redirect()->route('scoring.sessions.omr', [
-                'examSession' => $batch->gradingSession->exam_session_id,
-            ]);
-        }
-
-        $gradingSessionId = GradingSession::query()
-            ->where('status', 'open')
-            ->orderByDesc('id')
-            ->value('id');
-
-        return $gradingSessionId === null
-            ? redirect()->route('grading.index')
-            : redirect()->route('scoring.sessions.omr', [
-                'examSession' => GradingSession::query()->findOrFail($gradingSessionId)->exam_session_id,
-            ]);
-    })
+    Route::get('/setup/exam-materials/omr-scoring-workbench', [UtilityRouteController::class, 'omrScoringWorkbench'])
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_SCORING_OMR)
         ->name('setup.exam-materials.omr-scoring-workbench');
 
@@ -626,12 +607,27 @@ Route::middleware('auth')->group(function () {
                 ->name('benchmarks.import');
             Route::get('/programs/{program}/cycles/{cycle}/governance', [ProgramGovernanceController::class, 'show'])->name('governance.show');
             Route::post('/programs/{program}/cycles/{cycle}/benchmarks/draft', [ProgramGovernanceController::class, 'saveBenchmark'])->name('benchmarks.draft.save');
+            Route::prefix('/programs/{program}/cycles/{cycle}/benchmarks/successor')
+                ->name('benchmarks.successor.')
+                ->middleware(EnsureSuccessorAuthoringEnabled::class)
+                ->group(function (): void {
+                    Route::get('/', [BenchmarkSuccessorDraftController::class, 'current'])->name('current');
+                    Route::post('/start', [BenchmarkSuccessorDraftController::class, 'start'])->name('start');
+                    Route::post('/save', [BenchmarkSuccessorDraftController::class, 'save'])->name('save');
+                    Route::post('/generation-preview', [BenchmarkSuccessorDraftController::class, 'generationPreview'])->name('generation.preview');
+                    Route::get('/defaults', [BenchmarkSuccessorDraftController::class, 'defaults'])->name('defaults');
+                    Route::get('/education-sources', [BenchmarkSuccessorDraftController::class, 'educationSources'])->name('education.sources');
+                    Route::get('/{draftIdentity}/history', [BenchmarkSuccessorDraftController::class, 'history'])->whereUuid('draftIdentity')->name('history');
+                    Route::post('/{draftIdentity}/restore', [BenchmarkSuccessorDraftController::class, 'restore'])->whereUuid('draftIdentity')->name('restore');
+                });
             Route::post('/programs/{program}/cycles/{cycle}/benchmarks/draft/start', [ProgramGovernanceController::class, 'startBenchmark'])->name('benchmarks.draft.start');
             Route::post('/programs/{program}/cycles/{cycle}/benchmarks/draft/cutover', [ProgramGovernanceController::class, 'cutoverBenchmark'])->name('benchmarks.draft.cutover');
             Route::post('/programs/{program}/cycles/{cycle}/benchmarks/draft/recover', [ProgramGovernanceController::class, 'recoverBenchmark'])->name('benchmarks.draft.recover');
             Route::post('/programs/{program}/cycles/{cycle}/benchmarks/draft/restore', [ProgramGovernanceController::class, 'restoreBenchmark'])->name('benchmarks.draft.restore');
             Route::post('/programs/{program}/cycles/{cycle}/benchmarks/draft/rebase', [ProgramGovernanceController::class, 'rebaseBenchmark'])->name('benchmarks.draft.rebase');
             Route::post('/cycles/{cycle}/benchmarks/publish', [ProgramGovernanceController::class, 'publishBenchmark'])->name('benchmarks.publish');
+            Route::post('/cycles/{cycle}/benchmarks/successor/publish', SuccessorBenchmarkPublicationController::class)->middleware(EnsureSuccessorAuthoringEnabled::class)->name('benchmarks.successor.publish');
+            Route::get('/cycles/{cycle}/benchmarks/successor/publication-preview', SuccessorBenchmarkPublicationPreviewController::class)->middleware(EnsureSuccessorAuthoringEnabled::class)->name('benchmarks.successor.publication-preview');
             Route::post('/cycles/{cycle}/benchmarks/activate', [ProgramGovernanceController::class, 'activateBenchmark'])->name('benchmarks.activate');
             Route::get('/programs/{program}/cycles/{cycle}/benchmarks/history', [ProgramGovernanceController::class, 'benchmarkHistory'])->name('benchmarks.history');
             Route::get('/programs/{program}/cycles/{cycle}/benchmarks/comparison', [ProgramGovernanceController::class, 'benchmarkComparison'])->name('benchmarks.comparison');
@@ -655,6 +651,7 @@ Route::middleware('auth')->group(function () {
         Route::prefix($routeConfig['path'])
             ->name($routeConfig['name'])
             ->group(function (): void {
+                Route::post('/{surface}/images', [ReportTemplateController::class, 'storeImage'])->name('images.store');
                 Route::get('/', [ReportTemplateController::class, 'index'])->name('index');
                 Route::get('/baselines/{baseline}/download', [ReportTemplateController::class, 'downloadBaseline'])->name('baselines.download');
                 Route::post('/{surface}/validate-document', [ReportTemplateController::class, 'validateDocument'])->name('validate-document');
@@ -675,6 +672,7 @@ Route::middleware('auth')->group(function () {
             });
     }
     Route::get('/setup', [SetupDashboardController::class, 'index'])->name('setup.index');
+    require __DIR__.'/education-catalogs.php';
     Route::prefix('setup/institution')->name('setup.institution.')->middleware('capability:'.CapabilityCatalog::SETUP_INSTITUTION_MANAGE)->group(function (): void {
         Route::get('/', [InstitutionProfileController::class, 'index'])->name('index');
         Route::put('/', [InstitutionProfileController::class, 'update'])->name('update');
@@ -809,6 +807,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/setup/requirements/{requirement}/edit', [IntakeRequirementController::class, 'edit'])->whereNumber('requirement')->name('setup.requirements.edit');
     Route::put('/setup/requirements/{requirement}', [IntakeRequirementController::class, 'update'])->whereNumber('requirement')->name('setup.requirements.update');
     Route::patch('/setup/requirements/{requirement}/toggle-active', [IntakeRequirementController::class, 'setActive'])->whereNumber('requirement')->name('setup.requirements.toggle-active');
+    Route::post('/setup/requirements/{requirement}/sample', [AdmissionDocumentController::class, 'attachSample'])
+        ->whereNumber('requirement')->middleware(['capability:'.CapabilityCatalog::REGISTRAR_REQUIREMENTS_SAMPLE_MANAGE, 'throttle:12,1'])->name('setup.requirements.sample.attach');
+    Route::post('/setup/requirements/{requirement}/sample/withdraw', [AdmissionDocumentController::class, 'withdrawSample'])
+        ->whereNumber('requirement')->middleware('capability:'.CapabilityCatalog::REGISTRAR_REQUIREMENTS_SAMPLE_MANAGE)->name('setup.requirements.sample.withdraw');
     Route::put('/setup/cycles/{cycle}/guidance-delegation', [IntakeFieldPolicyController::class, 'toggleGuidanceDelegation'])->name('setup.cycles.guidance-delegation');
     Route::get('/setup/intake-fields', [IntakeFieldPolicyController::class, 'index'])->name('setup.intake-fields');
     Route::put('/setup/intake-fields', [IntakeFieldPolicyController::class, 'update'])->name('setup.intake-fields.update');
@@ -943,7 +945,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/staff/profile/email/cancel', [ProfileController::class, 'cancelEmailChange'])->name('staff.profile.email.cancel');
         Route::post('/staff/profile/email/confirm/{token}', [ProfileController::class, 'confirmEmailChange'])
             ->middleware('throttle:5,1')
-            ->name('staff.profile.email.confirm');
+            ->name('staff.profile.email.confirm.store');
         Route::post('/staff/profile/mfa/enroll/begin', [ProfileController::class, 'beginProfileMfaEnrollment'])
             ->middleware('throttle:5,1')
             ->name('staff.profile.mfa.enroll.begin');
@@ -1076,6 +1078,24 @@ Route::middleware('auth')->group(function () {
         ->name('admissions.reissue-access-key');
 
     Route::get('/applicant/portal', [ApplicantPortalController::class, 'dashboard'])->name('applicant.portal');
+    Route::post('/applicant/applications/{attempt}/documents', [AdmissionDocumentController::class, 'store'])
+        ->whereNumber('attempt')->middleware(['capability:'.CapabilityCatalog::APPLICANT_DOCUMENTS_UPLOAD.','.CapabilityCatalog::APPLICANT_DOCUMENTS_REPLACE, 'throttle:12,1'])->name('applicant.document-submissions.store');
+    Route::post('/applicant/applications/{attempt}/photo-purpose', [AdmissionDocumentController::class, 'acceptOwnPhotoPurpose'])
+        ->whereNumber('attempt')->middleware(['capability:'.CapabilityCatalog::APPLICANT_DOCUMENTS_VIEW, 'throttle:12,1'])->name('applicant.document-photos.purpose');
+    Route::post('/applicant/applications/{attempt}/photo-preview', [AdmissionDocumentController::class, 'ownPhotoPreview'])
+        ->whereNumber('attempt')->middleware(['capability:'.CapabilityCatalog::APPLICANT_DOCUMENTS_VIEW, 'throttle:12,1'])->name('applicant.document-photos.preview');
+    Route::post('/applicant/applications/{attempt}/photo-selection', [AdmissionDocumentController::class, 'ownPhotoSelection'])
+        ->whereNumber('attempt')->middleware(['capability:'.CapabilityCatalog::APPLICANT_DOCUMENTS_VIEW, 'throttle:12,1'])->name('applicant.document-photos.selection');
+    Route::get('/applicant/applications/{attempt}/documents/{submission}/download', [AdmissionDocumentController::class, 'ownDownload'])
+        ->whereNumber(['attempt', 'submission'])->middleware('capability:'.CapabilityCatalog::APPLICANT_DOCUMENTS_VIEW)->name('applicant.document-submissions.download');
+    Route::get('/applicant/applications/{attempt}/documents/{submission}/preview/{page}', [AdmissionDocumentController::class, 'ownPreview'])
+        ->whereNumber(['attempt', 'submission', 'page'])->middleware('capability:'.CapabilityCatalog::APPLICANT_DOCUMENTS_VIEW)->name('applicant.document-submissions.preview');
+    Route::post('/admissions/{attempt}/document-submissions/{submission}/review', [AdmissionDocumentController::class, 'review'])
+        ->whereNumber(['attempt', 'submission'])->middleware('capability:'.CapabilityCatalog::REGISTRAR_DOCUMENTS_COPY_REVIEW)->name('admissions.document-submissions.review');
+    Route::get('/admissions/{attempt}/document-submissions/{submission}/download', [AdmissionDocumentController::class, 'staffDownload'])
+        ->whereNumber(['attempt', 'submission'])->middleware('capability:'.CapabilityCatalog::REGISTRAR_DOCUMENTS_COPY_REVIEW)->name('admissions.document-submissions.download');
+    Route::get('/admissions/{attempt}/document-submissions/{submission}/preview/{page}', [AdmissionDocumentController::class, 'staffPreview'])
+        ->whereNumber(['attempt', 'submission', 'page'])->middleware('capability:'.CapabilityCatalog::REGISTRAR_DOCUMENTS_COPY_REVIEW)->name('admissions.document-submissions.preview');
     Route::get('/applicant/schedule', [ApplicantScheduleController::class, 'show'])
         ->name('applicant.schedule');
     Route::post('/applicant/schedule/reserve', [ApplicantScheduleController::class, 'reserve'])
@@ -1122,9 +1142,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/exams/sessions/create', [ExamSessionController::class, 'create'])
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE)
         ->name('exams.sessions.create');
+    Route::get('/exams/sessions/bulk-create', [ExamSessionController::class, 'bulkCreate'])
+        ->middleware('capability:'.CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE)
+        ->name('exams.sessions.bulk-create');
     Route::post('/exams/sessions', [ExamSessionController::class, 'store'])
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE)
         ->name('exams.sessions.store');
+    Route::post('/exams/sessions/batch', [ExamSessionController::class, 'storeBatch'])
+        ->middleware('capability:'.CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE)
+        ->name('exams.sessions.batch.store');
     Route::get('/exams/sessions/waitlist', [ExamSessionController::class, 'waitlist'])
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_EXAM_SCHEDULE)
         ->name('exams.sessions.waitlist');
@@ -1298,6 +1324,11 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('examSession')
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_SCORING_MANUAL)
         ->name('scoring.sessions.finalize');
+    Route::post('/scoring/sessions/{examSession}/assignments/{assignment}/reinstate-present', [GradingController::class, 'reinstateAttendance'])
+        ->whereNumber('examSession')
+        ->whereNumber('assignment')
+        ->middleware('capability:'.CapabilityCatalog::GUIDANCE_SCORING_MANUAL)
+        ->name('scoring.sessions.reinstate-attendance');
     Route::get('/scoring/sessions/{examSession}/attempts/{attempt}', [GradingScoreController::class, 'show'])
         ->whereNumber('examSession')
         ->whereNumber('attempt')
@@ -1317,12 +1348,19 @@ Route::middleware('auth')->group(function () {
     Route::get('/grading', [GradingController::class, 'index'])
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_SCORING_MANUAL)
         ->name('grading.index');
-    Route::get('/scoring/omr', [GradingController::class, 'omrScanner'])
+    Route::get('/scoring/omr', [GenericOmrWorkbenchController::class, 'page'])
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_SCORING_OMR)
         ->name('scoring.omr.scanner');
-    Route::post('/scoring/omr/captures', [GradingController::class, 'storeOmrScannerCapture'])
+    Route::get('/scoring/omr/workbench', [GenericOmrWorkbenchController::class, 'show'])
+        ->middleware('capability:'.CapabilityCatalog::GUIDANCE_SCORING_OMR)
+        ->name('scoring.omr.workbench');
+    Route::post('/scoring/omr/captures', [GenericOmrWorkbenchController::class, 'capture'])
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_SCORING_OMR)
         ->name('scoring.omr.scanner.capture');
+    Route::get('/scoring/omr/captures/{pending}/image', [GenericOmrWorkbenchController::class, 'image'])
+        ->whereNumber('pending')
+        ->middleware('capability:'.CapabilityCatalog::GUIDANCE_SCORING_OMR)
+        ->name('scoring.omr.scanner.capture.image');
     Route::post('/scoring/omr/captures/{pending}/retry', [GradingController::class, 'retryOmrScannerCapture'])
         ->whereNumber('pending')
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_SCORING_OMR)
@@ -1548,6 +1586,30 @@ Route::middleware('auth')->group(function () {
     Route::get('/consultation/applicants/{attempt}/support', [AdmissionSupportController::class, 'supportJson'])
         ->middleware('auth')
         ->name('admission-support.support');
+    Route::get('/consultation/applicants/{attempt}/cmi/courses', [CmiController::class, 'courses'])
+        ->whereNumber('attempt')->middleware('auth')->name('admission-support.cmi.courses');
+    Route::get('/consultation/applicants/{attempt}/cmi/courses/{program}', [CmiController::class, 'courseStatus'])
+        ->whereNumber('attempt')->whereNumber('program')->middleware('auth')->name('admission-support.cmi.course-status');
+    Route::get('/consultation/applicants/{attempt}/cmi/preparation', [ApplicantCmiPreparationController::class, 'show'])
+        ->whereNumber('attempt')->middleware('auth')->name('admission-support.cmi.preparation');
+    Route::post('/consultation/applicants/{attempt}/cmi/preparation', [ApplicantCmiPreparationController::class, 'store'])
+        ->whereNumber('attempt')->middleware('auth')->name('admission-support.cmi.preparation.store');
+    Route::post('/consultation/applicants/{attempt}/cmi/preparation/{preparation}/resume', [ApplicantCmiPreparationController::class, 'resume'])
+        ->whereNumber('attempt')->whereNumber('preparation')->middleware('auth')->name('admission-support.cmi.preparation.resume');
+    Route::get('/consultation/sessions/{session}/cmi-preparation', [CmiPreparationController::class, 'show'])
+        ->whereNumber('session')->middleware('auth')->name('consultation.sessions.cmi-preparation.show');
+    Route::post('/consultation/sessions/{session}/cmi-preparation/preview', [CmiPreparationController::class, 'preview'])
+        ->whereNumber('session')->middleware('auth')->name('consultation.sessions.cmi-preparation.preview');
+    Route::post('/consultation/sessions/{session}/cmi-preparation/prepare', [CmiPreparationController::class, 'prepare'])
+        ->whereNumber('session')->middleware('auth')->name('consultation.sessions.cmi-preparation.prepare');
+    Route::post('/consultation/sessions/{session}/cmi-preparation/{preparation}/resume', [CmiPreparationController::class, 'resume'])
+        ->whereNumber('session')->whereNumber('preparation')->middleware('auth')->name('consultation.sessions.cmi-preparation.resume');
+    Route::get('/consultation/applicants/{attempt}/cmi/programs/{program}', [CmiController::class, 'show'])
+        ->middleware('auth')->name('admission-support.cmi.show');
+    Route::post('/consultation/applicants/{attempt}/cmi/programs/{program}', [CmiController::class, 'evaluate'])
+        ->middleware('auth')->name('admission-support.cmi.evaluate');
+    Route::get('/consultation/applicants/{attempt}/cmi/programs/{program}/commands/{commandKey}', [CmiController::class, 'command'])
+        ->whereUuid('commandKey')->middleware('auth')->name('admission-support.cmi.command');
     Route::post('/release/{attempt}/prepare', [ReleaseController::class, 'prepareDocument'])
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_RESULTS_PREPARE)
         ->name('release.prepare');
@@ -1607,9 +1669,8 @@ Route::middleware('auth')->group(function () {
 
     Route::redirect('/setup/exam-materials/answer-sheet', '/setup/exam-materials/answer-sheets')
         ->name('setup.exam-materials.answer-sheet');
-    Route::get('/setup/exam-materials/answer-sheet/{any}', function (string $any) {
-        return redirect('/setup/exam-materials/answer-sheets/'.$any);
-    })->where('any', '.*');
+    Route::get('/setup/exam-materials/answer-sheet/{any}', [UtilityRouteController::class, 'answerSheetRedirect'])
+        ->where('any', '.*');
     Route::prefix('/setup/exam-materials/answer-sheets')
         ->name('setup.exam-materials.answer-sheets.')
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_SCORING_OMR)
@@ -1804,13 +1865,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/setup/omr/templates/test-capture/{token}/{file}', [OmrConfigurationController::class, 'testCaptureAsset'])
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_SCORING_OMR)
         ->name('setup.omr.templates.test_capture_asset');
-    Route::get('/setup/omr/booklets', fn () => redirect()->route('setup.exam-materials.booklets.index'))
+    Route::redirect('/setup/omr/booklets', '/setup/exam-materials/booklets')
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_BOOKLET_MANAGE)
         ->name('setup.omr.booklets');
-    Route::get('/setup/omr/booklets/create', fn () => redirect()->route('setup.exam-materials.booklets.index'))
+    Route::redirect('/setup/omr/booklets/create', '/setup/exam-materials/booklets')
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_BOOKLET_MANAGE)
         ->name('setup.omr.booklets.create');
-    Route::get('/setup/omr/booklets/{booklet}', fn (OmrQuestionBooklet $booklet) => redirect()->route('setup.exam-materials.booklets.show', $booklet))
+    Route::get('/setup/omr/booklets/{booklet}', [UtilityRouteController::class, 'omrBookletRedirect'])
         ->middleware('capability:'.CapabilityCatalog::GUIDANCE_BOOKLET_MANAGE)
         ->name('setup.omr.booklets.show');
 
@@ -1889,6 +1950,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/registrar/enrollment-eligibility/{attempt}/requirements/initialize', [AdmissionClearanceController::class, 'initializeRequirements'])
         ->middleware('capability:'.CapabilityCatalog::REGISTRAR_DOCUMENTS_VERIFY)
         ->name('registrar.clearance.requirements.initialize');
+    Route::post('/registrar/enrollment-eligibility/{attempt}/requirements/reconcile', [AdmissionDocumentController::class, 'reconcile'])
+        ->whereNumber('attempt')->middleware('capability:'.CapabilityCatalog::REGISTRAR_DOCUMENTS_VERIFY)
+        ->name('registrar.clearance.requirements.reconcile');
     Route::post('/registrar/enrollment-eligibility/{attempt}/documents/verify', [AdmissionClearanceController::class, 'verifyDocument'])
         ->middleware('capability:'.CapabilityCatalog::REGISTRAR_DOCUMENTS_VERIFY)
         ->name('registrar.clearance.documents.verify');
@@ -1934,15 +1998,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/applicant/admission-support', [ApplicantQrController::class, 'admissionSupport'])
         ->middleware('auth')
         ->name('applicant.admission-support');
-    Route::get('/messages', function (Request $request) {
-        $user = $request->user();
-        if ($user !== null && $user->staffProfile()->exists()) {
-            return redirect()->route('staff.inquiries.index');
-        }
-
-        return redirect()->route('applicant.admission-support');
-    })->middleware('auth')->name('messages');
-    Route::get('/applicant/messages', fn () => redirect()->route('applicant.admission-support'))
+    Route::get('/messages', [UtilityRouteController::class, 'messagesRedirect'])
+        ->middleware('auth')
+        ->name('messages');
+    Route::redirect('/applicant/messages', '/applicant/admission-support')
         ->middleware('auth')
         ->name('applicant.messages');
 
@@ -1957,9 +2016,7 @@ Route::middleware('auth')->group(function () {
         ->middleware('auth')
         ->name('applicant.access-history');
 
-    Route::get('/ui-kit', function () {
-        return Inertia::render('UiKit/Gallery');
-    })->name('ui-kit.gallery');
+    Route::inertia('/ui-kit', 'UiKit/Gallery')->name('ui-kit.gallery');
 
     Route::middleware('capability:'.CapabilityCatalog::NOTIFY_READ_OWN)->prefix('notifications')->name('notifications.')->group(function () {
         Route::get('/', [NotificationController::class, 'index'])->name('index');
@@ -1968,12 +2025,13 @@ Route::middleware('auth')->group(function () {
         Route::get('/unread-count', [NotificationController::class, 'unreadCount'])->name('unread-count');
         Route::get('/push-subscriptions/vapid-key', [PushSubscriptionController::class, 'vapidKey'])->name('push-subscriptions.vapid-key');
         Route::put('/push-subscriptions', [PushSubscriptionController::class, 'store'])->name('push-subscriptions.store');
+        Route::delete('/push-subscriptions', [PushSubscriptionController::class, 'destroyCurrent'])->name('push-subscriptions.destroy-current');
         Route::delete('/push-subscriptions/{subscription}', [PushSubscriptionController::class, 'destroy'])->name('push-subscriptions.destroy');
     });
 
-    Route::get('/foundation/capability-probe', function () {
-        return response()->json(['ok' => true, 'capability' => 'foundation.probe']);
-    })->middleware('capability:foundation.probe')->name('foundation.capability-probe');
+    Route::get('/foundation/capability-probe', [UtilityRouteController::class, 'capabilityProbe'])
+        ->middleware('capability:foundation.probe')
+        ->name('foundation.capability-probe');
 
 });
 
@@ -2021,9 +2079,9 @@ Route::post('/consultation/internal/jitsi/presence', [ConsultationMediaControlle
 // =========================================================================
 // Public instrument & responses for First-Year College Students
 Route::get('/tam-evaluation/first-years', [TamEvaluationController::class, 'create'])->name('tam.first-years');
-Route::get('/tam/first-years', fn () => redirect()->route('tam.first-years'));
+Route::redirect('/tam/first-years', '/tam-evaluation/first-years');
 Route::post('/tam-answers/first-years', [TamEvaluationController::class, 'store'])->name('tam.first-years.store');
-Route::get('/tam-answers/first-years', fn () => redirect()->route('tam.first-years'));
+Route::redirect('/tam-answers/first-years', '/tam-evaluation/first-years');
 
 // Management review & CSV export (Staff authenticated or ?key= access)
 Route::get('/staff/tam-responses', [TamEvaluationController::class, 'admin'])->name('staff.tam-responses.index');
@@ -2043,9 +2101,9 @@ if (app()->environment(['local', 'testing'])) {
         ->middleware(EnsureDemoEnvironment::class)
         ->name('capstone.demo-guide');
     Route::get('/capstone/glossary', GlossaryController::class)->name('capstone.glossary');
-    Route::get('/capstone/client-brief', fn () => view('capstone.client-brief'))->name('capstone.client-brief');
-    Route::get('/capstone/office-guide', fn () => response()->file(public_path('capstone-office-field-guide.html')))->name('capstone.office-guide');
-    Route::get('/capstone/prototype', fn () => response()->file(public_path('capstone-admission-support-prototype.html')))->name('capstone.prototype');
+    Route::view('/capstone/client-brief', 'capstone.client-brief')->name('capstone.client-brief');
+    Route::get('/capstone/office-guide', [UtilityRouteController::class, 'capstoneOfficeGuide'])->name('capstone.office-guide');
+    Route::get('/capstone/prototype', [UtilityRouteController::class, 'capstonePrototype'])->name('capstone.prototype');
     Route::get('/capstone/docs/state', [DocsStateController::class, 'index'])->name('capstone.docs.state');
     Route::post('/capstone/docs/state', [DocsStateController::class, 'store'])->name('capstone.docs.state.store');
 }
@@ -2054,11 +2112,12 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware('throttle:60,1')->group(function (): void {
         Route::get('/applicant/inquiries', [ApplicantOfficeInquiryController::class, 'applicantIndex'])->name('applicant.inquiries.index');
         Route::get('/applicant/inquiries/{inquiry}', [ApplicantOfficeInquiryController::class, 'applicantShow'])->name('applicant.inquiries.show');
-        Route::get('/staff/inquiries', [ApplicantOfficeInquiryController::class, 'staffIndex'])->name('staff.inquiries.index');
-        Route::get('/staff/inquiries/case-applicants', [CaseConversationController::class, 'applicants'])
+        Route::get('/communications/messages', [ApplicantOfficeInquiryController::class, 'staffIndex'])->name('communications.messages.index');
+        Route::get('/communications/messages/case-applicants', [CaseConversationController::class, 'applicants'])
             ->middleware('capability:'.CapabilityCatalog::PROGRAM_HEAD_MESSAGE)
-            ->name('staff.inquiries.case-applicants');
-        Route::get('/staff/inquiries/{inquiry}', [ApplicantOfficeInquiryController::class, 'staffShow'])->name('staff.inquiries.show');
+            ->name('communications.messages.case-applicants');
+        Route::get('/communications/messages/coordination/{conversation}/snapshot', [OfficeCoordinationController::class, 'snapshot'])->whereUuid('conversation')->name('communications.coordination.snapshot');
+        Route::get('/communications/messages/{inquiry}', [ApplicantOfficeInquiryController::class, 'staffShow'])->whereNumber('inquiry')->name('communications.messages.show');
         Route::get('/inquiries/{inquiry}/snapshot', [ApplicantOfficeInquiryController::class, 'snapshot'])->name('inquiries.snapshot');
     });
     Route::middleware('throttle:30,1')->group(function (): void {
@@ -2066,6 +2125,13 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/inquiries/{inquiry}/messages', [ApplicantOfficeInquiryController::class, 'send'])->name('inquiries.messages.store');
         Route::post('/inquiries/{inquiry}/read', [ApplicantOfficeInquiryController::class, 'read'])->name('inquiries.read');
         Route::post('/inquiries/{inquiry}/resolve', [ApplicantOfficeInquiryController::class, 'resolve'])->name('inquiries.resolve');
+        Route::post('/inquiries/{inquiry}/claim', [ApplicantOfficeInquiryController::class, 'claim'])->whereNumber('inquiry')->name('inquiries.claim');
+        Route::post('/inquiries/{inquiry}/release', [ApplicantOfficeInquiryController::class, 'release'])->whereNumber('inquiry')->name('inquiries.release');
+        Route::post('/communications/messages/coordination', [OfficeCoordinationController::class, 'store'])->name('communications.coordination.store');
+        Route::post('/communications/messages/coordination/{conversation}/messages', [OfficeCoordinationController::class, 'send'])->whereUuid('conversation')->name('communications.coordination.send');
+        Route::post('/communications/messages/coordination/{conversation}/read', [OfficeCoordinationController::class, 'read'])->whereUuid('conversation')->name('communications.coordination.read');
+        Route::post('/communications/messages/coordination/{conversation}/resolve', [OfficeCoordinationController::class, 'resolve'])->whereUuid('conversation')->name('communications.coordination.resolve');
+        Route::post('/communications/messages/coordination/{conversation}/reopen', [OfficeCoordinationController::class, 'reopen'])->whereUuid('conversation')->name('communications.coordination.reopen');
     });
 });
 

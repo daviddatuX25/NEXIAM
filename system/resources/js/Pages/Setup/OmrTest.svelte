@@ -115,6 +115,12 @@
             test_kit_context?.resumable_mock_run?.mock_config?.pattern_mode ??
             'guided_mix',
     );
+    const initialInstanceCount = instanceCount;
+    const initialPatternMode = patternMode;
+    const setupDirty = $derived(
+        instanceCount !== initialInstanceCount ||
+            patternMode !== initialPatternMode,
+    );
     let scannerMode = $state('setup');
     const initialMockGuide = mock_guide ?? test_kit_context?.mock_guide ?? null;
     let guide = $state(initialMockGuide);
@@ -148,7 +154,7 @@
           ]
         : [
               { label: 'Setup', href: '/setup' },
-              { label: 'Exam Materials', href: '/setup/exam-materials' },
+              { label: 'Exam Materials', href: '/setup/exam-materials/test-kits' },
               { label: 'OMR Mock Session' },
           ]);
 
@@ -194,6 +200,7 @@
     let starting = $state(false);
     let commandBusy = $state(false);
     let refreshing = $state(false);
+    let sessionRecoveryVersion = $state(0);
     let runError = $state(null);
     let reviewDirty = $state(false);
     let scannerStage = $state('camera');
@@ -330,6 +337,9 @@
             captureEvidence,
             items: capturedItems,
             assetUrls,
+            review_reasons: evidence.review_reasons,
+            recommended_review_reason: evidence.recommended_review_reason,
+            blind_review: true,
             reviewable:
                 capturedItems.length > 0 &&
                 projection.commands.includes('review_save'),
@@ -805,6 +815,7 @@
         const activeSheets = Array.isArray(current?.sheets)
             ? current.sheets.some((sheet) => ['queued', 'processing'].includes(asRecord(sheet).status))
             : false;
+        void sessionRecoveryVersion;
         const localRecovery = readOmrCaptureSessionRecovery(actorId, current?.workbench_id);
         const unresolvedLocalReference = localRecovery.kind !== 'none';
         const unresolved = [
@@ -958,6 +969,15 @@
         }
     }
 
+    function hasValidPendingTarget(currentProjection = projection) {
+        const target = asRecord(asRecord(currentProjection?.context).capture_target);
+        return Boolean(
+            target.pending_capture_id &&
+                positiveInteger(target.pending_capture_revision) &&
+                positiveInteger(target.page_no),
+        );
+    }
+
     async function startPendingCapture() {
         const client = workbenchClient;
         const publicId = runPublicId;
@@ -968,6 +988,7 @@
             !projection?.commands?.includes('capture_start') ||
             !selectedAnswerSheetQrDisabled ||
             pendingCapture ||
+            hasValidPendingTarget(projection) ||
             starting ||
             commandBusy ||
             refreshing
@@ -1083,6 +1104,7 @@
         if (!saveOmrCaptureSessionRecovery(actorId, projection.workbench_id, operation)) {
             throw new OmrCaptureSessionRecoveryStorageError();
         }
+        sessionRecoveryVersion += 1;
         let next;
         try {
             next = await runCommand(
@@ -1113,12 +1135,14 @@
             if (isOmrWorkbenchValidationError(error) ||
                 isOmrWorkbenchClientError(error) && [401, 419].includes(error.status)) {
                 clearOmrCaptureSessionRecovery(actorId, projection.workbench_id, operation);
+                sessionRecoveryVersion += 1;
             }
             throw error;
         }
         const receipt = captureAcceptanceFromProjection(next, operation);
         if (receipt.status !== 'pending') {
             clearOmrCaptureSessionRecovery(actorId, projection.workbench_id, operation);
+            sessionRecoveryVersion += 1;
         }
         return receipt;
     }
@@ -1131,10 +1155,10 @@
         if (receipt.status !== 'pending') {
             runError = null;
             clearOmrCaptureSessionRecovery(actorId, projection.workbench_id, operation);
+            sessionRecoveryVersion += 1;
         }
         return receipt;
     }
-
     async function createPhonePairing() {
         const camera = asRecord(asRecord(projection?.context).camera);
         if (typeof camera.create_url !== 'string') throw new Error('Phone camera pairing is not available for this run.');
@@ -1497,17 +1521,21 @@
                 <Button class="min-h-11 shrink-0 self-start" size="sm" variant="outline" onclick={refreshProjection} disabled={starting || commandBusy || refreshing}>Reload run</Button>
             </section>
         {/if}
-        {#if projection.commands?.includes('diagnostic_cancel')}
-            <section class="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2" aria-label="Mock session actions">
-                <p class="text-xs text-muted-foreground">Cancel ends this Mock session without deleting its retained captures or evidence.</p>
-                <Button class="min-h-11" size="sm" variant="outline" onclick={cancelMockRun} disabled={cancellationUnavailable(projection)}>Cancel Mock session</Button>
-            </section>
-        {/if}
+        {/snippet}
+        {#snippet cameraDeckSettingsExtras()}
+            {#if projection.commands?.includes('diagnostic_cancel')}
+                <div class="grid gap-2 border-t border-border pt-3" aria-label="Mock session actions">
+                    <span class="text-xs font-semibold">Mock session</span>
+                    <p class="text-xs text-muted-foreground">Cancel ends this Mock session without deleting its retained captures or evidence.</p>
+                    <Button class="min-h-11" size="sm" variant="outline" onclick={cancelMockRun} disabled={cancellationUnavailable(projection)}>Cancel Mock session</Button>
+                </div>
+            {/if}
         {/snippet}
         {#key projection.workbench_id}
         <OmrWorkbench
             {projection}
             {statusContent}
+            {cameraDeckSettingsExtras}
             {connectionState}
             bind:cameraMode={captureMode}
             onBack={exitScanner}
@@ -1577,9 +1605,19 @@
     </div>
 {:else}
     <StaffLayout {breadcrumbs}>
+        <div class="min-w-0" data-xiam-surface="page:Setup/OmrTest">
+        <div data-tour="omr-mock-header" data-tour-spotlight>
         <PageHeaderBar
             title="OMR Mock Session · Dry Run"
+            tourKey="page:Setup/OmrTest"
             description="Rehearse the exact locked Test Kit through the shared OMR scanner without creating an acceptance record."
+            context={{
+                hasKitContext: test_kit_context != null,
+                hasSetupHold: Boolean(mock_guide_blocker ?? test_kit_context?.mock_guide_blocker),
+                hasOpenSession: activeResumableRun != null,
+                busy: starting || commandBusy || refreshing || guideLoading,
+                dirty: setupDirty,
+            }}
         >
             {#snippet actions()}
                 {#if test_kit_context}
@@ -1595,7 +1633,13 @@
                 {/if}
             {/snippet}
         </PageHeaderBar>
-        <main class="mx-auto max-w-7xl space-y-5 px-4 pb-8 sm:px-6" data-omr-mock-setup>
+        </div>
+        <main
+            class="mx-auto max-w-7xl space-y-5 px-4 pb-8 sm:px-6"
+            data-omr-mock-setup
+            data-walkthrough-dirty={setupDirty ? 'true' : 'false'}
+            data-walkthrough-blocker={activeResumableRun || starting || commandBusy || refreshing || guideLoading ? 'true' : 'false'}
+        >
             {#if runError}
                 <section class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm" role="alert" data-omr-diagnostic-error>
                     {errorMessage(runError, 'The mock session could not be opened.')}
@@ -1610,12 +1654,12 @@
             {/if}
             {#if !test_kit_context}
                 <section class="rounded-xl border bg-card p-6">
-                    <h2 class="font-semibold">Select a Test Kit first</h2>
-                    <p class="mt-1 text-sm text-muted-foreground">Mock sessions use a pinned, locked Test Kit and its exact answer sheet, booklet, and setup. No material selectors are available here.</p>
+                    <h2 class="font-semibold" data-tour="omr-kit-required" data-tour-spotlight>Select a Test Kit first</h2>
+                    <p class="mt-1 text-sm text-muted-foreground" data-tour="omr-mock-kit-notice" data-tour-spotlight>Mock sessions use a pinned, locked Test Kit and its exact answer sheet, booklet, and setup. No material selectors are available here.</p>
                     <a class="mt-4 inline-flex text-sm font-semibold underline" href="/setup/exam-materials/test-kits">Return to Test Kits</a>
                 </section>
             {:else}
-                <section class="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Pinned Test Kit context">
+                <section class="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Pinned Test Kit context" data-tour="omr-mock-kit-context" data-tour-spotlight>
                     <div><p class="text-xs text-muted-foreground">Test Kit</p><p class="font-semibold">{test_kit_context.code} · {test_kit_context.version_label ?? `v${test_kit_context.version_number ?? '—'}`}</p></div>
                     <div><p class="text-xs text-muted-foreground">Answer Sheet</p><p class="font-semibold">{test_kit_context.answer_sheet?.name ?? test_kit_context.answer_sheet_code ?? test_kit_context.template_code ?? 'Unavailable'} · {test_kit_context.answer_sheet?.page_count ?? test_kit_context.page_count ?? test_kit_context.total_pages ?? '—'} pages</p></div>
                     <div><p class="text-xs text-muted-foreground">Question Booklet</p><p class="font-semibold">{test_kit_context.booklet?.name ?? test_kit_context.booklet_code ?? test_kit_context.booklet_name ?? 'Unavailable'} · {test_kit_context.booklet?.set_code ?? test_kit_context.booklet_set_code ?? 'Set unavailable'}</p></div>
@@ -1672,7 +1716,7 @@
                 {/if}
 
                 <section class="rounded-xl border bg-card p-4 sm:p-5">
-                    <h2 class="text-base font-semibold">1. Mock Batch Setup</h2>
+                    <h2 class="text-base font-semibold" data-tour="omr-mock-batch-setup" data-tour-spotlight>1. Mock Batch Setup</h2>
                     <fieldset class="mt-4 space-y-2">
                         <legend class="text-sm font-medium">Mock Sheets (Instances)</legend>
                         <div class="grid gap-2 sm:grid-cols-3">
@@ -1733,6 +1777,7 @@
                 </footer>
             {/if}
         </main>
+        </div>
         <MockShadingGuideModal bind:open={guideModalOpen} guide={guide} instanceCount={Number(instanceCount)} {patternMode} onClose={closeGuide} />
     </StaffLayout>
 {/if}

@@ -1,0 +1,291 @@
+{
+  "domain": "omr",
+  "slice": "qualification",
+  "routes": [
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/challenge",
+      "name": "setup.omr.templates.canonical.drafts.challenge.create",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@createPhysicalChallenge",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0353",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/canonical/marker-profiles/{profile}/calibration-artifact",
+      "name": "setup.omr.templates.canonical.marker_profiles.calibration_artifact",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@calibrationArtifact",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0369",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/canonical/marker-profiles/{profile}/qualify",
+      "name": "setup.omr.templates.canonical.marker_profiles.qualify",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@qualifyMarkerProfile",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0370",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates/verification-runs/{run}",
+      "name": "setup.omr.templates.canonical.verification_runs.status",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@verificationRunStatus",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0373",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates/verification-runs/{run}/assets/{asset}/{sha256?}",
+      "name": "setup.omr.templates.canonical.verification_runs.assets.show",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@verificationRunAsset",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0374",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/verification-runs/{run}/capture",
+      "name": "setup.omr.templates.canonical.verification_runs.capture",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@submitPhysicalCapture",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0375",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/verification-runs/{run}/captures/{capture}/items/{item}/review",
+      "name": "setup.omr.templates.canonical.verification_runs.captures.items.review",
+      "action": "App\\Http\\Controllers\\Setup\\OmrVerificationItemReviewController@store",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0376",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/verification-runs/{run}/captures/{capture}/select",
+      "name": "setup.omr.templates.canonical.verification_runs.captures.select",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@selectPhysicalAttempt",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0377",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/verification-runs/{run}/challenge/regenerate",
+      "name": "setup.omr.templates.canonical.verification_runs.challenge.regenerate",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@regeneratePhysicalChallenge",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0378",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/verification-runs/{run}/challenge/restart",
+      "name": "setup.omr.templates.canonical.verification_runs.challenge.restart",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@restartPhysicalChallenge",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0379",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates/verification-runs/{run}/diagnostic-report",
+      "name": "setup.omr.templates.canonical.verification_runs.diagnostic_report",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@diagnosticReport",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0380",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates/verification-runs/{run}/diagnostic-report/export",
+      "name": "setup.omr.templates.canonical.verification_runs.diagnostic_report.export",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@exportDiagnosticReport",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0381",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates/verification-runs/{run}/evidence",
+      "name": "setup.omr.templates.canonical.verification_runs.evidence",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@verificationEvidence",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0382",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/verification-runs/{run}/methods/{method}/pages/{page}/retake",
+      "name": "setup.omr.templates.canonical.verification_runs.pages.retake",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@retakePhysicalPage",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0383",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/verification-runs/{run}/prepare-print",
+      "name": "setup.omr.templates.canonical.verification_runs.prepare_print",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@preparePrint",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0384",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/verification-runs/{run}/print",
+      "name": "setup.omr.templates.canonical.verification_runs.print",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@markChallengePrinted",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0385",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/verification-runs/{run}/qualify",
+      "name": "setup.omr.templates.canonical.verification_runs.qualify",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@physicalQualification",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0386",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/verification-runs/{run}/retry",
+      "name": "setup.omr.templates.canonical.verification_runs.retry",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@retryVerificationRun",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0387",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/verification-runs/{run}/review",
+      "name": "setup.omr.templates.canonical.verification_runs.review",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@reviewPhysicalCapture",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0388",
+      "audit_domain": "omr"
+    }
+  ]
+}

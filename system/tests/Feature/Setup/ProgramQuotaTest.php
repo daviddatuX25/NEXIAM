@@ -5,9 +5,9 @@ use App\Models\Foundation\AuditEvent;
 use App\Models\Foundation\Program;
 use App\Models\Foundation\ProgramQuota;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 use Database\Seeders\ProgramQuotaSeeder;
 use Illuminate\Support\Str;
-use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
     config()->set('admission.quota_writes_enabled', true);

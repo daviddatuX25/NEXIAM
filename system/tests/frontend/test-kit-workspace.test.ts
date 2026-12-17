@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import TestKitShow from '../../resources/js/Pages/Setup/TestKits/Show.svelte';
+import { walkthroughLaunchBlocked } from '../../resources/js/lib/walkthrough/coordinator';
 
 const { post, put } = vi.hoisted(() => ({ post: vi.fn(), put: vi.fn() }));
 vi.mock('@inertiajs/svelte', async (importOriginal) => {
@@ -69,9 +70,9 @@ function props(overrides: Record<string, unknown> = {}) {
         kit_context: { back_url: '/setup/exam-materials/test-kits?filter=mine' },
         actions: {
             index: '/setup/exam-materials/test-kits?filter=mine',
-            test_setup: '/setup/exam-materials/test-kits/41/test-setup?context=kit',
-            answer_sheet: '/setup/exam-materials/answer-sheets?test_kit_id=41',
-            booklet: '/setup/exam-materials/booklets?test_kit_id=41',
+            test_setup: '/setup/exam-materials/test-kits/41/test-setup?test_kit_id=41&preparation_id=12',
+            answer_sheet: '/setup/exam-materials/answer-sheets?test_kit_id=41&preparation_id=12',
+            booklet: '/setup/exam-materials/booklets/5?test_kit_id=41&preparation_id=12&booklet_version_id=11&booklet_set_id=17',
             save_preparation: '/setup/exam-materials/test-kits/41/preparation',
             assemble: '/setup/exam-materials/test-kits/41/assemble',
             select_receipt: '/setup/exam-materials/test-kits/41/select-receipt',
@@ -94,18 +95,43 @@ describe('Test Kit workspace', () => {
         expect(within(setup).queryByText(/Matches selected Answer Sheet|No booklet matches this Answer Sheet/)).toBeNull();
 
         const setupUrl = new URL(view.getByRole('link', { name: /Configure Test Setup/ }).getAttribute('href') ?? '', 'http://localhost:3000');
-        const answerSheetsUrl = new URL(view.getByRole('link', { name: /Manage Answer Sheets/ }).getAttribute('href') ?? '', 'http://localhost:3000');
-        const bookletsUrl = new URL(view.getByRole('link', { name: /Manage Question Booklets/ }).getAttribute('href') ?? '', 'http://localhost:3000');
+        const answerSheetsUrl = new URL(view.getByRole('link', { name: 'Open Answer Sheet catalog' }).getAttribute('href') ?? '', 'http://localhost:3000');
+        const bookletsUrl = new URL(view.getByRole('link', { name: 'Open selected Booklet · Booklet A · v6' }).getAttribute('href') ?? '', 'http://localhost:3000');
         const backUrl = new URL(view.getByRole('link', { name: 'Back to Test Kits' }).getAttribute('href') ?? '', 'http://localhost:3000');
         expect(setupUrl.pathname).toBe('/setup/exam-materials/test-kits/41/test-setup');
-        expect(setupUrl.searchParams.get('context')).toBe('kit');
+        expect(setupUrl.searchParams.get('test_kit_id')).toBe('41');
+        expect(setupUrl.searchParams.get('preparation_id')).toBe('12');
         expect(answerSheetsUrl.pathname).toBe('/setup/exam-materials/answer-sheets');
-        expect(bookletsUrl.pathname).toBe('/setup/exam-materials/booklets');
+        expect(answerSheetsUrl.searchParams.get('preparation_id')).toBe('12');
+        expect(bookletsUrl.pathname).toBe('/setup/exam-materials/booklets/5');
+        expect(bookletsUrl.searchParams.get('booklet_version_id')).toBe('11');
+        expect(bookletsUrl.searchParams.get('booklet_set_id')).toBe('17');
+        expect(bookletsUrl.searchParams.get('preparation_id')).toBe('12');
         expect(backUrl.pathname).toBe('/setup/exam-materials/test-kits');
         expect(backUrl.searchParams.get('filter')).toBe('mine');
         expect((view.getByRole('button', { name: 'Lock' }) as HTMLButtonElement).disabled).toBe(false);
         expect(view.queryByRole('link', { name: /Trial|Activate/i })).toBeNull();
         expect(view.queryByRole('button', { name: /Activate/i })).toBeNull();
+    });
+
+    it("opens the catalog only without a saved Booklet and respects unavailable access", async () => {
+        const preparation = {
+            ...props().preparation,
+            selected: { ...props().preparation.selected, booklet: null },
+            selections: { ...props().preparation.selections, booklet_version_id: null, booklet_set_id: null },
+        };
+        const catalog = "/setup/exam-materials/booklets?test_kit_id=41&preparation_id=12";
+        const view = render(TestKitShow, { props: props({
+            preparation,
+            actions: { ...props().actions, booklet: catalog },
+        }) });
+
+        const link = view.getByRole("link", { name: "Open Booklet catalog" });
+        expect(new URL(link.getAttribute("href") ?? "", "http://localhost:3000").href)
+            .toBe(new URL(catalog, "http://localhost:3000").href);
+        expect(view.queryByRole("link", { name: /Open selected Booklet/ })).toBeNull();
+        await view.rerender(props({ preparation, actions: { ...props().actions, booklet: null } }));
+        expect(view.queryByRole("link", { name: /Open Booklet catalog|Open selected Booklet/ })).toBeNull();
     });
 
     it('selects an explicit approved Test Setup without copying or inferring its declaration', async () => {
@@ -135,7 +161,7 @@ describe('Test Kit workspace', () => {
                 selections: { ...props().preparation.selections, test_instrument_version_id: 19 },
             },
         }));
-        await fireEvent.click(view.getByRole('button', { name: 'Save', exact: true }));
+        await fireEvent.click(view.getByRole('button', { name: 'Save' }));
         expect(put).toHaveBeenCalledTimes(2);
         expect(put.mock.calls[1][1]).toMatchObject({
             preparation_id: 12,
@@ -184,7 +210,7 @@ describe('Test Kit workspace', () => {
 
         const selector = view.getByLabelText('Select approved Test Setup') as HTMLSelectElement;
         expect(selector.value).toBe('336');
-        await fireEvent.click(view.getByRole('button', { name: 'Save', exact: true }));
+        await fireEvent.click(view.getByRole('button', { name: 'Save' }));
         expect(put).toHaveBeenCalledTimes(1);
         expect(put.mock.calls[0][1]).toMatchObject({
             preparation_id: 106,
@@ -231,18 +257,32 @@ describe('Test Kit workspace', () => {
     it('retains receipt selection in More actions without introducing an activation action', async () => {
         const view = render(TestKitShow, { props: props({
             preparation: null,
-            test_kit_version: { status: 'candidate', version_number: 3, revision: 7, selected_acceptance_receipt_id: null },
+            test_kit_version: { id: 81, status: 'candidate', version_number: 3, revision: 7, selected_acceptance_receipt_id: null },
             test_profile: { display_name: 'Reasoning Profile', subtests_count: 5, form_code: 'RP-A', version_number: 2, status: 'Approved' },
             answer_sheet: { title: 'Two-page answer sheet', total_pages: 2, total_bubbles: 120, version_number: 4, status: 'Compiled', preview_url: '/answer-sheets/version/14/preview' },
             booklet: { title: 'Booklet A', set_code: 'A', total_keys: 5, version_number: 6, status: 'Finalized', workspace_url: '/booklets/family/11' },
             trial: {},
             recent_receipts: [{ id: 81, result: 'passed' }],
             readiness: {},
-            actions: { ...props().actions, select_receipt: '/setup/exam-materials/test-kits/41/select-receipt' },
+            actions: {
+                ...props().actions,
+                test_setup: '/setup/exam-materials/test-kits/41/test-setup?test_kit_id=41&test_kit_version_id=81',
+                select_receipt: '/setup/exam-materials/test-kits/41/select-receipt',
+                booklet: '/setup/exam-materials/booklets?test_kit_id=41&test_kit_version_id=81',
+            },
         }) });
 
         expect(view.queryByRole('link', { name: /Trial/i })).toBeNull();
         expect(view.queryByRole('button', { name: /Activate/i })).toBeNull();
+        const setupUrl = new URL(view.getByRole('link', { name: 'View locked Test Setup' }).getAttribute('href') ?? '', 'http://localhost:3000');
+        expect(setupUrl.searchParams.get('test_kit_version_id')).toBe('81');
+        expect(setupUrl.searchParams.has('preparation_id')).toBe(false);
+        expect(view.queryByRole('link', { name: /Configure Test Setup/ })).toBeNull();
+        const catalogUrl = new URL(view.getByRole('link', { name: 'Open Booklet catalog' }).getAttribute('href') ?? '', 'http://localhost:3000');
+        expect(catalogUrl.pathname).toBe('/setup/exam-materials/booklets');
+        expect(catalogUrl.searchParams.get('test_kit_version_id')).toBe('81');
+        const keyWorkspaceUrl = new URL(view.getByRole('link', { name: 'Edit Answer Keys' }).getAttribute('href') ?? '', 'http://localhost:3000');
+        expect(keyWorkspaceUrl.pathname).toBe('/booklets/family/11');
         const details = view.container.querySelector('details') as HTMLDetailsElement;
         expect(details.open).toBe(false);
         await fireEvent.click(within(details).getByText('More'));
@@ -253,4 +293,50 @@ describe('Test Kit workspace', () => {
         expect(post.mock.calls[0][0]).toBe('/setup/exam-materials/test-kits/41/select-receipt');
         expect(post.mock.calls[0][1]).toMatchObject({ acceptance_receipt_id: '81', expected_revision: 7 });
     });
+    it('blocks replay while preparation selections differ from the saved state', async () => {
+        put.mockImplementation((_url, _payload, options) => options.onFinish());
+        const view = render(TestKitShow, { props: props() });
+        const pageSurface = view.container.querySelector<HTMLElement>('[data-walkthrough-dirty]');
+
+        if (!pageSurface) {
+            throw new Error('Expected the Test Kit page surface.');
+        }
+        Object.defineProperty(pageSurface, 'getBoundingClientRect', {
+            configurable: true,
+            value: () => ({
+                x: 0,
+                y: 0,
+                top: 0,
+                right: 100,
+                bottom: 100,
+                left: 0,
+                width: 100,
+                height: 100,
+                toJSON: () => ({}),
+            }),
+        });
+
+        expect(pageSurface.getAttribute('data-walkthrough-dirty')).toBe('false');
+        expect(walkthroughLaunchBlocked()).toBe(false);
+
+        const selector = view.getByLabelText('Select approved Test Setup') as HTMLSelectElement;
+        await fireEvent.change(selector, { target: { value: '19' } });
+        selector.blur();
+        expect(pageSurface.getAttribute('data-walkthrough-dirty')).toBe('true');
+        expect(walkthroughLaunchBlocked()).toBe(true);
+
+        const savedPreparation = {
+            ...props().preparation,
+            revision: 8,
+            selections: {
+                ...props().preparation.selections,
+                test_instrument_version_id: 19,
+            },
+        };
+        await view.rerender(props({ preparation: savedPreparation }));
+
+        expect(pageSurface.getAttribute('data-walkthrough-dirty')).toBe('false');
+        expect(walkthroughLaunchBlocked()).toBe(false);
+    });
+
 });

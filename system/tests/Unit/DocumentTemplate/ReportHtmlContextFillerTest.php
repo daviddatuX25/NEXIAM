@@ -1,6 +1,7 @@
 <?php
 
 use App\DocumentTemplate\Rendering\ReportHtmlContextFiller;
+use App\Reports\Surfaces\CustomDocumentSurface;
 
 test('it escapes dynamic context values containing markup', function (): void {
     $html = '<p>{{ applicant_name }}</p><p>{{ program_title }}</p><p>{{ notes }}</p>';
@@ -60,8 +61,27 @@ test('it replaces pagination aliases and removes unmatched tokens', function ():
     );
 
     expect($result)
-        ->toContain('data-nexiam-page-footer="page_i"')
-        ->toContain('data-nexiam-page-footer="page_all"')
+        ->toContain('class="nexiam-page-footer-page_i"')
+        ->toContain('class="nexiam-page-footer-page_all"');
+    expect(substr_count($result, 'class="nexiam-page-footer-page_i"'))->toBe(2);
+    expect(substr_count($result, 'class="nexiam-page-footer-page_all"'))->toBe(2);
+    expect($result)->not->toContain('>1</span>');
+    expect($result)
         ->not->toContain('{{ non_existent }}')
         ->not->toContain('non_existent');
+});
+
+test('it fills a custom office roster with illustrative rows in preview html', function (): void {
+    $html = '<table><tbody><tr><td>{{qualifiers.row_no}}</td><td>{{qualifiers.reference_code}}</td><td>{{qualifiers.applicant_name}}</td><td>{{qualifiers.program_code}}</td></tr></tbody></table>';
+    $context = (new CustomDocumentSurface)->sampleContext();
+
+    $result = (new ReportHtmlContextFiller)->fill($html, $context);
+
+    expect($result)->toBe(
+        '<table><tbody>'
+        .'<tr><td>1</td><td>SAMPLE-001</td><td>Sample Applicant A</td><td>BSCS</td></tr>'
+        .'<tr><td>2</td><td>SAMPLE-002</td><td>Sample Applicant B</td><td>BSEd</td></tr>'
+        .'<tr><td>3</td><td>SAMPLE-003</td><td>Sample Applicant C</td><td>BSIT</td></tr>'
+        .'</tbody></table>',
+    );
 });

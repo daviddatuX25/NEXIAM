@@ -2,20 +2,11 @@
 
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ComponentProps } from 'svelte';
 import SearchSuggestionDropdown from '../../resources/js/Components/kit/SearchSuggestionDropdown.svelte';
 
-type DropdownHandle = {
-    handleInput(value: string): void;
-    handleFocus(): void;
-    handleBlur(event: FocusEvent): void;
-    dismiss(): void;
-    handleKeydown(event: KeyboardEvent): void;
-    isExpanded(): boolean;
-    listboxIdentifier(): string | undefined;
-    activeDescendantId(): string | undefined;
-};
-type DropdownProps = Record<string, unknown> & { search: string };
 
+type DropdownProps = ComponentProps<typeof SearchSuggestionDropdown>;
 type DropdownInputHarness = {
     input: HTMLInputElement;
     props: DropdownProps;
@@ -110,7 +101,7 @@ async function flushMicrotasks() {
     await Promise.resolve();
 }
 
-function mountDropdown(overrides: Record<string, unknown> = {}) {
+function mountDropdown(overrides: Partial<DropdownProps> = {}) {
     const input = document.createElement('input');
     document.body.append(input);
     const onactivate = vi.fn();
@@ -120,7 +111,7 @@ function mountDropdown(overrides: Record<string, unknown> = {}) {
         domainContext: 'monitoring',
         tab: 'active',
         date: '2026-10-08',
-        roomId: 44,
+        examSessionId: 41,
         contextKey: 'principal:7|workspace:operational',
         onactivate,
         oninteractionchange,
@@ -129,7 +120,7 @@ function mountDropdown(overrides: Record<string, unknown> = {}) {
         inputRef: input,
     };
     const view = render(SearchSuggestionDropdown, { props });
-    const component = view.component as unknown as DropdownHandle;
+    const component = view.component;
 
     input.setAttribute('role', 'combobox');
     input.setAttribute('aria-autocomplete', 'list');
@@ -140,11 +131,11 @@ function mountDropdown(overrides: Record<string, unknown> = {}) {
     input.addEventListener('focus', () => {
         component.handleFocus();
     });
-    input.addEventListener('blur', (event) => {
-        component.handleBlur(event as FocusEvent);
+    input.addEventListener('blur', (event: FocusEvent) => {
+        component.handleBlur(event);
     });
-    input.addEventListener('keydown', (event) => {
-        component.handleKeydown(event as KeyboardEvent);
+    input.addEventListener('keydown', (event: KeyboardEvent) => {
+        component.handleKeydown(event);
     });
 
     return {

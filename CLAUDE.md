@@ -227,3 +227,13 @@ This project has domain-specific skills available. You MUST activate the relevan
 
 </laravel-boost-guidelines>
 
+## Agent skills
+
+### Issue tracker
+
+Ask Matt tickets live in this repo's GitHub Issues and use `gh`; approved OpenSpec changes remain the authority for implementation scope. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context layout. Read relevant `CONTEXT.md` and `docs/adr/` files if added; NEXIAM's permanent project context and OpenSpec rules remain binding. See `docs/agents/domain.md`.
+

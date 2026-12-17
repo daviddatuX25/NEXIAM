@@ -25,6 +25,7 @@ class ApplicantOfficeInquiry extends Model
         'status' => self::STATUS_OPEN,
         'latest_message_sequence' => 0,
         'guest_last_read_sequence' => 0,
+        'handler_version' => 0,
     ];
 
     protected $fillable = [
@@ -42,6 +43,7 @@ class ApplicantOfficeInquiry extends Model
         'created_by_user_id',
         'closed_by_user_id',
         'closed_at',
+        'predecessor_inquiry_id',
         'created_at',
         'updated_at',
     ];
@@ -54,7 +56,10 @@ class ApplicantOfficeInquiry extends Model
         return [
             'latest_message_sequence' => 'integer',
             'guest_last_read_sequence' => 'integer',
+            'handler_version' => 'integer',
             'closed_at' => 'datetime',
+            'handler_claimed_at' => 'datetime',
+            'handler_released_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];
@@ -111,6 +116,46 @@ class ApplicantOfficeInquiry extends Model
     public function closedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'closed_by_user_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function handler(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'handler_user_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function handlerClaimedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'handler_claimed_by_user_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function handlerReleasedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'handler_released_by_user_id');
+    }
+
+    /**
+     * @return BelongsTo<ApplicantOfficeInquiry, $this>
+     */
+    public function predecessor(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'predecessor_inquiry_id');
+    }
+
+    /**
+     * @return HasMany<ApplicantOfficeInquiry, $this>
+     */
+    public function followups(): HasMany
+    {
+        return $this->hasMany(self::class, 'predecessor_inquiry_id');
     }
 
     /**

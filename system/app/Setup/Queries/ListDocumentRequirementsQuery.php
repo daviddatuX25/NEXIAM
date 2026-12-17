@@ -27,6 +27,7 @@ final class ListDocumentRequirementsQuery
         $status = $filters['status'] ?? null;
 
         $requirements = IntakeRequirement::query()
+            ->with('currentPolicy')
             ->where('institution_id', $institutionId)
             ->when($search !== null, function (Builder $query) use ($search): void {
                 $escapedSearch = addcslashes($search, '%_\\');
@@ -38,7 +39,13 @@ final class ListDocumentRequirementsQuery
                 });
             })
             ->when($track !== null, fn (Builder $query): Builder => $query->where('applicant_track', $track))
-            ->when($kind !== null, fn (Builder $query): Builder => $query->where('item_kind', $kind))
+            ->when($kind !== null, function (Builder $query) use ($kind): void {
+                if ($kind === IntakeRequirement::KIND_OTHER) {
+                    $query->whereIn('item_kind', [IntakeRequirement::KIND_OTHER, IntakeRequirement::KIND_CONTAINER]);
+                } else {
+                    $query->where('item_kind', $kind);
+                }
+            })
             ->when($mandatory !== null, fn (Builder $query): Builder => $query->where('is_mandatory', $mandatory === 'mandatory'))
             ->when($status !== null, fn (Builder $query): Builder => $query->where('is_active', $status === 'active'))
             ->orderBy('sort_order')
@@ -49,12 +56,17 @@ final class ListDocumentRequirementsQuery
                 'id' => $requirement->id,
                 'code' => $requirement->code,
                 'label' => $requirement->label,
+                'details_plain_text' => $requirement->details_plain_text,
                 'applicant_track' => $requirement->applicant_track,
                 'item_kind' => $requirement->item_kind,
+                'display_kind' => $requirement->displayKind(),
                 'is_mandatory' => $requirement->is_mandatory,
                 'is_active' => $requirement->is_active,
                 'sort_order' => $requirement->sort_order,
                 'version' => $requirement->version,
+                'online_submission_enabled' => (bool) ($requirement->currentPolicy?->online_submission_enabled ?? false),
+                'show_optional_upload_on_apply' => (bool) ($requirement->currentPolicy?->show_optional_upload_on_apply ?? false),
+                'include_photo_on_official_form' => (bool) ($requirement->currentPolicy?->include_photo_on_official_form ?? false),
             ]);
 
         return [

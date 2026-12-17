@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-10-01
+name: direct-and-scheduled-consultation-cohesion
+context: |
+  Dual-modality Consultation (Stage 6): unified handling of scheduled consultation sessions and instant direct walk-in consultations, with relaxed assignment invariants, zero-friction lookup modal, ambient QR/search, and real-time Program Head intake visibility.

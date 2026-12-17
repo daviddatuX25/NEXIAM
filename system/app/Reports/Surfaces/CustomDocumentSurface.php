@@ -35,7 +35,7 @@ final class CustomDocumentSurface implements DocumentSurfaceInterface
     /** @return list<string> */
     public function repeatingRegions(): array
     {
-        return ['custom_rows', 'qualifiers_or_clearance_roster', 'passing_or_score_roster', 'session_examinee_roster', 'program_quota_rows'];
+        return ['custom_rows', 'qualifiers_or_clearance_roster', 'passing_or_score_roster', 'session_examinee_roster', 'session_examinees', 'consultation_or_placement_roster', 'program_quota_rows'];
     }
 
     /** @return array<string, mixed> */
@@ -72,6 +72,14 @@ final class CustomDocumentSurface implements DocumentSurfaceInterface
                 'session_examinees.exam_date',
                 'session_examinees.room_name',
                 'session_examinees.seat_label',
+                'consultation_or_placement_roster.row_no',
+                'consultation_or_placement_roster.reference_code',
+                'consultation_or_placement_roster.applicant_name',
+                'consultation_or_placement_roster.program_code',
+                'consultation_or_placement_roster.appointment_status',
+                'consultation_or_placement_roster.consultation_decision',
+                'consultation_or_placement_roster.result_issued_status',
+                'consultation_or_placement_roster.signature',
                 'program_quota_rows.program_code',
                 'program_quota_rows.program_name',
                 'program_quota_rows.department_code',
@@ -112,8 +120,73 @@ final class CustomDocumentSurface implements DocumentSurfaceInterface
             'remaining_quota_slots' => '6',
             'page_i' => '1',
             'page_all' => '1',
+            'release_session_code' => 'REL-2026-01',
+            'release_date' => 'October 28, 2026',
+            'release_time_window' => '9:00 AM',
+            'release_room_name' => 'Guidance Counseling Room 1',
+            'release_appointment_status' => 'Assigned',
+            'result_readiness_status' => 'Ready',
+            'result_issued_status' => 'Issued',
+            'result_issued_at' => 'October 28, 2026 10:15 AM',
+            'consultation_decision' => 'Endorsed to first-choice program',
+            'counselor_name' => 'Maria Clara, RGC',
+            'endorsed_program_name' => 'BSCS',
+            'qualifiers' => [
+                [
+                    'row_no' => '1',
+                    'reference_code' => 'SAMPLE-001',
+                    'applicant_name' => 'Sample Applicant A',
+                    'strand' => 'STEM',
+                    'gwa' => '88.50',
+                    'program_code' => 'BSCS',
+                    'admission_status' => 'Accepted',
+                    'accepted_at' => '2026-10-13',
+                ],
+                [
+                    'row_no' => '2',
+                    'reference_code' => 'SAMPLE-002',
+                    'applicant_name' => 'Sample Applicant B',
+                    'strand' => 'HUMSS',
+                    'gwa' => '84.25',
+                    'program_code' => 'BSEd',
+                    'admission_status' => 'Accepted',
+                    'accepted_at' => '2026-10-13',
+                ],
+                [
+                    'row_no' => '3',
+                    'reference_code' => 'SAMPLE-003',
+                    'applicant_name' => 'Sample Applicant C',
+                    'strand' => 'ABM',
+                    'gwa' => '91.00',
+                    'program_code' => 'BSIT',
+                    'admission_status' => 'Pending',
+                    'accepted_at' => '2026-10-14',
+                ],
+            ],
             'custom_rows' => [
                 ['custom_note' => 'Sample office document note.'],
+            ],
+            'consultation_or_placement_roster' => [
+                [
+                    'row_no' => '1',
+                    'reference_code' => 'SAMPLE-001',
+                    'applicant_name' => 'Sample Applicant A',
+                    'program_code' => 'BSCS',
+                    'appointment_status' => 'Assigned',
+                    'consultation_decision' => 'Endorsed to first-choice program',
+                    'result_issued_status' => 'Issued',
+                    'signature' => 'Applicant signature',
+                ],
+            ],
+            'session_examinees' => [
+                [
+                    'row_no' => '1',
+                    'reference_code' => 'SAMPLE-001',
+                    'applicant_name' => 'Sample Applicant A',
+                    'exam_date' => 'October 13, 2026',
+                    'room_name' => 'Room 1',
+                    'seat_label' => 'A-01',
+                ],
             ],
         ];
     }

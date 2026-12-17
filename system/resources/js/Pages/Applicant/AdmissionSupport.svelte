@@ -3,6 +3,9 @@
   import ApplicantLayout from '@/Pages/Applicant/ApplicantLayout.svelte';
   import CaseConversation from '@/Components/Admission/CaseConversation.svelte';
   import OfficeInquiryWorkspace from '@/Components/Admission/OfficeInquiryWorkspace.svelte';
+  import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+  import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+  import { resolvePageGuide } from '@/lib/walkthrough/page-guides';
   import { onMount } from 'svelte';
   import NavBadge from '@/Components/kit/NavBadge.svelte';
   import { subscribeRealtimePulse } from '@/lib/realtime-pulse.svelte';
@@ -235,6 +238,10 @@
       && Array.isArray(destinations)
       && destinations.length > 0,
   );
+  let messagesGuideOpen = $state(false);
+  const messagesGuide = $derived(resolvePageGuide('Applicant/AdmissionSupport', '', {
+    groups_available, active_group, case_selected, case_snapshot, initial, staff_mode, urls, destinations,
+  }));
 
   let localSearch = $state('');
 
@@ -383,20 +390,22 @@
 </svelte:head>
 
 <ApplicantLayout title="Messages">
-  <div class="space-y-4">
+  <div class="space-y-4" data-xiam-surface="page:Applicant/AdmissionSupport">
     <!-- PAGE HEADER -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div class="space-y-0.5">
         <div class="flex items-center gap-2">
           <MessageSquare class="size-6 text-primary" aria-hidden="true" />
-          <h1 class="text-2xl font-semibold tracking-tight">Messages</h1>
+          <h1 class="text-2xl font-semibold tracking-tight" data-tour="applicant-messages-heading" data-tour-spotlight>Messages</h1>
+          <TourTriggerGlyph tourKey="page:Applicant/AdmissionSupport" label="Messages guide" location="beside the Messages heading" onclick={() => (messagesGuideOpen = true)} />
+          <XiamNpcDialog tourKey="page:Applicant/AdmissionSupport" definition={messagesGuide} bind:open={messagesGuideOpen} />
         </div>
         <p class="text-sm text-muted-foreground">
           Institutional admission communications and inquiry records.
         </p>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2" data-tour="messages-quick-links" data-tour-spotlight>
         <Link
           href="/faqs"
           class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -428,6 +437,8 @@
       <div class="flex flex-col md:flex-row min-h-[580px] rounded-xl border border-border bg-card overflow-hidden">
         <!-- LIST RAIL: visible on desktop; on mobile visible only when !hasSelectedDetail -->
         <div
+          data-tour="messages-channels"
+          data-tour-spotlight
           class="{hasSelectedDetail ? 'hidden md:flex' : 'flex'} w-full md:w-80 lg:w-96 shrink-0 md:border-r border-border flex-col bg-card"
         >
           <!-- GROUP SELECTOR TABS (Rendered only when both groups are allowed) -->
@@ -621,6 +632,8 @@
 
         <!-- DETAIL PANE: visible on desktop; on mobile visible only when hasSelectedDetail -->
         <div
+          data-tour="messages-detail-pane"
+          data-tour-spotlight
           class="{hasSelectedDetail ? 'flex' : 'hidden md:flex'} flex-1 flex-col min-w-0 bg-background/50"
         >
           {#if active_group === 'program_support'}

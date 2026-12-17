@@ -7,11 +7,12 @@
      */
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
     import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
-    import HeaderActions from '@/Components/kit/HeaderActions.svelte';
+    import ResponsiveSessionActions from '@/Components/kit/ResponsiveSessionActions.svelte';
     import ActionDropdown from '@/Components/kit/ActionDropdown.svelte';
     import ApplicantCredentialHandoffCard from '@/Components/Admission/ApplicantCredentialHandoffCard.svelte';
     import DocumentRequirementsPanel from '@/Components/Admission/DocumentRequirementsPanel.svelte';
     import ApplicantActionsMenu from '@/Components/Admission/ApplicantActionsMenu.svelte';
+    import AdmissionEducationFacts from '@/Components/Admission/AdmissionEducationFacts.svelte';
     import PrintDocumentsSlot from '@/Components/DocumentTemplate/PrintDocumentsSlot.svelte';
     import { Badge } from '@/Components/ui/badge';
     import { Button } from '@/Components/ui/button';
@@ -31,7 +32,8 @@
         ADMISSION_RECONSIDER_SUGGESTIONS,
         ADMISSION_REISSUE_KEY_SUGGESTIONS,
     } from '@/lib/reason-suggestions.js';
-    import { router } from '@inertiajs/svelte';
+    import { Link, router } from '@inertiajs/svelte';
+    import { displayApplicationNumber } from '@/lib/application-number';
     import {
         Archive,
         BadgeInfo,
@@ -50,10 +52,10 @@
         MapPin,
         Phone,
         RotateCcw,
-        School,
         Sparkles,
         Undo2,
         User,
+        ShieldCheck,
         XCircle,
     } from 'lucide-svelte';
 
@@ -196,9 +198,6 @@
                 : null,
         ].filter(Boolean),
     );
-    const hasSecondaryActions = $derived(
-        Boolean(canEditFields || canAuthorizeAmend || overflowItems.length > 0),
-    );
     const addressLine = $derived(
         [
             attempt.address?.line,
@@ -209,6 +208,14 @@
             .filter(Boolean)
             .join(', ') || '—',
     );
+    function formatDeclaration(val) {
+        if (!val) return 'Unanswered';
+        if (val === 'yes') return 'Yes';
+        if (val === 'no') return 'No';
+        if (val === 'prefer_not_to_disclose') return 'Prefer not to disclose';
+        return val;
+    }
+
 
     const preferenceList = $derived(
         attempt.program_preferences?.length
@@ -224,20 +231,26 @@
         return match?.name ?? null;
     }
 
-    function statusVariant(status) {
+    function statusTone(status) {
         switch (status) {
             case 'accepted':
-                return 'default';
+                return 'success';
+            case 'pending':
             case 'needs_correction':
-                return 'outline';
+                return 'warning';
             case 'dismissed':
-                return 'destructive';
+                return 'danger';
+            case 'archived':
+                return 'muted';
             default:
-                return 'secondary';
+                return 'muted';
         }
     }
 
     function statusLabel(status) {
+        if (status === 'pending' && attempt?.exam_scheduling_requires_acceptance === false) {
+            return 'Direct-to-Exam · Docs Pending';
+        }
         const labels = {
             pending: 'Pending',
             needs_correction: 'Needs correction',
@@ -367,86 +380,63 @@
 
     const breadcrumbs = [
         { label: 'Admissions', href: '/admissions' },
-        { label: attempt.reference_code ?? 'Application' },
+        { label: attempt.reference_code ? displayApplicationNumber(attempt.reference_code) : 'Application' },
     ];
 </script>
 
-<svelte:head><title>{attempt.reference_code} · Admissions</title></svelte:head>
+<svelte:head><title>{displayApplicationNumber(attempt.reference_code)} · Admissions</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Admission/Show">
         <PageHeaderBar
             title={attempt.applicant_name}
-            description={`Reference ${attempt.reference_code} · v${attempt.version} · ${attempt.cycle?.name ?? 'Cycle —'}`}
+            description={`Application No. ${displayApplicationNumber(attempt.reference_code)} · v${attempt.version} · ${attempt.cycle?.name ?? 'Cycle —'}`}
+            tourKey="page:Admission/Show"
+            class="sm:flex-wrap [&>div:first-child]:sm:min-w-[min(100%,20rem)] [&>div:last-child]:ml-auto [&>div:last-child]:justify-end"
         >
             {#snippet actions()}
+                <div class="flex flex-wrap items-center gap-2" data-tour="admission-show-actions-bar" data-tour-spotlight>
                 <Badge
-                    variant={statusVariant(attempt.status)}
-                    class="shrink-0 text-sm capitalize"
+                    variant={statusTone(attempt.status)}
+                    appearance="status"
                 >
                     {statusLabel(attempt.status)}
                 </Badge>
-                {#snippet secondaryActionsSnippet()}
-                    {#if canEditFields || canAuthorizeAmend}
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            class="min-h-10 gap-1.5"
-                            href={`/admissions/${attempt.id}/edit`}
-                        >
-                            <FileEdit class="size-4" />
-                            {canAuthorizeAmend
-                                ? 'Authorize amendment'
-                                : 'Edit application'}
-                        </Button>
-                    {/if}
-                    {#if overflowItems.length > 0}
-                        <ActionDropdown items={overflowItems} />
-                    {/if}
-                {/snippet}
-                <HeaderActions
-                    secondaryActions={hasSecondaryActions
-                        ? secondaryActionsSnippet
-                        : null}
-                >
-                    {#snippet primaryAction()}
-                        <ApplicantActionsMenu attemptId={attempt.id} context={{ program_code: attempt.admitted_program_code ?? null }} />
+                <ApplicantActionsMenu attemptId={attempt.id} context={{ program_code: attempt.admitted_program_code ?? null }} />
+                <ResponsiveSessionActions compact={true}>
+                    {#snippet primary()}
                         {#if capabilities.accept && canDecide}
-                            <div class="flex flex-wrap items-center gap-2">
-                                <Button
-                                    size="sm"
-                                    class="min-h-10"
-                                    onclick={accept}
-                                >
-                                    <CheckCircle class="mr-1.5 size-4" />Accept
-                                </Button>
-                                {#if canAcceptAndVerifyAll}
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        class="min-h-10 gap-1.5 border-emerald-600/30 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
-                                        title="Accept application and verify all document requirements"
-                                        onclick={() =>
-                                            (acceptAndVerifyOpen = true)}
-                                    >
-                                        <CheckCheck
-                                            class="size-4 text-emerald-600 dark:text-emerald-400"
-                                        />
-                                        Accept & verify all documents
-                                    </Button>
-                                {/if}
-                            </div>
+                            <Button size="sm" class="min-h-[44px]" onclick={accept}>
+                                <CheckCircle class="mr-1.5 size-4" />Accept
+                            </Button>
                         {/if}
                     {/snippet}
-                </HeaderActions>
-                <div
-                    class="shrink-0 [&_button]:min-h-10 [&>button>span]:sr-only sm:[&>button>span]:not-sr-only"
-                >
-                    <PrintDocumentsSlot
-                        slotKey="admissions_applicant_show"
-                        attemptIds={[attempt.id]}
-                        autoStart={true}
-                    />
+                    <div class="flex w-full flex-col gap-2">
+                        {#if capabilities.accept && canDecide && canAcceptAndVerifyAll}
+                            <Button size="sm" variant="outline" class="min-h-[44px] gap-1.5" title="Accept application and verify all document requirements" onclick={() => (acceptAndVerifyOpen = true)}>
+                                <CheckCheck class="size-4" />Accept & verify all documents
+                            </Button>
+                        {/if}
+                        {#if canEditFields || canAuthorizeAmend}
+                            <Button href={`/admissions/${attempt.id}/edit`} variant="outline" class="min-h-[44px] gap-1.5">
+                                <FileEdit class="size-4" />
+                                {canAuthorizeAmend ? 'Authorize amendment' : 'Edit application'}
+                            </Button>
+                        {/if}
+                        {#if overflowItems.length > 0}
+                            <ActionDropdown items={overflowItems.map((item) => item.danger ? { ...item, class: '!text-destructive' } : item)} unrolled={true} />
+                        {/if}
+                        <PrintDocumentsSlot slotKey="admissions_applicant_show" attemptIds={[attempt.id]} autoStart={true}>
+                            {#snippet children({ templates, openTemplate })}
+                                {#each templates as template (template.id)}
+                                    <Button variant="outline" class="min-h-[44px] whitespace-normal text-left" onclick={() => openTemplate(template)}>
+                                        Print {template.name}
+                                    </Button>
+                                {/each}
+                            {/snippet}
+                        </PrintDocumentsSlot>
+                    </div>
+                </ResponsiveSessionActions>
                 </div>
             {/snippet}
         </PageHeaderBar>
@@ -498,6 +488,8 @@
             <div
                 class="min-w-0 space-y-6 lg:col-span-6"
                 data-testid="admission-dossier-left"
+                data-tour="admission-show-dossier-details"
+                data-tour-spotlight
             >
                 <Card.Root>
                     <Card.Header class="border-border/60 border-b pb-4">
@@ -566,38 +558,7 @@
                                           'New student')}
                                 </span>
                             </p>
-                            {#if attempt.last_school_enrolled}
-                                <p class="flex items-start gap-2.5">
-                                    <School
-                                        class="text-muted-foreground mt-0.5 size-4 shrink-0"
-                                    />
-                                    <span>
-                                        <span class="text-muted-foreground"
-                                            >Last school enrolled:</span
-                                        >
-                                        <span
-                                            class="text-foreground font-medium"
-                                        >
-                                            {attempt.last_school_enrolled}
-                                        </span>
-                                    </span>
-                                </p>
-                            {/if}
-                            {#if attempt.strand}
-                                <p class="flex flex-wrap items-center gap-2">
-                                    <BookOpen
-                                        class="text-muted-foreground size-4 shrink-0"
-                                    />
-                                    <span class="text-muted-foreground"
-                                        >SHS strand / previous course:</span
-                                    >
-                                    <span
-                                        class="inline-flex items-center rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300"
-                                    >
-                                        {attempt.strand}
-                                    </span>
-                                </p>
-                            {/if}
+                            <AdmissionEducationFacts facts={attempt} />
                         </div>
 
                         <div class="border-border/50 space-y-2.5 border-t pt-3">
@@ -645,6 +606,38 @@
                         </div>
                     </Card.Content>
                 </Card.Root>
+                {#if attempt.declarations}
+                    <Card.Root>
+                        <Card.Header class="border-border/60 border-b pb-4">
+                            <Card.Title class="flex items-center gap-2 text-base">
+                                <ShieldCheck class="text-primary size-4 shrink-0" />
+                                Status Declarations
+                                <span class="text-xs font-normal text-muted-foreground">(Confidential · Registrar View)</span>
+                            </Card.Title>
+                        </Card.Header>
+                        <Card.Content class="pt-4 text-sm">
+                            <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                                <div>
+                                    <dt class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Indigenous Peoples (IP)</dt>
+                                    <dd class="mt-0.5 font-medium">{formatDeclaration(attempt.declarations.indigenous_peoples_status)}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Person with Disability (PWD)</dt>
+                                    <dd class="mt-0.5 font-medium">{formatDeclaration(attempt.declarations.pwd_status)}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Solo Parent</dt>
+                                    <dd class="mt-0.5 font-medium">{formatDeclaration(attempt.declarations.solo_parent_status)}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs font-medium uppercase tracking-wide text-muted-foreground">4Ps Beneficiary</dt>
+                                    <dd class="mt-0.5 font-medium">{formatDeclaration(attempt.declarations.four_ps_status)}</dd>
+                                </div>
+                            </dl>
+                        </Card.Content>
+                    </Card.Root>
+                {/if}
+
 
                 <Card.Root>
                     <Card.Header class="border-border/60 border-b pb-4">
@@ -749,7 +742,7 @@
                                     class="inline-flex items-center gap-1.5 rounded-md border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300"
                                 >
                                     <BookOpen class="size-3.5 shrink-0" />
-                                    <span>Strand: {attempt.strand}</span>
+                                    <span>{attempt.applicant_type === 'transferee' ? 'Previous course' : 'Strand'}: {attempt.strand}</span>
                                 </span>
                             </div>
                         {/if}
@@ -775,9 +768,9 @@
                                     class="text-muted-foreground size-3.5 shrink-0"
                                 />
                                 <span>
-                                    Reference:
+                                    Application No.:
                                     <span class="text-foreground font-mono"
-                                        >{attempt.reference_code}</span
+                                        >{displayApplicationNumber(attempt.reference_code)}</span
                                     >
                                     · v{attempt.version}
                                 </span>
@@ -874,6 +867,7 @@
                 class="min-w-0 space-y-6 lg:col-span-6"
                 data-testid="admission-dossier-right"
                 data-tour="document-requirements-panel"
+                data-tour-spotlight
             >
                 <DocumentRequirementsPanel
                     attemptId={attempt.id}
@@ -921,11 +915,12 @@
             />
         </div>
         <Dialog.Footer>
-            <Button variant="outline" onclick={() => (dismissOpen = false)}
+            <Button variant="outline" class="min-h-[44px]" onclick={() => (dismissOpen = false)}
                 >Cancel</Button
             >
             <Button
                 variant="destructive"
+                class="min-h-[44px]"
                 disabled={!dismissReason.trim()}
                 onclick={submitDismiss}>Dismiss</Button
             >
@@ -958,10 +953,11 @@
             />
         </div>
         <Dialog.Footer>
-            <Button variant="outline" onclick={() => (requestOpen = false)}
+            <Button variant="outline" class="min-h-[44px]" onclick={() => (requestOpen = false)}
                 >Cancel</Button
             >
             <Button
+                class="min-h-[44px]"
                 disabled={!requestReason.trim()}
                 onclick={submitRequestCorrection}>Send request</Button
             >
@@ -978,10 +974,10 @@
             </Dialog.Description>
         </Dialog.Header>
         <Dialog.Footer>
-            <Button variant="outline" onclick={() => (archiveOpen = false)}
+            <Button variant="outline" class="min-h-[44px]" onclick={() => (archiveOpen = false)}
                 >Cancel</Button
             >
-            <Button onclick={submitArchive}>Archive</Button>
+            <Button class="min-h-[44px]" onclick={submitArchive}>Archive</Button>
         </Dialog.Footer>
     </Dialog.Content>
 </Dialog.Root>
@@ -1010,10 +1006,10 @@
             />
         </div>
         <Dialog.Footer>
-            <Button variant="outline" onclick={() => (reopenOpen = false)}
+            <Button variant="outline" class="min-h-[44px]" onclick={() => (reopenOpen = false)}
                 >Cancel</Button
             >
-            <Button disabled={!reopenReason.trim()} onclick={submitReopen}
+            <Button class="min-h-[44px]" disabled={!reopenReason.trim()} onclick={submitReopen}
                 >Revert</Button
             >
         </Dialog.Footer>
@@ -1047,10 +1043,11 @@
             />
         </div>
         <Dialog.Footer>
-            <Button variant="outline" onclick={() => (reconsiderOpen = false)}
+            <Button variant="outline" class="min-h-[44px]" onclick={() => (reconsiderOpen = false)}
                 >Cancel</Button
             >
             <Button
+                class="min-h-[44px]"
                 disabled={!reconsiderReason.trim()}
                 onclick={submitReconsider}>Reconsider</Button
             >
@@ -1083,10 +1080,10 @@
             />
         </div>
         <Dialog.Footer>
-            <Button variant="outline" onclick={() => (reissueOpen = false)}
+            <Button variant="outline" class="min-h-[44px]" onclick={() => (reissueOpen = false)}
                 >Cancel</Button
             >
-            <Button onclick={submitReissue}>Reissue key</Button>
+            <Button class="min-h-[44px]" onclick={submitReissue}>Reissue key</Button>
         </Dialog.Footer>
     </Dialog.Content>
 </Dialog.Root>
@@ -1120,6 +1117,7 @@
         </div>
         <Dialog.Footer class="flex-col-reverse gap-2 sm:flex-row">
             <Button
+                class="min-h-[44px]"
                 type="button"
                 variant="outline"
                 disabled={isAcceptingAndVerifying}
@@ -1129,7 +1127,7 @@
             </Button>
             <Button
                 type="button"
-                class="bg-emerald-600 text-white hover:bg-emerald-700"
+                class="min-h-[44px]"
                 disabled={isAcceptingAndVerifying}
                 onclick={submitAcceptAndVerifyAll}
             >

@@ -31,6 +31,11 @@ class StaffProfile extends Model
         'active_cycle_code',
         'status',
         'deactivated_at',
+        'first_name',
+        'middle_name',
+        'last_name',
+        'suffix',
+        'credentials',
     ];
 
     /**
@@ -52,6 +57,16 @@ class StaffProfile extends Model
                 $profile->program_codes = [];
             }
         });
+    }
+
+    public function fullName(): ?string
+    {
+        $parts = array_filter(
+            [$this->first_name, $this->middle_name, $this->last_name, $this->suffix],
+            static fn (?string $part): bool => $part !== null && trim($part) !== '',
+        );
+
+        return $parts === [] ? null : implode(' ', array_map(static fn (string $part): string => trim($part), $parts));
     }
 
     public function isAcademic(): bool

@@ -49,14 +49,19 @@ test('admin office navigation is exclusive and has no duplicate destinations', f
 
 test('operational staff cannot access institutional setup while retaining office tools', function (): void {
     seedE2Foundation();
-    foreach ([
-        'registrar.admin@nexiam.test', 'registrar.clerk@nexiam.test',
-        'guidance.counselor@nexiam.test', 'guidance.clerk@nexiam.test',
-    ] as $email) {
+    foreach (['registrar.admin@nexiam.test', 'registrar.clerk@nexiam.test'] as $email) {
         $actor = User::query()->where('email', $email)->firstOrFail();
         foreach (['/admin', '/setup/cycles', '/setup/rooms', '/setup/programs'] as $uri) {
             $this->actingAs($actor)->get($uri)->assertForbidden();
         }
+    }
+
+    foreach (['guidance.counselor@nexiam.test', 'guidance.clerk@nexiam.test'] as $email) {
+        $actor = User::query()->where('email', $email)->firstOrFail();
+        foreach (['/admin', '/setup/cycles', '/setup/programs', '/setup/rooms/create'] as $uri) {
+            $this->actingAs($actor)->get($uri)->assertForbidden();
+        }
+        $this->actingAs($actor)->get('/setup/rooms')->assertOk();
     }
 
     $this->actingAs(User::query()->where('email', 'registrar.admin@nexiam.test')->firstOrFail())

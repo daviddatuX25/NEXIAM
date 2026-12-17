@@ -3,9 +3,15 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+type BeforeEvent = {
+    preventDefault: () => void;
+    detail: { visit: { url: string; method: string } };
+};
 const mockRouterVisit = vi.fn();
 const mockRouterPost = vi.fn();
-const mockRouterOn = vi.fn(() => () => {});
+const mockRouterOn = vi.fn(
+    (_eventName: string, _callback: (event: BeforeEvent) => void) => () => {},
+);
 
 vi.mock('@inertiajs/svelte', async (importOriginal) => {
     const actual = await importOriginal<Record<string, unknown>>();
@@ -16,7 +22,8 @@ vi.mock('@inertiajs/svelte', async (importOriginal) => {
         usePage: () => ({ props: { flash: {}, errors: {} } }),
         router: {
             ...actualRouter,
-            on: (...args: unknown[]) => mockRouterOn(...args),
+            on: (eventName: string, callback: (event: BeforeEvent) => void) =>
+                mockRouterOn(eventName, callback),
             visit: (...args: unknown[]) => mockRouterVisit(...args),
             post: (...args: unknown[]) => mockRouterPost(...args),
         },
@@ -27,11 +34,16 @@ import ConsultationPolicy from '../../resources/js/Pages/Setup/ConsultationPolic
 
 const cycle = { id: 8, label: '2026–2027', is_active: true };
 
-function props(policy = {}, returnTo = null) {
+function props(
+    policy: Record<string, unknown> = {},
+    returnTo: string | null = null,
+    onlineEnabled = true,
+) {
     return {
         academic_cycles: [cycle],
         selected_cycle_id: 8,
         return_to: returnTo,
+        online_consultation_enabled: onlineEnabled,
         policy: {
             normal_method: 'online',
             allow_online_exceptions: false,
@@ -148,5 +160,14 @@ describe('consultation policy setup', () => {
 
         expect(view.getByRole('button', { name: 'Save' })).not.toBeNull();
         expect((view.getByRole('radio', { name: /Online/ }) as HTMLInputElement).checked).toBe(true);
+    });
+    it('hides online policy controls when online consultation is disabled', () => {
+        const view = render(ConsultationPolicy, props({}, null, false));
+
+        expect(view.getByText('Online consultation is disabled.')).not.toBeNull();
+        expect(view.queryByRole('radio', { name: /Online/ })).toBeNull();
+        expect(view.queryByRole('radio', { name: /Face-to-face/ })).toBeNull();
+        expect(view.queryByRole('checkbox', { name: /Allow online exceptions/ })).toBeNull();
+        expect(view.queryByRole('button', { name: 'Save' })).toBeNull();
     });
 });

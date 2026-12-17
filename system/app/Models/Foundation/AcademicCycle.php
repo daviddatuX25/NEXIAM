@@ -10,6 +10,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AcademicCycle extends Model
 {
+    /** @var array{outbound_email_enabled: bool, portal_inbox_enabled: bool, staff_action_alerts_enabled: bool} */
+    public const DEFAULT_COMMUNICATION_MASTER_CONTROLS = [
+        'outbound_email_enabled' => true,
+        'portal_inbox_enabled' => true,
+        'staff_action_alerts_enabled' => true,
+    ];
+
     protected $attributes = [
         'allow_guidance_all_in_one_intake' => false,
     ];

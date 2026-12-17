@@ -5,6 +5,7 @@
         FlaskConical,
         LoaderCircle,
         ShieldCheck,
+        X,
     } from 'lucide-svelte';
     import type {
         OmrWorkbenchCommand,
@@ -29,6 +30,25 @@
     } = $props();
 
     let submitting = $state(false);
+    let finishDialogOpen = $state(false);
+
+    function asRecord(value: unknown): Record<string, unknown> {
+        return value !== null && typeof value === 'object' && !Array.isArray(value)
+            ? value as Record<string, unknown>
+            : {};
+    }
+
+    const context = $derived(asRecord(projection.context));
+    const diagnostic = $derived(projection.execution_kind === 'diagnostic');
+    const mockRehearsal = $derived(
+        diagnostic && context.diagnostic_purpose === 'mock_rehearsal',
+    );
+    const completionReadiness = $derived(asRecord(context.completion_readiness));
+    const readinessInstances = $derived(
+        Array.isArray(completionReadiness.instances)
+            ? completionReadiness.instances.map(asRecord)
+            : [],
+    );
 
     function hasCommand(command: CompletionCommand): boolean {
         return projection.commands.includes(command);
@@ -55,12 +75,16 @@
                 : null;
         }
 
-        if (hasCommand('diagnostic_complete')) {
+        if (mockRehearsal && hasCommand('diagnostic_complete')) {
             return 'diagnostic_complete';
         }
 
         if (hasCommand('diagnostic_compare')) {
             return 'diagnostic_compare';
+        }
+
+        if (hasCommand('diagnostic_complete')) {
+            return 'diagnostic_complete';
         }
 
         return null;
@@ -71,10 +95,10 @@
             return 'Confirm production completion';
         }
         if (command === 'diagnostic_compare') {
-            return 'Compare diagnostic outcome';
+            return mockRehearsal ? 'Finish Mock comparison' : 'Compare diagnostic outcome';
         }
         if (command === 'diagnostic_complete') {
-            return 'Record diagnostic outcome';
+            return mockRehearsal ? 'Finish Mock run' : 'Record diagnostic outcome';
         }
 
         return 'Waiting for review';
@@ -96,6 +120,10 @@
         diagnostic: boolean,
     ): string {
         if (diagnostic) {
+            if (mockRehearsal) {
+                return 'Finish Mock opens a review of all configured instances and pages. It does not produce an official score.';
+            }
+
             if (value?.outcome === 'blocked') {
                 return 'The diagnostic outcome is blocked and remains isolated from production records.';
             }
@@ -110,28 +138,44 @@
         return 'Review the queued sheets and resolve every blocking issue before confirming this production run.';
     }
 
-    async function invokeCompletion(): Promise<void> {
-        const command = completionCommand();
-        if (!command || !onComplete || submitting) {
+    async function submitCompletion(): Promise<void> {
+        const selectedCommand = completionCommand();
+        if (!selectedCommand || !onComplete || submitting || completion !== null) {
             return;
         }
 
         submitting = true;
         try {
-            await onComplete(command);
+            await onComplete(selectedCommand);
+            finishDialogOpen = false;
         } finally {
             submitting = false;
         }
     }
 
-    const diagnostic = $derived(projection.execution_kind === 'diagnostic');
+    function invokeCompletion(): void {
+        if (mockRehearsal) {
+            finishDialogOpen = true;
+            return;
+        }
+
+        void submitCompletion();
+    }
+
+    function closeFinishDialog(): void {
+        if (!submitting) {
+            finishDialogOpen = false;
+        }
+    }
+
     const completion = $derived(projection.completion);
     const command = $derived(completionCommand());
     const completedCaptureCount = $derived(number(completion?.capture_count));
     const readyToComplete = $derived(
         completion === null &&
             command !== null &&
-            onComplete !== undefined,
+            onComplete !== undefined &&
+            (!mockRehearsal || completionReadiness.eligible === true),
     );
     const completionStatus = $derived(
         completion !== null
@@ -214,7 +258,18 @@
             </div>
 </div>
 
-        {#if command && onComplete && completion === null && readyToComplete}
+        {#if mockRehearsal && onComplete && completion === null}
+            <button
+                type="button"
+                class="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                data-omr-finish-mock-entry
+                disabled={submitting}
+                onclick={invokeCompletion}
+            >
+                Finish Mock
+                <ArrowRight class="size-4" aria-hidden="true" />
+            </button>
+        {:else if command && onComplete && completion === null && readyToComplete}
             <button
                 type="button"
                 class="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring inline-flex min-h-8 shrink-0 items-center justify-center gap-2 rounded-md px-3 py-1.5 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
@@ -223,10 +278,7 @@
                 onclick={invokeCompletion}
             >
                 {#if submitting}
-                    <LoaderCircle
-                        class="size-4 animate-spin"
-                        aria-hidden="true"
-                    />
+                    <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
                     Working…
                 {:else}
                     {commandLabel(command)}
@@ -255,3 +307,90 @@
         {/if}
     </div>
 </section>
+
+{#if mockRehearsal && finishDialogOpen}
+    <div
+        class="fixed inset-0 z-[110] flex items-end justify-center bg-black/55 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+        role="presentation"
+    >
+        <section
+            class="border-border bg-card text-card-foreground flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border shadow-2xl sm:rounded-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="omr-finish-mock-title"
+            data-omr-finish-mock-dialog
+            onkeydown={(event) => { if (event.key === 'Escape') closeFinishDialog(); }}
+        >
+            <header class="border-border flex items-start justify-between gap-3 border-b px-4 py-4 sm:px-5">
+                <div class="min-w-0">
+                    <h2 id="omr-finish-mock-title" class="text-base font-semibold">Finish Mock</h2>
+                    <p class="text-muted-foreground mt-1 text-xs leading-relaxed">
+                        Review server-reported instance, page, and review readiness. Mock results are not official scores.
+                    </p>
+                </div>
+                <button type="button" class="border-border inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md border" aria-label="Close Finish Mock" onclick={closeFinishDialog}>
+                    <X class="size-4" aria-hidden="true" />
+                </button>
+            </header>
+            <div class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5">
+                <p class="text-muted-foreground text-xs" data-omr-finish-mock-readiness>
+                    Server readiness: {text(completionReadiness.status, 'not reported')}
+                </p>
+                <dl class="grid grid-cols-2 gap-2 text-xs">
+                    <div class="border-border rounded-md border p-2">
+                        <dt class="text-muted-foreground">Instances complete</dt>
+                        <dd class="mt-1 font-semibold tabular-nums">
+                            {number(completionReadiness.completed_instance_count) ?? '—'}
+                            / {number(completionReadiness.expected_instance_count) ?? '—'}
+                        </dd>
+                    </div>
+                    <div class="border-border rounded-md border p-2">
+                        <dt class="text-muted-foreground">Pages captured</dt>
+                        <dd class="mt-1 font-semibold tabular-nums">
+                            {number(completionReadiness.captured_page_count) ?? '—'}
+                            / {number(completionReadiness.expected_page_count) ?? '—'}
+                        </dd>
+                    </div>
+                </dl>
+                {#if completionReadiness.in_flight === true}
+                    <p class="border-amber-500/30 bg-amber-500/10 rounded-md border px-3 py-2 text-xs" role="status">
+                        A capture or review operation is still in flight.
+                    </p>
+                {/if}
+                {#if completionReadiness.has_recovery === true}
+                    <p class="border-amber-500/30 bg-amber-500/10 rounded-md border px-3 py-2 text-xs" role="status">
+                        Resolve the outstanding recovery item before finishing.
+                    </p>
+                {/if}
+                {#if readinessInstances.some((instance) => instance.complete !== true)}
+                    <ul class="border-border divide-border rounded-md border text-xs" aria-label="Mock instance readiness">
+                        {#each readinessInstances.filter((instance) => instance.complete !== true) as instance, index (`${String(instance.instance_no ?? index)}`)}
+                            <li class="flex flex-col gap-1 border-b p-3 last:border-b-0">
+                                <span class="font-semibold">Instance {number(instance.instance_no) ?? index + 1} · {text(instance.result_state, 'Needs review')}</span>
+                                <span class="text-muted-foreground">
+                                    {number(instance.missing_page_count) ?? 0} missing pages ·
+                                    {number(instance.unresolved_item_count) ?? 0} unresolved items
+                                </span>
+                            </li>
+                        {/each}
+                    </ul>
+                {/if}
+                {#if !command || completion === null && !readyToComplete}
+                    <p class="border-border bg-muted/30 text-muted-foreground rounded-md border px-3 py-2 text-xs" role="status" data-omr-finish-mock-blocked>
+                        The server has not projected a permitted finish command. Resolve the listed blockers and refresh this run.
+                    </p>
+                {/if}
+            </div>
+            <footer class="border-border bg-card/95 flex flex-col-reverse gap-2 border-t px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end sm:px-5">
+                <button type="button" class="border-border inline-flex min-h-11 items-center justify-center rounded-md border px-4 text-sm font-medium" disabled={submitting} onclick={closeFinishDialog}>
+                    Return to Queue
+                </button>
+                {#if command && onComplete && completion === null && readyToComplete}
+                    <button type="button" class="bg-primary text-primary-foreground inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold disabled:opacity-50" data-omr-finish-mock-command={command} disabled={submitting} onclick={() => void submitCompletion()}>
+                        {#if submitting}<LoaderCircle class="size-4 animate-spin" aria-hidden="true" />Working…{:else}{commandLabel(command)}<ArrowRight class="size-4" aria-hidden="true" />{/if}
+                    </button>
+                {/if}
+            </footer>
+        </section>
+    </div>
+{/if}

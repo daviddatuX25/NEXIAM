@@ -5,7 +5,6 @@ namespace App\Http\Requests\Assessment;
 use App\Assessment\Omr\OmrClientQuad;
 use App\Assessment\Omr\OmrSourceImage;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 use Throwable;
 
@@ -24,8 +23,8 @@ final class StoreOmrDiagnosticCaptureRequest extends FormRequest
         return [
             'image' => ['nullable', 'file', 'mimes:jpeg,png,webp,pdf', 'max:25600', 'required_without:staged_frame_id', 'prohibits:staged_frame_id'],
             'staged_frame_id' => ['sometimes', 'uuid', 'prohibits:image'],
-            'camera_command_id' => ['sometimes', 'uuid', 'required_with:staged_frame_id', Rule::prohibitedIf(! $this->filled('staged_frame_id'))],
-            'pairing_id' => ['sometimes', 'uuid', 'required_with:staged_frame_id', Rule::prohibitedIf(! $this->filled('staged_frame_id'))],
+            'camera_command_id' => ['sometimes', 'uuid', 'required_with:staged_frame_id', \Illuminate\Validation\Rule::prohibitedIf(! $this->filled('staged_frame_id'))],
+            'pairing_id' => ['sometimes', 'uuid', 'required_with:staged_frame_id', \Illuminate\Validation\Rule::prohibitedIf(! $this->filled('staged_frame_id'))],
             'operation_id' => ['required', 'uuid'],
             'source_generation' => ['required', 'integer', 'min:1'],
             'config_revision' => ['required', 'integer', 'min:1'],
@@ -34,7 +33,7 @@ final class StoreOmrDiagnosticCaptureRequest extends FormRequest
             'expected_revision' => ['required', 'integer', 'min:1'],
             'idempotency_key' => ['required', 'string', 'min:1', 'max:255'],
             'page_no' => ['required', 'integer', 'min:1', 'max:4'],
-            'crop_policy' => ['sometimes', 'string', Rule::in(['auto_document_quad', 'keep_original'])],
+            'crop_policy' => ['sometimes', 'string', \Illuminate\Validation\Rule::in(['auto_document_quad', 'keep_original'])],
             'instance_id' => ['sometimes', 'string', 'regex:/^instance-00[1-3]$/'],
             'target_revision' => ['sometimes', 'integer', 'min:1'],
             'pending_capture_id' => ['sometimes', 'uuid'],

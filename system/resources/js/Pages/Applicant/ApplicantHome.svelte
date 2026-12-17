@@ -6,7 +6,7 @@
   import * as Card from '@/Components/ui/card';
   import { Link, usePage } from '@inertiajs/svelte';
   import NexiamLogo from '@/Components/kit/NexiamLogo.svelte';
-  import { AlertTriangle, CalendarDays, HelpCircle, UserRound } from 'lucide-svelte';
+  import { AlertTriangle, HelpCircle, UserRound } from 'lucide-svelte';
   import { parseDate } from '@/lib/date-utils.js';
 
   let {
@@ -39,6 +39,7 @@
     return links;
   });
   const releaseLinks = $derived(secondaryLinks.filter((item) => ['release_schedule', 'release_day'].includes(item.key)));
+  const routePath = (href) => new URL(href || '/', 'http://localhost').pathname;
 
   const formatStageDate = (value) => {
     if (!value) return '';
@@ -52,40 +53,23 @@
     exam_scheduling: 2,
     exam_monitoring: 3,
     scoring: 4,
-    release_encounter: 5,
-    admission_clearance: 6,
+    release_scheduling: 5,
+    release_encounter: 6,
+    admission_clearance: 7,
   };
-  const homePipeline = $derived(pipeline.map((phase) => {
-    if (phase.id !== 'release_of_results') return phase;
-    const encounter = phase.steps.find((step) => step.id === 'release_encounter');
-    const scheduling = phase.steps.find((step) => step.id === 'release_scheduling');
-    if (!encounter) return phase;
-    const completed = encounter.status === 'done';
-    const needsScheduling = !completed && encounter.status === 'upcoming' && scheduling?.status === 'current';
-    return {
-      ...phase,
-      steps: [{
-        ...encounter,
-        label: 'Release of Results',
-        status: needsScheduling ? scheduling.status : encounter.status,
-        summary: completed ? 'Released' : (needsScheduling ? scheduling.summary : encounter.summary),
-        href: needsScheduling ? scheduling.href : encounter.href,
-        detail_label: needsScheduling ? 'Schedule Release Day' : encounter.detail_label,
-        scheduling_href: scheduling?.href ?? '/applicant/release-schedule',
-        scheduling_summary: scheduling?.summary ?? null,
-        needs_scheduling: needsScheduling,
-      }],
-    };
-  }));
-  const journeyPositions = $derived(buildJourneyPositions(homePipeline));
+  const journeyPositions = $derived(buildJourneyPositions(pipeline));
   let tourOpen = $state(false);
   const completedCount = $derived((stages ?? []).filter((stage) => stage.status === 'done').length);
   const hasQr = $derived((quick_links ?? []).some((link) => link.key === 'qr'));
   const portalContext = $derived.by(() => {
     const currentStage = stages?.find((stage) => stage.status === 'current') ?? null;
+    const isArchived = Boolean(notices?.archived);
+    const isDismissed = Boolean(notices?.dismissed);
+    const isEmpty = page_state === 'empty';
+    const hasJourney = !isEmpty && !isArchived && !isDismissed && pipeline.length > 0;
     return {
-      entityKey: identity?.name ?? 'applicant-portal',
-      safetyKey: `${page_state}:${currentStage?.title ?? 'none'}:${completedCount}:${hasQr ? 'qr' : 'noqr'}`,
+      entityKey: 'applicant-portal',
+      safetyKey: `${page_state}:${isArchived}:${isDismissed}:${currentStage?.title ?? 'none'}:${completedCount}:${hasQr ? 'qr' : 'noqr'}:${hasJourney ? 'journey' : 'nojourney'}`,
       freshness: 'current',
       pageState: page_state,
       applicantName: identity?.name ?? 'Applicant',
@@ -95,17 +79,36 @@
       actionStageTitle: null,
       hasQrLink: hasQr,
       completedStagesCount: completedCount,
+      isEmpty,
+      isArchived,
+      isDismissed,
+      hasJourney,
+      ...(showTour ? { showToolDiscovery: true } : {}),
     };
   });
+  const firstActivePhaseIndex = $derived(
+    pipeline.findIndex((phase) => phase.steps?.some((step) => ['current', 'action'].includes(step.status))),
+  );
+  const firstActionStepId = $derived(
+    pipeline
+      .flatMap((phase) => phase.steps ?? [])
+      .find((step) => ['current', 'action'].includes(step.status))?.id
+      ?? pipeline[0]?.steps?.[0]?.id
+      ?? null,
+  );
 </script>
 
-<div class:compact class="space-y-6" data-applicant-home>
+
+<div class:compact class="space-y-6" data-applicant-home data-xiam-surface={onlyFooter ? undefined : 'applicant-portal'}>
+  {#if !onlyFooter}
   {#if !compact}
     <div class="space-y-1">
       <div class="flex items-center gap-2">
         <h1 class="text-2xl font-semibold tracking-tight">Your status</h1>
         {#if showTour}
-          <TourTriggerGlyph tourKey="applicant-portal" label="Need guidance? Kuya Xiam is here to help!" onclick={() => (tourOpen = true)} />
+          <span data-tour="applicant-replay-trigger" data-tour-spotlight class="inline-flex">
+            <TourTriggerGlyph tourKey="applicant-portal" label="Need guidance? Kuya Xiam is here to help!" onclick={() => (tourOpen = true)} />
+          </span>
         {/if}
       </div>
       <p class="text-sm text-muted-foreground">Your application journey at a glance. Use Sign out when you finish on a shared device.</p>
@@ -115,10 +118,11 @@
       <h2 class="text-base font-semibold tracking-tight">Your status</h2>
     </div>
   {/if}
+  {/if}
 
 {#if !onlyFooter}
   {#if page_state === 'empty'}
-    <Card.Root>
+    <Card.Root data-tour="applicant-portal-notice" data-tour-spotlight>
       <Card.Content class="space-y-3 p-6 text-center">
         <UserRound class="mx-auto size-8 text-muted-foreground" />
         <p class="font-medium">No application found for this account</p>
@@ -127,7 +131,7 @@
     </Card.Root>
   {:else}
     {#if notices.dismissed || notices.archived}
-      <Card.Root class="border-destructive/30">
+      <Card.Root class="border-destructive/30" data-tour="applicant-portal-notice" data-tour-spotlight>
         <Card.Content class="space-y-3 p-6 text-center">
           <AlertTriangle class="mx-auto size-8 text-destructive" aria-hidden="true" />
           <p class="font-medium">{notices.dismissed ? 'Application dismissed' : 'Application archived'}</p>
@@ -136,30 +140,39 @@
         </Card.Content>
       </Card.Root>
     {:else if pipeline.length > 0}
-      <section class="space-y-6" data-tour="applicant-stages-list" aria-label="Application journey">
-        {#each homePipeline as phase (phase.id)}
+      <section class="space-y-6" aria-label="Application journey" data-tour="applicant-stages-list" data-tour-spotlight>
+        {#each pipeline as phase, phaseIndex (phase.id)}
           <section class="space-y-2" aria-labelledby="phase-{phase.id}">
             <div class="mb-4 mt-8 first:mt-0">
               <h2 id="phase-{phase.id}" class="journey-phase-title font-semibold tracking-tight text-foreground">{phase.label}</h2>
             </div>
             <ol class="m-0 list-none p-0">
               {#each phase.steps as step (step.id)}
-                {@const selected = selectedHref === String(step.href ?? '').split('?')[0]}
+                {@const selected = selectedHref === routePath(step.href)}
                 <li class="relative flex gap-4 pb-8 last:pb-2">
                   <div class="journey-rail relative w-10 shrink-0 self-stretch">
                     <ApplicantJourneyNode status={step.status} />
                     {#if !journeyPositions.isLast(step.id)}<div class="journey-flow" aria-hidden="true"></div>{/if}
                   </div>
-                  <div class="min-w-0 flex-1 space-y-3 rounded-lg border bg-card p-4 shadow-xs">
+                  <div
+                    data-tour={firstActionStepId === step.id ? 'applicant-first-action' : undefined}
+                    data-tour-spotlight={firstActionStepId === step.id ? '' : undefined}
+                    class="relative min-w-0 flex-1 space-y-3 overflow-hidden rounded-xl border p-4 transition-all duration-200 {step.status === 'current'
+                      ? 'border-crimson-border bg-card-solid shadow-sm ring-1 ring-crimson/25'
+                      : step.status === 'done'
+                        ? 'border-pine-border bg-card-solid shadow-xs'
+                        : 'border-border bg-card-solid shadow-2xs'}"
+                  >
                     <div class="flex items-center justify-between gap-3">
                       <div class="flex min-w-0 items-center gap-2">
-                        <h3 class="text-sm font-medium"><span class="mr-1.5 text-xs text-muted-foreground">Step {stepNumbers[step.id]}</span>{step.label}</h3>
-                        {#if step.id === 'release_encounter' && step.status === 'done'}<span class="text-sm font-medium text-primary">Released</span>{/if}
+                        <h3 class="font-display text-sm font-bold text-foreground">
+                          <span class="mr-1.5 rounded px-1.5 py-0.5 font-mono text-xs font-semibold {step.status === 'current' ? 'bg-crimson text-crimson-foreground' : step.status === 'done' ? 'bg-pine-soft text-pine' : 'bg-muted text-muted-foreground'}">Step {stepNumbers[step.id]}</span>{step.label}
+                        </h3>
                       </div>
-                      {#if step.at}<time class="shrink-0 text-right text-xs text-muted-foreground" datetime={step.at}>{formatStageDate(step.at)}</time>{/if}
+                      {#if step.id !== 'application' && step.at}<time class="shrink-0 text-right font-mono text-xs text-muted-foreground" datetime={step.at}>{formatStageDate(step.at)}</time>{/if}
                     </div>
                     {#if step.id === 'admission_clearance' && step.status === 'done'}
-                      <p class="pl-6 text-sm font-medium text-primary">Thank you. Your NEXIAM admission clearance is complete.</p>
+                      <p class="pl-6 text-sm font-medium text-pine">Thank you. Your NEXIAM admission clearance is complete.</p>
                     {:else if step.summary && !(step.id === 'release_encounter' && step.status === 'done')}
                       <p class="pl-6 text-sm leading-relaxed text-muted-foreground">{step.summary}</p>
                     {/if}
@@ -171,39 +184,20 @@
                           aria-current={selected ? 'page' : undefined}
                           aria-label={step.detail_label === 'View My Results' ? 'View My Results' : `View details: ${step.label}`}
                         >
-                          {#if step.needs_scheduling}
-                            <CalendarDays class="size-4 shrink-0 text-primary" aria-hidden="true" />
-                          {/if}
                           <span>{step.detail_label ?? 'View details'}</span>
                         </Link>
-                        {#if step.id === 'release_encounter' && !step.needs_scheduling}
-                          <Link
-                            href={step.scheduling_href ?? '/applicant/release-schedule'}
-                            class="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-input bg-background px-3.5 text-sm font-medium shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {selectedHref === '/applicant/release-schedule' ? 'border-primary bg-primary/10 text-primary' : ''}"
-                            aria-current={selectedHref === '/applicant/release-schedule' ? 'page' : undefined}
-                          >
-                            <CalendarDays class="size-4 shrink-0 text-primary" aria-hidden="true" />
-                            <span>Release Day Scheduling</span>
-                          </Link>
-                        {/if}
                       </div>
                       {#if step.id === 'release_encounter'}
-                        {#if step.scheduling_summary && !step.needs_scheduling}
-                          <p class="flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <CalendarDays class="size-3.5 shrink-0" aria-hidden="true" />
-                            <span>{step.scheduling_summary}</span>
-                          </p>
-                        {/if}
                         {#if releaseLinks.length > 0}
                           {@const otherLinks = releaseLinks.filter((item) => {
-                            const itemPath = String(item.href ?? '').split('?')[0];
-                            const stepPath = String(step.href ?? '').split('?')[0];
+                            const itemPath = routePath(item.href);
+                            const stepPath = routePath(step.href);
                             return itemPath !== stepPath && item.key !== 'release_schedule';
                           })}
                           {#if otherLinks.length > 0}
                             <nav class="flex flex-wrap gap-x-3 gap-y-1" aria-label="Related Release Day pages">
                               {#each otherLinks as item (item.key)}
-                                {@const itemPath = String(item.href ?? '').split('?')[0]}
+                                {@const itemPath = routePath(item.href)}
                                 <Link href={item.href} class="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" aria-current={selectedHref === itemPath ? 'page' : undefined}>{item.label}</Link>
                               {/each}
                             </nav>
@@ -224,7 +218,7 @@
 
 {#if !hideFooter}
 
-  <Card.Root class="border-border/70 bg-card/60">
+  <Card.Root class="border-border bg-card-solid">
     <Card.Content class="flex flex-col gap-4 p-5 sm:p-6 {compact ? '' : 'sm:flex-row sm:items-center sm:justify-between'}">
       <div class="space-y-1">
         <div class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary"><HelpCircle class="size-4" /><span>Questions & Guidance</span></div>
@@ -254,10 +248,14 @@
       <span>{institution?.name ?? 'Admissions & Testing'}</span>
       <p class="inline-flex items-center gap-1.5 text-muted-foreground/80 text-[11px]">
         <span>Admissions & testing powered by</span>
-        <span class="inline-flex items-center gap-1 font-bold text-foreground/85">
+        <a
+          href="/nexiam"
+          class="inline-flex items-center gap-1 font-bold text-foreground/85 hover:text-primary hover:underline underline-offset-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+          title="About NEXIAM — Capstone Research & Team"
+        >
           <NexiamLogo variant="mark" size="xs" class="size-3.5 inline-block" />
           NEXIAM
-        </span>
+        </a>
       </p>
     </footer>
   {/if}

@@ -173,9 +173,9 @@ class ExamMonitoringController extends Controller
         $payload = $query->forSession($session);
         $accommodationContext = $query->accommodationContextFor($session, $canManage);
         $requestedReturn = $request->string('return_to')->toString();
-        $returnTo = preg_match('#^/scoring/sessions/[0-9]+/omr\?omr_sheet=[0-9]+$#D', $requestedReturn) === 1
-            || preg_match('#^/scoring/omr\?applicant_number=[A-Za-z0-9._%+-]+$#D', $requestedReturn) === 1
-            || preg_match('#^/scoring/omr\?pending_capture=[0-9]+$#D', $requestedReturn) === 1
+        $returnTo = preg_match('#^/grading/sessions/[0-9]+/omr\?omr_sheet=[0-9]+$#D', $requestedReturn) === 1
+            || preg_match('#^/grading/omr\?applicant_number=[A-Za-z0-9._%+-]+$#D', $requestedReturn) === 1
+            || preg_match('#^/grading/omr\?pending_capture=[0-9]+$#D', $requestedReturn) === 1
             ? $requestedReturn
             : null;
 

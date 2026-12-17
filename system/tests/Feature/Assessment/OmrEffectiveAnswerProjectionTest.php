@@ -535,7 +535,7 @@ test('generic scanner entry redirects exact-one matches without session selectio
     $fixture = effectiveAnswerTestFixture($this);
 
     $this->actingAs($fixture['actor'])
-        ->get(route('scoring.omr.scanner', ['applicant_number' => $fixture['attempt']->reference_code]))
+        ->get(route('grading.omr.scanner', ['applicant_number' => $fixture['attempt']->reference_code]))
         ->assertRedirect(route('scoring.sessions.omr', ['examSession' => $fixture['batch']->gradingSession->examSession]));
 });
 
@@ -544,7 +544,7 @@ test('generic scanner entry exposes missing-submission recovery without redirect
     $fixture['attempt']->examAssignments()->firstOrFail()->submissionRecord()->delete();
 
     $this->actingAs($fixture['actor'])
-        ->get(route('scoring.omr.scanner', ['applicant_number' => $fixture['attempt']->reference_code]))
+        ->get(route('grading.omr.scanner', ['applicant_number' => $fixture['attempt']->reference_code]))
         ->assertOk()
         ->assertInertia(fn (Assert $page): Assert => $page
             ->component('Assessment/Omr/Scanner')
@@ -740,7 +740,7 @@ test('generic scanner flags multiple eligible submitted sessions as session_ambi
 
         // Generic scanner entry renders Selection Required with candidate session list instead of auto-redirecting
         $this->actingAs($guidance)
-            ->get(route('scoring.omr.scanner', ['applicant_number' => $attempt->reference_code]))
+            ->get(route('grading.omr.scanner', ['applicant_number' => $attempt->reference_code]))
             ->assertOk()
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Assessment/Omr/Scanner')

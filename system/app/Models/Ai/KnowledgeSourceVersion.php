@@ -51,7 +51,7 @@ class KnowledgeSourceVersion extends Model
         'content_checksum',
         'quarantine_path',
         'extraction_digest',
-        'extraction_text',
+        'consensus_required_offices',
         'publication_digest',
         'created_by',
         'approved_by',
@@ -69,6 +69,7 @@ class KnowledgeSourceVersion extends Model
             'approved_at' => 'datetime',
             'published_at' => 'datetime',
             'revoked_at' => 'datetime',
+            'consensus_required_offices' => 'array',
         ];
     }
 
@@ -117,6 +118,8 @@ class KnowledgeSourceVersion extends Model
     /** @return HasOne<KnowledgeSourceReconciliation, $this> */
     public function latestReconciliation(): HasOne
     {
-        return $this->hasOne(KnowledgeSourceReconciliation::class, 'knowledge_source_version_id')->latestOfMany();
+        return $this->hasOne(KnowledgeSourceReconciliation::class, 'knowledge_source_version_id')
+            ->latest('created_at')
+            ->orderByDesc('id');
     }
 }

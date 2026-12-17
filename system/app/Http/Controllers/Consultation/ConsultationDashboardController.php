@@ -58,21 +58,6 @@ class ConsultationDashboardController extends Controller
 
         $actorScope = $request->user()->actorScope();
         $cycle = $actorScope->activeCycleCode;
-        $cycleIsPermitted = $cycle !== null && AcademicCycle::query()
-            ->where('institution_id', (int) $actorScope->institutionId)
-            ->where('code', $cycle)
-            ->where('is_active', true)
-            ->exists();
-        if (! $cycleIsPermitted) {
-            return Inertia::render('Consultation/Dashboard', [
-                'page_state' => 'empty',
-                'dashboard' => null,
-                'search_query' => '',
-                'search_results' => [],
-                'can_plan' => $authorizer->allows($request->user(), CapabilityCatalog::GUIDANCE_CONSULTATION_PLAN),
-                'settings' => $this->settingsDestinations($request, $authorizer, $governanceAuthorizer, $cycle),
-            ]);
-        }
         $query = trim((string) $request->string('q'));
 
         $searchResults = [];
@@ -110,6 +95,7 @@ class ConsultationDashboardController extends Controller
             'search_query' => $query,
             'search_results' => $searchResults,
             'can_plan' => $authorizer->allows($request->user(), CapabilityCatalog::GUIDANCE_CONSULTATION_PLAN),
+            'online_consultation_enabled' => (bool) config('jitsi.online_consultation_enabled', false),
             'settings' => $this->settingsDestinations($request, $authorizer, $governanceAuthorizer, $cycle),
         ]);
     }
@@ -159,7 +145,8 @@ class ConsultationDashboardController extends Controller
                 ->where('is_active', true)
                 ->first();
         $returnTo = route('consultation.index');
-        $canOpenPolicy = $authorizer->decideFresh($actor, CapabilityCatalog::GUIDANCE_CONSULTATION_PLAN)->allowed;
+        $canOpenPolicy = config('jitsi.online_consultation_enabled', false)
+            && $authorizer->decideFresh($actor, CapabilityCatalog::GUIDANCE_CONSULTATION_PLAN)->allowed;
         $policyUrl = $canOpenPolicy
             ? route('setup.consultation-policy.index', array_filter([
                 'cycle_id' => $cycle?->id,

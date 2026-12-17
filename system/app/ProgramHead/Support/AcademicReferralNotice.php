@@ -96,14 +96,15 @@ final class AcademicReferralNotice
         $profile = $actor->staffProfile()->first();
         $scope = $actor->actorScope();
         $cycle = $attempt->academicCycle;
+        $isSuperadmin = $actor->isInstitutionalSuperadmin();
         if ($profile === null || ! $profile->isActive() || $profile->deactivated_at !== null
-            || $profile->office !== 'program' || $actor->applicantAccount()->exists()
+            || ($profile->office !== 'program' && ! $isSuperadmin) || $actor->applicantAccount()->exists()
             || (int) $profile->institution_id !== (int) $attempt->institution_id
             || (int) $program->institution_id !== (int) $attempt->institution_id
             || ! $program->is_active || $attempt->status !== AdmissionAttempt::STATUS_ACCEPTED
             || $cycle === null || ! $cycle->is_active
-            || $scope->activeCycleCode !== $cycle->code
-            || ! in_array($program->code, $scope->programCodes, true)) {
+            || (! $isSuperadmin && $scope->activeCycleCode !== $cycle->code)
+            || (! $isSuperadmin && ! in_array($program->code, $scope->programCodes, true))) {
             return false;
         }
         if ($attempt->practice_fixture_set_id !== null) {

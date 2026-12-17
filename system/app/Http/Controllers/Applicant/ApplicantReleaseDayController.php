@@ -143,7 +143,9 @@ class ApplicantReleaseDayController extends Controller
                 'href' => route('applicant.program-choice'),
                 'unavailable_reason' => null,
             ],
-            'online_encounter' => $this->onlineEncounter($attempt, $media, $mediaReadiness),
+            'online_encounter' => config('jitsi.online_consultation_enabled', false)
+                ? $this->onlineEncounter($attempt, $media, $mediaReadiness)
+                : null,
         ];
     }
 

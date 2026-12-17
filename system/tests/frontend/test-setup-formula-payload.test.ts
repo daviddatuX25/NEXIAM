@@ -193,13 +193,13 @@ describe('Test Setup formula persistence', () => {
         expect(routerCalls.put).toHaveBeenCalledTimes(1);
         const metrics = routerCalls.put.mock.calls[0][1].instrument.metrics;
         const savedSubset = metrics.find(
-            (metric) => metric.code === 'A_CORE_RAW',
+            (metric: { code: string; item_codes?: string[]; max_raw_value: string }) => metric.code === 'A_CORE_RAW',
         );
         expect(savedSubset.item_codes).toEqual(['A_1', 'A_2', 'A_3']);
         expect(Number(savedSubset.max_raw_value)).toBe(3);
         expect(
             Number(
-                metrics.find((metric) => metric.code === 'A_RAW').max_raw_value,
+                metrics.find((metric: { code: string; max_raw_value: string }) => metric.code === 'A_RAW').max_raw_value,
             ),
         ).toBe(20);
     });

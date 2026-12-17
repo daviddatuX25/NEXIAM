@@ -1,0 +1,200 @@
+name: nexiam-icat-production
+
+x-php-runtime: &php-runtime
+    env_file:
+        - path: ${NEXIAM_PRODUCTION_ENV_FILE:?Set NEXIAM_PRODUCTION_ENV_FILE to an owner-protected env file outside the source tree}
+          format: raw
+    secrets:
+        - source: postgres_ca
+          target: postgres_ca.crt
+    environment: &php-environment
+        APP_NAME: NEXIAM System
+        APP_ENV: production
+        APP_DEBUG: 'false'
+        APP_URL: https://icat.ispsctagudin.online
+        EDUCATION_CATALOG_MANAGEMENT_ENABLED: ${EDUCATION_CATALOG_MANAGEMENT_ENABLED:?Set true after the approved catalog import is verified}
+        EDUCATION_CATALOG_INTAKE_ENABLED: ${EDUCATION_CATALOG_INTAKE_ENABLED:?Set true after the approved catalog import is verified}
+        SESSION_SECURE_COOKIE: 'true'
+        SESSION_SAME_SITE: lax
+        TRUSTED_PROXIES: 172.31.240.4
+        DB_URL: ''
+        DB_CONNECTION: pgsql
+        DB_HOST: production-postgres
+        DB_PORT: 5432
+        DB_SSLMODE: verify-full
+        PGSSLMODE: verify-full
+        PGSSLROOTCERT: /run/secrets/postgres_ca.crt
+        QUEUE_CONNECTION: database
+        FILESYSTEM_DISK: local
+        LOG_CHANNEL: stderr
+        LOG_LEVEL: warning
+        CMI_PREPARATION_ENABLED: 'false'
+        TABPFN_REGRESSION_ENDPOINT: http://tabfm-regression:8102
+        TABPFN_REGRESSION_EXECUTION_ENABLED: 'false'
+        TABPFN_REGRESSION_SIGNING_SECRET: ''
+        TABPFN_REGRESSION_CONNECT_TIMEOUT: '2'
+        TABPFN_REGRESSION_TIMEOUT: '120'
+        CMI_COMMAND_DEADLINE_SECONDS: '180'
+        CMI_PREPARATION_CONSUMERS: '1'
+        CMI_PREPARATION_JOB_TIMEOUT_SECONDS: '210'
+        CMI_PREPARATION_WORKER_TIMEOUT_SECONDS: '240'
+        CMI_PREPARATION_PROVIDER_TIMEOUT_SECONDS: '120'
+        OMR_WORKER_ENABLED: 'false'
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+        - no-new-privileges:true
+    cap_drop: [ALL]
+    tmpfs:
+        - /tmp:size=128m,mode=1777
+        - /var/www/html/bootstrap/cache:size=32m,uid=1000,gid=1000,mode=0770
+    volumes:
+        - production_storage:/var/www/html/storage
+    networks:
+        db-private: {}
+        egress: {}
+    logging:
+        driver: json-file
+        options:
+            max-size: 20m
+            max-file: '5'
+
+services:
+    php-fpm:
+        image: ${NEXIAM_PHP_IMAGE:?Set NEXIAM_PHP_IMAGE to the reviewed immutable PHP image digest}
+        <<: *php-runtime
+        environment:
+            <<: *php-environment
+            TABPFN_REGRESSION_SIGNING_SECRET: ''
+        command:
+            - sh
+            - -ec
+            - >-
+              test -n "$$APP_KEY" &&
+              test "$$DB_CONNECTION" = pgsql &&
+              test -n "$$DB_HOST" && test -n "$$DB_DATABASE" &&
+              test -n "$$DB_USERNAME" && test -n "$$DB_PASSWORD" &&
+              test "$$APP_ENV" = production && test "$$APP_DEBUG" = false &&
+              test "$$APP_URL" = https://icat.ispsctagudin.online &&
+              test "$$EDUCATION_CATALOG_MANAGEMENT_ENABLED" = true &&
+              test "$$EDUCATION_CATALOG_INTAKE_ENABLED" = true &&
+              test "$$TRUSTED_PROXIES" = 172.31.240.4 &&
+              if [ "$$CMI_PREPARATION_ENABLED" = true ]; then
+                test "$$TABPFN_REGRESSION_EXECUTION_ENABLED" = true &&
+                test -n "$$TABPFN_REGRESSION_ENDPOINT" &&
+                test -n "$$TABPFN_REGRESSION_SIGNING_SECRET";
+              fi &&
+              php artisan optimize >/dev/null &&
+              exec php-fpm --fpm-config /usr/local/etc/php-fpm-production.conf -F
+        healthcheck:
+            test:
+                - CMD
+                - php
+                - -r
+                - '$$s=@fsockopen("127.0.0.1",9000); exit($$s ? 0 : 1);'
+            interval: 10s
+            timeout: 3s
+            retries: 5
+            start_period: 20s
+        networks:
+            db-private: {}
+            egress: {}
+            web-private:
+                ipv4_address: 172.31.240.3
+
+    web:
+        image: ${NEXIAM_WEB_IMAGE:?Set NEXIAM_WEB_IMAGE to the reviewed immutable Caddy image digest}
+        restart: unless-stopped
+        user: '1000:1000'
+        read_only: true
+        security_opt:
+            - no-new-privileges:true
+        cap_drop: [ALL]
+        tmpfs:
+            - /tmp:size=32m,mode=1777,uid=1000,gid=1000
+        volumes:
+            - production_storage:/var/www/html/storage:ro
+        networks:
+            web-private:
+                ipv4_address: 172.31.240.2
+        depends_on:
+            php-fpm:
+                condition: service_healthy
+        healthcheck:
+            test: ['CMD-SHELL', 'wget -q --spider http://127.0.0.1:8080/up || exit 1']
+            interval: 10s
+            timeout: 3s
+            retries: 5
+            start_period: 10s
+        logging:
+            driver: json-file
+            options:
+                max-size: 20m
+                max-file: '5'
+
+    queue:
+        image: ${NEXIAM_PHP_IMAGE:?Set NEXIAM_PHP_IMAGE to the reviewed immutable PHP image digest}
+        <<: *php-runtime
+        command:
+            - sh
+            - -ec
+            - >-
+              test -n "$$APP_KEY" && test "$$DB_CONNECTION" = pgsql &&
+              test -n "$$DB_HOST" && test -n "$$DB_DATABASE" &&
+              test -n "$$DB_USERNAME" && test -n "$$DB_PASSWORD" &&
+              test "$$APP_ENV" = production && test "$$APP_DEBUG" = false &&
+              php artisan config:cache >/dev/null &&
+              php artisan route:cache >/dev/null &&
+              php artisan event:cache >/dev/null &&
+              exec php artisan queue:work --queue=default --sleep=1 --tries=1 --timeout=120
+        stop_grace_period: 2h5m
+        depends_on:
+            php-fpm:
+                condition: service_healthy
+        healthcheck:
+            test: ['CMD-SHELL', "pgrep -f '[q]ueue:work --queue=default' >/dev/null"]
+            interval: 10s
+            timeout: 3s
+            retries: 5
+
+    scheduler:
+        image: ${NEXIAM_PHP_IMAGE:?Set NEXIAM_PHP_IMAGE to the reviewed immutable PHP image digest}
+        <<: *php-runtime
+        command:
+            - sh
+            - -ec
+            - >-
+              test -n "$$APP_KEY" && test "$$DB_CONNECTION" = pgsql &&
+              test -n "$$DB_HOST" && test -n "$$DB_DATABASE" &&
+              test -n "$$DB_USERNAME" && test -n "$$DB_PASSWORD" &&
+              test "$$APP_ENV" = production && test "$$APP_DEBUG" = false &&
+              php artisan config:cache >/dev/null &&
+              php artisan route:cache >/dev/null &&
+              php artisan event:cache >/dev/null &&
+              exec php artisan schedule:work
+        depends_on:
+            php-fpm:
+                condition: service_healthy
+
+
+networks:
+    db-private:
+        external: true
+        name: nexiam-icat-production-db-private
+    egress:
+        driver: bridge
+    web-private:
+        driver: bridge
+        internal: true
+        ipam:
+            config:
+                - subnet: 172.31.240.0/28
+                  gateway: 172.31.240.1
+
+volumes:
+    production_storage:
+        external: true
+        name: ${NEXIAM_PRODUCTION_STORAGE_VOLUME:?Set NEXIAM_PRODUCTION_STORAGE_VOLUME to the preflight-approved paired app-storage volume}
+secrets:
+    postgres_ca:
+        file: ${NEXIAM_POSTGRES_CA_FILE:?Set NEXIAM_POSTGRES_CA_FILE to the approved private PostgreSQL CA certificate}

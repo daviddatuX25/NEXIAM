@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { ArrowLeft, FileImage, LayoutGrid, List } from 'lucide-svelte';
+    import { FileImage, LayoutGrid, List, SlidersHorizontal } from 'lucide-svelte';
     import type { Snippet } from 'svelte';
     import { MediaQuery } from 'svelte/reactivity';
     import OmrBatchQueueModal from './OmrBatchQueueModal.svelte';
@@ -48,7 +48,7 @@
     type RecoveryActionHandler = (
         action: OmrWorkbenchRecoveryAction,
         recovery: OmrWorkbenchRecoveryItem,
-    ) => void | Promise<void>;
+    ) => unknown | Promise<unknown>;
     type CompleteHandler = (command: CompletionCommand) => void | Promise<void>;
     type DirtyChangeHandler = (dirty: boolean) => void;
     type DirtyNavigationHandler = (intent: ValueRecord) => boolean | void;
@@ -73,6 +73,8 @@
             loading: boolean;
             error: EvidenceStateError;
             items: EvidenceRow[];
+            review_reasons?: Array<{ code: string; label: string; requires_note: boolean }>;
+            recommended_review_reason?: string;
         };
         selectedSheetId?: number | null;
         stageView?: 'live' | 'gallery' | 'review' | 'camera' | 'triage' | 'queue';
@@ -98,7 +100,9 @@
         onSettings?: () => void;
         onRestart?: () => void;
         initialStageView?: 'live' | 'gallery' | 'review' | 'camera' | 'triage' | 'queue';
-    }
+        reviewToolsExpanded?: boolean;
+        evidenceMode?: 'raw' | 'markings' | 'stencil';
+    };
 
     let {
         projection,
@@ -107,7 +111,9 @@
         cameraDeckProps = undefined,
         cameraDeckSettingsExtras = undefined,
         cameraSettingsOpen = $bindable(false),
-        cameraMode = $bindable<'manual' | 'auto' | 'batch'>('auto'),
+        cameraMode = $bindable<'manual' | 'auto' | 'batch'>(cameraDeckProps?.mode ?? 'auto'),
+        reviewToolsExpanded = $bindable(false),
+        evidenceMode = $bindable<'raw' | 'markings' | 'stencil'>('markings'),
         queueContent = undefined,
         statusContent = undefined,
         selectionContent = undefined,
@@ -142,6 +148,8 @@
         initialStageView = 'live',
     }: WorkbenchProps = $props();
 
+    let stencilOpaque = $state(false);
+
     let activeSheetId = $state<number | null>(null);
     let activeStageView = $state<'live' | 'gallery' | 'review'>(
         stageView === 'triage' || stageView === 'gallery'
@@ -166,16 +174,16 @@
         }
         return { current: false };
     }
-    const compactViewport = createMediaQuery('max-width: 1023px');
+    const compactViewport = createMediaQuery('max-width: 1279px');
     const compactQueueOpen = $derived(compactViewport.current && queueModalOpen);
     let evidenceFocusOpen = $state(false);
     let guideActive = $state(false);
-    let cameraBatchTrigger = $state<'auto_steady' | 'manual_qr'>('auto_steady');
-    let cameraSteadyDelayMs = $state<150 | 300 | 500 | 800>(300);
-    let cameraCountdownSeconds = $state(3);
-    let cameraApplyCountdownToAuto = $state(false);
-    let cameraSourceKind = $state<'local' | 'paired_phone'>('local');
-    let cameraDeviceId = $state('');
+    let cameraBatchTrigger = $state(cameraDeckProps?.batchTrigger ?? 'auto_steady');
+    let cameraSteadyDelayMs = $state(cameraDeckProps?.steadyDelayMs ?? 300);
+    let cameraCountdownSeconds = $state(cameraDeckProps?.countdownSeconds ?? 3);
+    let cameraApplyCountdownToAuto = $state(cameraDeckProps?.applyCountdownToAuto ?? false);
+    let cameraSourceKind = $state(cameraDeckProps?.sourceKind ?? 'local');
+    let cameraDeviceId = $state(cameraDeckProps?.selectedDeviceId ?? '');
     let cameraLastCapturedTargetKey = $state<string | null>(null);
     let cameraAwaitingSheetSwap = $state(false);
 
@@ -221,6 +229,7 @@
     );
 
     function changeStageView(view: 'camera' | 'review' | 'triage' | 'queue'): void {
+        if (isIntake && (view === 'review' || view === 'triage')) view = 'queue';
         if (view === 'queue') {
             if (onDirtyNavigation?.({ type: 'stage', from: activeStageView, to: 'queue' }) === false) return;
             activeStageView = 'live';
@@ -248,6 +257,7 @@
     let recoveryBusy = $state(false);
     let queueViewMode = $state<'list' | 'grid'>('list');
     let queueFilter = $state<'all' | 'needs_review' | 'ready'>('all');
+    let queueToolsExpanded = $state(false);
     let quickMarks = $state<Record<string, string>>({});
     let selectedReviewItemKey = $state<string | null>(null);
     let quickReasons = $state<Record<string, string>>({});
@@ -293,7 +303,12 @@
     }
 
     function reviewItemKey(item: EvidenceRow, _index: number): string {
-        return String(item.id ?? item.item_id ?? '');
+        const id = String(item.id ?? item.item_id ?? '');
+        const parentVersion = String(item.parent_version ?? '');
+        const revision = String(item.item_revision ?? '');
+        const machine = asRecord(item.machine);
+        const evidenceHash = String(item.evidence_hash ?? machine.evidence_hash ?? '');
+        return `${id}:${parentVersion}:${revision}:${evidenceHash}`;
     }
 
 
@@ -330,12 +345,6 @@
         const key = reviewItemKey(item, index);
         if (!key) return;
         quickMarks = { ...quickMarks, [key]: mark };
-        const reasons = { ...quickReasons };
-        delete reasons[key];
-        quickReasons = reasons;
-        const notes = { ...quickNotes };
-        delete notes[key];
-        quickNotes = notes;
         onDirtyChange?.(true);
     }
     function handleBubbleSelect(item: EvidenceRow): void {
@@ -343,6 +352,18 @@
         const source =
             evidenceItems.find((candidate) => reviewItemKey(candidate, 0) === key) ??
             item;
+        const normalized = normalizeItem(source);
+        const savedReview = normalized.review?.stale === false ? normalized.review : null;
+        const reason =
+            savedReview?.reason_code ??
+            textValue(source.recommended_review_reason) ??
+            recommendedReviewReason;
+        if (quickReasons[key] === undefined && reason) {
+            quickReasons = { ...quickReasons, [key]: reason };
+        }
+        if (quickNotes[key] === undefined && savedReview?.note) {
+            quickNotes = { ...quickNotes, [key]: savedReview.note };
+        }
         selectedReviewItemKey = key || null;
         onSelectBubbleItem?.(source);
     }
@@ -368,31 +389,26 @@
     async function handleSaveReviewFor(
         triageItem: RapidTriageItem,
         mark: string,
-        reason?: string,
+        reasonCode?: string,
+        note?: string,
     ): Promise<boolean> {
         const sourceRow = triageItem.evidence;
-        const reasonText = textValue(reason);
-        const reasonCode =
-            reasonText
-                ?.toLowerCase()
-                .replace(/[^a-z0-9]+/g, '_')
-                .replace(/^_+|_+$/g, '')
-                .slice(0, 64) ?? '';
+        const selectedReason = textValue(reasonCode) ?? textValue(triageItem.reviewReason);
+        const selectedNote = textValue(note) ?? textValue(triageItem.reviewNote) ?? textValue(sourceRow?.review_note);
+        const reasonOption = evidenceReasonOptions.find((reason) => reason.code === selectedReason);
         if (
             !sourceRow ||
             sourceRow.reviewable !== true ||
             !onReviewAction ||
             isSavingReview ||
-            reasonText === null ||
-            reasonCode === ''
+            selectedReason === null ||
+            reasonOption === undefined ||
+            (reasonOption.requires_note && selectedNote === null)
         ) {
-            reviewSaveError = 'Choose a review reason before saving this item.';
+            reviewSaveError = 'Choose a permitted review reason and provide any required note before saving this item.';
             return false;
         }
 
-        const safeReasonCode = /^[a-z]/.test(reasonCode)
-            ? reasonCode
-            : `reason_${reasonCode}`.slice(0, 64);
         const source: EvidenceRow = {
             ...sourceRow,
             capture_id: triageItem.capture_id,
@@ -402,8 +418,8 @@
         };
         const key = `${String(triageItem.capture_id)}:${String(triageItem.item_id ?? triageItem.id)}`;
         quickMarks = { ...quickMarks, [key]: mark === 'void' ? 'blank' : mark };
-        quickReasons = { ...quickReasons, [key]: safeReasonCode };
-        quickNotes = { ...quickNotes, [key]: reasonText };
+        quickReasons = { ...quickReasons, [key]: selectedReason };
+        quickNotes = { ...quickNotes, [key]: selectedNote ?? '' };
         await handleSaveReview(false, key, source);
         return !reviewSaveError;
     }
@@ -415,12 +431,12 @@
         const item = triageItem.evidence as EvidenceRow | undefined;
         if (!item || !onRecoveryAction) return false;
 
-        await onRecoveryAction('match_applicant', {
+        const result = await onRecoveryAction('match_applicant', {
             ...item,
             applicant_id: applicantId,
             capture_id: triageItem.capture_id,
         });
-        return true;
+        return result === true;
     }
     async function handleSaveReview(
         andNext = false,
@@ -808,11 +824,32 @@
         const items = asRecord(evidencePage).items;
         return Array.isArray(items) ? (items as EvidenceRow[]) : [];
     });
+    const evidenceReasonOptions = $derived.by(() => {
+        const projected = asRecord(evidencePage).review_reasons;
+        const reasons = Array.isArray(projected) && projected.length > 0
+            ? projected
+            : triageInventory.review_reasons ?? [];
+        return reasons.filter((reason): reason is { code: string; label: string; requires_note: boolean } =>
+            reason !== null && typeof reason === 'object' &&
+            typeof reason.code === 'string' && typeof reason.label === 'string' &&
+            typeof reason.requires_note === 'boolean',
+        );
+    });
+    const recommendedReviewReason = $derived(
+        typeof asRecord(evidencePage).recommended_review_reason === 'string'
+            ? String(asRecord(evidencePage).recommended_review_reason)
+            : triageInventory.recommended_review_reason ?? 'manual_visual_review',
+    );
     const rapidTriageItems = $derived<RapidTriageItem[]>(
         triageInventory.items.flatMap((item, index) => {
-            const normalized = normalizeItem(item);
-            if (normalized.machine?.state !== 'ambiguous') return [];
             const captureId = String(item.capture_id ?? item.sheet_id ?? '');
+            const normalized = normalizeItem(item);
+            const machineState = normalized.machine?.state ?? normalized.detected?.state ?? null;
+            const geometryReviewRequired =
+                machineState === 'geometry_review_required' ||
+                normalized.issues.includes('registered_geometry_inferred_review_required');
+            const triageState = ['ambiguous', 'unreadable', 'unresolved', 'geometry_review_required'].includes(machineState ?? '');
+            if (!triageState || (normalized.reviewable !== true && !geometryReviewRequired && !['unreadable', 'geometry_review_required', 'unresolved'].includes(machineState ?? ''))) return [];
             const itemId = String(item.id ?? item.item_id ?? index);
             const pageNo = Number(item.page_no ?? item.capture_page_no);
             const parentVersion =
@@ -823,8 +860,21 @@
                 (typeof item.evidence_hash === 'string'
                     ? item.evidence_hash
                     : undefined);
+            const savedReview = normalized.review?.stale === false
+                ? normalized.review
+                : null;
             return [{
                 id: `${captureId}:${itemId}`,
+                imageUrl:
+                    typeof item.imageUrl === 'string'
+                        ? item.imageUrl
+                        : typeof item.image_url === 'string'
+                          ? item.image_url
+                          : typeof asRecord(item.lazy_asset_urls).aligned === 'string'
+                            ? String(asRecord(item.lazy_asset_urls).aligned)
+                            : null,
+                cropSource: normalized.provenance.crop_source,
+                pageAsset: normalized.provenance.page_asset,
                 capture_id: captureId,
                 page_no: Number.isFinite(pageNo) ? pageNo : undefined,
                 item_id: itemId,
@@ -833,25 +883,46 @@
                 evidence_hash: evidenceHash ?? undefined,
                 evidence: (item.evidence ?? item) as EvidenceRow,
                 type: 'ambiguous_bubble' as const,
+                geometryReviewRequired,
+                unreadable: machineState === 'unreadable',
+                reviewable: normalized.reviewable,
+                blind_review:
+                    item.blind_review === true ||
+                    asRecord(item.evidence).blind_review === true,
                 sheet: { number: captureId ?? '—' },
                 question: { number: String(item.question_no ?? item.question_number ?? '—') },
                 options: normalized.options.map((option) => ({
                     code: option.code,
                     mean: option.mean ?? null,
                 })),
-                observedSelection: normalized.machine.selected_option ?? null,
-                reviewReason: '',
+                observedSelection: normalized.machine?.selected_option ?? normalized.detected?.selected_option ?? null,
+                selectedDecision: savedReview?.decision === 'set_option'
+                    ? savedReview.selected_option
+                    : savedReview?.decision === 'confirm_machine'
+                      ? normalized.machine?.selected_option ?? null
+                      : savedReview?.decision === 'blank'
+                        ? 'void'
+                        : savedReview?.decision === 'unresolved'
+                          ? 'unresolved'
+                          : null,
+                confirmed: savedReview !== null,
+                reviewReason: savedReview?.reason_code ?? '',
+                recommended_review_reason: typeof item.recommended_review_reason === 'string'
+                    ? item.recommended_review_reason
+                    : recommendedReviewReason,
+                reviewNote: savedReview?.note ?? '',
                 cropUrl: typeof item.crop_url === 'string' ? item.crop_url : null,
-                imageUrl: typeof item.imageUrl === 'string' ? item.imageUrl : null,
-                cropRect: item.cropRect as RapidTriageItem['cropRect'],
-                imageDimensions:
-                    item.sourceWidth && item.sourceHeight
-                        ? {
-                              width: Number(item.sourceWidth),
-                              height: Number(item.sourceHeight),
-                          }
-                        : undefined,
-                machineReading: normalized.machine.selected_option ?? 'Ambiguous machine reading',
+                cropRect: normalized.crop_rect ?? normalized.region ?? undefined,
+                crop_status: normalized.crop_status === 'available' ? 'available' : 'unavailable',
+                crop_provenance: normalized.crop_provenance,
+                imageDimensions: normalized.provenance.page_asset
+                    ? {
+                          width: Number(normalized.provenance.page_asset.width ?? 0),
+                          height: Number(normalized.provenance.page_asset.height ?? 0),
+                      }
+                    : undefined,
+                machineReading: normalized.machine?.selected_option ?? normalized.detected?.selected_option ??
+                    (machineState === 'unreadable' ? 'Unreadable machine reading' : 'Ambiguous machine reading'),
             }];
         }),
     );
@@ -859,6 +930,7 @@
         sheets.find((sheet) => sheet.id === activeSheetId) ?? null,
     );
     const context = $derived(asRecord(projection.context));
+    const isIntake = $derived(projection.execution_kind === 'production' && context.intake === true);
     const progress = $derived(asRecord(context.progress));
     const progressCompleted = $derived(nonNegative(progress.completed) ?? 0);
     const progressTotal = $derived(nonNegative(progress.total));
@@ -1012,20 +1084,24 @@
     data-omr-workbench-id={projection.workbench_id}
     data-omr-execution-kind={projection.execution_kind}
 >
-    <OmrWorkbenchHeader
-        {projection}
-        {connectionState}
-        onSettings={cameraDeckProps ? () => (cameraSettingsOpen = !cameraSettingsOpen) : onSettings}
-        {onBack}
-        {sessionTitle}
-        activeStageView={headerStageView}
-        onStageViewChange={changeStageView}
-        onShortcuts={() => (shortcutsModalOpen = true)}
-        {onRestart}
-        sheetsCount={sheets.length}
-        onComplete={onComplete ? handleComplete : undefined}
-        onOpenGuide={onOpenGuide ? handleOpenGuide : undefined}
-    />
+        <div data-tour="omr-scanner-guidance" data-tour-spotlight>
+        <OmrWorkbenchHeader
+            {projection}
+            {connectionState}
+            onSettings={cameraDeckProps ? () => (cameraSettingsOpen = !cameraSettingsOpen) : onSettings}
+            {onBack}
+            {sessionTitle}
+            sheetLabel={activeSheet ? `Sheet #${activeSheet.id}` : undefined}
+            activeStageView={headerStageView}
+            onStageViewChange={changeStageView}
+            onShortcuts={() => (shortcutsModalOpen = true)}
+            onToggleReviewTools={() => (reviewToolsExpanded = !reviewToolsExpanded)}
+            {reviewToolsExpanded}
+            {onRestart}
+            sheetsCount={sheets.length}
+            onOpenGuide={onOpenGuide ? handleOpenGuide : undefined}
+        />
+        </div>
     {#if statusContent}
         <div class="shrink-0" data-omr-workbench-notice>
             {@render statusContent()}
@@ -1033,24 +1109,6 @@
     {/if}
 
 
-    {#if compactQueueOpen || activeStageView !== 'live'}
-        <div class="border-border/60 bg-card flex shrink-0 items-center justify-between gap-3 border-b px-3 py-2 lg:hidden" data-omr-mobile-navigation>
-            <button
-                type="button"
-                class="text-primary inline-flex min-h-11 items-center gap-2 text-sm font-medium"
-                onclick={() => changeStageView(compactQueueOpen ? 'camera' : 'queue')}
-            >
-                <ArrowLeft class="size-4" aria-hidden="true" />
-                {compactQueueOpen ? 'Back to Camera' : 'Back to Scans queue'}
-            </button>
-            <h2 class="text-foreground min-w-0 truncate text-sm font-semibold">
-                {compactQueueOpen ? 'Scans queue' : activeStageView === 'review' ? 'Sheet review' : 'Rapid Triage'}
-            </h2>
-            {#if compactQueueOpen}
-                <button type="button" class="text-primary min-h-11 shrink-0 text-xs font-semibold" onclick={() => changeStageView('triage')}>Rapid Triage</button>
-            {/if}
-        </div>
-    {/if}
 
     {#if activeStageView === 'review'}
         <div data-omr-stage-view="review" class="flex min-h-0 flex-1 flex-col overflow-hidden" class:hidden={compactQueueOpen} aria-hidden={compactQueueOpen} inert={compactQueueOpen}>
@@ -1097,6 +1155,10 @@
                 stageView="review"
                 {onRetakeSheet}
                 {onDiscardSheet}
+                bind:reviewToolsExpanded
+                bind:evidenceMode
+                bind:stencilOpaque
+                showToolsToggle={false}
                 focusOpen={evidenceFocusOpen}
                 onFocusOpenChange={(open) => (evidenceFocusOpen = open)}
                 selectedItemKey={selectedReviewItemKey}
@@ -1131,18 +1193,16 @@
             <div class="min-h-0 flex-1 overflow-hidden" data-omr-workbench-flow>
                 <OmrRapidTriageGrid
                     items={rapidTriageItems}
-                    onConfirmDecision={(item, mark, reason?: string) => handleSaveReviewFor(item, mark, reason)}
+                    reasonOptions={evidenceReasonOptions}
+                    bind:evidenceMode
+                    bind:stencilOpaque
+                    recommendedReason={recommendedReviewReason}
+                    noteMax={Number(asRecord(evidencePage).review_note_max) || 500}
+                    onConfirmDecision={(item, mark, reasonCode?: string, note?: string) => handleSaveReviewFor(item, mark, reasonCode, note)}
                     onConfirmMatch={(item, applicant) => handleLinkApplicant(item, applicant.applicantId)}
-                    onBack={() => changeStageView('queue')}
-                    onCommit={() => {
-                        if (projection.commands.includes('production_complete')) {
-                            void handleComplete('production_complete');
-                        } else if (projection.commands.includes('diagnostic_complete')) {
-                            void handleComplete('diagnostic_complete');
-                        } else if (projection.commands.includes('diagnostic_compare')) {
-                            void handleComplete('diagnostic_compare');
-                        }
-                    }}
+                    onCommit={projection.execution_kind === 'production' && projection.commands.includes('production_complete')
+                        ? () => handleComplete('production_complete')
+                        : undefined}
                 />
             </div>
         {/if}
@@ -1158,7 +1218,7 @@
             class="grid min-h-0 flex-1 grid-cols-1 grid-rows-1 items-stretch gap-4 overflow-hidden p-3 sm:p-4 lg:grid-cols-12"
             data-omr-workbench-flow
         >
-            <div class="relative flex h-full min-h-0 flex-col overflow-hidden lg:col-span-7 xl:col-span-8" class:hidden={compactQueueOpen} aria-hidden={compactQueueOpen} inert={compactQueueOpen}>
+            <div data-tour="omr-scanner-capture" data-tour-spotlight class="relative flex h-full min-h-0 flex-col overflow-hidden lg:col-span-7 xl:col-span-8" class:hidden={compactQueueOpen} aria-hidden={compactQueueOpen} inert={compactQueueOpen}>
                 <OmrCaptureStage
                     captureContent={sharedCaptureContent}
                     activeStageView="live"
@@ -1184,32 +1244,34 @@
                     class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
                     data-omr-stage="queue"
                     data-omr-queue-selection
+                    data-tour="omr-scanner-capture-status"
+                    data-tour-spotlight
                     aria-labelledby="omr-queue-selection-title"
                 >
-                    <header class="border-border/60 bg-card/50 shrink-0 border-b px-4 py-3.5 sm:px-5">
-                        <div class="flex flex-wrap items-center justify-between gap-2.5">
-                            <div class="flex items-center gap-2">
-                                <h2 id="omr-queue-selection-title" class="text-foreground min-w-0 font-mono text-xs font-bold tracking-[0.14em] uppercase">SCANS QUEUE</h2>
-                                <p class="text-muted-foreground font-mono text-[11px]">{sheets.length} Scanned · {needsReviewSheets.length} Needs Check</p>
+                    <header class="border-border/60 bg-card/50 shrink-0 border-b px-3 py-3 sm:px-5">
+                        <h2 id="omr-queue-selection-title" class="sr-only">Scans Queue</h2>
+                        <div class="flex min-w-0 flex-wrap items-center gap-2" data-omr-queue-controls>
+                            <div class="border-border/60 bg-muted/40 inline-flex min-w-0 flex-1 flex-wrap rounded-lg border p-0.5" role="group" aria-label="Filter scans by status">
+                                <button type="button" class={`min-h-10 flex-1 rounded-md px-2 py-1.5 text-xs font-medium ${queueFilter === 'all' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`} aria-pressed={queueFilter === 'all'} onclick={() => (queueFilter = 'all')}>All <span class="font-mono">{sheets.length}</span></button>
+                                <button type="button" class={`min-h-10 flex-1 rounded-md px-2 py-1.5 text-xs font-medium ${queueFilter === 'needs_review' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`} aria-pressed={queueFilter === 'needs_review'} onclick={() => (queueFilter = 'needs_review')}>Needs Review <span class="font-mono">{needsReviewSheets.length}</span></button>
+                                <button type="button" class={`min-h-10 flex-1 rounded-md px-2 py-1.5 text-xs font-medium ${queueFilter === 'ready' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`} aria-pressed={queueFilter === 'ready'} onclick={() => (queueFilter = 'ready')}>Ready <span class="font-mono">{readySheets.length}</span></button>
                             </div>
-                            <div class="flex items-center gap-2">
-                                <button type="button" class="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors" onclick={() => (batchModalOpen = true)}>
+                            <div class="border-border/60 bg-muted/40 text-muted-foreground inline-flex shrink-0 rounded-lg border p-0.5" role="group" aria-label="Queue view mode">
+                                <button type="button" class={`inline-flex min-h-10 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium ${queueViewMode === 'list' ? 'bg-card text-foreground shadow-xs font-semibold' : 'hover:text-foreground'}`} aria-pressed={queueViewMode === 'list'} onclick={() => (queueViewMode = 'list')}><List class="size-3.5" aria-hidden="true" /><span>List</span></button>
+                                <button type="button" class={`inline-flex min-h-10 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium ${queueViewMode === 'grid' ? 'bg-card text-foreground shadow-xs font-semibold' : 'hover:text-foreground'}`} aria-pressed={queueViewMode === 'grid'} onclick={() => (queueViewMode = 'grid')}><LayoutGrid class="size-3.5" aria-hidden="true" /><span>Grid</span></button>
+                            </div>
+                            <button type="button" class="border-border/60 inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-md border px-3 text-xs font-semibold" aria-expanded={queueToolsExpanded} aria-controls="omr-queue-tools" onclick={() => (queueToolsExpanded = !queueToolsExpanded)}>
+                                <SlidersHorizontal class="size-4" aria-hidden="true" />Tools
+                            </button>
+                        </div>
+                        {#if queueToolsExpanded}
+                            <div id="omr-queue-tools" class="mt-2 flex flex-wrap items-center gap-2" data-omr-queue-tools>
+                                <button type="button" class="border-primary/30 bg-primary/10 text-primary inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3 text-xs font-semibold" onclick={() => (batchModalOpen = true)}>
                                     Batch Queue <span class="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px]">{needsReviewSheets.length}</span>
                                 </button>
-                                <div class="border-border/60 bg-muted/40 text-muted-foreground inline-flex rounded-lg border p-0.5" role="group" aria-label="Queue view mode">
-                                    <button type="button" class={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${queueViewMode === 'list' ? 'bg-card text-foreground shadow-xs font-semibold' : 'hover:text-foreground'}`} aria-pressed={queueViewMode === 'list'} onclick={() => (queueViewMode = 'list')}><List class="size-3.5" aria-hidden="true" /><span>List</span></button>
-                                    <button type="button" class={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${queueViewMode === 'grid' ? 'bg-card text-foreground shadow-xs font-semibold' : 'hover:text-foreground'}`} aria-pressed={queueViewMode === 'grid'} onclick={() => (queueViewMode = 'grid')}><LayoutGrid class="size-3.5" aria-hidden="true" /><span>Grid</span></button>
-                                </div>
+                                <button type="button" class="border-primary/30 bg-primary/10 text-primary min-h-11 rounded-md border px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50" disabled={!nextNeedsReviewSheet} onclick={openNextNeedsReview}>Next needs review</button>
                             </div>
-                        </div>
-                        <div class="mt-3 flex flex-wrap items-center justify-between gap-2" data-omr-queue-filters>
-                            <div class="border-border/60 bg-muted/40 inline-flex flex-wrap rounded-lg border p-0.5" role="group" aria-label="Filter scans by status">
-                                <button type="button" class={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${queueFilter === 'all' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`} aria-pressed={queueFilter === 'all'} onclick={() => (queueFilter = 'all')}>All <span class="font-mono">{sheets.length}</span></button>
-                                <button type="button" class={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${queueFilter === 'needs_review' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`} aria-pressed={queueFilter === 'needs_review'} onclick={() => (queueFilter = 'needs_review')}>Needs Review <span class="font-mono">{needsReviewSheets.length}</span></button>
-                                <button type="button" class={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${queueFilter === 'ready' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`} aria-pressed={queueFilter === 'ready'} onclick={() => (queueFilter = 'ready')}>Ready <span class="font-mono">{readySheets.length}</span></button>
-                            </div>
-                            <button type="button" class="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50" disabled={!nextNeedsReviewSheet} onclick={openNextNeedsReview}>Next needs review</button>
-                        </div>
+                        {/if}
                     </header>
                     <div class="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 sm:p-4">
                         {#if visibleQueueSheets.length > 0}
@@ -1292,7 +1354,7 @@
                             {#if activeSheet}<span class="text-foreground truncate font-medium">Selected: {sheetLabel(activeSheet)}</span>{/if}
                         </div>
                     </div>
-                    {#if onComplete && (sheets.length > 0 || projection.execution_kind === 'production' || projection.commands.some((c) => c.includes('complete') || c.includes('compare')))}
+                    {#if headerStageView === 'queue' && onComplete && (sheets.length > 0 || projection.execution_kind === 'production' || context.diagnostic_purpose === 'mock_rehearsal' || projection.commands.some((c) => c.includes('complete') || c.includes('compare')))}
                         <footer class="border-border/60 shrink-0 border-t p-2 sm:p-3">
                             <OmrCompletionBar {projection} onComplete={handleComplete} />
                         </footer>
@@ -1303,25 +1365,28 @@
     </div>
     <OmrBatchQueueModal
         open={batchModalOpen}
+        intake={isIntake}
         {sheets}
         scannedCount={sheets.length}
         {onRetakeSheet}
         onDiscardSheet={onDiscardSheet ? (sheet) => { batchModalOpen = false; onDiscardSheet(sheet); } : undefined}
         totalCount={progressTotal ?? sheets.length}
         flaggedCount={needsReviewSheets.length}
-        canCommit={needsReviewSheets.length === 0 && sheets.length > 0 && onComplete !== undefined && (projection.commands.includes('production_complete') || projection.commands.includes('diagnostic_complete') || projection.commands.includes('diagnostic_compare'))}
+        canCommit={needsReviewSheets.length === 0 && sheets.length > 0 && onComplete !== undefined && projection.commands.includes('production_complete')}
         onClose={() => {
             batchModalOpen = false;
             if (stageView === 'queue') onStageViewChange?.('camera');
         }}
         onSelectSheet={(sheet) => {
+            batchModalOpen = false;
             if (selectSheet(sheet)) changeStageView('review');
         }}
-        onOpenTriage={() => changeStageView('triage')}
-        onCommit={() => {
+        onOpenTriage={isIntake ? undefined : () => {
+            batchModalOpen = false;
+            changeStageView('triage');
+        }}
+        onCommit={isIntake ? undefined : () => {
             if (projection.commands.includes('production_complete')) void handleComplete('production_complete');
-            else if (projection.commands.includes('diagnostic_complete')) void handleComplete('diagnostic_complete');
-            else if (projection.commands.includes('diagnostic_compare')) void handleComplete('diagnostic_compare');
         }}
     />
 

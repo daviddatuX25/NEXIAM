@@ -323,7 +323,7 @@ test('passing report CSV has the required columns and emits an immutable audit e
     $response->assertOk();
     $csvRows = array_map(static fn (string $line): array => str_getcsv($line), explode("\n", trim($response->streamedContent())));
     expect($response->headers->get('content-type'))->toContain('text/csv')
-        ->and($csvRows[0])->toBe(['Row #', 'Reference Code', 'Applicant Name', 'Sex', 'Strand', 'Program', 'Composite Score', 'Stanine', 'Rating', 'Remarks']);
+        ->and($csvRows[0])->toBe(['Row #', 'Application Number', 'Applicant Name', 'Sex', 'Strand', 'Program', 'Composite Score', 'Stanine', 'Rating', 'Remarks']);
 
     $audits = AuditEvent::query()
         ->where('event_type', 'reports.export_downloaded')

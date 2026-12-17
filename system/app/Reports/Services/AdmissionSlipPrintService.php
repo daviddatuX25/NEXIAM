@@ -103,6 +103,8 @@ class AdmissionSlipPrintService
             'applicant_reference' => (string) $attempt->reference_code,
             'applicant_no' => (string) $attempt->reference_code,
             'applicant_number' => (string) $attempt->reference_code,
+            'application_no' => (string) $attempt->reference_code,
+            'application_number' => (string) $attempt->reference_code,
             'examinee_number' => ApplicantReference::paddedDigits($attempt->reference_code, $attempt->academicCycle) ?? (string) $attempt->reference_code,
             'sequence_number' => ApplicantReference::compactNumber($attempt->reference_code, $attempt->academicCycle) ?? (string) $attempt->reference_code,
             ...TemplateShortValue::fields($attempt->last_school_enrolled, $attempt->strand),

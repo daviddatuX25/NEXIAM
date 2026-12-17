@@ -21,6 +21,7 @@ use App\Models\Admission\AdmissionBenchmarkSet;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Institution;
 use App\Models\Foundation\Program;
+use App\Staffing\Support\StaffAuthorityFence;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -33,6 +34,7 @@ final readonly class ImportAdmissionBenchmarkSet
         private GovernanceAuthorizer $authorization,
         private KnownHistoricalBenchmarkRecovery $recovery,
         private TagudinUndergraduateCatalog $catalog,
+        private StaffAuthorityFence $authorityFence,
     ) {}
 
     /** @param array<string, mixed> $payload */
@@ -94,6 +96,15 @@ final readonly class ImportAdmissionBenchmarkSet
         $requestDigest = hash('sha256', json_encode(['institution_id' => $institution->id, 'cycle_id' => $cycle->id, 'payload' => $canonicalPayload], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
 
         return DB::transaction(function () use ($institution, $cycle, $context, $payload, $idempotencyKey, $requestDigest, $programDefinitions, $rawRanges, $exemplars, $featureDefinitions, $schema): AdmissionBenchmarkSet {
+            $freshActor = $context->actor;
+            if (! $context->trusted) {
+                $requestedActor = $context->actor ?? throw new InvalidArgumentException('Human benchmark import requires an authenticated actor.');
+                $fenced = $this->authorityFence->lock($requestedActor);
+                $freshActor = $fenced['actor'];
+                if ($fenced['institution_id'] !== (int) $institution->id) {
+                    throw new \Illuminate\Auth\Access\AuthorizationException('Benchmark institution is outside the actor institution.');
+                }
+            }
             Institution::query()->whereKey($institution->id)->lockForUpdate()->firstOrFail();
             $freshCycle = AcademicCycle::query()->whereKey($cycle->id)->firstOrFail();
             if ((int) $freshCycle->institution_id !== (int) $institution->id) {
@@ -117,7 +128,7 @@ final readonly class ImportAdmissionBenchmarkSet
                     throw new InvalidArgumentException('New benchmark imports may reference only currently offered programs.');
                 }
                 if (! $context->trusted && ($isChangedPublicationProgram || ! $context->isReviewedPublication($institution, $freshCycle))) {
-                    $actor = $context->actor ?? throw new InvalidArgumentException('Human benchmark publication requires an authenticated actor.');
+                    $actor = $freshActor ?? throw new InvalidArgumentException('Human benchmark publication requires an authenticated actor.');
                     $this->authorization->authorize($actor, CapabilityCatalog::ADMISSION_BENCHMARK_PUBLISH, $program, $freshCycle, true);
                 }
                 $programsByCode[$code] = $program;
@@ -127,7 +138,7 @@ final readonly class ImportAdmissionBenchmarkSet
                     throw new InvalidArgumentException('Benchmark import includes a program without exemplar rows.');
                 }
             }
-            $storedKey = ($context->actor?->id ?? 'trusted-'.$context->purpose).':'.$institution->id.':'.$idempotencyKey;
+            $storedKey = ($freshActor?->id ?? 'trusted-'.$context->purpose).':'.$institution->id.':'.$idempotencyKey;
             if (($existing = AdmissionBenchmarkSet::query()->where('idempotency_key', $storedKey)->first()) !== null) {
                 if (! hash_equals((string) $existing->import_payload_sha256, $requestDigest)) {
                     throw new RuntimeException('Benchmark import idempotency key was reused with different content.');
@@ -158,8 +169,8 @@ final readonly class ImportAdmissionBenchmarkSet
                 'predecessor_id' => $payload['predecessor_id'] ?? null,
                 'publication_manifest_json' => $payload['publication_manifest'] ?? null,
                 'raw_ranges_json' => $rawRanges,
-                'created_by_user_id' => $context->actor?->id,
-                'published_by_user_id' => $context->actor?->id,
+                'created_by_user_id' => $freshActor?->id,
+                'published_by_user_id' => $freshActor?->id,
                 'published_at' => null,
                 'idempotency_key' => $storedKey,
                 'import_payload_sha256' => $requestDigest,
@@ -216,7 +227,7 @@ final readonly class ImportAdmissionBenchmarkSet
                 'change_reason' => $set->change_reason,
                 'idempotency_key' => $set->idempotency_key,
                 'program_count' => count($programsByCode),
-            ], (string) ($context->actor?->id ?? 'trusted:'.$context->purpose));
+            ], (string) ($freshActor?->id ?? 'trusted:'.$context->purpose));
 
             return $set->load(['features', 'exemplars.values']);
         });

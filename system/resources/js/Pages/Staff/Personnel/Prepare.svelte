@@ -1,8 +1,15 @@
 <script>
     import { Link, router } from '@inertiajs/svelte';
     import StaffLayout from '@/Pages/Staff/StaffLayout.svelte';
+    import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
+    import SwitchableListView from '@/Components/kit/SwitchableListView.svelte';
+    import OperationalCard from '@/Components/kit/OperationalCard.svelte';
+    import * as Table from '@/Components/ui/table';
+    import { Badge } from '@/Components/ui/badge';
     import { Button } from '@/Components/ui/button';
+    import { Building2, Compass, FileCheck2, GraduationCap } from 'lucide-svelte';
     import BatchVouchers from './BatchVouchers.svelte';
+    import { filterRoleOptionsForOffice } from '@/lib/staffing/role-options';
 
     let {
         readiness,
@@ -15,10 +22,15 @@
         eligible_existing_heads = [],
     } = $props();
     let selected = $state([]);
-    let name = $state('');
+    let first_name = $state('');
+    let middle_name = $state('');
+    let last_name = $state('');
+    let suffix = $state('');
     let email = $state('');
     let office = $state(default_office);
-    let role = $state(roles[0]?.name ?? roles[0] ?? 'program_head');
+    const singleOfficeRoles = $derived(filterRoleOptionsForOffice(roles, office));
+    const batchOfficeRoles = $derived(filterRoleOptionsForOffice(roles, batchOffice));
+    let role = $state(filterRoleOptionsForOffice(roles, default_office)[0]?.name ?? roles[0]?.name ?? roles[0] ?? 'program_head');
     let programCodes = $state([]);
     let demoMode = $state(false);
     let mode = $state('create');
@@ -27,7 +39,7 @@
     let departmentId = $state(null);
     let batchMode = $state(false);
     let batchRecipients = $state([]);
-    let batchRole = $state(roles[0]?.name ?? roles[0] ?? 'program_head');
+    let batchRole = $state(filterRoleOptionsForOffice(roles, default_office)[0]?.name ?? roles[0]?.name ?? roles[0] ?? 'program_head');
     let batchOffice = $state(default_office);
     let batchCount = $state(1);
     let batchReview = $state(null);
@@ -42,7 +54,17 @@
     let resetResults = $state([]);
     let showReset = $state(false);
     let resetOperationIds = $state({});
+    let viewMode = $state('responsive');
     const rows = $derived(readiness?.rows ?? []);
+
+    function stateBadgeVariant(state) {
+        if (state === 'ready' || state === 'covered') return 'success';
+        if (state === 'conflict') return 'destructive';
+        if (state === 'missing' || state === 'awaiting_setup' || state === 'setup_in_progress') {
+            return 'warning';
+        }
+        return 'outline';
+    }
     const voucherTargets = $derived(
         Array.from(
             new Map(
@@ -80,7 +102,6 @@
             return {
                 mode,
                 target_user_id: Number(targetUserId),
-                name: target?.name,
                 email: target?.email ?? null,
                 office: 'program',
                 program_codes: [assignmentProgramCode],
@@ -91,7 +112,10 @@
             return {
                 mode,
                 department_id: departmentId,
-                name,
+                first_name,
+                middle_name,
+                last_name,
+                suffix,
                 email: email || null,
                 office: 'program',
                 demo_mode: false,
@@ -99,7 +123,10 @@
         }
         return {
             mode,
-            name,
+            first_name,
+            middle_name,
+            last_name,
+            suffix,
             email: email || null,
             office,
             roles: [role],
@@ -109,11 +136,25 @@
     }
     function prepareDean(row) {
         departmentId = row.department_id;
-        name = '';
+        first_name = '';
+        middle_name = '';
+        last_name = '';
+        suffix = '';
         email = '';
         mode = 'prepare_dean';
         office = 'program';
         role = 'program_head';
+        review = null;
+    }
+
+    function prepareForNeed(row) {
+        const nextOffice = row.office ?? 'program';
+        const allowed = filterRoleOptionsForOffice(roles, nextOffice);
+        mode = 'create';
+        departmentId = row.department_id ?? null;
+        office = nextOffice;
+        role = allowed.find((item) => item.name === row.role)?.name ?? allowed[0]?.name ?? row.role ?? '';
+        programCodes = row.scope_code ? [row.scope_code] : [];
         review = null;
     }
     function addBatchRecipientRows() {
@@ -122,7 +163,10 @@
             ...batchRecipients,
             ...Array.from({ length: count }, () => ({
                 operation_id: crypto.randomUUID(),
-                name: '',
+                first_name: '',
+                middle_name: '',
+                last_name: '',
+                suffix: '',
                 email: null,
                 office: batchOffice,
                 roles: [batchRole],
@@ -299,27 +343,32 @@
         { label: 'Staff Directory', href: '/staff/personnel' },
         { label: 'Prepare staff accounts' },
     ];
+    const prepareGuideContext = $derived({
+        coverageCount: rows.length,
+        canCreate: Boolean(can_create),
+        canFullHr: Boolean(can_full_hr),
+        hasSelection: selected.length > 0,
+        batchMode: Boolean(batchMode),
+    });
 </script>
 
 <svelte:head><title>Prepare staff accounts</title></svelte:head>
 <StaffLayout {breadcrumbs}>
-    <main class="min-w-0 space-y-8 p-6">
-        <header class="flex flex-wrap items-end justify-between gap-4">
-            <div>
-                <h1 class="text-2xl font-semibold tracking-tight">
-                    Prepare staff accounts
-                </h1>
-                <p class="text-muted-foreground mt-2 max-w-3xl text-sm">
-                    Review current program and department coverage, prepare
-                    identified recipients, and manage setup access without
-                    activating accounts.
-                </p>
-            </div>
-            <Link href="/staff/personnel"
-                ><Button variant="outline">Back to staff directory</Button
-                ></Link
-            >
-        </header>
+    <main class="mx-auto min-w-0 max-w-7xl space-y-6 p-4 sm:p-6" data-xiam-surface="page:Staff/Personnel/Prepare">
+        <PageHeaderBar
+            title="Prepare staff accounts"
+            description="Review current program and department coverage, prepare identified recipients, and manage setup access without activating accounts."
+            tourKey="page:Staff/Personnel/Prepare"
+            context={prepareGuideContext}
+        >
+            {#snippet actions()}
+                <div data-tour="personnel-prepare-back-action" data-tour-spotlight>
+                <Link href="/staff/personnel">
+                    <Button variant="outline" class="min-h-[44px] sm:min-h-10">Back to staff directory</Button>
+                </Link>
+                </div>
+            {/snippet}
+        </PageHeaderBar>
 
         {#if error}<p
                 role="alert"
@@ -327,105 +376,242 @@
             >
                 {error}
             </p>{/if}
-        <section aria-labelledby="coverage-title" class="space-y-3">
-            <h2 id="coverage-title" class="text-lg font-semibold">
+        <section aria-labelledby="coverage-title" class="min-w-0 space-y-3" data-tour="personnel-prepare-coverage-panel" data-tour-spotlight>
+            <h2 id="coverage-title" class="text-lg font-semibold" data-tour="personnel-prepare-coverage-heading" data-tour-spotlight>
                 Current coverage
             </h2>
-            <div class="border-border overflow-x-auto rounded-lg border">
-                <table class="w-full min-w-[680px] text-left text-sm">
-                    <thead class="bg-muted/50"
-                        ><tr
-                            ><th class="p-3">Need</th><th class="p-3"
-                                >Office / scope</th
-                            ><th class="p-3">Assigned person</th><th class="p-3"
-                                >State</th
-                            ><th class="p-3">Action</th></tr
-                        ></thead
-                    ><tbody>
-                        {#each rows as row (row.key)}<tr
-                                class="border-border border-t"
-                                ><td class="p-3">{row.label}</td><td class="p-3"
-                                    >{row.office ?? 'Academic'}{row.scope_code
-                                        ? ` · ${row.scope_code}`
-                                        : ''}{row.department_id
-                                        ? ` · Department ${row.department_id}`
-                                        : ''}</td
-                                ><td class="p-3"
-                                    >{row.name ??
-                                        (row.state === 'missing'
-                                            ? 'Unfilled'
-                                            : 'Details restricted')}{#if row.email === null && row.name}<span
-                                            class="text-muted-foreground block text-xs"
-                                            >Email to be chosen by recipient</span
-                                        >{/if}</td
-                                ><td class="p-3"
-                                    ><span
-                                        >{row.state.replaceAll('_', ' ')}</span
-                                    >{#if row.employment_state}<span
-                                            class="text-muted-foreground block text-xs"
-                                            >Employment: {row.employment_state}</span
-                                        >{/if}{#if row.setup_state}<span
-                                            class="text-muted-foreground block text-xs"
-                                            >Setup: {row.setup_state.replaceAll(
-                                                '_',
-                                                ' ',
-                                            )}</span
-                                        >{/if}{#if row.voucher_state && row.voucher_state !== 'none'}<span
-                                            class="text-muted-foreground block text-xs"
-                                            >Voucher: {row.voucher_state ===
-                                                'expired' &&
-                                            row.permitted_actions.includes(
-                                                'issue_voucher',
-                                            )
-                                                ? 'expired — issue a replacement'
-                                                : row.voucher_state}</span
-                                        >{/if}</td
-                                ><td class="p-3"
-                                    >{#if row.user_id && row.permitted_actions.includes('reset')}<label
-                                            class="inline-flex items-center gap-2"
-                                            ><input
-                                                type="checkbox"
-                                                checked={selected.includes(
-                                                    row.user_id,
-                                                )}
-                                                onchange={() =>
-                                                    toggle(row.user_id)}
-                                                aria-label={`Select ${row.name} for staff access operations`}
-                                            />Select</label
-                                        >{:else if row.state === 'missing' && row.role === 'dean' && can_full_hr}<Button
-                                            type="button"
-                                            variant="outline"
-                                            onclick={() => prepareDean(row)}
-                                            >Prepare recipient for Dean
-                                            assignment</Button
-                                        >{:else if row.state === 'missing' && row.role === 'dean'}<span
-                                            class="text-muted-foreground"
-                                            >Ask HR to prepare a recipient; an
-                                            authorized Admin Office Setup user
-                                            must assign the Dean in Departments.</span
-                                        >{:else if row.state === 'missing' && can_create}<span
-                                            class="text-muted-foreground"
-                                            >Prepare an identified recipient
-                                            below</span
-                                        >{:else}<span
-                                            class="text-muted-foreground"
-                                            >{row.state === 'missing' &&
-                                            row.role === 'program_head'
-                                                ? 'Escalate to HR for assignment.'
-                                                : row.state === 'conflict'
-                                                  ? 'Review duplicate ownership'
-                                                  : 'No permitted action'}</span
-                                        >{/if}</td
-                                ></tr
-                            >{/each}
-                    </tbody>
-                </table>
-            </div>
+            {#if rows.length === 0}
+                <div class="border-border bg-card rounded-xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">
+                    No personnel coverage rows in your authorized scope.
+                </div>
+            {:else}
+                <SwitchableListView bind:viewMode cardsInset={false}>
+                    {#snippet table()}
+                        <div class="border-border bg-card overflow-hidden rounded-xl border">
+                            <Table.Root class="w-full min-w-[720px] text-sm">
+                                <Table.Header class="bg-muted/40 border-border border-b">
+                                    <Table.Row class="border-border/40 hover:bg-muted/30 border-b transition-colors">
+                                        <Table.Head class="px-4 py-3 text-left align-middle">Need</Table.Head>
+                                        <Table.Head class="px-4 py-3 text-left align-middle">Office / scope</Table.Head>
+                                        <Table.Head class="px-4 py-3 text-left align-middle">Assigned person</Table.Head>
+                                        <Table.Head class="px-4 py-3 text-left align-middle">State</Table.Head>
+                                        <Table.Head class="px-4 py-3 text-right align-middle">Action</Table.Head>
+                                    </Table.Row>
+                                </Table.Header>
+                                <Table.Body>
+                                    {#each rows as row (row.key)}
+                                        <Table.Row class="border-border/40 hover:bg-muted/30 border-b transition-colors">
+                                            <Table.Cell class="px-4 py-3 font-medium">{row.label}</Table.Cell>
+                                            <Table.Cell class="px-4 py-3">
+                                                {row.office ?? 'Academic'}{row.scope_code
+                                                    ? ` · ${row.scope_code}`
+                                                    : ''}{row.department_id
+                                                    ? ` · Department ${row.department_id}`
+                                                    : ''}
+                                            </Table.Cell>
+                                            <Table.Cell class="px-4 py-3">
+                                                {row.name ??
+                                                    (row.state === 'missing'
+                                                        ? 'Unfilled'
+                                                        : 'Details restricted')}{#if row.email === null && row.name}<span
+                                                        class="text-muted-foreground block text-xs"
+                                                        >Email to be chosen by recipient</span
+                                                    >{/if}
+                                            </Table.Cell>
+                                            <Table.Cell class="px-4 py-3">
+                                                <div class="flex flex-wrap items-center gap-1.5">
+                                                    <Badge variant={stateBadgeVariant(row.state)} class="capitalize">
+                                                        {row.state.replaceAll('_', ' ')}
+                                                    </Badge>
+                                                    {#if row.voucher_state && row.voucher_state !== 'none'}
+                                                        <Badge variant={row.voucher_state === 'expired' ? 'warning' : 'outline'}>
+                                                            Voucher: {row.voucher_state ===
+                                                                'expired' &&
+                                                            row.permitted_actions.includes(
+                                                                'issue_voucher',
+                                                            )
+                                                                ? 'expired — issue a replacement'
+                                                                : row.voucher_state}
+                                                        </Badge>
+                                                    {/if}
+                                                </div>
+                                                {#if row.employment_state}<span
+                                                        class="text-muted-foreground mt-1 block text-xs"
+                                                        >Employment: {row.employment_state}</span
+                                                    >{/if}{#if row.setup_state}<span
+                                                        class="text-muted-foreground block text-xs"
+                                                        >Setup: {row.setup_state.replaceAll(
+                                                            '_',
+                                                            ' ',
+                                                        )}</span
+                                                    >{/if}
+                                            </Table.Cell>
+                                            <Table.Cell class="px-4 py-3 text-right">
+                                                {#if row.user_id && row.permitted_actions.includes('reset')}<label
+                                                        class="inline-flex min-h-[36px] items-center justify-end gap-2"
+                                                        ><input
+                                                            type="checkbox"
+                                                            checked={selected.includes(
+                                                                row.user_id,
+                                                            )}
+                                                            onchange={() =>
+                                                                toggle(row.user_id)}
+                                                            aria-label={`Select ${row.name} for staff access operations`}
+                                                            class="border-input size-4 rounded"
+                                                        />Select</label
+                                                    >{:else if row.state === 'missing' && row.role === 'dean' && can_full_hr}<Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onclick={() => prepareDean(row)}
+                                                        >Prepare recipient for Dean
+                                                        assignment</Button
+                                                    >{:else if row.state === 'missing' && row.role === 'dean'}<span
+                                                        class="text-muted-foreground text-xs"
+                                                        >Ask HR to prepare a recipient; an
+                                                        authorized Admin Office Setup user
+                                                        must assign the Dean in Departments.</span
+                                                    >{:else if row.state === 'missing' && can_create}<Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onclick={() => prepareForNeed(row)}
+                                                        >Prepare recipient</Button
+                                                    >{:else}<span
+                                                        class="text-muted-foreground text-xs"
+                                                        >{row.state === 'missing' &&
+                                                        row.role === 'program_head'
+                                                            ? 'Escalate to HR for assignment.'
+                                                            : row.state === 'conflict'
+                                                              ? 'Review duplicate ownership'
+                                                              : 'No permitted action'}</span
+                                                    >{/if}
+                                            </Table.Cell>
+                                        </Table.Row>
+                                    {/each}
+                                </Table.Body>
+                            </Table.Root>
+                        </div>
+                    {/snippet}
+                    {#snippet cards()}
+                        <ul class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" role="list">
+                            {#each rows as row (row.key)}
+                                {@const cardAccent =
+                                    row.office === 'registrar'
+                                        ? 'primary'
+                                        : row.office === 'guidance'
+                                          ? 'info'
+                                          : row.office === 'program' || !row.office
+                                            ? 'warning'
+                                            : 'neutral'}
+                                {@const cardIcon =
+                                    row.office === 'registrar'
+                                        ? FileCheck2
+                                        : row.office === 'guidance'
+                                          ? Compass
+                                          : row.office === 'program' || !row.office
+                                            ? GraduationCap
+                                            : Building2}
+                                <OperationalCard
+                                    id={`prepare-${row.key}`}
+                                    title={row.label}
+                                    subtitle={`${row.office ?? 'Academic'}${row.scope_code ? ` · ${row.scope_code}` : ''}${row.department_id ? ` · Department ${row.department_id}` : ''}`}
+                                    accent={cardAccent}
+                                    icon={cardIcon}
+                                >
+                                    {#snippet status()}
+                                        <Badge variant={stateBadgeVariant(row.state)} class="shrink-0 capitalize">
+                                            {row.state.replaceAll('_', ' ')}
+                                        </Badge>
+                                    {/snippet}
+                                    {#snippet summary()}
+                                        <div class="recessed-well space-y-2 rounded-lg p-3 text-xs">
+                                            <div>
+                                                <p class="text-muted-foreground font-semibold">Assigned person</p>
+                                                <p class="text-foreground text-sm font-medium">
+                                                    {row.name ??
+                                                        (row.state === 'missing'
+                                                            ? 'Unfilled'
+                                                            : 'Details restricted')}
+                                                </p>
+                                                {#if row.email === null && row.name}
+                                                    <p class="text-muted-foreground">Email to be chosen by recipient</p>
+                                                {/if}
+                                            </div>
+                                            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                                                {#if row.employment_state}
+                                                    <Badge variant="outline" class="bg-card/80 text-[11px]">Employment: {row.employment_state}</Badge>
+                                                {/if}
+                                                {#if row.setup_state}
+                                                    <Badge variant="outline" class="bg-card/80 text-[11px]">Setup: {row.setup_state.replaceAll('_', ' ')}</Badge>
+                                                {/if}
+                                                {#if row.voucher_state && row.voucher_state !== 'none'}
+                                                    <Badge variant={row.voucher_state === 'expired' ? 'warning' : 'outline'} class="text-[11px]">
+                                                        Voucher: {row.voucher_state === 'expired' && row.permitted_actions.includes('issue_voucher')
+                                                            ? 'expired — issue a replacement'
+                                                            : row.voucher_state}
+                                                    </Badge>
+                                                {/if}
+                                            </div>
+                                        </div>
+                                    {/snippet}
+                                    {#snippet actions()}
+                                        {#if row.user_id && row.permitted_actions.includes('reset')}
+                                            <label class="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 text-sm font-medium">
+                                                <span>Select for access operations</span>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selected.includes(row.user_id)}
+                                                    onchange={() => toggle(row.user_id)}
+                                                    aria-label={`Select ${row.name} card for staff access operations`}
+                                                    class="border-input size-4 rounded"
+                                                />
+                                            </label>
+                                        {:else if row.state === 'missing' && row.role === 'dean' && can_full_hr}
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                class="min-h-[44px] w-full"
+                                                onclick={() => prepareDean(row)}
+                                            >
+                                                Prepare recipient for Dean assignment
+                                            </Button>
+                                        {:else if row.state === 'missing' && row.role === 'dean'}
+                                            <p class="text-muted-foreground text-xs">
+                                                Ask HR to prepare a recipient; an authorized Admin Office Setup user must assign the Dean in Departments.
+                                            </p>
+                                        {:else if row.state === 'missing' && can_create}
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                class="min-h-[44px] w-full"
+                                                onclick={() => prepareForNeed(row)}
+                                            >
+                                                Prepare recipient
+                                            </Button>
+                                        {:else}
+                                            <p class="text-muted-foreground text-xs">
+                                                {row.state === 'missing' && row.role === 'program_head'
+                                                    ? 'Escalate to HR for assignment.'
+                                                    : row.state === 'conflict'
+                                                      ? 'Review duplicate ownership'
+                                                      : 'No permitted action'}
+                                            </p>
+                                        {/if}
+                                    {/snippet}
+                                </OperationalCard>
+                            {/each}
+                        </ul>
+                    {/snippet}
+                </SwitchableListView>
+            {/if}
         </section>
 
         {#if can_create}<section
                 class="border-border max-w-3xl space-y-4 border-t pt-6"
                 aria-labelledby="recipient-title"
+                data-tour="personnel-prepare-recipient-form"
+                data-tour-spotlight
             >
                 <h2 id="recipient-title" class="text-lg font-semibold">
                     Identify a recipient
@@ -435,7 +621,7 @@
                     an anonymous account. Role and program assignment are
                     checked again when committed.
                 </p>
-                <label class="inline-flex items-center gap-2 text-sm"
+                <label class="inline-flex items-center gap-2 text-sm" data-tour="personnel-prepare-batch-toggle" data-tour-spotlight
                     ><input
                         type="checkbox"
                         bind:checked={batchMode}
@@ -463,24 +649,23 @@
                         >{/if}
                     {#if mode === 'create' || mode === 'prepare_dean'}
                         <div class="grid gap-4 sm:grid-cols-2">
-                            <label class="space-y-1 text-sm"
-                                >Full name<input
-                                    class="border-input bg-background block w-full rounded-md border px-3 py-2"
-                                    bind:value={name}
-                                    autocomplete="name"
-                                /></label
-                            ><label class="space-y-1 text-sm"
-                                >Email (optional)<input
-                                    class="border-input bg-background block w-full rounded-md border px-3 py-2"
-                                    type="email"
-                                    bind:value={email}
-                                    autocomplete="email"
-                                /></label
-                            >{#if mode === 'create'}<label
+                            <label class="space-y-1 text-sm">First name<input class="border-input bg-background block w-full rounded-md border px-3 py-2" bind:value={first_name} autocomplete="given-name" required /></label>
+                            <label class="space-y-1 text-sm">Middle name (optional)<input class="border-input bg-background block w-full rounded-md border px-3 py-2" bind:value={middle_name} autocomplete="additional-name" /></label>
+                            <label class="space-y-1 text-sm">Last name<input class="border-input bg-background block w-full rounded-md border px-3 py-2" bind:value={last_name} autocomplete="family-name" required /></label>
+                            <label class="space-y-1 text-sm">Suffix (optional)<input class="border-input bg-background block w-full rounded-md border px-3 py-2" bind:value={suffix} autocomplete="honorific-suffix" /></label>
+                            <label class="space-y-1 text-sm">Email (optional)<input class="border-input bg-background block w-full rounded-md border px-3 py-2" type="email" bind:value={email} autocomplete="email" /></label>
+                            {#if mode === 'create'}<label
                                     class="space-y-1 text-sm"
                                     >Office<select
                                         class="border-input bg-background block w-full rounded-md border px-3 py-2"
                                         bind:value={office}
+                                        onchange={(event) => {
+                                            office = event.currentTarget.value;
+                                            const allowed = filterRoleOptionsForOffice(roles, office);
+                                            role = allowed[0]?.name ?? '';
+                                            if (office !== 'program') programCodes = [];
+                                            review = null;
+                                        }}
                                     >
                                         {#if can_full_hr}
                                             <option value="program">Academic Programs</option>
@@ -496,13 +681,9 @@
                                     >Role<select
                                         class="border-input bg-background block w-full rounded-md border px-3 py-2"
                                         bind:value={role}
-                                        >{#each roles as item (typeof item === 'string' ? item : item.name)}<option
-                                                value={typeof item === 'string'
-                                                    ? item
-                                                    : item.name}
-                                                >{typeof item === 'string'
-                                                    ? item.replaceAll('_', ' ')
-                                                    : item.display_name}</option
+                                        >{#each singleOfficeRoles as item (item.name)}<option
+                                                value={item.name}
+                                                >{item.display_name}</option
                                             >{/each}</select
                                     ></label
                                 >{/if}
@@ -605,7 +786,7 @@
                             onclick={preview}
                             disabled={busy ||
                                 (mode === 'create' || mode === 'prepare_dean'
-                                    ? !name.trim()
+                                    ? !first_name.trim() || !last_name.trim()
                                     : !targetUserId || !assignmentProgramCode)}
                             >{busy
                                 ? 'Preparing review…'
@@ -627,6 +808,11 @@
                             >Office<select
                                 class="border-input bg-background block w-full rounded-md border px-3 py-2"
                                 bind:value={batchOffice}
+                                onchange={(event) => {
+                                    batchOffice = event.currentTarget.value;
+                                    const allowed = filterRoleOptionsForOffice(roles, batchOffice);
+                                    batchRole = allowed[0]?.name ?? '';
+                                }}
                             >
                                 {#if can_full_hr}
                                     <option value="program">Academic Programs</option>
@@ -643,13 +829,9 @@
                             >Assignable role<select
                                 class="border-input bg-background block w-full rounded-md border px-3 py-2"
                                 bind:value={batchRole}
-                                >{#each roles as item (typeof item === 'string' ? item : item.name)}<option
-                                        value={typeof item === 'string'
-                                            ? item
-                                            : item.name}
-                                        >{typeof item === 'string'
-                                            ? item.replaceAll('_', ' ')
-                                            : item.display_name}</option
+                                >{#each batchOfficeRoles as item (item.name)}<option
+                                        value={item.name}
+                                        >{item.display_name}</option
                                     >{/each}</select
                             ></label
                         >
@@ -685,12 +867,10 @@
                         <div
                             class="border-border grid max-w-5xl gap-3 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-4"
                         >
-                            <label class="space-y-1 text-sm"
-                                >Recipient {index + 1} name<input
-                                    class="border-input bg-background block w-full rounded-md border px-3 py-2"
-                                    bind:value={recipient.name}
-                                /></label
-                            >
+                            <label class="space-y-1 text-sm">Recipient {index + 1} first name<input class="border-input bg-background block w-full rounded-md border px-3 py-2" bind:value={recipient.first_name} required /></label>
+                            <label class="space-y-1 text-sm">Middle name (optional)<input class="border-input bg-background block w-full rounded-md border px-3 py-2" bind:value={recipient.middle_name} /></label>
+                            <label class="space-y-1 text-sm">Last name<input class="border-input bg-background block w-full rounded-md border px-3 py-2" bind:value={recipient.last_name} required /></label>
+                            <label class="space-y-1 text-sm">Suffix (optional)<input class="border-input bg-background block w-full rounded-md border px-3 py-2" bind:value={recipient.suffix} /></label>
                             <label class="space-y-1 text-sm"
                                 >Email (optional)<input
                                     class="border-input bg-background block w-full rounded-md border px-3 py-2"
@@ -752,7 +932,7 @@
                             disabled={busy ||
                                 batchRecipients.length === 0 ||
                                 batchRecipients.some(
-                                    (recipient) => !recipient.name.trim(),
+                                    (recipient) => !recipient.first_name.trim() || !recipient.last_name.trim(),
                                 )}
                             >{busy
                                 ? 'Preparing batch review…'

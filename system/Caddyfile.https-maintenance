@@ -1,0 +1,8 @@
+{
+    admin off
+}
+
+icat.ispsctagudin.online {
+    header Cache-Control "no-store"
+    respond "NEXIAM is being prepared. Please check back later." 503
+}

@@ -1,0 +1,48 @@
+{
+  "source_docx": "manuscript/exports/docx-engineering/NEXIAM-slice-02-conceptual-framework.docx",
+  "source_docx_sha256": "ff065492c123a75261813dc4f2fdbe75e2d5e73bc5be78e0747a5534dcb2656a",
+  "content_source": "manuscript/sections/01_chapter_1_introduction/01_2_conceptual_framework.md",
+  "content_sha256": "033caa1beeeca457f4216576b6c00abed799c051d0bb295fd4f7579bd7039c52",
+  "output_docx": "manuscript/exports/docx-engineering/NEXIAM-slice-06-conceptual-framework-one-page.docx",
+  "output_docx_sha256": "38bf2253a2ac03a2db344aa1f78d3146b307261b4af0fe4e39ee6a94816d7e36",
+  "output_pdf": "manuscript/exports/docx-engineering/preview/NEXIAM-slice-06-conceptual-framework-one-page.pdf",
+  "output_pdf_sha256": "fb3078799ae20d443170aae40888e46aba3085775e518f38b1dbe0d19488056c",
+  "section": "1.2 Conceptual Framework of the Study",
+  "description": {
+    "paragraph_count": 1,
+    "word_count": 57,
+    "source_detail_paragraphs_replaced": 4,
+    "preserves": ["IPO model", "applicant/institutional/development inputs", "RAD and TAM process", "four output categories"]
+  },
+  "ipo": {
+    "retained_native_editable_group": true,
+    "caption": "Figure 1. IPO Diagram",
+    "caption_position": "above diagram",
+    "boxes": 3,
+    "arrows": 2,
+    "dimensions_emu": {"width": 5274310, "height": 3796087},
+    "original_aspect_ratio_preserved": true,
+    "internal_labels_reconciled": false,
+    "manual_review_remaining": true
+  },
+  "changed_package_parts": ["word/document.xml"],
+  "all_other_package_parts_byte_identical_to_slice02": true,
+  "section_properties_and_source_google_document_unchanged": true,
+  "rendered_pdf": {
+    "renderer": "LibreOffice 26.2.6.3",
+    "page_count": 35,
+    "section_heading_summary_caption_and_complete_ipo_share_one_page": true,
+    "page": 17,
+    "next_objectives_heading_and_opening_paragraph_kept_together": true,
+    "visual_inspection": "Figure caption and all three boxes/two arrows are above the footer; objectives starts on the following page."
+  },
+  "focused_validation": {
+    "python_conceptual_insertion_tests": 2,
+    "passed": true
+  },
+  "limits": [
+    "LibreOffice rendering only; final Word/Google Docs typography and pagination are not verified.",
+    "The inherited IPO labels retain older terminology/content; the researcher asked to stop polishing and may manually edit them.",
+    "Remaining sections are not yet migrated."
+  ]
+}

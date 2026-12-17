@@ -1,9 +1,11 @@
 <script lang="ts">
   import ApplicantLayout from '@/Pages/Applicant/ApplicantLayout.svelte';
+  import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
   import * as Card from '@/Components/ui/card';
   import * as Table from '@/Components/ui/table';
   import { Link } from '@inertiajs/svelte';
   import { Download, LockKeyhole, Printer, ShieldCheck } from 'lucide-svelte';
+  import { displayApplicationNumber } from '@/lib/application-number';
 
   type Score = {
     area_code: string;
@@ -40,15 +42,17 @@
 </script>
 
 <ApplicantLayout title="My Results" breadcrumbs={[{ label: 'My Results' }]}>
-  <div class="mx-auto max-w-4xl space-y-5">
+  <div class="mx-auto max-w-4xl space-y-5" data-xiam-surface="page:Applicant/Results">
+    <PageHeaderBar title="My Results" tourKey="page:Applicant/Results" />
     {#if page_state === 'unlocked'}
-      <Card.Root class="overflow-hidden shadow-sm">
+      <Card.Root class="overflow-hidden shadow-sm" data-tour="result-status-heading" data-tour-spotlight>
+        <div data-tour="result-status-banner" data-tour-spotlight>
         <Card.Header class="border-b px-5 py-5 sm:px-6">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="space-y-1">
               <Card.Title class="text-xl">Official Entrance Examination Result</Card.Title>
               <Card.Description class="">
-                {#if attempt}Application reference: {attempt}{/if}
+                {#if attempt}Application Number: {displayApplicationNumber(attempt)}{/if}
               </Card.Description>
             </div>
             <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium capitalize text-emerald-800 dark:text-emerald-300">
@@ -56,6 +60,7 @@
             </span>
           </div>
         </Card.Header>
+        </div>
         <Card.Content class="space-y-5 p-5 sm:p-6">
           <div class="flex items-start gap-3 rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-4">
             <ShieldCheck class="mt-0.5 size-5 shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />
@@ -80,7 +85,7 @@
             {/if}
           </div>
 
-          <section aria-labelledby="aptitude-scores-heading" class="space-y-3">
+          <section aria-labelledby="aptitude-scores-heading" class="space-y-3" data-tour="result-score-summary" data-tour-spotlight>
             <div>
               <h2 id="aptitude-scores-heading" class="text-base font-semibold">Aptitude Areas</h2>
               <p class="text-sm text-muted-foreground">Scores are shown using the scale recorded in your released result.</p>
@@ -109,49 +114,53 @@
             {/if}
           </section>
 
-          <p class="flex items-start gap-2 border-t pt-4 text-xs leading-relaxed text-muted-foreground">
+          <p data-tour="result-next-steps" data-tour-spotlight class="flex items-start gap-2 border-t pt-4 text-xs leading-relaxed text-muted-foreground">
             <LockKeyhole class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             This official result is available only to the applicant account linked to this application. The PDF is delivered privately and is not stored as a public download.
           </p>
         </Card.Content>
       </Card.Root>
     {:else if page_state === 'held_f2f'}
-      <Card.Root class="border-amber-500/30 shadow-sm">
+      <Card.Root class="border-amber-500/30 shadow-sm" data-tour="result-status-heading" data-tour-spotlight>
         <Card.Content class="space-y-4 p-6">
-          <div class="space-y-1">
+          <div class="space-y-1" data-tour="result-held-banner" data-tour-spotlight>
             <Card.Title class="text-xl">Result Prepared for Release Day</Card.Title>
             <Card.Description class="">
               Your result has been prepared for your Release Day. It will unlock here for online viewing and download after your Release Day appointment and Guidance encounter are completed.
             </Card.Description>
           </div>
+          <div data-tour="result-next-steps" data-tour-spotlight>
           <Link href="/applicant/release-schedule" class="inline-flex min-h-11 items-center justify-center rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent">
             View Release Day appointment
           </Link>
+          </div>
         </Card.Content>
       </Card.Root>
     {:else if page_state === 'preparing_pdf'}
-      <Card.Root class="border-primary/20 shadow-sm">
+      <Card.Root class="border-primary/20 shadow-sm" data-tour="result-status-heading" data-tour-spotlight>
         <Card.Content class="space-y-2 p-6">
+          <div data-tour="result-preparing-banner" data-tour-spotlight class="space-y-2">
           <Card.Title role="heading" aria-level="2" class="text-xl">Preparing your official PDF</Card.Title>
           <Card.Description class="">Your Release Day encounter is complete. Your official result PDF is being prepared for your Applicant Portal. Refresh this page shortly to check availability.</Card.Description>
+          </div>
         </Card.Content>
       </Card.Root>
     {:else if page_state === 'unavailable'}
-      <Card.Root class="border-destructive/20 shadow-sm">
+      <Card.Root class="border-destructive/20 shadow-sm" data-tour="result-status-heading" data-tour-spotlight>
         <Card.Content class="space-y-2 p-6">
           <Card.Title role="heading" aria-level="2" class="text-xl">Result PDF unavailable</Card.Title>
           <Card.Description class="">The current official result PDF is not available for portal access. Contact Guidance to confirm your result document.</Card.Description>
         </Card.Content>
       </Card.Root>
     {:else if page_state === 'not_ready'}
-      <Card.Root class="">
+      <Card.Root class="" data-tour="result-status-heading" data-tour-spotlight>
         <Card.Content class="space-y-2 p-6">
           <Card.Title class="text-xl">Scoring in Progress</Card.Title>
           <Card.Description class="">Your examination results have not been released yet.</Card.Description>
         </Card.Content>
       </Card.Root>
     {:else}
-      <Card.Root class="">
+      <Card.Root class="" data-tour="result-status-heading" data-tour-spotlight>
         <Card.Content class="space-y-2 p-6">
           <Card.Title class="text-xl">Results unavailable</Card.Title>
           <Card.Description class="">No applicant examination record is linked to this account.</Card.Description>

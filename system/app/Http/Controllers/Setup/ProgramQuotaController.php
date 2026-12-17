@@ -17,10 +17,7 @@ use App\Models\Foundation\Program;
 use App\Models\Foundation\ProgramQuota;
 use App\Models\StaffProfile;
 use App\Models\User;
-use App\Setup\Actions\QuotaCommandConflict;
 use App\Setup\Actions\UpsertProgramQuota;
-use App\Setup\Actions\UpsertProgramQuotas;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -214,7 +211,7 @@ class ProgramQuotaController extends Controller
     public function storeQuota(
         StoreProgramQuotaRequest $request,
         UpsertProgramQuota $upsert,
-    ): RedirectResponse|JsonResponse {
+    ): RedirectResponse|\Illuminate\Http\JsonResponse {
         $actor = $request->user();
         abort_unless($actor instanceof User, 403);
 
@@ -231,7 +228,7 @@ class ProgramQuotaController extends Controller
                 expectedVersion: (int) $request->validated('expected_version'),
                 idempotencyKey: $request->validated('idempotency_key'),
             );
-        } catch (QuotaCommandConflict $e) {
+        } catch (\App\Setup\Actions\QuotaCommandConflict $e) {
             return response()->json([
                 'message' => $e->getMessage(),
                 'code' => 'quota_version_conflict',
@@ -260,7 +257,7 @@ class ProgramQuotaController extends Controller
         return back()->with('status', 'Program quota saved.');
     }
 
-    public function bulkStore(BulkStoreProgramQuotaRequest $request, UpsertProgramQuotas $action): RedirectResponse|JsonResponse
+    public function bulkStore(BulkStoreProgramQuotaRequest $request, \App\Setup\Actions\UpsertProgramQuotas $action): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         $validated = $request->validated();
         $actor = $request->user();
@@ -269,7 +266,7 @@ class ProgramQuotaController extends Controller
 
         try {
             $changes = $action->handle($actor, $cycle, $validated['quotas'], $validated['idempotency_key']);
-        } catch (QuotaCommandConflict $e) {
+        } catch (\App\Setup\Actions\QuotaCommandConflict $e) {
             return response()->json([
                 'message' => $e->getMessage(),
                 'code' => 'quota_version_conflict',

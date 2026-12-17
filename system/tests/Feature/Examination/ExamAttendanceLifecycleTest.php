@@ -10,8 +10,6 @@ use App\Examination\Actions\PublishExamSession;
 use App\Examination\Actions\RecordExamAttendance;
 use App\Examination\Actions\SessionQrCheckinAction;
 use App\Examination\Actions\StartExamSession;
-use App\Models\Assessment\GradingSession;
-use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamAttendanceRecord;
 use App\Models\Examination\ExamSession;
 use App\Models\Foundation\AcademicCycle;
@@ -94,9 +92,9 @@ test('early manual start opens attendance and actual close ends it', function ()
     expect(fn () => app(SessionQrCheckinAction::class)->handle($closed, $this->admin, ApplicantQrCode::issue($attempt), 'qr-after-close'))
         ->toThrow(RuntimeException::class);
     expect($assignment->fresh()->attendanceRecord->outcome)->toBe(ExamAttendanceRecord::OUTCOME_ABSENT)
-        ->and($assignment->fresh()->status)->toBe(ExamAssignment::STATUS_CANCELLED)
+        ->and($assignment->fresh()->status)->toBe(\App\Models\Examination\ExamAssignment::STATUS_CANCELLED)
         ->and($closed->fresh()->status)->toBe(ExamSession::STATUS_CANCELLED)
-        ->and(GradingSession::query()->where('exam_session_id', $session->id)->exists())->toBeFalse();
+        ->and(\App\Models\Assessment\GradingSession::query()->where('exam_session_id', $session->id)->exists())->toBeFalse();
 });
 
 test('published and cancelled sessions reject manual and QR attendance', function (): void {
@@ -182,9 +180,9 @@ test('in-progress session stays open during overtime grace window and auto-close
     $reconciled = $session->fresh();
     expect($reconciled->status)->toBe(ExamSession::STATUS_CANCELLED)
         ->and($reconciled->closed_at)->not->toBeNull()
-        ->and($assignment->fresh()->status)->toBe(ExamAssignment::STATUS_CANCELLED)
+        ->and($assignment->fresh()->status)->toBe(\App\Models\Examination\ExamAssignment::STATUS_CANCELLED)
         ->and($assignment->fresh()->attendanceRecord?->outcome)->toBe(ExamAttendanceRecord::OUTCOME_ABSENT)
-        ->and(GradingSession::query()->where('exam_session_id', $session->id)->exists())->toBeFalse();
+        ->and(\App\Models\Assessment\GradingSession::query()->where('exam_session_id', $session->id)->exists())->toBeFalse();
 });
 
 test('reverts an unattended prematurely started session back to published when its scheduled start is still in the future', function (): void {

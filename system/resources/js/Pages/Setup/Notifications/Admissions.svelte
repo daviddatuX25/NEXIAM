@@ -34,14 +34,26 @@
 </script>
 <svelte:head><title>Admissions Desk · Notifications</title></svelte:head>
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-7 p-4 sm:p-6">
-        <PageHeaderBar title="Admissions Desk" description="Canonical admissions notices and authoritative academic year communication rules." />
+    <div data-xiam-surface="page:Setup/Notifications/Admissions" class="min-w-0 space-y-7 p-4 sm:p-6">
+        <PageHeaderBar
+            title="Admissions Desk"
+            description="Canonical admissions notices and authoritative academic year communication rules."
+            tourKey="page:Setup/Notifications/Admissions"
+            context={{ pageState: 'ready', noticeCount: notices.length, draftCount: notices.filter((notice) => notice.has_draft).length, canManage: capabilities.can_manage, hasActiveCycle: Boolean(active_cycle) }}
+        />
 
-        <NoticeFamilyList {notices} domain="admissions" canEdit={capabilities.can_manage} />
+        <div data-tour="admissions-notice-families-heading" data-tour-spotlight>
+            <NoticeFamilyList {notices} domain="admissions" canEdit={capabilities.can_manage} />
+        </div>
         <Card.Root class="border-border/70">
             <Card.Header>
                 <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div><Card.Title>Admissions communication rules</Card.Title><Card.Description>These academic year settings govern delivery. Editing a notice does not change channels.</Card.Description></div>
+                    <div>
+                        <div data-tour="admissions-notification-rules-heading" data-tour-spotlight>
+                            <Card.Title>Admissions communication rules</Card.Title>
+                        </div>
+                        <Card.Description>These academic year settings govern delivery. Editing a notice does not change channels.</Card.Description>
+                    </div>
                     <Badge variant="outline">{active_cycle ? `Active cycle · ${active_cycle.label ?? active_cycle.name}` : 'No active academic year'}</Badge>
                 </div>
             </Card.Header>

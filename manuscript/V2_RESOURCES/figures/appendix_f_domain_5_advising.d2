@@ -1,0 +1,8 @@
+direction: down
+consultation_sessions: {shape: sql_table; id: bigint {constraint: primary_key}; academic_cycle_id: bigint {constraint: foreign_key}; session_date: date; time_block: string; venue_name: string}
+admission_benchmark_sets: {shape: sql_table; id: bigint {constraint: primary_key}; academic_cycle_id: bigint; program_code: string; aptitude_exemplars: jsonb; is_approved: boolean}
+consultation_assignments: {shape: sql_table; id: bigint {constraint: primary_key}; consultation_session_id: bigint {constraint: foreign_key}; admission_attempt_id: bigint {constraint: foreign_key}; queue_number: integer; status: string}
+consultation_decisions: {shape: sql_table; id: bigint {constraint: primary_key}; admission_attempt_id: bigint {constraint: foreign_key}; course_match_index: decimal; endorsed_program: string; counselor_notes: text; referral_action: string; decided_by_user_id: bigint}
+result_documents: {shape: sql_table; id: bigint {constraint: primary_key}; admission_attempt_id: bigint {constraint: foreign_key}; template_code: string; document_hash: string; is_printed: boolean; printed_at: timestamp}
+consultation_sessions.id -> consultation_assignments.consultation_session_id: "1 : * (source sketch)"
+# Other shown relationships/cardinalities in the ASCII sketch are ambiguous: the drawn join associates consultation_assignments and consultation_decisions but labels only admission_attempt_id fields. No edge is asserted. academic_cycle_id in each displayed table has no matching entity in this block.

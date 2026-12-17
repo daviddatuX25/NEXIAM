@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'none'; font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'none'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Manuscript Review Reader</title>
   <link rel="stylesheet" href="reader.css">
   <script src="reader.js" defer></script>
@@ -48,31 +48,6 @@
           <p id="download-status" class="publication-status" role="status"></p>
         </div>
       </div>
-      <section id="generation-panel" class="generation-panel" aria-labelledby="generation-title" hidden>
-        <div class="generation-heading">
-          <div>
-            <h2 id="generation-title">Generated document</h2>
-            <p id="generation-notice" class="publication-status"></p>
-          </div>
-          <p id="generation-status" class="publication-status" role="status" aria-live="polite"></p>
-        </div>
-        <p id="generation-metadata" class="publication-status"></p>
-        <div class="generation-actions">
-          <button id="generation-preview-button" class="download-button" type="button">Preview PDF</button>
-          <button id="generation-download-pdf" class="generation-control" type="button">Download PDF</button>
-          <button id="generation-download-docx" class="generation-control" type="button">Download Word document</button>
-          <a id="generation-drive-link" class="generation-control" target="_blank" rel="noopener noreferrer" hidden>Open Drive review folder</a>
-        </div>
-        <div id="generation-preview" class="generation-preview" hidden>
-          <div class="generation-preview-heading">
-            <h3>PDF preview</h3>
-            <a id="generation-open-pdf" target="_blank" rel="noopener noreferrer">Open PDF separately</a>
-            <button id="generation-close-preview" class="generation-control" type="button">Close preview</button>
-          </div>
-          <iframe id="generation-pdf-frame" title="Generated manuscript PDF preview" hidden></iframe>
-          <p id="generation-preview-error" class="generation-error" role="alert" hidden></p>
-        </div>
-      </section>
       <section class="reader-search" aria-label="Find in manuscript">
         <label for="manuscript-search-input">Find in this section</label>
         <div class="reader-search-controls">

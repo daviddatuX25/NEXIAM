@@ -12,6 +12,7 @@ use App\Support\Search\TokenizedInnerMatchScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -99,11 +100,11 @@ final class AuditLogProjection
         }
 
         if ($dateFrom) {
-            $query->where('created_at', '>=', $dateFrom.' 00:00:00');
+            $query->where('created_at', '>=', Carbon::createFromFormat('!Y-m-d', $dateFrom, 'Asia/Manila')->utc());
         }
 
         if ($dateTo) {
-            $query->where('created_at', '<=', $dateTo.' 23:59:59');
+            $query->where('created_at', '<', Carbon::createFromFormat('!Y-m-d', $dateTo, 'Asia/Manila')->addDay()->utc());
         }
 
         if ($search !== null && $search !== '') {
@@ -350,7 +351,7 @@ final class AuditLogProjection
                 'prev_hash' => $e->prev_hash,
                 'event_hash' => $e->event_hash,
                 'created_at' => $e->created_at->toIso8601String(),
-                'created_at_human' => $e->created_at->format('M j, Y h:i A'),
+                'created_at_human' => $e->created_at->copy()->setTimezone('Asia/Manila')->format('M j, Y h:i A'),
                 'created_at_relative' => $e->created_at->diffForHumans(),
             ];
         })->all();

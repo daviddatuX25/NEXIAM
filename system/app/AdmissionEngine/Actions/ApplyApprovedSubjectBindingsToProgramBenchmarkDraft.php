@@ -58,6 +58,9 @@ final readonly class ApplyApprovedSubjectBindingsToProgramBenchmarkDraft
                 ->where('academic_cycle_id', $lockedCycle->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+            if (($draft->draft_protocol ?? 'legacy') !== 'legacy') {
+                throw new RuntimeException('Subject-schema changes are unavailable for a draft using a different version protocol.');
+            }
             $request = [
                 'cycle_id' => (int) $lockedCycle->id,
                 'program_id' => (int) $lockedProgram->id,

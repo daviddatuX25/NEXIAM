@@ -7,6 +7,8 @@ use Symfony\Component\Process\Process;
 
 class LibreOfficeConverter
 {
+    private const LOSSLESS_PDF_EXPORT_FILTER = 'pdf:writer_pdf_Export:{"UseLosslessCompression":{"type":"boolean","value":"true"},"ReduceImageResolution":{"type":"boolean","value":"false"}}';
+
     public function isAvailable(): bool
     {
         $path = config('result-sheet.libreoffice_path');
@@ -14,7 +16,7 @@ class LibreOfficeConverter
         return is_string($path) && $path !== '' && is_executable($path);
     }
 
-    public function convertToPdf(string $documentPath, ?float $timeoutSeconds = null): string
+    public function convertToPdf(string $documentPath, ?float $timeoutSeconds = null, bool $losslessImages = false): string
     {
         if ($timeoutSeconds !== null && (! is_finite($timeoutSeconds) || $timeoutSeconds <= 0)) {
             throw new \InvalidArgumentException('Conversion timeout must be a positive finite number.');
@@ -39,8 +41,10 @@ class LibreOfficeConverter
                 '--headless',
                 '--norestore',
                 '-env:UserInstallation=file://'.str_replace('\\', '/', $profileDir),
-                '--convert-to', 'pdf',
-                '--outdir', $outputDir,
+                '--convert-to',
+                $losslessImages ? self::LOSSLESS_PDF_EXPORT_FILTER : 'pdf',
+                '--outdir',
+                $outputDir,
                 $documentPath,
             ], timeout: $timeoutSeconds ?? (float) config('result-sheet.conversion_timeout', 120));
             $process->run();

@@ -34,6 +34,9 @@ final class ScoringSessionContextResolver
 
     public function resolveForRead(ExamSession $examSession, ?User $actor = null, ?string $capability = null): ?GradingSession
     {
+        if ($examSession->status !== ExamSession::STATUS_COMPLETED) {
+            throw new RuntimeException('Scoring context is only available for completed exam sessions.');
+        }
 
         if ($actor !== null) {
             $sessionInstitutionId = (int) ($examSession->academicCycle?->institution_id ?? $examSession->room?->institution_id);
@@ -56,9 +59,6 @@ final class ScoringSessionContextResolver
                 throw new AuthorizationException('User does not have a scoring read capability for this exam session.');
             }
         }
-        if ($examSession->status !== ExamSession::STATUS_COMPLETED) {
-            throw new RuntimeException('Scoring context is only available for completed exam sessions.');
-        }
 
         return GradingSession::query()
             ->where('exam_session_id', $examSession->getKey())
@@ -67,15 +67,10 @@ final class ScoringSessionContextResolver
 
     public function requireForWrite(ExamSession $examSession, User $actor, string $capability): GradingSession
     {
-        $sessionInstitutionId = (int) ($examSession->academicCycle?->institution_id ?? $examSession->room?->institution_id);
-        $actorInstitutionId = (int) ($actor->staffProfile?->institution_id ?? Institution::current()?->id);
-        if ($sessionInstitutionId !== 0 && $actorInstitutionId !== 0 && $sessionInstitutionId !== $actorInstitutionId) {
-            abort(404, 'Exam session not found.');
-        }
-
         if ($examSession->status !== ExamSession::STATUS_COMPLETED) {
             throw new RuntimeException('Scoring context is only available for completed exam sessions.');
         }
+
         $scope = [
             'office' => 'guidance',
             'institution_id' => (int) ($examSession->academicCycle?->institution_id ?? $examSession->room?->institution_id),

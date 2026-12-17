@@ -95,18 +95,27 @@
         { label: 'Exam Scheduling', href: '/exams/sessions' },
         { label: 'Direct Assessment' },
     ];
+    const guideContext = $derived({
+        cyclesCount: academicCycles.length,
+        kitVersionsCount: kitVersions.length,
+        eligibleCount: applicants.length,
+        selectedCount: form.applicant_ids.length,
+    });
 </script>
 
 <svelte:head><title>Create Direct Assessment Session</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Examination/DirectAssessment/Create">
         <PageHeaderBar
             title="Create Direct Assessment Session"
             description="Create a grading session for walk-in or offline score entry. Bypasses room scheduling and monitoring; creates an attended session ready for scoring."
+            tourKey="page:Examination/DirectAssessment/Create"
+            context={guideContext}
         />
 
         <form
+            data-walkthrough-dirty={form.isDirty || form.processing ? 'true' : 'false'}
             onsubmit={(event) => {
                 event.preventDefault();
                 submit();
@@ -115,11 +124,13 @@
         >
             <Card>
                 <CardHeader>
-                    <CardTitle>Session details</CardTitle>
-                    <CardDescription
-                        >Choose the academic cycle and assessment time for this
-                        cohort.</CardDescription
-                    >
+                    <div data-tour="direct-assessment-overview" data-tour-spotlight>
+                        <CardTitle>Session details</CardTitle>
+                        <CardDescription
+                            >Choose the academic cycle and assessment time for this
+                            cohort.</CardDescription
+                        >
+                    </div>
                 </CardHeader>
                 <CardContent>
                     <div class="grid gap-4 sm:grid-cols-2">
@@ -215,7 +226,7 @@
                                     </p>{/if}
                             </div>
                         </div>
-                        <div class="space-y-2 sm:col-span-2">
+                        <div class="space-y-2 sm:col-span-2" data-tour="direct-assessment-kit" data-tour-spotlight>
                             <Label for="direct-assessment-kit">Test Kit version</Label>
                             <select
                                 id="direct-assessment-kit"
@@ -238,6 +249,7 @@
                 </CardContent>
             </Card>
 
+            <div data-tour="direct-assessment-pool" data-tour-spotlight>
             <Card>
                 <CardHeader>
                     <div
@@ -335,8 +347,9 @@
                     </div>
                 </CardContent>
             </Card>
+            </div>
 
-            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end" data-tour="direct-assessment-submit" data-tour-spotlight>
                 <Link href="/exams/sessions"
                     ><Button type="button" variant="outline" class="min-h-10"
                         >Cancel</Button

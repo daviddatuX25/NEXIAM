@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import OmrWorkbench from '../../resources/js/Components/Omr/Workbench/OmrWorkbench.svelte';
 import OmrCompletionBar from '../../resources/js/Components/Omr/Workbench/OmrCompletionBar.svelte';
@@ -28,6 +28,7 @@ import {
 import type {
     OmrCaptureAcceptance,
     OmrCaptureAction,
+    OmrCaptureCrop,
     OmrCaptureOperation,
     OmrCapturedFrame,
 } from '../../resources/js/lib/omrCaptureProtocol';
@@ -305,7 +306,7 @@ function cameraBootstrap(target: OmrCaptureTargetContext): OmrCameraBootstrap {
 beforeEach(() => {
     vi.stubGlobal('matchMedia', vi.fn((media: string) => Object.assign(new EventTarget(), {
         media,
-        matches: false,
+        matches: media === '(min-width: 1280px)' && window.innerWidth >= 1280,
         onchange: null,
         addListener: () => {},
         removeListener: () => {},
@@ -339,11 +340,8 @@ afterEach(() => {
 
 describe('OMR camera assistance renderer', () => {
     it('retains the production controls and waits for an authorized next-page intent before the deferred file', async () => {
-        let releaseFirstCapture: (() => void) | null = null;
-        let advanceToNextPage: (() => Promise<void>) | null = null;
-        const firstCapture = new Promise<void>((resolve) => {
-            releaseFirstCapture = resolve;
-        });
+        const { promise: firstCapture, resolve: releaseFirstCapture } = Promise.withResolvers<void>();
+        const navigation: { advance: () => Promise<void> } = { advance: () => Promise.resolve() };
         const firstTarget = captureTarget(
             'workbench-7',
             'client-capture-1',
@@ -364,10 +362,11 @@ describe('OMR camera assistance renderer', () => {
             async (
                 _frame: OmrCapturedFrame,
                 operation: OmrCaptureOperation,
+                _crop: OmrCaptureCrop,
             ) => {
                 if (onCapture.mock.calls.length === 1) {
                     await firstCapture;
-                    await advanceToNextPage?.();
+                    await navigation.advance();
                 }
                 return captureReceipt(operation);
             },
@@ -390,7 +389,7 @@ describe('OMR camera assistance renderer', () => {
         });
         const view = render(OmrCameraDeck, props);
         const source = activeTestCameraSource;
-        advanceToNextPage = async () => {
+        navigation.advance = async () => {
             await view.rerender({
                 ...props,
                 clientCaptureId: secondTarget.clientCaptureId,
@@ -428,7 +427,7 @@ describe('OMR camera assistance renderer', () => {
             quad: null,
         });
 
-        releaseFirstCapture?.();
+        releaseFirstCapture();
         await waitFor(() =>
             expect(view.queryByRole('progressbar', { name: 'Files uploaded' })).toBeNull(),
         );
@@ -465,11 +464,12 @@ describe('OMR camera assistance renderer', () => {
             async (
                 _frame: OmrCapturedFrame,
                 operation: OmrCaptureOperation,
+                _crop: OmrCaptureCrop,
             ) => {
                 if (onCapture.mock.calls.length === 1) {
                     return captureReceipt(operation, 'rejected');
                 }
-                
+
                 return captureReceipt(operation);
             },
         );
@@ -506,10 +506,10 @@ describe('OMR camera assistance renderer', () => {
         fireEvent.change(input, { target: { files: [first, second] } });
 
         await waitFor(() => expect(onCapture).toHaveBeenCalledTimes(1));
-        await view.findByRole('button', { name: 'Retry', exact: true });
+        await view.findByRole('button', { name: 'Retry' });
         expect(onCapture.mock.calls[0]?.[1].target).toEqual(firstTarget);
 
-        await fireEvent.click(view.getByRole('button', { name: 'Retry', exact: true }));
+        await fireEvent.click(view.getByRole('button', { name: 'Retry' }));
         await waitFor(() => expect(onCapture).toHaveBeenCalledTimes(2));
         expect(onCapture.mock.calls[1]?.[1].operationId).toBe(
             onCapture.mock.calls[0]?.[1].operationId,
@@ -519,7 +519,7 @@ describe('OMR camera assistance renderer', () => {
         expect(onCapture).toHaveBeenCalledTimes(2);
         await waitFor(() =>
             expect(
-                view.queryByRole('button', { name: 'Retry', exact: true }),
+                view.queryByRole('button', { name: 'Retry' }),
             ).toBeNull(),
         );
         await advanceToNextPage?.();
@@ -546,11 +546,11 @@ describe('OMR camera assistance renderer', () => {
             new File(['queued'], 'queued.png', { type: 'image/png' }),
         ] } });
         await view.findByRole('button', { name: 'Retake with new photo' });
-        await view.findByRole('button', { name: 'Retry', exact: true });
-        await waitFor(() => expect(view.getByRole('button', { name: 'Retry', exact: true }).hasAttribute('disabled')).toBe(false));
+        await view.findByRole('button', { name: 'Retry' });
+        await waitFor(() => expect(view.getByRole('button', { name: 'Retry' }).hasAttribute('disabled')).toBe(false));
         await fireEvent.click(view.getByRole('button', { name: 'Retake with new photo' }));
         expect(confirm).toHaveBeenCalledWith('Discard the remaining queued files and retake this page?');
-        await waitFor(() => expect(view.queryByRole('button', { name: 'Retry', exact: true })).toBeNull());
+        await waitFor(() => expect(view.queryByRole('button', { name: 'Retry' })).toBeNull());
         expect(onResetPreflight).toHaveBeenCalledTimes(1);
         await fireEvent.change(input, { target: { files: [
             new File(['fresh'], 'fresh.png', { type: 'image/png' }),
@@ -562,10 +562,11 @@ describe('OMR camera assistance renderer', () => {
     });
 
     it('submits a raw fiducial-anchored upload without opening Crop Check', async () => {
-        const onCapture = vi.fn(
-            async (_frame: OmrCapturedFrame, operation: OmrCaptureOperation) =>
-                captureReceipt(operation),
-        );
+        const onCapture = vi.fn(async (
+            _frame: OmrCapturedFrame,
+            operation: OmrCaptureOperation,
+            _crop: OmrCaptureCrop,
+        ) => captureReceipt(operation));
         const view = render(
             OmrCameraDeck,
             cameraDeckProps(onCapture, {
@@ -826,6 +827,7 @@ describe('OMR camera assistance renderer', () => {
             async (
                 _frame: OmrCapturedFrame,
                 operation: OmrCaptureOperation,
+                _crop: OmrCaptureCrop,
             ) => captureReceipt(operation),
         );
         const props = cameraDeckProps(onCapture, {
@@ -1355,6 +1357,71 @@ describe('OMR workbench projection contract', () => {
         ).toBe(false);
         expect(isOmrWorkbenchProjection({ ...valid, revision: 0 })).toBe(false);
     });
+    it('accepts only actor- and UUID-bound production intake identities', () => {
+        const captureId = '7f9a41ec-1a4d-4c3d-8e12-b2f084df1a30';
+        const intake: OmrWorkbenchProjection = {
+            ...projection('production'),
+            workbench_id: `production-intake:42:${captureId}`,
+            context: {
+                execution_kind: 'production',
+                actor_id: 42,
+                institution_id: 9,
+                academic_cycle_id: 3,
+                intake: true,
+                intake_token: 'encrypted-actor-bound-token',
+                capture_target: {
+                    client_capture_id: captureId,
+                    page_no: 1,
+                    target_revision: 1,
+                    instance_id: null,
+                    sheet_id: null,
+                    pending_capture_id: null,
+                    pending_capture_revision: null,
+                },
+                intake_pending: null,
+                intake_recovery: null,
+                intake_candidates: [],
+            },
+            sheets: [],
+            commands: ['capture_start'],
+        };
+
+        expect(isOmrWorkbenchProjection(intake)).toBe(true);
+        expect(isOmrWorkbenchProjection({
+            ...intake,
+            workbench_id: `production-intake:43:${captureId}`,
+        })).toBe(false);
+        expect(isOmrWorkbenchProjection({
+            ...intake,
+            workbench_id: `production-intake:42:${captureId.slice(0, -1)}x`,
+        })).toBe(false);
+        expect(isOmrWorkbenchProjection({
+            ...intake,
+            context: { ...intake.context, actor_id: 43 },
+        })).toBe(false);
+        expect(isOmrWorkbenchProjection({
+            ...intake,
+            context: { ...intake.context, execution_kind: 'diagnostic' },
+        })).toBe(false);
+        expect(isOmrWorkbenchProjection({
+            ...intake,
+            context: { ...intake.context, session_id: 8 },
+        })).toBe(false);
+        expect(isOmrWorkbenchProjection({
+            ...intake,
+            context: {
+                ...intake.context,
+                capture_target: {
+                    ...intake.context.capture_target,
+                    page_no: 2,
+                },
+            },
+        })).toBe(false);
+        expect(isOmrWorkbenchProjection({
+            ...projection('production'),
+            context: { ...projection('production').context, intake: true },
+        })).toBe(false);
+    });
 
     it('accepts production operational sheet stages and structured recovery detail', () => {
         const observed = projection('production', {
@@ -1841,7 +1908,7 @@ describe('shared OMR workbench presentation contract', () => {
     it('navigates compact Camera through Queue and Review without replacing the camera', async () => {
         vi.stubGlobal('matchMedia', vi.fn((media: string) => Object.assign(new EventTarget(), {
             media,
-            matches: true,
+            matches: !media.includes('min-width'),
             onchange: null,
             addListener: () => {},
             removeListener: () => {},
@@ -1859,9 +1926,8 @@ describe('shared OMR workbench presentation contract', () => {
         const queue = view.getByRole('listbox', { name: 'OMR sheet queue' });
         await fireEvent.click(queue.querySelector('button')!);
         expect(view.queryByRole('listbox', { name: 'OMR sheet queue' })).toBeNull();
-        expect(view.getByRole('button', { name: 'Back to Scans queue' })).toBeTruthy();
-
-        await fireEvent.click(view.getByRole('button', { name: 'Back to Scans queue' }));
+        await fireEvent.click(view.getByRole('button', { name: 'Tools' }));
+        await fireEvent.click(view.getByRole('button', { name: 'Back to Queue' }));
         expect(view.getByRole('listbox', { name: 'OMR sheet queue' })).toBeTruthy();
         await fireEvent.click(view.getByRole('button', { name: 'Back to Camera' }));
         expect(view.getByRole('region', { name: 'OMR capture' })).toBeTruthy();
@@ -1888,12 +1954,38 @@ describe('shared OMR workbench presentation contract', () => {
         expect(view.queryByRole('listbox', { name: 'OMR sheet queue' })).toBeNull();
     });
 
+    it('opens the single shared camera Settings surface from Review', async () => {
+        const view = render(OmrWorkbench, {
+            projection: projection('diagnostic'),
+            stageView: 'review',
+            cameraDeckProps: cameraDeckProps(async (_frame, operation) => captureReceipt(operation)),
+        });
+
+        await fireEvent.click(view.getByRole('button', { name: 'Settings' }));
+        expect(await screen.findByRole('region', { name: 'Capture settings' })).toBeTruthy();
+        await fireEvent.click(screen.getByRole('button', { name: 'Close capture settings' }));
+        expect(screen.queryByRole('region', { name: 'Capture settings' })).toBeNull();
+    });
+    it('opens the single shared camera Settings surface from Queue', async () => {
+        const view = render(OmrWorkbench, {
+            projection: projection('diagnostic'),
+            stageView: 'queue',
+            cameraDeckProps: cameraDeckProps(async (_frame, operation) => captureReceipt(operation)),
+        });
+
+        await fireEvent.click(view.getByRole('button', { name: 'Settings' }));
+        expect(await screen.findByRole('region', { name: 'Capture settings' })).toBeTruthy();
+        await fireEvent.click(screen.getByRole('button', { name: 'Close capture settings' }));
+    });
+
+
     it('shows the diagnostic no-write banner and uses only projected completion commands', async () => {
         const onComplete = vi.fn().mockResolvedValue(undefined);
         const view = render(OmrWorkbench, {
             projection: projection('diagnostic', {
                 commands: ['diagnostic_complete'],
             }),
+            stageView: 'queue',
             onComplete,
         });
 
@@ -1924,6 +2016,7 @@ describe('shared OMR workbench presentation contract', () => {
         const onComplete = vi.fn().mockResolvedValue(undefined);
         const view = render(OmrWorkbench, {
             projection: projection('production', { commands: [] }),
+            stageView: 'queue',
             onComplete,
         });
 
@@ -1939,6 +2032,7 @@ describe('shared OMR workbench presentation contract', () => {
                 revision: 2,
                 commands: ['production_complete'],
             }),
+            stageView: 'queue',
             onComplete,
         });
 
@@ -2004,9 +2098,9 @@ describe('shared OMR workbench presentation contract', () => {
             ).toBeNull();
             await waitFor(() => expect(document.activeElement).toBe(dialog));
 
-            const retry = dialog.querySelector<HTMLButtonElement>(
+            const retry = [...dialog.querySelectorAll<HTMLButtonElement>(
                 'button:not([disabled])',
-            );
+            )].find((button) => !button.closest('[hidden]'));
             expect(retry).not.toBeNull();
 
             await fireEvent.keyDown(window, {
@@ -2514,7 +2608,9 @@ describe('OMR destructive control availability', () => {
             projection: projection('production', {
                 sheets: [{ id: 42, client_capture_id: 'failed-page', status: 'failed', version: 1, stage: 'recovery', pages: [] }],
             }),
+            stageView: 'queue',
         });
+        await fireEvent.click(view.getByRole('button', { name: 'Tools' }));
         await fireEvent.click(view.getByRole('button', { name: /Batch Queue/ }));
         await view.findByRole('dialog', { name: /Batch Progress/ });
         expect(view.queryByRole('button', { name: 'Remove capture #42' })).toBeNull();
@@ -2525,13 +2621,13 @@ describe('OMR destructive control availability', () => {
                 sheets: [{ id: 42, client_capture_id: 'historical-page', status: 'failed', version: 1, stage: 'recovery', pages: [] }],
             }),
             onRetakeSheet: vi.fn(),
-            initialStageView: 'review',
+            stageView: 'queue',
         });
-        expect(view.queryByRole('button', { name: 'Retake page', exact: true })).toBeNull();
-        await fireEvent.click(view.getByRole('tab', { name: 'Camera', exact: true }));
+        expect(view.queryByRole('button', { name: 'Retake page' })).toBeNull();
+        await fireEvent.click(view.getByRole('button', { name: 'Tools' }));
         await fireEvent.click(view.getByRole('button', { name: /Batch Queue/ }));
         await view.findByRole('dialog', { name: /Batch Progress/ });
-        expect(view.queryByRole('button', { name: 'Retake page', exact: true })).toBeNull();
+        expect(view.queryByRole('button', { name: 'Retake page' })).toBeNull();
     });
 });
 
@@ -2614,21 +2710,94 @@ describe('OMR diagnostic evidence reaches the shared rendered Review', () => {
         });
 
         expect(view.queryByText(/mapped sheet geometry is missing/i)).toBeNull();
-        expect(view.getByRole('img', { name: 'Machine-marked answer sheet' })).toBeTruthy();
+        expect((view.getByRole('button', { name: 'Markings' }) as HTMLButtonElement).getAttribute('aria-pressed')).toBe('true');
         expect(view.container.querySelector('svg image')?.getAttribute('href')).toBe(
             `/setup/exam-materials/omr-test/runs/private-run/assets/${alignedAssetId}`,
         );
         expect(view.container.querySelector('[data-sheet-item="VOCABULARY_Q_1"]')).not.toBeNull();
-        const sheet = view.getByRole('img', { name: 'Machine-marked answer sheet' });
+        const sheet = view.container.querySelector<SVGSVGElement>('svg[role="img"]')!;
         expect(sheet.getAttribute('viewBox')).toBe('0 0 2480 3508');
-        await fireEvent.click(view.getByRole('button', { name: 'Zoom in', exact: true }));
+        await fireEvent.click(view.getByRole('button', { name: 'Zoom in' }));
         const zoomed = (sheet.getAttribute('viewBox') ?? '').split(' ').map(Number);
         expect(zoomed[0]).toBeGreaterThan(0);
         expect(zoomed[1]).toBeGreaterThan(0);
         expect(zoomed[2]).toBeLessThan(2480);
         expect(zoomed[3]).toBeLessThan(3508);
-        await fireEvent.click(view.getByRole('button', { name: 'Fit full sheet', exact: true }));
+        await fireEvent.click(view.getByRole('button', { name: 'Fit full sheet' }));
         expect(sheet.getAttribute('viewBox')).toBe('0 0 2480 3508');
+    });
+
+    it('maps attempt-bound registered option geometry into an exact aligned crop and rejects changed map identity', () => {
+        const captureId = 19;
+        const mapHash = 'd'.repeat(64);
+        const alignedHash = 'e'.repeat(64);
+        const sourceImageHash = 'f'.repeat(64);
+        const item = {
+            id: captureId,
+            capture_id: captureId,
+            item_id: 'VOCABULARY_Q_1',
+            area_code: 'VOCABULARY',
+            question_no: 1,
+            page_no: 1,
+            geometry_manifest_hash: mapHash,
+            crop_status: 'available',
+            crop_provenance: {
+                attempt_id: captureId,
+                capture_id: captureId,
+                source_image_hash: sourceImageHash,
+                aligned_image_hash: alignedHash,
+                map_hash: mapHash,
+                page_no: 1,
+                frame: 'aligned',
+                geometry_source: 'detector_registered_items',
+                page_asset: { sha256: alignedHash, width: 1000, height: 1400 },
+            },
+            crop_source: {
+                kind: 'aligned_page',
+                valid: true,
+                source_rect: { x: 0.3, y: 0.4, w: 0.2, h: 0.1 },
+            },
+            region: { x: 0.3, y: 0.4, w: 0.2, h: 0.1 },
+            options: [{
+                code: 'A-B',
+                region: { x: 0.3, y: 0.4, w: 0.02, h: 0.02 },
+                geometry_provenance: { status: 'inferred', uncertainty_px: 0.2 },
+                mean: 230.5,
+            }],
+            detected: {
+                state: 'unreadable',
+                selected_option: null,
+                option_observations: [{ code: 'A-B', mean: 230.5, classification: 'observed' }],
+            },
+        };
+        const page = mapDiagnosticEvidencePage({
+            capture: { id: captureId, version: 1, status: 'needs_review', assets: { aligned: { sha256: alignedHash, width: 1000, height: 1400 } } },
+            captureEvidence: { page_no: 1, evidence_hash: 'a'.repeat(64), assets: { aligned: { sha256: alignedHash, width: 1000, height: 1400 } } },
+            items: [item],
+            assetUrls: { aligned: '/private/aligned' },
+            reviewable: true,
+            blind_review: true,
+            review_reasons: [{ code: 'manual_visual_review', label: 'Manual visual review', requires_note: false }],
+            recommended_review_reason: 'manual_visual_review',
+        });
+
+        expect(page?.blind_review).toBe(true);
+        expect(page?.items[0].crop_status).toBe('available');
+        expect(page?.items[0].crop_provenance?.map_hash).toBe(mapHash);
+        expect(page?.items[0].options[0].region).toEqual(item.options[0].region);
+        expect(page?.items[0].recommended_review_reason).toBe('manual_visual_review');
+
+        const changedMapPage = mapDiagnosticEvidencePage({
+            capture: { id: captureId, status: 'needs_review' },
+            captureEvidence: { page_no: 1, assets: { aligned: { sha256: alignedHash, width: 1000, height: 1400 } } },
+            items: [{ ...item, crop_provenance: { ...item.crop_provenance, map_hash: 'c'.repeat(64) } }],
+            assetUrls: { aligned: '/private/aligned' },
+            reviewable: true,
+            blind_review: true,
+        });
+        expect(changedMapPage?.items[0].crop_status).toBe('unavailable');
+        expect(changedMapPage?.items[0].crop_provenance).toBeNull();
+        expect(changedMapPage?.sheet_map.items).toHaveLength(1);
     });
 });
 
@@ -2907,6 +3076,7 @@ describe('OMR workbench keyboard focus and dialog trap contract', () => {
         await fireEvent.click(view.getByRole('button', { name: /Ready/ }));
         expect(queue.querySelectorAll('[data-omr-sheet-option]')).toHaveLength(2);
 
+        await fireEvent.click(view.getByRole('button', { name: 'Tools' }));
         await fireEvent.click(
             view.getByRole('button', { name: /Next needs review/ }),
         );
@@ -2939,7 +3109,7 @@ describe('OMR workbench keyboard focus and dialog trap contract', () => {
             onSelectSheet,
         });
 
-        expect(view.getByText('6 Scanned · 1 Needs Check')).toBeTruthy();
+        await fireEvent.click(view.getByRole('button', { name: 'Tools' }));
         expect(
             view.getByRole('button', { name: /Needs Review 1/ }),
         ).toBeTruthy();
@@ -3060,6 +3230,7 @@ describe('OMR workbench side-by-side duplicate disposition contract', () => {
             workbenchId: 'production:7:9',
             executionKind: 'production',
             urls: {
+                show: '/grading/sessions/7/omr/batches/9/workbench',
                 resolveDuplicate: (sheetId) =>
                     `/grading/sessions/7/omr/batches/9/workbench/sheets/${sheetId}/resolve-duplicate`,
             },
@@ -3101,6 +3272,7 @@ describe('OMR workbench side-by-side duplicate disposition contract', () => {
             workbenchId: 'diagnostic:run-1',
             executionKind: 'diagnostic',
             urls: {
+                show: '/diagnostic/run-1/workbench',
                 resolveDuplicate: '/diagnostic/resolve-duplicate',
             },
             fetchImpl: vi.fn(),
@@ -4001,5 +4173,216 @@ describe('QR-disabled pending-page operator progression', () => {
             }),
         ).toBeNull();
         expect(diagnosticAdopt).not.toHaveBeenCalled();
+    });
+});
+describe('OMR contextual workbench flow and explicit completion', () => {
+    it('uses the contextual Review back action and honors the dirty-navigation guard', async () => {
+        const guard = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+        const view = render(OmrWorkbench, {
+            projection: projection('diagnostic'),
+            stageView: 'review',
+            onDirtyNavigation: guard,
+        });
+
+        expect(view.getByRole('heading', { name: 'Sheet #1' })).toBeTruthy();
+        expect(view.queryByRole('button', { name: 'Exit Run' })).toBeNull();
+        expect(view.queryByRole('button', { name: 'Finish Mock comparison' })).toBeNull();
+        await fireEvent.click(view.getByRole('button', { name: 'Back to Queue' }));
+        expect(guard).toHaveBeenCalled();
+        expect(view.getByRole('heading', { name: 'Sheet #1' })).toBeTruthy();
+
+        await fireEvent.click(view.getByRole('button', { name: 'Back to Queue' }));
+        expect(view.getByRole('heading', { name: 'Queue' })).toBeTruthy();
+    });
+
+    it('keeps all sheet actions available from the expandable compact queue tools', async () => {
+        vi.stubGlobal('matchMedia', vi.fn((media: string) => Object.assign(new EventTarget(), {
+            media,
+            matches: media.includes('max-width'),
+            onchange: null,
+            addListener: () => {},
+            removeListener: () => {},
+        })));
+        const sheet = {
+            ...projection('diagnostic').sheets[0],
+            status: 'needs_review',
+            capture_retake: { page_no: 1 },
+        };
+        const view = render(OmrWorkbench, {
+            projection: projection('diagnostic', { sheets: [sheet] }),
+            stageView: 'queue',
+            onDiscardSheet: vi.fn(),
+            onRetakeSheet: vi.fn(),
+        });
+
+        await fireEvent.click(view.getByRole('button', { name: 'Tools' }));
+        await fireEvent.click(view.getByRole('button', { name: /Batch Queue/ }));
+
+        const dialog = view.getByRole('dialog', { name: /Batch Progress & Queue/ });
+        expect(within(dialog).getByRole('button', { name: /All/ })).toBeTruthy();
+        expect(within(dialog).getByRole('button', { name: 'Remove capture #1' })).toBeTruthy();
+        expect(within(dialog).getByRole('button', { name: 'Retake page' })).toBeTruthy();
+        expect(within(dialog).getAllByRole('button', { name: 'Review' }).length).toBeGreaterThan(0);
+        expect(within(dialog).getByRole('button', { name: /Open Rapid Triage Grid/ })).toBeTruthy();
+    });
+
+    it('opens an explicit Finish Mock panel and prefers final completion over comparison when both commands exist', async () => {
+        const onComplete = vi.fn().mockResolvedValue(undefined);
+        const view = render(OmrWorkbench, {
+            projection: projection('diagnostic', {
+                commands: ['diagnostic_complete', 'diagnostic_compare'],
+                context: {
+                    diagnostic_purpose: 'mock_rehearsal',
+                    completion_readiness: {
+                        eligible: true,
+                        status: 'ready',
+                        expected_instance_count: 1,
+                        completed_instance_count: 1,
+                        expected_page_count: 2,
+                        captured_page_count: 2,
+                        in_flight: false,
+                        has_recovery: false,
+                        instances: [{ instance_no: 1, complete: true, result_state: 'complete', captured_pages: 2, missing_page_count: 0, unresolved_item_count: 0 }],
+                    },
+                },
+            }),
+            stageView: 'queue',
+            onComplete,
+        });
+
+        expect(view.queryByRole('button', { name: 'Complete' })).toBeNull();
+        await fireEvent.click(view.getByRole('button', { name: 'Finish Mock' }));
+        const dialog = view.getByRole('dialog', { name: 'Finish Mock' });
+        expect(within(dialog).getByText('Server readiness: ready')).toBeTruthy();
+        expect(within(dialog).getByRole('button', { name: 'Finish Mock run' })).toBeTruthy();
+        await fireEvent.click(within(dialog).getByRole('button', { name: 'Finish Mock run' }));
+        expect(onComplete).toHaveBeenCalledExactlyOnceWith('diagnostic_complete');
+    });
+
+    it('keeps incomplete Mock comparison blocked without a compare request or finish claim', async () => {
+        const onComplete = vi.fn().mockResolvedValue(undefined);
+        const view = render(OmrWorkbench, {
+            projection: projection('diagnostic', {
+                commands: ['diagnostic_compare'],
+                context: {
+                    diagnostic_purpose: 'mock_rehearsal',
+                    completion_readiness: {
+                        eligible: false,
+                        status: 'incomplete',
+                        expected_instance_count: 2,
+                        completed_instance_count: 1,
+                        expected_page_count: 4,
+                        captured_page_count: 3,
+                        in_flight: false,
+                        has_recovery: false,
+                        instances: [
+                            { instance_no: 1, complete: true, result_state: 'complete', captured_pages: 2, missing_page_count: 0, unresolved_item_count: 0 },
+                            { instance_no: 2, complete: false, result_state: 'missing_pages', captured_pages: 1, missing_page_count: 1, unresolved_item_count: 0 },
+                        ],
+                    },
+                },
+            }),
+            stageView: 'queue',
+            onComplete,
+        });
+
+        await fireEvent.click(view.getByRole('button', { name: 'Finish Mock' }));
+        const dialog = view.getByRole('dialog', { name: 'Finish Mock' });
+        expect(within(dialog).getByText('Server readiness: incomplete')).toBeTruthy();
+        expect(within(dialog).getByText(/1 missing pages · 0 unresolved items/)).toBeTruthy();
+        expect(within(dialog).getByText(/has not projected a permitted finish command/i)).toBeTruthy();
+        expect(dialog.querySelector('[data-omr-finish-mock-command]')).toBeNull();
+        expect(onComplete).not.toHaveBeenCalled();
+    });
+    it('keeps non-Mock diagnostic comparison wording and command behavior', async () => {
+        const onComplete = vi.fn().mockResolvedValue(undefined);
+        const view = render(OmrWorkbench, {
+            projection: projection('diagnostic', {
+                commands: ['diagnostic_compare'],
+                context: { diagnostic_purpose: 'material_diagnostic' },
+            }),
+            stageView: 'queue',
+            onComplete,
+        });
+
+        const compare = view.getByRole('button', { name: 'Compare diagnostic outcome' });
+        expect(view.queryByRole('button', { name: 'Finish Mock' })).toBeNull();
+        await fireEvent.click(compare);
+        expect(onComplete).toHaveBeenCalledExactlyOnceWith('diagnostic_compare');
+    });
+    it('does not invoke diagnostic comparison from Rapid Triage', async () => {
+        const onComplete = vi.fn().mockResolvedValue(undefined);
+        const view = render(OmrWorkbench, {
+            projection: projection('diagnostic', {
+                commands: ['diagnostic_compare'],
+                context: {
+                    diagnostic_purpose: 'mock_rehearsal',
+                    completion_readiness: { eligible: false, status: 'incomplete' },
+                },
+            }),
+            stageView: 'triage',
+            triageInventory: { loading: false, error: null, items: [] },
+            onComplete,
+        });
+
+        expect(view.queryByRole('button', { name: /Commit|Finish Mock comparison/ })).toBeNull();
+        expect(onComplete).not.toHaveBeenCalled();
+    });
+    it('passes held geometry and structured reasons into the shared Triage grid', async () => {
+        const view = render(OmrWorkbench, {
+            projection: projection('diagnostic', {
+                context: { diagnostic_purpose: 'mock_rehearsal' },
+            }),
+            stageView: 'triage',
+            triageInventory: {
+                loading: false,
+                error: null,
+                items: [{
+                    id: 'capture-1:item-19',
+                    capture_id: 'capture-1',
+                    item_id: 'item-19',
+                    question_no: 19,
+                    page_no: 1,
+                    machine: { state: 'unreadable', selected_option: null, observed_options: ['A'] },
+                    options: [{ code: 'A' }, { code: 'B' }],
+                    reviewable: true,
+                    crop_status: 'unavailable',
+                }],
+                review_reasons: [{ code: 'manual_visual_review', label: 'Manual visual review', requires_note: false }],
+                recommended_review_reason: 'manual_visual_review',
+            },
+        });
+
+        expect(view.getByRole('group', { name: 'Choose answer for question 19' })).toBeTruthy();
+        expect(view.getByRole('button', { name: 'Unresolved' })).toBeTruthy();
+        expect(view.queryByRole('button', { name: 'A' })).toBeNull();
+        expect((view.getByLabelText('Review reason (required)') as HTMLSelectElement).value).toBe('manual_visual_review');
+        await fireEvent.click(view.getByRole('button', { name: 'Raw' }));
+        expect((view.getByRole('button', { name: 'Raw' }) as HTMLButtonElement).getAttribute('aria-pressed')).toBe('true');
+    });
+    it('does not compare a Mock run as a side effect of an ordinary capture', async () => {
+        const onComplete = vi.fn();
+        const onCapture = vi.fn(
+            async (_frame: OmrCapturedFrame, operation: OmrCaptureOperation) =>
+                captureReceipt(operation),
+        );
+        const view = render(OmrWorkbench, {
+            projection: projection('diagnostic', {
+                commands: ['capture_start', 'diagnostic_compare'],
+                context: {
+                    diagnostic_purpose: 'mock_rehearsal',
+                    completion_readiness: { eligible: false, status: 'incomplete' },
+                },
+            }),
+            cameraMode: 'manual',
+            cameraDeckProps: cameraDeckProps(onCapture, { countdownSeconds: 0 }),
+            onComplete,
+        });
+        expect(view.queryByRole('button', { name: 'Finish Mock comparison' })).toBeNull();
+
+        await waitFor(() => expect(view.getByRole('button', { name: 'Capture page 1 of 2' }).hasAttribute('disabled')).toBe(false));
+        await fireEvent.click(view.getByRole('button', { name: 'Capture page 1 of 2' }));
+        await waitFor(() => expect(onCapture).toHaveBeenCalled());
+        expect(onComplete).not.toHaveBeenCalled();
     });
 });

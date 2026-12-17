@@ -7,6 +7,8 @@ use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\ApplicationWindow;
 use App\Models\Foundation\Institution;
 use App\Models\User;
+use App\Notifications\Policies\AdmissionNotificationPolicy;
+use App\Notifications\Policies\ExamNotificationPolicy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -56,20 +58,38 @@ final class CreateAcademicCycle
                 'opens_on' => $start ?? now()->toDateString(),
                 'closes_on' => $end ?? now()->addMonths(6)->toDateString(),
                 'is_active' => false,
+                'communication_master_controls' => AcademicCycle::DEFAULT_COMMUNICATION_MASTER_CONTROLS,
+                'admission_notification_policy' => AdmissionNotificationPolicy::productionDefaults()->toArray(),
+                'exam_notification_policy' => ExamNotificationPolicy::productionDefaults()->toArray(),
             ]);
 
-            if ($start || $end) {
-                ApplicationWindow::query()->create([
+            $hasPolicyInput = array_key_exists('exam_scheduling_requires_acceptance', $attributes);
+            $requiresAcceptance = $hasPolicyInput
+                ? (bool) $attributes['exam_scheduling_requires_acceptance']
+                : true;
+            $actorId = is_string($actor) ? $actor : (string) $actor->id;
+
+            if ($start || $end || $hasPolicyInput) {
+                $window = ApplicationWindow::query()->create([
                     'academic_cycle_id' => $cycle->id,
                     'code' => $code.'-WIN',
                     'name' => $staffName.' application window',
                     'opens_at' => ($start ?? now()->toDateString()).' 00:00:00',
                     'closes_at' => ($end ?? now()->addMonths(6)->toDateString()).' 23:59:59',
                     'status' => 'draft',
+                    'exam_scheduling_requires_acceptance' => $requiresAcceptance,
+                    'version' => 1,
                 ]);
+                if ($requiresAcceptance === false) {
+                    $this->audit->handle('setup.window_exam_scheduling_policy_updated', [
+                        'window_id' => $window->id,
+                        'academic_cycle_id' => $cycle->id,
+                        'old_requires_acceptance' => true,
+                        'new_requires_acceptance' => false,
+                        'version' => 1,
+                    ], $actorId);
+                }
             }
-
-            $actorId = is_string($actor) ? $actor : (string) $actor->id;
 
             $this->audit->handle('setup.cycle_upserted', [
                 'cycle_id' => $cycle->id,

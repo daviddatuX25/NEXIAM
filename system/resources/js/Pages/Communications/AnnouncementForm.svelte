@@ -196,8 +196,10 @@
                 </div>
             {/if}
 
-            <form class="grid min-w-0 gap-6 lg:grid-cols-2" onsubmit={submit}>
+            <form class="grid min-w-0 gap-6 lg:grid-cols-2" data-walkthrough-dirty={form.isDirty || form.processing ? 'true' : 'false'} onsubmit={submit}>
                 <section
+                    data-tour="announcement-content-section"
+                    data-tour-spotlight
                     class="border-border bg-card/80 min-w-0 space-y-5 rounded-lg border p-4 sm:p-6"
                     aria-labelledby="announcement-content-title"
                 >
@@ -373,6 +375,8 @@
 
                 <div class="min-w-0 space-y-6">
                     <section
+                        data-tour="announcement-publication-section"
+                        data-tour-spotlight
                         class="border-border bg-card/80 space-y-5 rounded-lg border p-4 sm:p-6"
                         aria-labelledby="publication-settings-title"
                     >
@@ -453,17 +457,22 @@
                                     {form.errors.priority}
                                 </p>{/if}
                         </div>
-                        <label
-                            class="flex min-h-[44px] items-center gap-3 text-sm font-medium"
-                        >
-                            <input
-                                type="checkbox"
-                                bind:checked={form.is_featured}
-                                disabled={!canSave || form.processing}
-                                class="border-input accent-primary size-4 rounded"
-                            />
-                            Include in featured alerts when published
-                        </label>
+                        <div class="space-y-1">
+                            <label
+                                class="flex min-h-[44px] items-center gap-3 text-sm font-medium"
+                            >
+                                <input
+                                    type="checkbox"
+                                    bind:checked={form.is_featured}
+                                    disabled={!canSave || form.processing}
+                                    class="border-input accent-primary size-4 rounded"
+                                />
+                                Include in featured alerts when published
+                            </label>
+                            <p class="text-muted-foreground pl-7 text-xs leading-5">
+                                Pins general office notices first in the homepage banner when published, or on the target program page when scoped to a program.
+                            </p>
+                        </div>
                         {#if form.errors.is_featured}<p
                                 class="text-destructive text-sm"
                                 role="alert"
@@ -473,6 +482,8 @@
                     </section>
 
                     <section
+                        data-tour="announcement-preview-section"
+                        data-tour-spotlight
                         class="border-border bg-muted/25 space-y-3 rounded-lg border p-4 sm:p-6"
                         aria-labelledby="announcement-preview-title"
                     >

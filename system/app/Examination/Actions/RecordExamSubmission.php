@@ -3,6 +3,7 @@
 namespace App\Examination\Actions;
 
 use App\Foundation\Actions\RecordAuditEvent;
+use App\Models\Admission\AdmissionAttempt;
 use App\Models\Assessment\GradingSession;
 use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamAssignmentLogisticsSeatAllocation;
@@ -11,6 +12,7 @@ use App\Models\Examination\ExamSession;
 use App\Models\Examination\ExamSessionLogisticsPlan;
 use App\Models\Examination\ExamSessionMaterialSnapshot;
 use App\Models\Examination\ExamSubmissionRecord;
+use App\Models\Foundation\ApplicationWindow;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -30,11 +32,25 @@ class RecordExamSubmission
             return $existing;
         }
 
-        return DB::transaction(function () use ($assignment, $actor, $idempotencyKey, $repairReason): ExamSubmissionRecord {
+        $windowId = AdmissionAttempt::query()
+            ->whereKey($assignment->admission_attempt_id)
+            ->value('application_window_id');
+
+        return DB::transaction(function () use ($assignment, $actor, $idempotencyKey, $repairReason, $windowId): ExamSubmissionRecord {
+            $lockedWindow = $windowId !== null
+                ? ApplicationWindow::query()->whereKey($windowId)->lockForUpdate()->first()
+                : null;
             $session = ExamSession::query()->with('gradingSession')->lockForUpdate()->findOrFail($assignment->exam_session_id);
+            $lockedAttempt = AdmissionAttempt::query()->lockForUpdate()->findOrFail($assignment->admission_attempt_id);
+            if ($lockedWindow !== null && (int) $lockedAttempt->application_window_id === (int) $lockedWindow->id) {
+                $lockedAttempt->setRelation('applicationWindow', $lockedWindow);
+            }
             $assignment = ExamAssignment::query()->lockForUpdate()->findOrFail($assignment->id);
             if ((int) $assignment->exam_session_id !== (int) $session->id) {
                 throw new RuntimeException('Assignment session changed; reload before recording submission.');
+            }
+            if (! $lockedAttempt->canContinueExistingExamSitting($assignment)) {
+                throw new RuntimeException('Submission is blocked because the applicant is no longer eligible to sit this exam.');
             }
             $isConductWindow = in_array($session->status, [ExamSession::STATUS_PUBLISHED, ExamSession::STATUS_IN_PROGRESS], true);
             $isGradingRepair = $session->status === ExamSession::STATUS_COMPLETED

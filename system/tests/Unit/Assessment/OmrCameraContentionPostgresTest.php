@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Assessment\Actions\Omr\Camera\OmrCameraFrameFinalization;
 use App\Assessment\Actions\Omr\Camera\OmrCameraProtocol;
+use App\Assessment\Actions\Omr\Camera\OmrCameraFrameReservation;
 use App\Assessment\Actions\Omr\Operational\CaptureOmrDiagnosticRun;
 use App\Models\Assessment\OmrCameraCommand;
 use App\Models\Assessment\OmrCameraFrame;
@@ -13,12 +14,11 @@ use App\Models\Assessment\OmrDiagnosticRun;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Institution;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
-
 /** Refuse writes unless both environment and live PDO identify the one isolated target. */
 function assertOmrCameraPostgresAcceptanceTarget(): void
 {
@@ -500,7 +500,7 @@ test('PostgreSQL races exact command and acquired ACK replay without changing th
     $ackConflictStatus = null;
     try {
         app(OmrCameraProtocol::class)->acknowledgeAcquired($pairing, $changedAck);
-    } catch (HttpExceptionInterface $exception) {
+    } catch (Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $exception) {
         $ackConflictStatus = $exception->getStatusCode();
     }
     $commandConflictStatus = null;
@@ -512,7 +512,7 @@ test('PostgreSQL races exact command and acquired ACK replay without changing th
             $operationId,
             ['target' => ['targetKey' => 'different-target']],
         );
-    } catch (HttpExceptionInterface $exception) {
+    } catch (Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $exception) {
         $commandConflictStatus = $exception->getStatusCode();
     }
     expect($ackConflictStatus)->toBe(409)

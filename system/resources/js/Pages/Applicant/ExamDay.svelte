@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import ApplicantLayout from '@/Pages/Applicant/ApplicantLayout.svelte';
+    import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
     import * as Card from '@/Components/ui/card';
     import { Link } from '@inertiajs/svelte';
     import {
@@ -284,9 +285,14 @@
 </script>
 
 <ApplicantLayout title="Exam Day" breadcrumbs={[{ label: 'Exam Day' }]}>
-    <div class="mx-auto max-w-2xl space-y-5">
+    <PageHeaderBar title="Exam Day" tourKey="page:Applicant/ExamDay" />
+    <div
+        class="mx-auto max-w-2xl space-y-5"
+        data-xiam-surface="page:Applicant/ExamDay"
+        data-walkthrough-blocker={snapshot.session?.status === 'in_progress' || clockState === 'start_time_reached' ? 'true' : undefined}
+    >
         {#if snapshot.page_state === 'denied'}
-            <Card.Root class="">
+            <Card.Root class="" data-tour="exam-day-status-card" data-tour-spotlight>
                 <Card.Content class="space-y-2 p-6">
                     <Card.Title class="text-xl">Exam Day unavailable</Card.Title
                     >
@@ -296,7 +302,7 @@
                 </Card.Content>
             </Card.Root>
         {:else if snapshot.page_state === 'empty'}
-            <Card.Root class="">
+            <Card.Root class="" data-tour="exam-day-status-card" data-tour-spotlight>
                 <Card.Content class="space-y-2 p-6">
                     <Card.Title class="text-xl"
                         >No exam session assigned</Card.Title
@@ -319,8 +325,13 @@
                     <section
                         aria-labelledby="exam-session-heading"
                         class="space-y-3"
+                        data-tour={snapshot.page_state === 'ready' && snapshot.session ? 'exam-day-session-heading' : undefined}
+                        data-tour-spotlight={snapshot.page_state === 'ready' && snapshot.session ? '' : undefined}
                     >
-                        <h2 id="exam-session-heading" class="font-semibold">
+                        <h2
+                            id="exam-session-heading"
+                            class="font-semibold"
+                        >
                             Exam session
                         </h2>
                         {#if snapshot.session}
@@ -414,6 +425,8 @@
                     <section
                         aria-labelledby="attendance-heading"
                         class="space-y-3 border-t pt-5"
+                        data-tour={snapshot.page_state === 'ready' ? 'exam-day-attendance' : undefined}
+                        data-tour-spotlight={snapshot.page_state === 'ready' ? '' : undefined}
                     >
                         <h2 id="attendance-heading" class="font-semibold">
                             Attendance
@@ -446,7 +459,11 @@
                         {/if}
                     </section>
 
-                    <section class="space-y-3 border-t pt-5">
+                    <section
+                        class="space-y-3 border-t pt-5"
+                        data-tour={snapshot.page_state === 'ready' ? 'exam-day-help' : undefined}
+                        data-tour-spotlight={snapshot.page_state === 'ready' ? '' : undefined}
+                    >
                         <h2 class="font-semibold">
                             Need help during the exam?
                         </h2>

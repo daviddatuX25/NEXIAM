@@ -7,6 +7,7 @@ use App\Authorization\CapabilityCatalog;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Foundation\Institution;
 use App\Models\Foundation\IntakeRequirement;
+use App\Models\Foundation\IntakeRequirementPolicy;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -49,12 +50,17 @@ final class SetDocumentRequirementActive
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($expectedVersion !== null && (int) $locked->version !== $expectedVersion) {
+            if ($expectedVersion === null || (int) $locked->version !== $expectedVersion) {
                 throw ValidationException::withMessages([
                     'expected_version' => 'This document requirement was updated by another staff member. Reload and review the latest changes.',
                 ]);
             }
 
+            IntakeRequirementPolicy::assertPublishable(
+                (bool) $locked->is_mandatory,
+                $isActive,
+                $locked->currentPolicy?->conditions ?? [],
+            );
             if ($locked->is_active === $isActive) {
                 return $locked;
             }
@@ -62,6 +68,40 @@ final class SetDocumentRequirementActive
             $oldIsActive = $locked->is_active;
             $locked->is_active = $isActive;
             $locked->version = (int) $locked->version + 1;
+
+            if ($locked->currentPolicy !== null) {
+                $currPolicy = $locked->currentPolicy;
+                $nextRevision = $currPolicy->revision + 1;
+                $newPolicy = $locked->policies()->create([
+                    'revision' => $nextRevision,
+                    'predecessor_policy_id' => $currPolicy->id,
+                    'root_version' => $locked->version,
+                    'label' => $locked->label,
+                    'details_plain_text' => $locked->details_plain_text,
+                    'applicant_track' => $locked->applicant_track,
+                    'item_kind' => $locked->item_kind,
+                    'is_mandatory' => (bool) $locked->is_mandatory,
+                    'is_active' => $isActive,
+                    'sort_order' => (int) $locked->sort_order,
+                    'online_submission_enabled' => (bool) $currPolicy->online_submission_enabled,
+                    'show_optional_upload_on_apply' => (bool) $currPolicy->show_optional_upload_on_apply,
+                    'include_photo_on_official_form' => (bool) $currPolicy->include_photo_on_official_form,
+                    'condition_mode' => $currPolicy->condition_mode,
+                    'sample_revision_id' => $currPolicy->sample_revision_id,
+                    'created_by_user_id' => $actor->id,
+                    'created_at' => now(),
+                ]);
+
+                foreach ($currPolicy->conditions as $cond) {
+                    $newPolicy->conditions()->create([
+                        'field_key' => $cond->field_key,
+                        'equals_value' => $cond->equals_value,
+                    ]);
+                }
+
+                $locked->current_policy_id = $newPolicy->id;
+            }
+
             $locked->save();
 
             $this->recordAuditEvent->handle('setup.intake_requirement_upserted', [

@@ -1,0 +1,715 @@
+{
+  "generation": "slice08-cumulative-author-corrections",
+  "source_docx": "manuscript/exports/docx-engineering/NEXIAM-slice-07-cumulative-bulk-manuscript.docx",
+  "source_sha256": "ba6b279a524d7ab5f174fe369c9a32215fe38326d9bd8c9bb542a2e895ca8c25",
+  "output_docx": "manuscript/exports/docx-engineering/NEXIAM-slice-08-cumulative-author-corrections.docx",
+  "output_sha256": "38993e17d10789b4c1c2970da7237c1bd3d7093c7ea8acd07c482896b3709a7f",
+  "output_bytes": 6438893,
+  "changed_package_parts": [
+    "word/document.xml",
+    "word/_rels/document.xml.rels"
+  ],
+  "added_media_parts": [
+    "word/media/nexiam-slice08-image-001.png",
+    "word/media/nexiam-slice08-image-002.png",
+    "word/media/nexiam-slice08-image-003.png",
+    "word/media/nexiam-slice08-image-004.png",
+    "word/media/nexiam-slice08-image-005.png",
+    "word/media/nexiam-slice08-image-006.png",
+    "word/media/nexiam-slice08-image-007.png",
+    "word/media/nexiam-slice08-image-008.png",
+    "word/media/nexiam-slice08-image-009.png",
+    "word/media/nexiam-slice08-image-010.png",
+    "word/media/nexiam-slice08-image-011.png",
+    "word/media/nexiam-slice08-image-012.png",
+    "word/media/nexiam-slice08-image-013.png",
+    "word/media/nexiam-slice08-image-014.png",
+    "word/media/nexiam-slice08-image-015.png",
+    "word/media/nexiam-slice08-image-016.png",
+    "word/media/nexiam-slice08-image-017.png",
+    "word/media/nexiam-slice08-image-018.png",
+    "word/media/nexiam-slice08-image-019.png",
+    "word/media/nexiam-slice08-image-020.png",
+    "word/media/nexiam-slice08-image-021.png",
+    "word/media/nexiam-slice08-image-022.png"
+  ],
+  "removed_media_parts": [
+    "word/media/nexiam-slice07-image-001.png",
+    "word/media/nexiam-slice07-image-002.png",
+    "word/media/nexiam-slice07-image-003.png",
+    "word/media/nexiam-slice07-image-004.png",
+    "word/media/nexiam-slice07-image-005.png",
+    "word/media/nexiam-slice07-image-006.png",
+    "word/media/nexiam-slice07-image-007.png",
+    "word/media/nexiam-slice07-image-008.png",
+    "word/media/nexiam-slice07-image-009.png",
+    "word/media/nexiam-slice07-image-010.png",
+    "word/media/nexiam-slice07-image-011.png",
+    "word/media/nexiam-slice07-image-012.png",
+    "word/media/nexiam-slice07-image-013.png",
+    "word/media/nexiam-slice07-image-014.png",
+    "word/media/nexiam-slice07-image-015.png",
+    "word/media/nexiam-slice07-image-016.png",
+    "word/media/nexiam-slice07-image-017.png",
+    "word/media/nexiam-slice07-image-018.png",
+    "word/media/nexiam-slice07-image-019.png",
+    "word/media/nexiam-slice07-image-020.png",
+    "word/media/nexiam-slice07-image-021.png",
+    "word/media/nexiam-slice07-image-022.png",
+    "word/media/nexiam-slice07-image-023.png",
+    "word/media/nexiam-slice07-image-024.png",
+    "word/media/nexiam-slice07-image-025.png",
+    "word/media/nexiam-slice07-image-026.png",
+    "word/media/nexiam-slice07-image-027.png",
+    "word/media/nexiam-slice07-image-028.png",
+    "word/media/nexiam-slice07-image-029.png",
+    "word/media/nexiam-slice07-image-030.png",
+    "word/media/nexiam-slice07-image-031.png",
+    "word/media/nexiam-slice07-image-032.png",
+    "word/media/nexiam-slice07-image-033.png",
+    "word/media/nexiam-slice07-image-034.png",
+    "word/media/nexiam-slice07-image-035.png",
+    "word/media/nexiam-slice07-image-036.png",
+    "word/media/nexiam-slice07-image-037.png",
+    "word/media/nexiam-slice07-image-038.png",
+    "word/media/nexiam-slice07-image-039.png",
+    "word/media/nexiam-slice07-image-040.png",
+    "word/media/nexiam-slice07-image-041.png",
+    "word/media/nexiam-slice07-image-042.png",
+    "word/media/nexiam-slice07-image-043.png",
+    "word/media/nexiam-slice07-image-044.png",
+    "word/media/nexiam-slice07-image-045.png",
+    "word/media/nexiam-slice07-image-046.png",
+    "word/media/nexiam-slice07-image-047.png",
+    "word/media/nexiam-slice07-image-048.png",
+    "word/media/nexiam-slice07-image-049.png",
+    "word/media/nexiam-slice07-image-050.png",
+    "word/media/nexiam-slice07-image-051.png"
+  ],
+  "removed_relationship_ids": [
+    "rId23",
+    "rId24",
+    "rId25",
+    "rId26",
+    "rId27",
+    "rId28",
+    "rId29",
+    "rId30",
+    "rId31",
+    "rId32",
+    "rId33",
+    "rId34",
+    "rId35",
+    "rId36",
+    "rId37",
+    "rId38",
+    "rId39",
+    "rId40",
+    "rId41",
+    "rId42",
+    "rId43",
+    "rId44",
+    "rId45",
+    "rId46",
+    "rId47",
+    "rId48",
+    "rId49",
+    "rId50",
+    "rId51",
+    "rId52",
+    "rId53",
+    "rId54",
+    "rId55",
+    "rId56",
+    "rId57",
+    "rId58",
+    "rId59",
+    "rId60",
+    "rId61",
+    "rId62",
+    "rId63",
+    "rId64",
+    "rId65",
+    "rId66",
+    "rId67",
+    "rId68",
+    "rId69",
+    "rId70",
+    "rId71",
+    "rId72",
+    "rId73"
+  ],
+  "protected": {
+    "section_hashes_before": [
+      "947d0fc558382e50ff41ae67d5710c854a837b4f743dde49882033d30cacab32",
+      "b3b0b66ee98323494752379e4df3872b980ccfa2904c9bf7e4e834755521297b"
+    ],
+    "section_hashes_after": [
+      "947d0fc558382e50ff41ae67d5710c854a837b4f743dde49882033d30cacab32",
+      "b3b0b66ee98323494752379e4df3872b980ccfa2904c9bf7e4e834755521297b"
+    ],
+    "headers_footers_unchanged": true,
+    "styles_sha256_unchanged": "1da0c3820543e8f021abee9609071acfd291ba3bd372302932a93725e21bc57c",
+    "cached_toc_lists_unchanged": true,
+    "toc_cache_hash": "368a00abdfcf31622ffa2bd3874b99f990f75c64d2eb6e8a4aee9dbd16840caa",
+    "toc_field_nodes": 7,
+    "gantt_canonical_hash": "a6a92ca6ba151d0b9f11e9acc1f3bfad26d381aaebb596038a76b586f56adb3e",
+    "fields_refreshed": false,
+    "ipo_rewritten": false,
+    "page_geometry_changed": false
+  },
+  "project_assignments": {
+    "source": "manuscript/sections/02_chapter_2_methodology/02_3_project_plan_and_assignments.md",
+    "roles": [
+      [
+        "Project Role",
+        "Researcher(s)",
+        "Key Responsibilities"
+      ],
+      [
+        "Project Manager",
+        "David Datu N. Sarmiento",
+        "Coordinates project milestones, schedules, institutional liaison with the Guidance and Registrar Offices, and overall research administration."
+      ],
+      [
+        "System Analyst and Designer",
+        "David Datu N. Sarmiento; Jaypee G. Pagaduan",
+        "Analyzes administrative workflows, specifies database schemas, designs Role-Based Access Control models, and architects user interfaces."
+      ],
+      [
+        "Lead Developer and Programmer",
+        "David Datu N. Sarmiento; Jaypee G. Pagaduan",
+        "Develops the full-stack web application, implements backend actions and APIs, frontend dashboards, automated scoring services, and model integrations."
+      ],
+      [
+        "Quality Assurance Tester",
+        "David Datu N. Sarmiento; Jaypee G. Pagaduan; Christine M. Lopez",
+        "Formulates test cases, validates user workflows across administrative roles, logs defects, and facilitates stakeholder simulation trials."
+      ],
+      [
+        "Technical Writer and Documenter",
+        "David Datu N. Sarmiento; Jaypee G. Pagaduan; Christine M. Lopez",
+        "Jointly prepares, reviews, and aligns the research manuscript, evaluation instruments, user manuals, and institutional documentation."
+      ]
+    ],
+    "gantt_changed": false
+  },
+  "placeholders": {
+    "plate_pairs": 15,
+    "appendix_cde": 3,
+    "formal_captions_added": 0
+  },
+  "ordinary_tables": {
+    "count": 17,
+    "rule": "1.5 pt top + header bottom + final-row bottom; all other edges nil",
+    "cell_margins_twips": {
+      "top": 40,
+      "bottom": 40,
+      "left": 80,
+      "right": 80
+    },
+    "gantt_excluded": true,
+    "placeholder_layouts_excluded": true
+  },
+  "appendix_headings": {
+    "opener": "APPENDICES",
+    "new_letters": [
+      "C",
+      "D",
+      "E"
+    ],
+    "existing_letters": [
+      {
+        "letter": "F",
+        "title": "Entity-Relationship Diagram"
+      },
+      {
+        "letter": "J",
+        "title": "Role-Adapted Technology Acceptance Model (TAM) Evaluation Questionnaire"
+      },
+      {
+        "letter": "N",
+        "title": "Artificial Intelligence Architecture, Privacy Firewall and Security Specification"
+      },
+      {
+        "letter": "O",
+        "title": "Use-Case Coverage Register and Actor-Lane Activity Diagrams"
+      }
+    ]
+  },
+  "content_updates": {
+    "canonical_source_paragraphs_synced": 22,
+    "project_role_narrative_synced": true,
+    "appendix_f_domain_titles_split_into_heading3": 6,
+    "missing_so3_conclusion_added_from_source": true,
+    "terminology": "respondents for TAM responses; participants for task simulations; scope for boundaries"
+  },
+  "images": [
+    {
+      "drawing_name": "figure_2_1_rad_model.png",
+      "alt_text": "Figure 2.1 RAD model: four phases and iterative design refinement.",
+      "source": "manuscript/V2_RESOURCES/figures/figure_2_1_rad_model.png",
+      "source_pixels": [
+        1246,
+        1766
+      ],
+      "source_aspect": 0.705549,
+      "media_part": "word/media/nexiam-slice08-image-001.png",
+      "relationship_id": "rId74",
+      "display_extent_emu": [
+        3870925,
+        5486399
+      ],
+      "display_aspect": 0.705549
+    },
+    {
+      "drawing_name": "figure_3_1_evidence_to_process_mapping.png",
+      "alt_text": "Evidence-to-process mapping sequence",
+      "source": "manuscript/V2_RESOURCES/figures/figure_3_1_evidence_to_process_mapping.png",
+      "source_pixels": [
+        888,
+        1810
+      ],
+      "source_aspect": 0.490608,
+      "media_part": "word/media/nexiam-slice08-image-002.png",
+      "relationship_id": "rId75",
+      "display_extent_emu": [
+        2691670,
+        5486399
+      ],
+      "display_aspect": 0.490608
+    },
+    {
+      "drawing_name": "figure_3_2_current_state_flowchart.png",
+      "alt_text": "Reported admission testing workflow",
+      "source": "manuscript/V2_RESOURCES/figures/figure_3_2_current_state_flowchart.png",
+      "source_pixels": [
+        1410,
+        2158
+      ],
+      "source_aspect": 0.653383,
+      "media_part": "word/media/nexiam-slice08-image-003.png",
+      "relationship_id": "rId76",
+      "display_extent_emu": [
+        3584719,
+        5486400
+      ],
+      "display_aspect": 0.653383
+    },
+    {
+      "drawing_name": "figure_3_3_traceability_mapping.png",
+      "alt_text": "Figure 3.3 source-based mapping from FM1–FM5 to the listed functional requirements.",
+      "source": "manuscript/V2_RESOURCES/figures/figure_3_3_traceability_mapping.png",
+      "source_pixels": [
+        2210,
+        1544
+      ],
+      "source_aspect": 1.431347,
+      "media_part": "word/media/nexiam-slice08-image-004.png",
+      "relationship_id": "rId77",
+      "display_extent_emu": [
+        5212080,
+        3641381
+      ],
+      "display_aspect": 1.431347
+    },
+    {
+      "drawing_name": "NEXIAM_Core_Admissions_ERD_A4.png",
+      "alt_text": "Figure F.1: NEXIAM Entity-Relationship Diagram",
+      "source": "manuscript/V2_RESOURCES/latest_diagrams/NEXIAM_Core_Admissions_ERD_A4.png",
+      "source_pixels": [
+        2480,
+        3508
+      ],
+      "source_aspect": 0.706956,
+      "media_part": "word/media/nexiam-slice08-image-005.png",
+      "relationship_id": "rId78",
+      "display_extent_emu": [
+        3878640,
+        5486399
+      ],
+      "display_aspect": 0.706956
+    },
+    {
+      "drawing_name": "appendix_f_domain_1_identity.png",
+      "alt_text": "Figure F.2: Identity, Personnel and Access Control",
+      "source": "manuscript/V2_RESOURCES/figures/appendix_f_domain_1_identity.png",
+      "source_pixels": [
+        1636,
+        1880
+      ],
+      "source_aspect": 0.870213,
+      "media_part": "word/media/nexiam-slice08-image-006.png",
+      "relationship_id": "rId79",
+      "display_extent_emu": [
+        4774335,
+        5486400
+      ],
+      "display_aspect": 0.870213
+    },
+    {
+      "drawing_name": "appendix_f_domain_2_admissions.png",
+      "alt_text": "Figure F.3: Admissions, Applicant Identity and Document Verification",
+      "source": "manuscript/V2_RESOURCES/figures/appendix_f_domain_2_admissions.png",
+      "source_pixels": [
+        1304,
+        2744
+      ],
+      "source_aspect": 0.475219,
+      "media_part": "word/media/nexiam-slice08-image-007.png",
+      "relationship_id": "rId80",
+      "display_extent_emu": [
+        2607239,
+        5486399
+      ],
+      "display_aspect": 0.475219
+    },
+    {
+      "drawing_name": "appendix_f_domain_3_examination.png",
+      "alt_text": "Figure F.4: Examination Logistics, Venues and Attendance Monitoring",
+      "source": "manuscript/V2_RESOURCES/figures/appendix_f_domain_3_examination.png",
+      "source_pixels": [
+        824,
+        2842
+      ],
+      "source_aspect": 0.289937,
+      "media_part": "word/media/nexiam-slice08-image-008.png",
+      "relationship_id": "rId81",
+      "display_extent_emu": [
+        1590708,
+        5486398
+      ],
+      "display_aspect": 0.289937
+    },
+    {
+      "drawing_name": "appendix_f_domain_4_assessment.png",
+      "alt_text": "Figure F.5: Assessment Test Kits, Subtest Scoring and Norm Packages",
+      "source": "manuscript/V2_RESOURCES/figures/appendix_f_domain_4_assessment.png",
+      "source_pixels": [
+        1682,
+        2770
+      ],
+      "source_aspect": 0.60722,
+      "media_part": "word/media/nexiam-slice08-image-009.png",
+      "relationship_id": "rId82",
+      "display_extent_emu": [
+        3331452,
+        5486398
+      ],
+      "display_aspect": 0.60722
+    },
+    {
+      "drawing_name": "appendix_f_domain_5_advising.png",
+      "alt_text": "Figure F.6: Release Scheduling, Advising Encounters and Result Documents",
+      "source": "manuscript/V2_RESOURCES/figures/appendix_f_domain_5_advising.png",
+      "source_pixels": [
+        3214,
+        1350
+      ],
+      "source_aspect": 2.380741,
+      "media_part": "word/media/nexiam-slice08-image-010.png",
+      "relationship_id": "rId83",
+      "display_extent_emu": [
+        5212080,
+        2189268
+      ],
+      "display_aspect": 2.380741
+    },
+    {
+      "drawing_name": "appendix_f_domain_6_clearance_audit.png",
+      "alt_text": "Figure F.7: Admission Clearance, Program Quotas and Security Audit Ledger",
+      "source": "manuscript/V2_RESOURCES/figures/appendix_f_domain_6_clearance_audit.png",
+      "source_pixels": [
+        2472,
+        676
+      ],
+      "source_aspect": 3.656805,
+      "media_part": "word/media/nexiam-slice08-image-011.png",
+      "relationship_id": "rId84",
+      "display_extent_emu": [
+        5212080,
+        1425310
+      ],
+      "display_aspect": 3.656804
+    },
+    {
+      "drawing_name": "appendix_n_xiam_privacy_pipeline.png",
+      "alt_text": "Figure N.1. Stated Xiam four-layer privacy pipeline",
+      "source": "manuscript/V2_RESOURCES/figures/appendix_n_xiam_privacy_pipeline.png",
+      "source_pixels": [
+        1026,
+        2872
+      ],
+      "source_aspect": 0.357242,
+      "media_part": "word/media/nexiam-slice08-image-012.png",
+      "relationship_id": "rId85",
+      "display_extent_emu": [
+        1959974,
+        5486399
+      ],
+      "display_aspect": 0.357242
+    },
+    {
+      "drawing_name": "appendix_n_tabfm_compatibility.png",
+      "alt_text": "Figure N.2. Stated TabFM compatibility and advisory flow",
+      "source": "manuscript/V2_RESOURCES/figures/appendix_n_tabfm_compatibility.png",
+      "source_pixels": [
+        1436,
+        1484
+      ],
+      "source_aspect": 0.967655,
+      "media_part": "word/media/nexiam-slice08-image-013.png",
+      "relationship_id": "rId86",
+      "display_extent_emu": [
+        5212080,
+        5386300
+      ],
+      "display_aspect": 0.967655
+    },
+    {
+      "drawing_name": "appendix_n_audit_event_chain.png",
+      "alt_text": "Figure N.3. Stated chained audit-event structure",
+      "source": "manuscript/V2_RESOURCES/figures/appendix_n_audit_event_chain.png",
+      "source_pixels": [
+        942,
+        990
+      ],
+      "source_aspect": 0.951515,
+      "media_part": "word/media/nexiam-slice08-image-014.png",
+      "relationship_id": "rId87",
+      "display_extent_emu": [
+        5212080,
+        5477664
+      ],
+      "display_aspect": 0.951515
+    },
+    {
+      "drawing_name": "figure_activity_diagram_lifecycle.png",
+      "alt_text": "Figure O.1: NEXIAM 7-Step Operational Activity Lifecycle Diagram",
+      "source": "manuscript/V2_RESOURCES/figures/figure_activity_diagram_lifecycle.png",
+      "source_pixels": [
+        2756,
+        4238
+      ],
+      "source_aspect": 0.650307,
+      "media_part": "word/media/nexiam-slice08-image-015.png",
+      "relationship_id": "rId88",
+      "display_extent_emu": [
+        4459804,
+        6858000
+      ],
+      "display_aspect": 0.650307
+    },
+    {
+      "drawing_name": "appendixo_step_1.png",
+      "alt_text": "Figure O.2. Step 1 application submission and Registrar document-review actor handoffs",
+      "source": "manuscript/V2_RESOURCES/figures/appendixo_step_1.png",
+      "source_pixels": [
+        1202,
+        2314
+      ],
+      "source_aspect": 0.519447,
+      "media_part": "word/media/nexiam-slice08-image-016.png",
+      "relationship_id": "rId89",
+      "display_extent_emu": [
+        2849893,
+        5486400
+      ],
+      "display_aspect": 0.519447
+    },
+    {
+      "drawing_name": "appendixo_step_2.png",
+      "alt_text": "Figure O.3. Step 2 examination session management and scheduling actor handoffs",
+      "source": "manuscript/V2_RESOURCES/figures/appendixo_step_2.png",
+      "source_pixels": [
+        806,
+        2448
+      ],
+      "source_aspect": 0.329248,
+      "media_part": "word/media/nexiam-slice08-image-017.png",
+      "relationship_id": "rId90",
+      "display_extent_emu": [
+        1806388,
+        5486399
+      ],
+      "display_aspect": 0.329248
+    },
+    {
+      "drawing_name": "appendixo_step_3.png",
+      "alt_text": "Figure O.4. Step 3 examination-room conduct and attendance-monitoring actor handoffs",
+      "source": "manuscript/V2_RESOURCES/figures/appendixo_step_3.png",
+      "source_pixels": [
+        816,
+        2812
+      ],
+      "source_aspect": 0.290185,
+      "media_part": "word/media/nexiam-slice08-image-018.png",
+      "relationship_id": "rId91",
+      "display_extent_emu": [
+        1592070,
+        5486398
+      ],
+      "display_aspect": 0.290185
+    },
+    {
+      "drawing_name": "appendixo_step_4.png",
+      "alt_text": "Figure O.5. Step 4 assessment-kit setup and automated subtest-scoring actor handoffs",
+      "source": "manuscript/V2_RESOURCES/figures/appendixo_step_4.png",
+      "source_pixels": [
+        948,
+        2958
+      ],
+      "source_aspect": 0.320487,
+      "media_part": "word/media/nexiam-slice08-image-019.png",
+      "relationship_id": "rId92",
+      "display_extent_emu": [
+        1758318,
+        5486397
+      ],
+      "display_aspect": 0.320487
+    },
+    {
+      "drawing_name": "appendixo_step_5.png",
+      "alt_text": "Figure O.6. Step 5 Release Day scheduling actor handoffs",
+      "source": "manuscript/V2_RESOURCES/figures/appendixo_step_5.png",
+      "source_pixels": [
+        834,
+        2448
+      ],
+      "source_aspect": 0.340686,
+      "media_part": "word/media/nexiam-slice08-image-020.png",
+      "relationship_id": "rId93",
+      "display_extent_emu": [
+        1869141,
+        5486399
+      ],
+      "display_aspect": 0.340686
+    },
+    {
+      "drawing_name": "appendixo_step_6.png",
+      "alt_text": "Figure O.7. Step 6 Release Day advising encounter and result-delivery actor handoffs",
+      "source": "manuscript/V2_RESOURCES/figures/appendixo_step_6.png",
+      "source_pixels": [
+        1750,
+        3176
+      ],
+      "source_aspect": 0.551008,
+      "media_part": "word/media/nexiam-slice08-image-021.png",
+      "relationship_id": "rId94",
+      "display_extent_emu": [
+        3023047,
+        5486398
+      ],
+      "display_aspect": 0.551008
+    },
+    {
+      "drawing_name": "appendixo_step_7.png",
+      "alt_text": "Figure O.8. Step 7 admission-clearance confirmation actor handoffs",
+      "source": "manuscript/V2_RESOURCES/figures/appendixo_step_7.png",
+      "source_pixels": [
+        1750,
+        2854
+      ],
+      "source_aspect": 0.613174,
+      "media_part": "word/media/nexiam-slice08-image-022.png",
+      "relationship_id": "rId95",
+      "display_extent_emu": [
+        3364120,
+        5486399
+      ],
+      "display_aspect": 0.613175
+    }
+  ],
+  "image_count": 22,
+  "preserved_template_objects": [
+    {
+      "drawing_name": "Group 26",
+      "relationship_id": "rId12",
+      "target": "media/image3.emf",
+      "display_extent_emu": [
+        5274310,
+        3796087
+      ],
+      "unchanged": true
+    }
+  ],
+  "notes": [
+    "Existing Table 1/project-role and figure captions remain unchanged for researcher review.",
+    "Plate and Appendix C/D/E placeholders are editable OOXML layouts, not evidence or captions.",
+    "No slice08 PDF was produced: LibreOffice 26.2.6.3 could not load slice08, slice07, the frozen template, or a minimal DOCX. A plain-text PDF export also failed with I/O code 0xc10. Do not pair an earlier PDF with this DOCX; visual pagination and page-balance checks remain open."
+  ],
+  "pdf_preview": {
+    "status": "not produced",
+    "renderer": "LibreOffice 26.2.6.3",
+    "attemptedInputs": [
+      "slice08 DOCX",
+      "slice07 DOCX",
+      "frozen template DOCX",
+      "minimal python-docx DOCX"
+    ],
+    "docxImportResult": "source file could not be loaded for each DOCX input",
+    "pdfExportProbe": "plain-text Writer export selected writer_pdf_Export but failed to store output with I/O error 0xc10; no PDF file produced",
+    "pageCount": null,
+    "visualPaginationVerified": false,
+    "remainingChecks": [
+      "page balance",
+      "print-scale table/figure layout",
+      "footer typography",
+      "Word/Google Docs pagination"
+    ]
+  },
+  "verification": {
+    "docx_package": {
+      "zip_integrity": "passed",
+      "xml_parts_parsed": 30,
+      "python_docx_paragraphs": 381,
+      "python_docx_tables": 36
+    },
+    "table_regression": {
+      "command": "python3 system/tests/test_manuscript_docx.py",
+      "passed": 1
+    },
+    "reader_regression": {
+      "command": "npx --no-install vitest run tests/frontend/manuscript-reader.test.ts --pool=threads --no-file-parallelism",
+      "passed": 31
+    },
+    "publisher": {
+      "documents": 40,
+      "generation": "slice-08-cumulative-author-corrections",
+      "published_docx_matches_local": true
+    },
+    "chromium_reader": {
+      "surface": "existing direct static reader",
+      "selected_document": "appendix-o",
+      "page_errors": 0,
+      "word_only_panel": true,
+      "pdf_controls_hidden": true,
+      "figure_o1": {
+        "natural_pixels": [
+          2756,
+          4238
+        ],
+        "object_fit": "contain",
+        "centered": true
+      },
+      "docx_range": {
+        "status": 206,
+        "content_range": "bytes 0-3/6438893",
+        "zip_signature_bytes": [
+          80,
+          75,
+          3,
+          4
+        ]
+      }
+    },
+    "openspec": {
+      "command": "openspec validate manuscript-browser-review --strict --no-interactive",
+      "result": "valid"
+    },
+    "docx_pdf_render": {
+      "status": "blocked",
+      "page_balance_or_print_scale_verified": false
+    }
+  }
+}

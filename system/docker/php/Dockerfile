@@ -1,4 +1,4 @@
-FROM node:24-bookworm AS frontend
+FROM node:24-bookworm@sha256:9d266751ca3d7fdbe651c878ffd5ad0a42fed49a18c283509267c97f025b7496 AS frontend
 
 WORKDIR /app
 
@@ -7,11 +7,10 @@ RUN npm ci --ignore-scripts
 
 COPY resources ./resources
 COPY vite.config.ts tsconfig.json ./
-RUN npm run build
+RUN NODE_OPTIONS=--max-old-space-size=3072 npm run build
 
-# Composer official image may lack ext-sockets; ignore that platform req here.
-# Final runtime image installs sockets below, then dump-autoload against that PHP.
-FROM composer:2 AS vendor
+# Composer's PHP stage lacks runtime GD and sockets extensions; the final image installs both before application execution.
+FROM composer:2@sha256:ca11f643d7791ebdd90a34fc20caf11380d434007ae539a9ea75cd9212e13dca AS vendor
 
 WORKDIR /app
 
@@ -22,9 +21,10 @@ RUN composer install \
     --prefer-dist \
     --no-progress \
     --no-scripts \
+    --ignore-platform-req=ext-gd \
     --ignore-platform-req=ext-sockets
 
-FROM php:8.4-cli-bookworm
+FROM php:8.4-cli-bookworm@sha256:b3e907a1108629c562c4bb313ce3449e34d49991f6bb2487913f6146f47200fe
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl postgresql-client libpq-dev libsqlite3-dev libzip-dev procps unzip \
@@ -33,7 +33,7 @@ RUN apt-get update \
     && docker-php-ext-install pcntl pdo_pgsql pdo_sqlite sockets zip gd exif \
     && apt-get install -y --no-install-recommends \
         libreoffice-writer-nogui poppler-utils fontconfig \
-        fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation2 \
+        fonts-dejavu-core fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation2 \
     && mkdir -p /etc/fonts/conf.avail /etc/fonts/conf.d \
     && printf '%s\n' \
         '<?xml version="1.0"?>' \
@@ -47,7 +47,6 @@ RUN apt-get update \
     && fc-cache -f \
     && rm -rf /var/lib/apt/lists/*
 
-
 WORKDIR /var/www/html
 
 COPY --from=vendor /app/vendor ./vendor
@@ -55,26 +54,12 @@ COPY --from=vendor /usr/bin/composer /usr/bin/composer
 COPY --from=frontend /app/public/build ./public/build
 COPY . .
 
-# .env is dockerignored; seed the runtime key into the local server
-# environment so Laravel's built-in server and queue workers share it.
-# `php artisan serve` spawns the built-in server with a STRIPPED environment
-# (compose env vars never reach the web runtime), so the OMR worker transport
-# vars must also be baked into .env — otherwise every worker call from the
-# web runtime fails with "signing secret is invalid".
-ARG APP_KEY
-ARG OMR_WORKER_SIGNING_SECRET=nexiam-local-omr-worker-signing-secret-change-me
-RUN if [ ! -f .env ]; then cp .env.example .env; fi \
-    && if [ -n "$APP_KEY" ]; then sed -i "s|^APP_KEY=.*|APP_KEY=$APP_KEY|" .env; else php artisan key:generate --force --no-interaction; fi \
-    && grep -q '^OMR_WORKER_SIGNING_SECRET=' .env || printf '%s\n' \
-        'OMR_WORKER_ENABLED=true' \
-        'OMR_WORKER_ENDPOINT=http://inference:8100' \
-        "OMR_WORKER_SIGNING_SECRET=$OMR_WORKER_SIGNING_SECRET" \
-        'OMR_WORKER_CONTRACT_VERSION=nexiam.omr.detection.v3' \
-        'OMR_WORKER_ENGINE_NAME=OMRChecker' \
-        'OMR_WORKER_ENGINE_COMMIT=de3f6982822895491be760325fd43e65e90fa293' \
-        'OMR_WORKER_PATCH_IDENTITY=nexiam-headless-overlay-v1' >> .env \
+# Runtime secrets are supplied at runtime, never as image build arguments or layers.
+RUN cp .env.example .env \
     && composer dump-autoload --optimize \
-    && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs \
+    && rm .env \
+    && mkdir -p storage/app/public storage/framework/cache storage/framework/sessions storage/framework/views storage/logs \
+    && ln -s ../storage/app/public public/storage \
     && chown -R www-data:www-data storage bootstrap/cache
 
 # Scan uploads: raise PHP upload/post limits (defaults reject >2M files).

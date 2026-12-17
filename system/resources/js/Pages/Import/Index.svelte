@@ -558,6 +558,8 @@
 
         <nav
             aria-label="Import views"
+            data-tour="data-ingestion-nav"
+            data-tour-spotlight
             class="border-border flex flex-wrap gap-2 border-b"
         >
             <Link
@@ -604,6 +606,7 @@
                 class="border-border bg-card space-y-5 rounded-2xl border p-4 shadow-sm sm:p-6"
                 aria-labelledby="upload-heading"
                 data-tour="data-ingestion-uploader"
+                data-tour-spotlight
             >
                 <div>
                     <h2 id="upload-heading" class="text-lg font-bold">
@@ -641,6 +644,7 @@
                     <div
                         class="border-border bg-muted/20 space-y-4 rounded-xl border p-4"
                         data-tour="data-ingestion-preview"
+                        data-tour-spotlight
                     >
                         <div
                             class="flex flex-wrap items-start justify-between gap-3"
@@ -905,6 +909,7 @@
                         class="gap-2"
                         onclick={openTemplateBuilder}
                         data-tour="import-template-entry"
+                        data-tour-spotlight
                     >
                         <FileSpreadsheet class="size-4" aria-hidden="true" />
                         Build import template

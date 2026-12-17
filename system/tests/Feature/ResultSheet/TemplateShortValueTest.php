@@ -11,6 +11,27 @@ it('uses explicit academic-history mappings before deterministic derivation', fu
         ->and(TemplateShortValue::resolve('Ilocos Sur College', 'school'))->toBe(['value' => 'ISC', 'basis' => 'derived']);
 });
 
+it('preserves the effective live academic-history aliases in both short-output categories', function (string $label, string $short): void {
+    foreach (['history', 'previous-course'] as $category) {
+        expect(TemplateShortValue::resolve($label, $category))->toBe(['value' => $short, 'basis' => 'mapped'])
+            ->and(TemplateShortValue::resolve('  '.mb_strtolower($label).'  ', $category))->toBe(['value' => $short, 'basis' => 'mapped']);
+    }
+
+    expect(TemplateShortValue::resolve($label, 'school')['basis'])->not->toBe('mapped');
+})->with([
+    'GAS full label' => ['General Academic Strand', 'GAS'],
+    'GAS legacy label' => ['General Academic Strand (legacy SHS strand)', 'GAS'],
+    'GAS code' => ['GAS', 'GAS'],
+    'Academic legacy track' => ['Academic Track (legacy K–12)', 'ACADEMIC'],
+    'Academic strengthened track' => ['Academic Track (Strengthened SHS)', 'ACADEMIC'],
+    'TechPro full label' => ['Technical Professional Track (TechPro)', 'TECHPRO'],
+    'TechPro track alias' => ['TechPro Track', 'TECHPRO'],
+    'TVL legacy track' => ['Technical-Vocational-Livelihood Track (legacy K–12)', 'TVL'],
+    'TVL full label' => ['Technical Vocational Livelihood', 'TVL'],
+    'TVL code' => ['TVL', 'TVL'],
+    'ICT retains TVL context' => ['Information and Communications Technology', 'TVL-ICT'],
+]);
+
 it('recognizes compact acronyms and derives Unicode initials conservatively', function (): void {
     expect(TemplateShortValue::resolve('ispsc', 'school'))->toBe(['value' => 'ISPSC', 'basis' => 'mapped'])
         ->and(TemplateShortValue::resolve('i.s.p.s.c.', 'school'))->toBe(['value' => 'ISPSC', 'basis' => 'preserved'])

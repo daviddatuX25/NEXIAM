@@ -33,6 +33,8 @@ final class PushDeliveryChannel implements DeliveryChannel
         if ($subscriptions->isEmpty()) {
             return 'no_subscriptions';
         }
+        $this->webPush->vapidPublicKey();
+
 
         $payload = $this->buildPayload($delivery);
         $successCount = 0;
@@ -40,13 +42,13 @@ final class PushDeliveryChannel implements DeliveryChannel
 
         foreach ($subscriptions as $subscription) {
             $result = $this->webPush->send($subscription, $payload);
-            if (($result['reason'] ?? null) === 'vapid_configuration_unavailable'
-                || ($result['reason'] ?? null) === 'vapid_configuration_invalid') {
-                throw new \RuntimeException($result['reason']);
-            }
             if ($result['success']) {
                 $successCount++;
             }
+        }
+
+        if ($successCount === 0) {
+            throw new \RuntimeException('push_delivery_failed');
         }
 
         return "sent:{$successCount}/{$totalCount}";

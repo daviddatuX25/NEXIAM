@@ -147,6 +147,9 @@ The numbered `D-001` through `D-080` rows are the canonical review identifiers. 
 | D-022 | Proctor assignment owner | Authorized Guidance Test Administrator assigns/revokes Proctor duty; HR and Registrar have no Proctor authority | Keep assignment owner unresolved and block Proctor policy | Guidance validation | ____ |
 | D-023 | Audit-view scope | Super Admin break-glass security view; office-scoped review only after explicit approval; Applicant access-history view/notice for approved protected result-view events | Restrict audit to break-glass/approved office scope | Privacy/institutional review | ____ |
 
+**D-015/D-016/D-022 superseding founder decision (2026-10-20):** Retire the active Proctor duty overlay, its grant/revoke capability and per-session staff assignment workflow. Existing approved Test Administrator capability holders operate in-scope sessions without advance staff assignment. Historical duties/audit records remain evidence and grant no access. Guidance delegation and institutional qualification approval remain distinct from a session assignment; do not infer professional licensure from a role label. Implementation authority: `exam-monitoring-attendance-and-walkin-accommodation`, REQ-MON-007/008 and task 11.
+
+
 ## D. Identity, domain, lifecycle, and retention
 
 | ID | Decision | Recommended default | If rejected/held | Review trigger | Founder outcome |
@@ -236,6 +239,9 @@ These rows were added after the three bounded controller/service journeys comple
 | D-079 | RAG access and refusal-to-inquiry handoff | Institutional policy RAG may be available before consultation release; own scores/results/consultation are included only when their authoritative release permits; refusal shows staff fallback and creates a bounded Guidance inquiry only after applicant confirmation; general inter-office messaging remains conditional | Make RAG entirely post-release/policy-only, or defer inquiry threads and use static contact instructions | Manuscript/TAM scope, privacy, and Guidance SLA | ____ |
 | D-080 | Program Head candidate/record visibility and audit contract | Use tiered access: accepted Potential summary from preference/pool evidence; protected released-result record only after applicant-acknowledged current selection or explicit targeted follow-up for the PH program; permit converted scores/result sheet + bounded program-relevant notes, deny raw sheets/scans/conversion tables/unrelated notes; audit every open and expose privacy-safe applicant access history/notice | Defer Program Head protected records and retain aggregate/minimal Potential only | Program Head validation and privacy review | **FOUNDING RECONCILED 2026-08-15**; full wording in [`decisions/D-080-program-head-record-view.md`](decisions/D-080-program-head-record-view.md), with D-ROLE-05/D-089–D-092 |
 
+**D-080 founder referral-path amendment (2026-10-21):** The earlier universal release prerequisite is superseded for accepted applicants with an effective unresolved Guidance referral to the currently authorized reviewer's program. Permit bounded academic results/context and scoped sheet/discussion before asynchronous applicant issuance; retain the independent released-result/qualifying-relationship path, private/raw/other-program exclusions and protected-view audit/history. Completed F2F Refer initiates existing current-document portal delivery, not physical handover, follow-up resolution or clearance; Defer stays unchanged. Implementation owner: `academic-referral-review-and-messaging-cohesion` design/tasks §13. No bulk historical issuance.
+
+
 ## 2B. Founder amendment — 2026-08-05 (applicant access credential)
 
 | ID | Decision | Recommended default | If rejected/held | Review trigger | Founder outcome |
@@ -245,6 +251,26 @@ These rows were added after the three bounded controller/service journeys comple
 | D-086 | Intake academic grades + privacy consent link | Digital English/Filipino/Math/Science (+ GWA) on apply for consultation; hard copy still required; Privacy Policy hyperlink+dialog; policy covers grades | Omitting consent link or inventing SIS scope | Consultation field review | **GO WITH CONDITION — 2026-08-05**; [`decisions/D-086-intake-grades-and-privacy-consent.md`](decisions/D-086-intake-grades-and-privacy-consent.md) |
 | D-087 | Shared institutional setup + Program Head quota | See [`decisions/D-087-shared-setup-and-program-quota.md`](decisions/D-087-shared-setup-and-program-quota.md); aptitude TA-only refinement | Separate hubs / registrar-only rooms | Setup OpenSpec archived PASS | **FOUNDING — 2026-08-06** |
 | D-088 | Exam scheduling conflict resolutions | Unpublish vs Cancel vs Close; single assign path; active uniqueness; dual-path capacity; plan finalized vs session Publish; late assign; proctor conflict deferred | Reintroducing legacy dual assign / forever-unique / cancel-only-in-progress | OpenSpec `exam-session-scheduling` | **FOUNDING — 2026-08-06**; [`decisions/D-088-exam-scheduling-conflict-resolutions.md`](decisions/D-088-exam-scheduling-conflict-resolutions.md) |
+
+
+## 2C. Founder feature decision — Booklet Set mode and answer-sheet preview (2026-10-01)
+
+This scoped implementation decision supplements the numbered dependency-root matrix; it does not add or renumber a canonical `D-001`–`D-080` decision.
+
+- **Set policy:** New Booklet versions default to Set A only. Authorized staff may deliberately enable the existing A–D multi-set mode. Finalized versions and historical session/capture Set pins remain immutable. For assigned seating, an A-only version may publish only with an arrangement requiring A; §2D adds simple-capacity publication using that Booklet's A without a physical arrangement.
+- **Transition:** Switching a draft from multi-set to single-set warns and requires confirmation before deleting its populated B/C/D draft keys. Set A is preserved. Enabling multi-set does not create missing keys.
+- **Preview:** The Booklet editor previews the exact selected immutable Answer Sheet raster and shades the locally selected key bubbles; missing positions remain visible. This is an authoring aid, not OMR detection, qualification, scoring, or applicant-facing Set disclosure.
+- **Evidence and implementation authority:** Founder approval was given in the 2026-10-01 conversation. Executable requirements and tests are in `openspec/changes/booklet-live-answer-sheet-preview/`.
+
+## 2D. Founder feature decision — simple exam defaults and advanced availability (2026-10-06)
+
+- **Ordinary path:** New ordinary Exam Sessions use simple room capacity; assigned seating is explicit per session. No arrangement picker or desk preview appears until deliberate opt-in, even when the institution permits assigned seating.
+- **Availability:** Retain independent institution settings for assigned seating and alternate Booklet Sets, both off by default for new institutions. Preserve incumbent saved settings; they authorize future advanced actions, not retroactive reinterpretation.
+- **Booklet keys:** Every new Booklet owns its own single Set A key. Alternate A–D authoring needs institution availability plus deliberate per-version opt-in. Simple sessions pin that selected Booklet's A key; no automatic A–D cycling is approved.
+- **Disable/recovery:** Preserve existing advanced drafts and keys. Block assigned-draft publication or multi-Set draft finalization while the corresponding availability is off; recover by re-enable or explicit conversion. Populated B–D draft deletion requires exact confirmation. Finalized/published material, seats, submissions and historical pins remain unchanged.
+- **Monitoring:** Normal roster/check-in props are Set-free. Offer a simple separately authorized distribution list only when the frozen session manifest actually requires multiple Sets. Simple/A-only sessions show no misleading distribution/seat controls; published advanced obligations remain operable and explicitly labelled even after availability is off.
+- **Isolation:** Exam and consultation booking remain separate and unchanged. Applicant/Xiam guidance must reflect actual appointment/booking state and disclose no seat/Set/key/slot/pattern secrets.
+- **Authority/evidence:** Founder confirmed these defaults and draft transitions in this conversation. Final plan: `openspec/changes/exam-seating-mode-and-booklet-distribution-policy/`; no implementation or runtime acceptance is claimed. Historical ambiguity must be classified from evidence before operational projection cutover.
 
 ## 3. Suggested one-session review order
 

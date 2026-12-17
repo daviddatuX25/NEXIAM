@@ -84,7 +84,7 @@ test('admin office staff navigation groups institutional destinations under gove
             $systemItems = collect($system['items'] ?? []);
 
             expect($governanceItems->pluck('href'))->toContain('/setup/cycles', '/setup/ai-center', '/communications/homepage')
-                ->and(collect(collect($sections)->firstWhere('label', 'Communications & Support')['items'])->firstWhere('href', '/communications/policies'))->not->toBeNull()
+                ->and(collect(collect($sections)->firstWhere('label', 'Communications & Support')['items'])->firstWhere('href', '/communications/policies/public'))->not->toBeNull()
                 ->and($governanceItems->firstWhere('href', '/staff/personnel')['label'])->toBe('Personnel & Staff')
                 ->and($governanceItems->firstWhere('href', '/staff/logs')['label'])->toBe('Global Audit Logs')
                 ->and($governanceItems->firstWhere('href', '/communications/homepage')['label'])->toBe('Homepage Studio')
@@ -195,18 +195,18 @@ test('authorized communications and support destinations are grouped once in sta
 
         if ($user->id === $guidance->id || $user->id === $registrar->id) {
             expect($items->pluck('href'))->toContain(
-                '/staff/inquiries',
+                '/communications/messages',
                 '/communications',
-                '/communications/policies',
-                '/knowledge',
+                '/communications/policies/public',
+                '/communications/faqs',
             )
-                ->and($items->firstWhere('href', '/staff/inquiries')['label'])->toBe('Messages')
+                ->and($items->firstWhere('href', '/communications/messages')['label'])->toBe('Messages')
                 ->and($items->firstWhere('href', '/communications')['label'])->toBe('Announcements')
-                ->and($items->firstWhere('href', '/communications/policies')['label'])->toBe('Public policies')
-                ->and($items->firstWhere('href', '/knowledge')['label'])->toBe('FAQs');
+                ->and($items->firstWhere('href', '/communications/policies/public')['label'])->toBe('Policies & Procedures')
+                ->and($items->firstWhere('href', '/communications/faqs')['label'])->toBe('FAQs');
         } else {
-            expect($items->pluck('href'))->toContain('/communications', '/communications/policies')
-                ->and($items->pluck('href'))->not->toContain('/staff/inquiries', '/knowledge');
+            expect($items->pluck('href'))->toContain('/communications', '/communications/policies/public')
+                ->and($items->pluck('href'))->not->toContain('/communications/messages', '/communications/faqs');
         }
     }
 
@@ -215,7 +215,7 @@ test('authorized communications and support destinations are grouped once in sta
     $hrItems = collect(flattenNavSections($hrSections));
 
     expect(collect($hrSections)->pluck('label'))->not->toContain('Communications & Support')
-        ->and($hrItems->pluck('href'))->not->toContain('/staff/inquiries', '/communications', '/communications/policies', '/knowledge');
+        ->and($hrItems->pluck('href'))->not->toContain('/communications/messages', '/communications', '/communications/policies/public', '/communications/faqs');
 });
 test('staff navigation uses reconciled assessment consultation and registrar labels', function (): void {
     seedE2Foundation();
@@ -340,6 +340,7 @@ test('staff navigation badges reflect active exam, monitoring, scoring, and rele
         'scheduled_at' => now()->addHours(2),
         'status' => ConsultationSession::STATUS_PUBLISHED,
     ]);
+
 
     $guidanceNav = collect(flattenNavSections(app(StaffNavigationBuilder::class)->for($guidance)))->keyBy('key');
     expect($guidanceNav->get('exam_scheduling')['badge_key'] ?? null)->toBe('exam_scheduling')

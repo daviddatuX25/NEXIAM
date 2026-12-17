@@ -6,8 +6,8 @@ use App\Examination\Actions\SyncOfflineAttendance;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Examination\SyncOfflineAttendanceRequest;
 use App\Models\Examination\ExamSession;
-use DomainException;
 use Illuminate\Http\JsonResponse;
+use DomainException;
 
 class ExamOfflineAttendanceController extends Controller
 {

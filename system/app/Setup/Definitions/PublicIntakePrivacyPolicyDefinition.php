@@ -24,7 +24,7 @@ final class PublicIntakePrivacyPolicyDefinition extends AbstractSetupDomainDefin
 
     protected const ICON = 'ShieldCheck';
 
-    protected const HREF = '/communications/policies';
+    protected const HREF = '/communications/policies/public';
 
     protected const CAPABILITY = CapabilityCatalog::COMMUNICATIONS_POLICIES_MANAGE;
 

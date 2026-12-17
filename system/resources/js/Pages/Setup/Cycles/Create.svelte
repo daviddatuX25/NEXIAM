@@ -12,6 +12,7 @@
     semester: '1',
     application_start_date: '',
     application_end_date: '',
+    exam_scheduling_requires_acceptance: true,
   });
 
   function submit(e) {
@@ -29,15 +30,25 @@
 <svelte:head><title>Add Academic Year · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-  <div class="min-w-0 space-y-6 p-4 sm:p-6">
+  <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/Cycles/Create">
     <PageHeaderBar
-      title="Add Academic Year"
-      description="Configure a school year, semester, and application window dates, then activate it from the cycle list."
-    />
+      tourKey="page:Setup/Cycles/Create"
+      context={{
+        dirty: form.isDirty,
+        allowSchedulingBeforeAcceptance: !form.exam_scheduling_requires_acceptance,
+      }}
+    >
+      {#snippet title()}
+        <h1 class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">Add Academic Year</h1>
+      {/snippet}
+      {#snippet description()}
+        Configure a school year, semester, and application window dates, then activate it from the cycle list.
+      {/snippet}
+    </PageHeaderBar>
 
-    <form onsubmit={submit} class="space-y-6">
+    <form onsubmit={submit} data-walkthrough-dirty={form.isDirty || form.processing ? 'true' : 'false'} class="space-y-6">
       <div class="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(18rem,0.8fr)] max-w-6xl items-start">
-        <div class="space-y-4 rounded-xl border border-border bg-card p-6 shadow-xs">
+        <div data-tour="setup-cycle-form-fields" data-tour-spotlight class="space-y-4 rounded-xl border border-border bg-card p-6 shadow-xs">
       <div class="space-y-1.5">
         <Label for="school_year">Academic year</Label>
         <Input
@@ -92,6 +103,28 @@
         />
       </div>
 
+      <div data-tour="setup-cycle-scheduling-policy" data-tour-spotlight class="space-y-2 rounded-lg border border-border/70 bg-muted/20 p-4">
+        <div class="flex items-start gap-3">
+          <input
+            id="allow-scheduling-before-acceptance"
+            type="checkbox"
+            class="mt-1 size-4 rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            checked={!form.exam_scheduling_requires_acceptance}
+            onchange={(e) => {
+              form.exam_scheduling_requires_acceptance = !e.currentTarget.checked;
+            }}
+          />
+          <div class="min-w-0 space-y-1">
+            <Label for="allow-scheduling-before-acceptance" class="cursor-pointer">
+              Allow exam scheduling before Registrar acceptance
+            </Label>
+            <p class="text-xs leading-relaxed text-muted-foreground">
+              Default is off (Registrar acceptance required). When enabled, valid submitted pending applicants in this intake may schedule and sit exams independently.
+            </p>
+          </div>
+        </div>
+      </div>
+
           <div class="flex gap-2 pt-2">
             <Button type="submit" class="min-h-10" disabled={form.processing}>
               {form.processing ? 'Creating...' : 'Create academic year'}
@@ -103,7 +136,7 @@
         </div>
 
         <div class="space-y-5">
-          <div class="rounded-xl border border-border bg-card p-6 shadow-xs space-y-4">
+          <div data-tour="setup-cycle-lifecycle-card" data-tour-spotlight class="rounded-xl border border-border bg-card p-6 shadow-xs space-y-4">
             <div class="space-y-1 border-b border-border pb-3">
               <h2 class="text-sm font-semibold text-foreground">Cycle Lifecycle Overview</h2>
               <p class="text-xs text-muted-foreground">Institutional admission context</p>

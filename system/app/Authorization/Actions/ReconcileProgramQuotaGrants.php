@@ -49,7 +49,6 @@ final class ReconcileProgramQuotaGrants
                 // If already directly granted, preserve without altering
                 if ($user->hasDirectPermission(CapabilityCatalog::PROGRAM_QUOTA_MANAGE)) {
                     $preservedCount++;
-
                     continue;
                 }
 

@@ -1,0 +1,716 @@
+{
+  "domain": "consultation",
+  "prefix": "CON",
+  "title": "Consultation, counselling, and departmental referrals",
+  "routes": [
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "applicant/consultation",
+      "name": "applicant.consultation",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantConsultationController@show",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0023",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "applicant/consultation/reserve",
+      "name": "applicant.consultation.reserve",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantConsultationController@reserve",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0024",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "applicant/program-choice",
+      "name": "applicant.program-choice",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantProgramChoiceController@show",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:applicant.program.select"
+      ],
+      "path": null,
+      "route_id": "R0028",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "applicant/program-choice/acknowledge",
+      "name": "applicant.program-choice.acknowledge",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantProgramChoiceController@acknowledge",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:applicant.program.select"
+      ],
+      "path": null,
+      "route_id": "R0029",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "applicant/program-choice/cancel",
+      "name": "applicant.program-choice.cancel",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantProgramChoiceController@cancel",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:applicant.program.select"
+      ],
+      "path": null,
+      "route_id": "R0030",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "applicant/program-choice/select",
+      "name": "applicant.program-choice.select",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantProgramChoiceController@select",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:applicant.program.select"
+      ],
+      "path": null,
+      "route_id": "R0031",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "applicant/program-choice/transfer",
+      "name": "applicant.program-choice.transfer",
+      "action": "App\\Http\\Controllers\\Applicant\\ApplicantProgramChoiceController@transfer",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:applicant.program.select"
+      ],
+      "path": null,
+      "route_id": "R0032",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "consultation",
+      "name": "consultation.index",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationDashboardController@index",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.decide"
+      ],
+      "path": null,
+      "route_id": "R0054",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/applicants/{attempt}/online/start",
+      "name": "consultation.applicants.online.start",
+      "action": "App\\Http\\Controllers\\Consultation\\OnlineConsultationStartController",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0056",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "consultation/encounters/{encounter}",
+      "name": "consultation.encounter.show",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationEncounterController@show",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0058",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/encounters/{encounter}/close",
+      "name": "consultation.encounter.close",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationMediaController@closeEncounter",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0059",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/encounters/{encounter}/token",
+      "name": "consultation.encounter.token",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationMediaController@generateToken",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0060",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/internal/jitsi/admission",
+      "name": "consultation.jitsi.admission",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationMediaController@admissionCallback",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0061",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/internal/jitsi/presence",
+      "name": "consultation.jitsi.presence",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationMediaController@presenceCallback",
+      "middleware": [
+        "web"
+      ],
+      "path": null,
+      "route_id": "R0062",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "consultation/lookup",
+      "name": "consultation.lookup",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationDashboardController@lookup",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.decide"
+      ],
+      "path": null,
+      "route_id": "R0063",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "consultation/sessions",
+      "name": "consultation.sessions.index",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@index",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0064",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/sessions",
+      "name": "consultation.sessions.store",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@store",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0065",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/sessions/auto-distribute/commit",
+      "name": "consultation.sessions.auto-distribute.commit",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@commitDistribution",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0066",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/sessions/auto-distribute/preview",
+      "name": "consultation.sessions.auto-distribute.preview",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@previewDistribution",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0067",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/sessions/bulk-booking-mode",
+      "name": "consultation.sessions.bulk-booking-mode",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@bulkBookingMode",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0068",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/sessions/bulk-cancel",
+      "name": "consultation.sessions.bulk-cancel",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@bulkCancel",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0069",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/sessions/bulk-publish",
+      "name": "consultation.sessions.bulk-publish",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@bulkPublish",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0070",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "consultation/sessions/create",
+      "name": "consultation.sessions.create",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@create",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0071",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "consultation/sessions/{session}",
+      "name": "consultation.sessions.show",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@show",
+      "middleware": [
+        "web",
+        "auth"
+      ],
+      "path": null,
+      "route_id": "R0072",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "consultation/sessions/{session}",
+      "name": "consultation.sessions.update",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@update",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0073",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/sessions/{session}/assign",
+      "name": "consultation.sessions.assign",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@assign",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0074",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/sessions/{session}/assignments/{assignment}/cancel",
+      "name": "consultation.sessions.assignments.cancel",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@cancelAssignment",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0075",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/sessions/{session}/cancel",
+      "name": "consultation.sessions.cancel",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@cancel",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0076",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/sessions/{session}/close-reservation",
+      "name": "consultation.sessions.reservation.close",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@closeReservation",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0077",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/sessions/{session}/complete",
+      "name": "consultation.sessions.complete",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@complete",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0078",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "consultation/sessions/{session}/edit",
+      "name": "consultation.sessions.edit",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@edit",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0079",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/sessions/{session}/open-reservation",
+      "name": "consultation.sessions.reservation.open",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@openReservation",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0080",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/sessions/{session}/publish",
+      "name": "consultation.sessions.publish",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@publish",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0081",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/sessions/{session}/reassign",
+      "name": "consultation.sessions.reassign",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@reassign",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0082",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/sessions/{session}/unpublish",
+      "name": "consultation.sessions.unpublish",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationSessionController@unpublish",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0083",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/{attempt}/decision",
+      "name": "consultation.decision",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationDecisionController@store",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.decide"
+      ],
+      "path": null,
+      "route_id": "R0084",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/{attempt}/evidence",
+      "name": "consultation.evidence.store",
+      "action": "App\\Http\\Controllers\\Consultation\\ConsultationEvidenceController@store",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.decide"
+      ],
+      "path": null,
+      "route_id": "R0085",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/{attempt}/follow-up",
+      "name": "program-follow-up.open",
+      "action": "App\\Http\\Controllers\\Admission\\ProgramPoolController@openFollowUp",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.follow_up.manage"
+      ],
+      "path": null,
+      "route_id": "R0086",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "consultation/{attempt}/program-pool",
+      "name": "program-pool.set",
+      "action": "App\\Http\\Controllers\\Admission\\ProgramPoolController@setPool",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.selection.manage"
+      ],
+      "path": null,
+      "route_id": "R0087",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/consultation-policy",
+      "name": "setup.consultation-policy.index",
+      "action": "App\\Http\\Controllers\\Setup\\ConsultationPolicyController@index",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0255",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/consultation-policy",
+      "name": "setup.consultation-policy.update",
+      "action": "App\\Http\\Controllers\\Setup\\ConsultationPolicyController@updatePolicy",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.consultation.plan"
+      ],
+      "path": null,
+      "route_id": "R0256",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "staff/programs",
+      "name": "program-head.index",
+      "action": "App\\Http\\Controllers\\ProgramHead\\ProgramHeadController@index",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:program.head.view"
+      ],
+      "path": null,
+      "route_id": "R0503",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "staff/programs/{program:code}",
+      "name": "program-head.show",
+      "action": "App\\Http\\Controllers\\ProgramHead\\ProgramHeadController@show",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:program.head.view"
+      ],
+      "path": null,
+      "route_id": "R0504",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "staff/programs/{program:code}/applicants/{attempt}",
+      "name": "program-head.applicants.show",
+      "action": "App\\Http\\Controllers\\ProgramHead\\ProgramHeadController@applicantShow",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:program.head.view"
+      ],
+      "path": null,
+      "route_id": "R0505",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/programs/{program:code}/applicants/{attempt}/decline",
+      "name": "program-head.applicants.decline",
+      "action": "App\\Http\\Controllers\\ProgramHead\\ProgramHeadActionController@declineSelection",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:program.head.selection.decline"
+      ],
+      "path": null,
+      "route_id": "R0506",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/programs/{program:code}/applicants/{attempt}/threads",
+      "name": "program-head.threads.open",
+      "action": "App\\Http\\Controllers\\ProgramHead\\ProgramHeadActionController@openInternalThread",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:program.head.message"
+      ],
+      "path": null,
+      "route_id": "R0508",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/programs/{program:code}/endorse-pre-enrollment-list",
+      "name": "program-head.pre-enrollment-list.endorse",
+      "action": "App\\Http\\Controllers\\ProgramHead\\ProgramHeadActionController@endorsePreEnrollmentList",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:program.head.view"
+      ],
+      "path": null,
+      "route_id": "R0509",
+      "audit_domain": "consultation"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "staff/programs/{program:code}/follow-ups/{followUp}/resolve",
+      "name": "program-head.follow-ups.resolve",
+      "action": "App\\Http\\Controllers\\ProgramHead\\ProgramHeadActionController@resolveFollowUp",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:program.head.follow_up.resolve"
+      ],
+      "path": null,
+      "route_id": "R0510",
+      "audit_domain": "consultation"
+    }
+  ]
+}

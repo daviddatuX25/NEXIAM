@@ -25,9 +25,10 @@
 <svelte:head><title>Edit {arrangement?.name ?? 'Seating Arrangement'} · Setup</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/SeatingArrangements/Edit">
         <PageHeaderBar
             title="Edit Seating Arrangement"
+            tourKey="page:Setup/SeatingArrangements/Edit"
             description="Modify desk patterns and room assignments for future exam sessions without altering published manifests."
         />
         <SeatingArrangementForm

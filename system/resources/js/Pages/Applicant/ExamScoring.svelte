@@ -1,5 +1,6 @@
 <script lang="ts">
   import ApplicantLayout from '@/Pages/Applicant/ApplicantLayout.svelte';
+  import PageHeaderBar from '@/Components/kit/PageHeaderBar.svelte';
   import * as Card from '@/Components/ui/card';
   import { Link } from '@inertiajs/svelte';
   import { ClipboardCheck, Clock3, UserRound } from 'lucide-svelte';
@@ -26,9 +27,10 @@
 </script>
 
 <ApplicantLayout title="Exam Scoring" breadcrumbs={[{ label: 'Exam Scoring' }]}>
-  <div class="mx-auto max-w-3xl space-y-5">
+  <div class="mx-auto max-w-3xl space-y-5" data-xiam-surface="page:Applicant/ExamScoring">
+    <PageHeaderBar title="Exam Scoring" tourKey="page:Applicant/ExamScoring" />
     {#if page_state === 'denied'}
-      <Card.Root class="">
+      <Card.Root class="" data-tour="exam-scoring-denied" data-tour-spotlight>
         <Card.Content class="space-y-2 p-6">
           <Card.Title class="text-xl">Scoring details unavailable</Card.Title>
           <Card.Description class="">No application record is linked to this account.</Card.Description>
@@ -46,12 +48,12 @@
           </div>
         </Card.Header>
         <Card.Content class="space-y-6 p-5 sm:p-6">
-          <section aria-labelledby="scoring-status-heading" class="space-y-2">
+          <section aria-labelledby="scoring-status-heading" class="space-y-2" data-tour="exam-scoring-status-heading" data-tour-spotlight>
             <h2 id="scoring-status-heading" class="text-sm font-medium text-muted-foreground">Processing status</h2>
             <p class="text-lg font-semibold">{statusLabel}</p>
           </section>
 
-          <section aria-labelledby="recordings-heading" class="space-y-3">
+          <section aria-labelledby="recordings-heading" class="space-y-3" data-tour="exam-scoring-recordings" data-tour-spotlight>
             <div>
               <h2 id="recordings-heading" class="text-base font-semibold">Recorded scoring activity</h2>
               <p class="text-sm text-muted-foreground">These entries identify who recorded current scoring information. Legacy score records show the time of their latest update.</p>
@@ -79,7 +81,7 @@
           </section>
 
           {#if scoring.finalization}
-            <section aria-labelledby="finalization-heading" class="space-y-3 border-t pt-5">
+            <section aria-labelledby="finalization-heading" class="space-y-3 border-t pt-5" data-tour="exam-scoring-finalization" data-tour-spotlight>
               <div>
                 <h2 id="finalization-heading" class="text-base font-semibold">Finalization</h2>
                 <p class="text-sm text-muted-foreground">Current scoring finalization record.</p>
@@ -97,6 +99,8 @@
         </Card.Content>
       </Card.Root>
     {/if}
+    <div data-tour="exam-scoring-footer" data-tour-spotlight class="inline-flex">
     <Link href="/applicant/portal" class="inline-flex min-h-11 items-center rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent">Back to Home</Link>
+    </div>
   </div>
 </ApplicantLayout>

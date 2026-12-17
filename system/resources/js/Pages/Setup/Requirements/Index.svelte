@@ -7,10 +7,13 @@
     import EntityRowActions from '@/Components/kit/EntityRowActions.svelte';
     import DocumentRequirementCard from '@/Components/Admission/DocumentRequirementCard.svelte';
     import { Badge } from '@/Components/ui/badge';
-    import { Button } from '@/Components/ui/button';
+    import { Button, buttonVariants } from '@/Components/ui/button';
     import * as Table from '@/Components/ui/table';
     import { Link, router } from '@inertiajs/svelte';
-    import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Plus, Search, Sparkles, X } from 'lucide-svelte';
+    import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Filter, Plus, Search, Sparkles, X } from 'lucide-svelte';
+    import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
+    import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
+    import { resolveSetupRequirementsIndexGuide } from '@/lib/walkthrough/tours/setup-requirements-index';
 
     const sortColumns = [
         { key: 'code', label: 'Code' },
@@ -24,6 +27,14 @@
 
     let { page_state = 'ready', requirements = [], filters = {}, tracks = [], kinds = [] } = $props();
     let viewMode = $state('responsive');
+    let guideOpen = $state(false);
+    const rows = $derived(Array.isArray(requirements) ? requirements : requirements?.data ?? []);
+    const hasPagination = $derived(!Array.isArray(requirements) && requirements?.last_page > 1);
+    const guideDefinition = $derived(resolveSetupRequirementsIndexGuide({
+        pageState: page_state,
+        requirementCount: rows.length,
+        hasFilters: Boolean(filters.search || filters.track || filters.kind || filters.mandatory || filters.status),
+    }));
     let search = $state(filters.search ?? '');
     let track = $state(filters.track ?? '');
     let kind = $state(filters.kind ?? '');
@@ -32,8 +43,6 @@
     let togglingId = $state(null);
     let timer;
 
-    const rows = $derived(Array.isArray(requirements) ? requirements : requirements?.data ?? []);
-    const hasPagination = $derived(!Array.isArray(requirements) && requirements?.last_page > 1);
     let searchOpen = $state(false);
     let sort = $state('sort_order');
     let dir = $state('asc');
@@ -114,6 +123,7 @@
         ...(status ? [{ id: 'status', label: status === 'active' ? 'Active' : 'Inactive' }] : []),
     ]);
     function toggleActive(req) {
+        if (togglingId !== null) return;
         togglingId = req.id;
         router.patch(`/setup/requirements/${req.id}/toggle-active`, {
             is_active: !req.is_active,
@@ -126,16 +136,26 @@
 
 <svelte:head><title>Application Requirements · Setup</title></svelte:head>
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
-        <PageHeaderBar title="Application Requirements" description="Configure required and optional physical documents and supporting items for Registrar review.">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="page:Setup/Requirements/Index" data-walkthrough-blocker={togglingId !== null ? 'true' : 'false'}>
+        <PageHeaderBar description="Configure required and optional physical documents and supporting items for Registrar review.">
+            {#snippet title()}
+                <div class="flex items-center gap-2">
+                    <h1 id="setup-requirements-index-overview" data-tour="setup-requirements-index-overview" data-tour-spotlight class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">Application Requirements</h1>
+                    <TourTriggerGlyph tourKey={guideDefinition.id} revision={guideDefinition.revision} label="Show Me: Application Requirements Guide" location="beside the page heading" onclick={() => (guideOpen = true)} />
+                </div>
+            {/snippet}
             {#snippet actions()}
-                <Link href="/setup/requirements/create"><Button class="min-h-11 gap-2"><Plus class="size-4" />Add document requirement</Button></Link>
-                <Link href="/setup"><Button variant="outline" size="sm">Back to readiness</Button></Link>
+                <div class="flex flex-wrap items-center gap-2" data-tour="setup-requirements-index-actions" data-tour-spotlight>
+                    <Link href="/setup/requirements/create" class={buttonVariants({ class: 'min-h-[44px] gap-2' })}><Plus class="size-4" />Add document requirement</Link>
+                    <Link href="/setup" class={buttonVariants({ variant: 'outline', class: 'min-h-[44px]' })}>Back to readiness</Link>
+                </div>
             {/snippet}
         </PageHeaderBar>
-        <div class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2 space-y-3">
-            <div class="flex flex-col gap-3 md:flex-row md:items-start">
-            <div class="relative w-full md:min-w-[280px] md:flex-1">
+        <XiamNpcDialog tourKey={guideDefinition.id} pageKey="page:Setup/Requirements/Index" definition={guideDefinition} bind:open={guideOpen} />
+        <div class="sticky top-0 z-20 backdrop-blur-md bg-background/80 py-2 space-y-3" data-tour="setup-requirements-index-filters" data-tour-spotlight>
+            <div class="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-start">
+            <div class="flex flex-1 min-w-0 flex-wrap items-center gap-2 md:basis-[280px] md:min-w-[min(100%,280px)]">
+            <div class="relative min-w-[min(100%,12rem)] flex-[1_1_12rem] md:min-w-0">
                 <label for="requirement-search" class="sr-only">Search document requirements</label>
                 <div class="relative flex items-center">
                     <Search class="pointer-events-none absolute left-3.5 size-4 text-muted-foreground" aria-hidden="true" />
@@ -150,18 +170,15 @@
                             if (event.key === 'Escape') searchOpen = false;
                         }}
                         placeholder="Search code or requirement label…"
-                        class="h-11 min-h-[44px] w-full rounded-xl border border-input bg-background pl-10 pr-24 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        class="h-11 min-h-[44px] w-full rounded-xl border border-input bg-background pl-10 pr-10 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         role="combobox"
                         aria-autocomplete="list"
                         aria-expanded={searchOpen}
                         aria-controls="requirement-search-suggestions"
                     />
-                    <div class="absolute right-2 flex items-center gap-1">
-                        {#if search}
-                            <button type="button" onclick={() => { search = ''; applyFilters(); }} class="grid min-h-[44px] min-w-[44px] place-items-center rounded-md text-muted-foreground hover:bg-muted md:min-h-[36px] md:min-w-[36px]" aria-label="Clear search"><X class="size-4" /></button>
-                        {/if}
-                        <Button class="min-h-[44px] md:min-h-[36px]" onclick={() => { applyFilters(); searchOpen = false; }}>Search</Button>
-                    </div>
+                    {#if search}
+                        <button type="button" onclick={() => { search = ''; applyFilters(); }} class="absolute right-1.5 grid min-h-[44px] min-w-[44px] place-items-center rounded-md text-muted-foreground hover:bg-muted md:min-h-[36px] md:min-w-[36px]" aria-label="Clear search"><X class="size-4" /></button>
+                    {/if}
                 </div>
                 {#if searchOpen}
                     <div class="fixed inset-0 z-30" role="presentation" onclick={() => (searchOpen = false)}></div>
@@ -184,38 +201,44 @@
                     </div>
                 {/if}
             </div>
-            <div class="flex items-center justify-between gap-2 md:hidden">
-                <button
-                    type="button"
-                    class="inline-flex min-h-[44px] w-full items-center justify-between rounded-md border border-input bg-background px-3 text-sm font-semibold text-foreground shadow-xs dark:bg-input/30"
-                    aria-expanded={filtersOpen}
-                    aria-controls="requirement-mobile-filters"
-                    onclick={() => (filtersOpen = !filtersOpen)}
-                >
-                    <span class="min-w-0 flex-1 truncate text-left">Filters ({activeSecondaryFilterCount})</span>
-                    <ChevronDown class="shrink-0 ml-1.5 size-4 transition-transform {filtersOpen ? 'rotate-180' : ''}" />
-                </button>
+            <button
+                type="button"
+                class="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-input bg-background px-2.5 text-sm font-semibold text-foreground shadow-xs md:hidden dark:bg-input/30"
+                aria-expanded={filtersOpen}
+                aria-controls="requirement-mobile-filters"
+                aria-label={activeSecondaryFilterCount > 0 ? `Filters (${activeSecondaryFilterCount} active)` : 'Filters'}
+                onclick={() => (filtersOpen = !filtersOpen)}
+            >
+                <Filter class="size-4 text-muted-foreground" aria-hidden="true" />
+                <span class="sr-only">Filters</span>
+                <span class="inline-flex items-center justify-center rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums {activeSecondaryFilterCount > 0 ? 'bg-primary/15 text-primary' : 'text-muted-foreground'}">
+                    {activeSecondaryFilterCount}
+                </span>
+                <ChevronDown class="size-3.5 text-muted-foreground transition-transform {filtersOpen ? 'rotate-180' : ''}" aria-hidden="true" />
+            </button>
             </div>
-            <div id="requirement-mobile-filters" class={filtersOpen ? 'grid grid-cols-1 gap-3 pt-2 md:flex md:flex-wrap md:items-end md:pt-0' : 'hidden md:flex md:flex-wrap md:items-end md:pt-0'}>
-                <label class="space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Track</span><div class="relative flex h-10 min-h-[44px] md:h-9 md:min-h-9 items-center rounded-md border border-input bg-background pr-2 text-foreground shadow-xs dark:bg-input/30"><select bind:value={track} onchange={filterChanged} class="min-w-0 flex-1 truncate appearance-none bg-transparent px-3 text-xs outline-none"><option value="">Any track</option>{#each trackList as item (item.value)}<option value={item.value}>{item.label}</option>{/each}</select><ChevronDown class="shrink-0 ml-1.5 size-4" aria-hidden="true" /></div></label>
-                <label class="space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Kind</span><div class="relative flex h-10 min-h-[44px] md:h-9 md:min-h-9 items-center rounded-md border border-input bg-background pr-2 text-foreground shadow-xs dark:bg-input/30"><select bind:value={kind} onchange={filterChanged} class="min-w-0 flex-1 truncate appearance-none bg-transparent px-3 text-xs outline-none"><option value="">Any kind</option>{#each kindList as item (item.value)}<option value={item.value}>{item.label}</option>{/each}</select><ChevronDown class="shrink-0 ml-1.5 size-4" aria-hidden="true" /></div></label>
-                <label class="space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Mandatory</span><div class="relative flex h-10 min-h-[44px] md:h-9 md:min-h-9 items-center rounded-md border border-input bg-background pr-2 text-foreground shadow-xs dark:bg-input/30"><select bind:value={mandatory} onchange={filterChanged} class="min-w-0 flex-1 truncate appearance-none bg-transparent px-3 text-xs outline-none"><option value="">Any requirement</option><option value="mandatory">Mandatory</option><option value="optional">Optional</option></select><ChevronDown class="shrink-0 ml-1.5 size-4" aria-hidden="true" /></div></label>
-                <label class="space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Status</span><div class="relative flex h-10 min-h-[44px] md:h-9 md:min-h-9 items-center rounded-md border border-input bg-background pr-2 text-foreground shadow-xs dark:bg-input/30"><select bind:value={status} onchange={filterChanged} class="min-w-0 flex-1 truncate appearance-none bg-transparent px-3 text-xs outline-none"><option value="">Any status</option><option value="active">Active</option><option value="inactive">Inactive</option></select><ChevronDown class="shrink-0 ml-1.5 size-4" aria-hidden="true" /></div></label>
+            <div id="requirement-mobile-filters" class={`min-w-0 max-w-full md:flex-[1_1_36rem] ${filtersOpen ? 'grid grid-cols-1 gap-3 pt-2 md:flex md:flex-wrap md:items-end md:pt-0' : 'hidden md:flex md:flex-wrap md:items-end md:pt-0'}`}>
+                <label class="min-w-0 max-w-full space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Track</span><div class="relative flex min-h-[44px] items-center rounded-md border border-input bg-background pr-2 text-foreground shadow-xs dark:bg-input/30"><select bind:value={track} onchange={filterChanged} class="min-h-[44px] min-w-0 flex-1 truncate appearance-none bg-transparent px-3 text-xs outline-none"><option value="">Any track</option>{#each trackList as item (item.value)}<option value={item.value}>{item.label}</option>{/each}</select><ChevronDown class="shrink-0 ml-1.5 size-4" aria-hidden="true" /></div></label>
+                <label class="min-w-0 max-w-full space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Kind</span><div class="relative flex min-h-[44px] items-center rounded-md border border-input bg-background pr-2 text-foreground shadow-xs dark:bg-input/30"><select bind:value={kind} onchange={filterChanged} class="min-h-[44px] min-w-0 flex-1 truncate appearance-none bg-transparent px-3 text-xs outline-none"><option value="">Any kind</option>{#each kindList as item (item.value)}<option value={item.value}>{item.label}</option>{/each}</select><ChevronDown class="shrink-0 ml-1.5 size-4" aria-hidden="true" /></div></label>
+                <label class="min-w-0 max-w-full space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Mandatory</span><div class="relative flex min-h-[44px] items-center rounded-md border border-input bg-background pr-2 text-foreground shadow-xs dark:bg-input/30"><select bind:value={mandatory} onchange={filterChanged} class="min-h-[44px] min-w-0 flex-1 truncate appearance-none bg-transparent px-3 text-xs outline-none"><option value="">Any requirement</option><option value="mandatory">Mandatory</option><option value="optional">Optional</option></select><ChevronDown class="shrink-0 ml-1.5 size-4" aria-hidden="true" /></div></label>
+                <label class="min-w-0 max-w-full space-y-1.5"><span class="text-xs font-medium text-muted-foreground">Status</span><div class="relative flex min-h-[44px] items-center rounded-md border border-input bg-background pr-2 text-foreground shadow-xs dark:bg-input/30"><select bind:value={status} onchange={filterChanged} class="min-h-[44px] min-w-0 flex-1 truncate appearance-none bg-transparent px-3 text-xs outline-none"><option value="">Any status</option><option value="active">Active</option><option value="inactive">Inactive</option></select><ChevronDown class="shrink-0 ml-1.5 size-4" aria-hidden="true" /></div></label>
             </div>
         </div>
         <ActiveFilterChips chips={activeFilterChips} onRemove={clearFilter} onClearAll={clearAllFilters} />
+        </div>
 
+        <div>
         {#if page_state === 'empty'}
             <div class="rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
                 <h2 class="font-semibold">No document requirements yet</h2>
                 <p class="mx-auto mt-1 max-w-md text-sm text-muted-foreground">Create the first document requirement for Registrar review.</p>
-                <Link href="/setup/requirements/create" class="mt-5 inline-flex"><Button class="min-h-11 gap-2"><Plus class="size-4" />Add document requirement</Button></Link>
+                <Link href="/setup/requirements/create" class={buttonVariants({ class: 'mt-5 min-h-[44px] gap-2' })}><Plus class="size-4" />Add document requirement</Link>
             </div>
         {:else if rows.length === 0}
             <div class="rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
                 <h2 class="font-semibold">No matching document requirements</h2>
                 <p class="mt-1 text-sm text-muted-foreground">Adjust or clear the active filters to see requirements.</p>
-                <Button variant="outline" class="mt-4" onclick={clearAllFilters}>Clear filters</Button>
+                <Button variant="outline" class="mt-4 min-h-[44px]" onclick={clearAllFilters}>Clear filters</Button>
             </div>
         {:else}
             <SwitchableListView bind:viewMode cardsInset={false}>
@@ -239,8 +262,24 @@
                         <Table.Body>
                             {#each sortedRows as req (req.id)}
                                 <Table.Row class="border-b border-border/40 hover:bg-muted/30 transition-colors">
-                                    <Table.Cell class="font-mono text-xs">{req.code}</Table.Cell><Table.Cell class="font-medium">{req.label}</Table.Cell><Table.Cell>{trackList.find((item) => item.value === req.applicant_track)?.label ?? req.applicant_track}</Table.Cell><Table.Cell class="capitalize">{req.item_kind}</Table.Cell><Table.Cell>{req.is_mandatory ? 'Mandatory' : 'Optional'}</Table.Cell><Table.Cell><Badge variant={req.is_active ? 'default' : 'secondary'}>{req.is_active ? 'Active' : 'Inactive'}</Badge></Table.Cell><Table.Cell>{req.sort_order}</Table.Cell>
-                                    <Table.Cell class="w-px whitespace-nowrap text-right"><EntityRowActions primaryAction={{ label: 'Edit', href: `/setup/requirements/${req.id}/edit`, icon: false }} overflowItems={[{ label: req.is_active ? 'Deactivate' : 'Activate', disabled: togglingId === req.id, onclick: () => toggleActive(req) }]} /></Table.Cell>
+                                    <Table.Cell class="font-mono text-xs">{req.code}</Table.Cell>
+                                    <Table.Cell class="font-medium">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span>{req.label}</span>
+                                            {#if req.online_submission_enabled}
+                                                <span class="inline-flex items-center rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">Online</span>
+                                            {/if}
+                                        </div>
+                                        {#if req.details_plain_text}
+                                            <p class="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{req.details_plain_text}</p>
+                                        {/if}
+                                    </Table.Cell>
+                                    <Table.Cell>{trackList.find((item) => item.value === req.applicant_track)?.label ?? req.applicant_track}</Table.Cell>
+                                    <Table.Cell class="capitalize">{req.display_kind ?? (req.item_kind === 'container' ? 'Other' : req.item_kind)}</Table.Cell>
+                                    <Table.Cell>{req.is_mandatory ? 'Mandatory' : 'Optional'}</Table.Cell>
+                                    <Table.Cell><Badge appearance="status" variant={req.is_active ? 'info' : 'muted'}>{req.is_active ? 'Active' : 'Inactive'}</Badge></Table.Cell>
+                                    <Table.Cell>{req.sort_order}</Table.Cell>
+                                    <Table.Cell class="w-px whitespace-nowrap text-right" data-action-cell><EntityRowActions primaryAction={{ label: 'Edit', href: `/setup/requirements/${req.id}/edit`, icon: false }} overflowItems={[{ label: req.is_active ? 'Deactivate' : 'Activate', disabled: togglingId === req.id, onclick: () => toggleActive(req) }]} triggerLabel={`Document requirement actions for ${req.label}`} comfortable={true} /></Table.Cell>
                                 </Table.Row>
                             {/each}
                         </Table.Body>
@@ -258,13 +297,26 @@
                                 trackLabel={trackList.find((item) => item.value === req.applicant_track)?.label ?? req.applicant_track}
                             >
                                 {#snippet status()}
-                                    <Badge variant={req.is_active ? 'default' : 'secondary'}>{req.is_active ? 'Active' : 'Inactive'}</Badge>
+                                    <Badge appearance="status" variant={req.is_active ? 'info' : 'muted'}>{req.is_active ? 'Active' : 'Inactive'}</Badge>
                                 {/snippet}
                                 {#snippet metadata()}
-                                    <span class="text-xs text-muted-foreground">Sort #{req.sort_order}</span>
+                                    <div class="space-y-1">
+                                        <div class="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
+                                            <span>Sort #{req.sort_order}</span>
+                                            {#if req.online_submission_enabled}
+                                                <span class="text-primary font-medium">· Online upload</span>
+                                                {#if req.show_optional_upload_on_apply}
+                                                    <span class="text-xs">· On Apply</span>
+                                                {/if}
+                                            {/if}
+                                        </div>
+                                        {#if req.details_plain_text}
+                                            <p class="line-clamp-2 text-xs text-muted-foreground">{req.details_plain_text}</p>
+                                        {/if}
+                                    </div>
                                 {/snippet}
                                 {#snippet actions()}
-                                    <EntityRowActions primaryAction={{ label: 'Edit', href: `/setup/requirements/${req.id}/edit`, icon: false }} overflowItems={[{ label: req.is_active ? 'Deactivate' : 'Activate', disabled: togglingId === req.id, onclick: () => toggleActive(req) }]} />
+                                    <EntityRowActions primaryAction={{ label: 'Edit', href: `/setup/requirements/${req.id}/edit`, icon: false }} overflowItems={[{ label: req.is_active ? 'Deactivate' : 'Activate', disabled: togglingId === req.id, onclick: () => toggleActive(req) }]} triggerLabel={`Document requirement actions for ${req.label}`} comfortable={true} />
                                 {/snippet}
                             </DocumentRequirementCard>
                         {/each}
@@ -273,5 +325,6 @@
             </SwitchableListView>
             {#if hasPagination}<SimplePagination data={requirements} />{/if}
         {/if}
+        </div>
     </div>
 </StaffLayout>

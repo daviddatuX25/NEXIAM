@@ -15,7 +15,9 @@
     import TourTriggerGlyph from '@/Components/kit/Walkthrough/TourTriggerGlyph.svelte';
     import XiamNpcDialog from '@/Components/kit/Walkthrough/XiamNpcDialog.svelte';
     import SwitchableListView from '@/Components/kit/SwitchableListView.svelte';
+    import ExamSessionCalendar from '@/Components/Examination/ExamSessionCalendar.svelte';
     import OperationalCard from '@/Components/kit/OperationalCard.svelte';
+    import CardCorner from '@/Components/kit/CardCorner.svelte';
     import SimplePagination from '@/Components/kit/SimplePagination.svelte';
     import SearchSuggestionDropdown from '@/Components/kit/SearchSuggestionDropdown.svelte';
     import { Badge } from '@/Components/ui/badge';
@@ -24,6 +26,7 @@
     import * as Table from '@/Components/ui/table';
     import SortableTableHead from '@/Components/kit/SortableTableHead.svelte';
     import * as Select from '@/Components/ui/select';
+    import PrintDocumentsSlot from '@/Components/DocumentTemplate/PrintDocumentsSlot.svelte';
     
     import * as Popover from '@/Components/ui/popover';
     import { onDestroy, onMount } from 'svelte';
@@ -45,6 +48,7 @@
         Search,
         X,
         ChevronDown,
+        Filter,
     } from 'lucide-svelte';
     import { formatDate, formatTimeRange } from '@/lib/date-utils';
 
@@ -67,7 +71,8 @@
     let suggestionDropdown = $state(null);
     let searchInput = $state(null);
     let expandedCards = $state({});
-    let viewMode = $state('responsive');
+    let viewMode = $state('calendar');
+    let selectedCalendarDate = $state(null);
 
     function handleSearchKeydown(event) {
         if (event.key === 'Enter') {
@@ -90,6 +95,7 @@
     const historyTotal = $derived(
         page.props.history_sessions?.total ?? historyList.length,
     );
+    const activeSessionIds = $derived(activeList.map((s) => s.id));
     let filterStatus = $state('');
     let mobileFiltersOpen = $state(false);
     const activeCount = $derived(
@@ -761,6 +767,17 @@
         if (status === 'published') return 'outline';
         return statusVariant(status);
     }
+    function monitoringCalendarStatusLabel(session) {
+        return monitoringCardStatusLabel(session.status);
+    }
+
+    function monitoringCalendarStatusVariant(session) {
+        return monitoringCardStatusVariant(session.status);
+    }
+
+    function monitoringSessionHref(session) {
+        return `/exams/sessions/${session.id}/monitoring`;
+    }
 
     function hasUnrecordedAttendance(session) {
         if (session.status === 'cancelled') return false;
@@ -837,7 +854,7 @@
 <svelte:head><title>Exam Monitoring</title></svelte:head>
 
 <StaffLayout {breadcrumbs}>
-    <div class="min-w-0 space-y-6 p-4 sm:p-6">
+    <div class="min-w-0 space-y-6 p-4 sm:p-6" data-xiam-surface="exam-monitoring">
         <!-- Header Bar -->
         <div
             class="border-border/60 flex flex-col justify-between gap-3 border-b pb-2 sm:flex-row sm:items-center"
@@ -851,6 +868,7 @@
                     </h1>
                     <TourTriggerGlyph
                         tourKey="exam-monitoring"
+                        revision={2}
                         onclick={() => (tourOpen = true)}
                     />
                     {#if !browserNetworkAvailable}
@@ -878,8 +896,20 @@
                 </p>
             </div>
 
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3" data-tour="monitoring-controls" data-tour-spotlight>
                 <HeaderActions>
+                    {#snippet secondaryActions()}
+                        {#if activeSessionIds.length > 0}
+                            <PrintDocumentsSlot
+                                slotKey="exam_session_show"
+                                sessionIds={activeSessionIds}
+                                sessionKind="exam"
+                                label={`Print Today's Rosters (${activeSessionIds.length})`}
+                                buttonVariant="outline"
+                                buttonSize="cta"
+                            />
+                        {/if}
+                    {/snippet}
                     {#snippet primaryAction()}
                         <!-- Conduct & Policy Popover -->
                         <Popover.Root>
@@ -888,11 +918,11 @@
                                     <Button
                                         {...props}
                                         variant="outline"
-                                        size="sm"
-                                        class="hover:bg-muted h-8 gap-1.5 font-mono text-xs font-medium transition-colors"
+                                        size="cta"
+                                        class="font-mono hover:bg-muted transition-colors"
                                         title="Conduct Policies & Cadence"
                                     >
-                                        <Settings2 class="size-3.5" />
+                                        <Settings2 class="size-4" />
                                         <span>Conduct Policies</span>
                                     </Button>
                                 {/snippet}
@@ -1112,10 +1142,12 @@
             <div
                 class="grid grid-cols-2 gap-3 font-mono text-xs sm:grid-cols-4"
                 data-tour="monitoring-telemetry"
+                data-tour-spotlight
             >
                 <div
-                    class="craft-card-depth border-border/70 space-y-1 rounded-xl border p-3.5 text-center"
+                    class="craft-card-depth relative isolate border-border/70 space-y-1 rounded-xl border p-3.5 text-center"
                 >
+                    <CardCorner icon={School} />
                     <div
                         class="text-muted-foreground flex items-center justify-center gap-1 text-[10px] font-semibold tracking-wider uppercase"
                     >
@@ -1133,8 +1165,9 @@
                 </div>
 
                 <div
-                    class="craft-card-depth border-border/70 space-y-1 rounded-xl border p-3.5 text-center"
+                    class="craft-card-depth relative isolate border-border/70 space-y-1 rounded-xl border p-3.5 text-center"
                 >
+                    <CardCorner icon={Users} />
                     <div
                         class="text-muted-foreground flex items-center justify-center gap-1 text-[10px] font-semibold tracking-wider uppercase"
                     >
@@ -1153,8 +1186,9 @@
                 </div>
 
                 <div
-                    class="craft-card-depth border-border/70 space-y-1 rounded-xl border p-3.5 text-center"
+                    class="craft-card-depth relative isolate border-border/70 space-y-1 rounded-xl border p-3.5 text-center"
                 >
+                    <CardCorner icon={CheckCircle2} tone="success" />
                     <div
                         class="text-muted-foreground flex items-center justify-center gap-1 text-[10px] font-semibold tracking-wider uppercase"
                     >
@@ -1180,10 +1214,11 @@
                 </div>
 
                 <div
-                    class="craft-card-depth border-border/70 space-y-1 rounded-xl border p-3.5 text-center {absenceWarning
+                    class="craft-card-depth relative isolate border-border/70 space-y-1 rounded-xl border p-3.5 text-center {absenceWarning
                         ? 'border-rose-500/40 bg-rose-500/5 ring-1 ring-rose-500/20'
                         : ''}"
                 >
+                    <CardCorner icon={UserX} tone="neutral" />
                     <div
                         class="text-muted-foreground flex items-center justify-center gap-1 text-[10px] font-semibold tracking-wider uppercase"
                     >
@@ -1288,72 +1323,64 @@
                 <!-- Filter & Search Toolbar -->
                 <!-- Full-width search with secondary conduct filters -->
                 <div class="w-full space-y-3 md:flex md:flex-wrap md:items-center md:gap-3 md:space-y-0">
-                    <div class="w-full md:min-w-[280px] md:flex-1">
-                        <label id="monitor-search-label" class="mb-1 block text-xs font-medium text-muted-foreground" for="monitor-search">Search</label>
-                        <div class="relative">
-                            <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                            bind:ref={searchInput}
-                            id="monitor-search"
-                            type="text"
-                            placeholder="Search code or room..."
-                            class="h-11 min-h-[44px] w-full border border-input bg-background pr-24 pl-10 text-foreground shadow-xs dark:bg-input/30 md:h-10"
-                            bind:value={draftSearch}
-                            oninput={handleSearchInput}
-                            onfocus={handleSearchFocus}
-                            onblur={handleSearchBlur}
-                            onkeydown={handleSearchKeydown}
-                            role="combobox"
-                            aria-labelledby="monitor-search-label"
-                            aria-autocomplete="list"
-                            aria-expanded={suggestionDropdown?.isExpanded() ?? false}
-                            aria-controls={suggestionDropdown?.listboxIdentifier()}
-                            aria-activedescendant={suggestionDropdown?.activeDescendantId()}
-                        />
-                        <div class="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-1">
-                            {#if hasSearchToClear}
-                                <button type="button" class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:outline-none" aria-label="Clear search" title="Clear search" onclick={clearSearch}>
-                                    <X class="size-4" aria-hidden="true" />
-                                </button>
-                            {/if}
-                            <Button
+                    <div class="flex w-full basis-full items-end gap-2 md:w-auto md:basis-auto md:contents">
+                        <div class="w-full min-w-0 md:min-w-[280px] md:flex-1">
+                            <label id="monitor-search-label" class="mb-1 block text-xs font-medium text-muted-foreground" for="monitor-search">Search</label>
+                            <div class="relative">
+                                <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                                <Input
+                                    bind:ref={searchInput}
+                                    id="monitor-search"
+                                    type="search"
+                                    placeholder="Search code or room..."
+                                    class="h-11 min-h-[44px] w-full border border-input bg-background pr-10 pl-10 text-foreground shadow-xs dark:bg-input/30 md:h-10"
+                                    bind:value={draftSearch}
+                                    oninput={handleSearchInput}
+                                    onfocus={handleSearchFocus}
+                                    onblur={handleSearchBlur}
+                                    onkeydown={handleSearchKeydown}
+                                    role="combobox"
+                                    aria-labelledby="monitor-search-label"
+                                    aria-autocomplete="list"
+                                    aria-expanded={suggestionDropdown?.isExpanded() ?? false}
+                                    aria-controls={suggestionDropdown?.listboxIdentifier()}
+                                    aria-activedescendant={suggestionDropdown?.activeDescendantId()}
+                                />
+                                {#if hasSearchToClear}
+                                    <button type="button" class="absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:outline-none" aria-label="Clear search" title="Clear search" onclick={clearSearch}>
+                                        <X class="size-4" aria-hidden="true" />
+                                    </button>
+                                {/if}
+                                <SearchSuggestionDropdown
+                                    bind:this={suggestionDropdown}
+                                    search={draftSearch}
+                                    academicCycleId={active_academic_cycle?.id}
+                                    domainContext="monitoring"
+                                    contextKey={suggestionContextKey}
+                                    tab={activeTab}
+                                    date={selectedDate}
+                                    roomId={selectedRoomId}
+                                    inputRef={searchInput}
+                                    onactivate={handleSearchActivation}
+                                    oninteractionchange={handleSearchInteractionChange}
+                                    class="monitoring-search-suggestions"
+                                />
+                            </div>
+                        </div>
+                        <div class="shrink-0 md:hidden">
+                            <button
                                 type="button"
-                                size="sm"
-                                class="h-8 px-2.5 text-xs font-semibold"
-                                onclick={() => commitFilters(draftSearch, { syncDraftOnSuccess: true })}
-                                title="Search"
-                                aria-label="Search"
+                                class="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-input bg-background px-2.5 py-2 text-sm font-semibold text-foreground shadow-xs hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-input/30"
+                                aria-expanded={mobileFiltersOpen}
+                                aria-controls="monitoring-mobile-filters"
+                                aria-label={activeCount > 0 ? `Filters (${activeCount} active)` : 'Filters'}
+                                onclick={() => (mobileFiltersOpen = !mobileFiltersOpen)}
                             >
-                                Search
-                            </Button>
+                                <Filter class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                                <span class="inline-flex items-center justify-center rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums {activeCount > 0 ? 'bg-primary/15 text-primary' : 'text-muted-foreground'}">{activeCount}</span>
+                                <ChevronDown class="size-3.5 shrink-0 text-muted-foreground transition-transform {mobileFiltersOpen ? 'rotate-180' : ''}" aria-hidden="true" />
+                            </button>
                         </div>
-                        <SearchSuggestionDropdown
-                            bind:this={suggestionDropdown}
-                            search={draftSearch}
-                            academicCycleId={active_academic_cycle?.id}
-                            domainContext="monitoring"
-                            contextKey={suggestionContextKey}
-                            tab={activeTab}
-                            date={selectedDate}
-                            roomId={selectedRoomId}
-                            inputRef={searchInput}
-                            onactivate={handleSearchActivation}
-                            oninteractionchange={handleSearchInteractionChange}
-                            class="monitoring-search-suggestions"
-                        />
-                        </div>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 md:hidden">
-                        <button
-                            type="button"
-                            class="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-input bg-background px-3 text-sm font-semibold text-foreground shadow-xs dark:bg-input/30"
-                            aria-expanded={mobileFiltersOpen}
-                            aria-controls="monitoring-mobile-filters"
-                            onclick={() => (mobileFiltersOpen = !mobileFiltersOpen)}
-                        >
-                            <span class="min-w-0 flex-1 truncate text-left">Filters ({activeCount})</span>
-                            <ChevronDown class="ml-1.5 size-4 shrink-0 transition-transform {mobileFiltersOpen ? 'rotate-180' : ''}" />
-                        </button>
                     </div>
                     <div
                         id="monitoring-mobile-filters"
@@ -1407,8 +1434,20 @@
             <!-- Tab View 1: Active Conduct -->
             {#if activeTab === 'active'}
                 {#if activeRows.length > 0}
-                    <div data-tour="monitoring-checkin">
+                    <div data-tour="monitoring-checkin" data-tour-spotlight>
                         <SwitchableListView bind:viewMode overflow="auto">
+                            {#snippet calendar()}
+                                <ExamSessionCalendar
+                                    sessions={activeRows}
+                                    sessionLinkSize="cta"
+                                    bind:selectedDate={selectedCalendarDate}
+                                    hrefForSession={monitoringSessionHref}
+                                    sessionLinkLabel="Open Station"
+                                    onSessionNavigate={prepareSessionNavigation}
+                                    statusLabelForSession={monitoringCalendarStatusLabel}
+                                    statusVariantForSession={monitoringCalendarStatusVariant}
+                                />
+                            {/snippet}
                             {#snippet table()}
                                 <Table.Root
                                     class="w-full min-w-[720px] text-sm"
@@ -1502,11 +1541,11 @@
                                                     >
                                                         <Button
                                                             variant="ghost"
-                                                            size="sm"
-                                                            class="h-8 px-2 text-xs font-semibold"
+                                                            size="cta"
+                                                            class="font-semibold"
                                                         >
                                                             <Activity
-                                                                class="mr-1.5 size-3.5"
+                                                                class="size-4"
                                                             />
                                                             Open Station
                                                         </Button>
@@ -1689,11 +1728,11 @@
                                                 >
                                                     <Button
                                                         variant="outline"
-                                                        size="sm"
-                                                        class="min-h-10 w-full font-semibold"
+                                                        size="cta"
+                                                        class="w-full font-semibold"
                                                     >
                                                         <Activity
-                                                            class="mr-1.5 size-3.5"
+                                                            class="size-4"
                                                         />
                                                         Open Station
                                                     </Button>
@@ -1746,10 +1785,10 @@
                             {#if historyTotal > 0}
                                 <Button
                                     variant="outline"
-                                    size="sm"
+                                    size="cta"
                                     onclick={() => selectTab('history')}
                                 >
-                                    <Clock class="mr-1.5 size-3.5" />
+                                    <Clock class="size-4" />
                                     <span
                                         >View Conduct History ({historyTotal})</span
                                     >
@@ -1760,8 +1799,8 @@
                                     href="/exams/sessions"
                                     onclick={prepareSessionNavigation}
                                 >
-                                    <Button variant="default" size="sm">
-                                        <Calendar class="mr-1.5 size-3.5" />
+                                    <Button variant="default" size="cta">
+                                        <Calendar class="size-4" />
                                         <span>Go to Exam Scheduling</span>
                                     </Button>
                                 </Link>
@@ -1773,6 +1812,18 @@
                 <!-- Tab View 2: Conduct History -->
                 {#if historyRows.length > 0}
                     <SwitchableListView bind:viewMode overflow="auto">
+                        {#snippet calendar()}
+                            <ExamSessionCalendar
+                                sessions={historyRows}
+                                sessionLinkSize="cta"
+                                bind:selectedDate={selectedCalendarDate}
+                                hrefForSession={monitoringSessionHref}
+                                sessionLinkLabel="Review Roster"
+                                onSessionNavigate={prepareSessionNavigation}
+                                statusLabelForSession={monitoringCalendarStatusLabel}
+                                statusVariantForSession={monitoringCalendarStatusVariant}
+                            />
+                        {/snippet}
                         {#snippet table()}
                             <Table.Root class="w-full min-w-[760px] text-sm">
                                 <Table.Header class="bg-muted/40 border-b border-border">
@@ -1888,11 +1939,11 @@
                                                 >
                                                     <Button
                                                         variant="ghost"
-                                                        size="sm"
-                                                        class="h-8 px-2 text-xs font-semibold"
+                                                        size="cta"
+                                                        class="font-semibold"
                                                     >
                                                         <Eye
-                                                            class="mr-1.5 size-3.5"
+                                                            class="size-4"
                                                         />
                                                         Review Roster
                                                     </Button>
@@ -2049,11 +2100,11 @@
                                             >
                                                 <Button
                                                     variant="outline"
-                                                    size="sm"
-                                                    class="min-h-10 w-full font-semibold"
+                                                    size="cta"
+                                                    class="w-full font-semibold"
                                                 >
                                                     <Eye
-                                                        class="mr-1.5 size-3.5"
+                                                        class="size-4"
                                                     />
                                                     Review Roster
                                                 </Button>

@@ -6,6 +6,7 @@
   import ToastManager from '@/Components/kit/ToastManager.svelte';
   import DemoReferenceViewer from './DemoReferenceViewer.svelte';
   import PracticePreparationPanel from './PracticePreparationPanel.svelte';
+  import ManualPageGuideTrigger from '@/Components/kit/Walkthrough/ManualPageGuideTrigger.svelte';
   import { Link } from '@inertiajs/svelte';
   import { csrfHeaders } from '@/lib/utils.js';
   import {
@@ -27,7 +28,6 @@
     Zap,
     Sparkles,
     RefreshCw,
-    Terminal,
   } from 'lucide-svelte';
 
   let {
@@ -47,7 +47,6 @@
   let generateError = $state('');
   let generatedList = $state([]);
   let copiedKeyId = $state('');
-  let copiedCli = $state(false);
   let searchFilter = $state('');
   let generatorInitialized = false;
 
@@ -131,13 +130,8 @@
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
-      if (id === 'cli') {
-        copiedCli = true;
-        setTimeout(() => { copiedCli = false; }, 2000);
-      } else {
-        copiedKeyId = id;
-        setTimeout(() => { copiedKeyId = ''; }, 2000);
-      }
+      copiedKeyId = id;
+      setTimeout(() => { copiedKeyId = ''; }, 2000);
     } catch {
       // Browser permissions fallback
     }
@@ -160,14 +154,14 @@
   <title>Demo Pipeline · Application Generator · NEXIAM</title>
 </svelte:head>
 
-<div class="min-h-screen bg-slate-950 text-slate-100">
+<div class="min-h-screen bg-slate-950 text-slate-100" data-xiam-surface="page:Foundation/DemoGuide">
   <ToastManager />
 
   {#if pipeline_generator !== null}
     <!-- Dedicated Demo Pipeline Application Generator Surface -->
     <main class="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
       <!-- Header -->
-      <header class="flex flex-col gap-4 border-b border-slate-800 pb-7 sm:flex-row sm:items-end sm:justify-between">
+      <header class="flex flex-col gap-4 border-b border-slate-800 pb-7 sm:flex-row sm:items-end sm:justify-between" data-tour="demo-guide-header" data-tour-spotlight>
         <div>
           <div class="flex items-center gap-2">
             <Badge variant="outline" class="border-blue-400/40 bg-blue-500/10 text-blue-300">
@@ -179,7 +173,10 @@
               </Badge>
             {/if}
           </div>
-          <h1 class="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">Demo Pipeline · Application Generator</h1>
+          <div class="flex items-center gap-3">
+            <h1 class="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">Demo Pipeline · Application Generator</h1>
+            <ManualPageGuideTrigger tourKey="page:Foundation/DemoGuide" label="Demonstration Guide" location="beside the demo heading" />
+          </div>
           <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-400">
             Choose how many applicants to autogenerate for the admissions pipeline with realistic Filipino identities, program preferences, and credentials.
           </p>
@@ -208,7 +205,7 @@
       </header>
 
       <!-- Autogenerate Controls Card -->
-      <section class="mt-8 rounded-xl border border-slate-800 bg-slate-900/70 p-6 shadow-xl backdrop-blur sm:p-8" aria-labelledby="generator-heading">
+      <section class="mt-8 rounded-xl border border-slate-800 bg-slate-900/70 p-6 shadow-xl backdrop-blur sm:p-8" aria-labelledby="generator-heading" data-tour="demo-guide-controls" data-tour-spotlight>
         <div class="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 id="generator-heading" class="text-lg font-semibold text-white">Choose how many applicants to autogenerate</h2>
@@ -304,36 +301,10 @@
         {/if}
       </section>
 
-      <!-- Terminal Command Snippet Box -->
-      <section class="mt-6 rounded-lg border border-slate-800/80 bg-slate-950/80 p-4" aria-label="Artisan command reference">
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div class="flex items-center gap-2 text-xs font-medium text-slate-400">
-            <Terminal class="size-4 text-blue-400 shrink-0" aria-hidden="true" />
-            <span>Or run from your terminal via Artisan:</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <code class="rounded bg-slate-900 px-2.5 py-1 text-xs font-mono text-blue-300">
-              php artisan demo:seed-pipeline --count={count}
-            </code>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              class="h-7 gap-1 border-slate-700 bg-slate-900 px-2 text-xs text-slate-300 hover:bg-slate-800"
-              onclick={() => copyText(`php artisan demo:seed-pipeline --count=${count}`, 'cli')}
-            >
-              {#if copiedCli}
-                <Check class="size-3 text-emerald-400" /> Copied
-              {:else}
-                <Copy class="size-3" /> Copy
-              {/if}
-            </Button>
-          </div>
-        </div>
-      </section>
+      <!-- Generated Applicants Overview -->
 
       <!-- Applicants List -->
-      <section class="mt-10" aria-labelledby="applicants-heading">
+      <section class="mt-10" aria-labelledby="applicants-heading" data-tour="demo-guide-output" data-tour-spotlight>
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 id="applicants-heading" class="text-xl font-bold tracking-tight text-white">Generated Applicants</h2>
@@ -454,14 +425,17 @@
   {:else}
     <!-- Fallback Workflows Deck for Capstone Reader / Unit Tests -->
     <main class="mx-auto w-full max-w-6xl px-4 py-7 sm:px-8 sm:py-10 lg:px-10">
-      <header class="flex flex-col gap-5 border-b border-slate-800 pb-7 sm:flex-row sm:items-end sm:justify-between">
+      <header class="flex flex-col gap-5 border-b border-slate-800 pb-7 sm:flex-row sm:items-end sm:justify-between" data-tour="demo-guide-header" data-tour-spotlight>
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <Badge variant="outline" class="border-blue-400/40 bg-blue-500/10 text-blue-300">
               Developer Meta Guide
             </Badge>
           </div>
-          <h1 class="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">System Workflows & Development Deck</h1>
+          <div class="flex items-center gap-3">
+            <h1 class="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">System Workflows & Development Deck</h1>
+            <ManualPageGuideTrigger tourKey="page:Foundation/DemoGuide" label="Demonstration Guide" location="beside the demo heading" />
+          </div>
           <p class="mt-1.5 max-w-3xl text-sm leading-6 text-slate-400">
             Step-by-step guides, verified actor credentials, and pipeline controls for local development and testing.
           </p>
@@ -474,7 +448,7 @@
         </nav>
       </header>
 
-      <div class="mt-6">
+      <div class="mt-6" data-tour="demo-guide-controls" data-tour-spotlight>
         <label for="workflow-select" class="block text-xs font-medium text-slate-400">Choose a workflow</label>
         <select
           id="workflow-select"
@@ -489,13 +463,13 @@
       </div>
 
       {#if selectedWorkflow}
-        <section class="mt-8">
-          <div class="flex items-center gap-4">
+        <section class="mt-8" data-tour="demo-guide-output" data-tour-spotlight>
+          <div class="flex flex-wrap items-center gap-2 sm:gap-4">
             <button
               type="button"
               disabled={selectedStepIndex === 0}
               onclick={() => selectStep(selectedStepIndex - 1)}
-              class="rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+              class="min-h-[44px] rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
             >
               Previous
             </button>
@@ -503,7 +477,7 @@
               type="button"
               aria-pressed={activeTab === 'before' ? 'true' : 'false'}
               onclick={() => { activeTab = 'before'; }}
-              class="rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
+              class="min-h-[44px] rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
             >
               Before
             </button>
@@ -511,7 +485,7 @@
               type="button"
               aria-pressed={activeTab === 'actions' ? 'true' : 'false'}
               onclick={() => { activeTab = 'actions'; }}
-              class="rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
+              class="min-h-[44px] rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
             >
               Steps
             </button>
@@ -519,7 +493,7 @@
               type="button"
               aria-pressed={activeTab === 'handoff' ? 'true' : 'false'}
               onclick={() => { activeTab = 'handoff'; }}
-              class="rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
+              class="min-h-[44px] rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
             >
               After
             </button>
@@ -527,7 +501,7 @@
               type="button"
               disabled={selectedStepIndex >= (selectedWorkflow.steps?.length ?? 1) - 1}
               onclick={() => selectStep(selectedStepIndex + 1)}
-              class="rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+              class="min-h-[44px] rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
             >
               Next
             </button>

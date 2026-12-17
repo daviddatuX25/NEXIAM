@@ -62,7 +62,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
-
 require_once __DIR__.'/../../Support/OmrAssistedCaptureTestRequests.php';
 
 test('uploaded drafts materialize without print PDF, generate QR-free digital proof, and block reproduction routes', function (): void {

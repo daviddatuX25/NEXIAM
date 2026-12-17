@@ -20,6 +20,8 @@ use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Institution;
 use App\Models\Foundation\Program;
 use App\Models\User;
+use App\Staffing\Support\StaffAuthorityFence;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -33,6 +35,7 @@ final readonly class PublishProgramBenchmarkSet
         private ImportAdmissionBenchmarkSet $import,
         private KnownHistoricalBenchmarkRecovery $recovery,
         private TagudinUndergraduateCatalog $catalog,
+        private StaffAuthorityFence $authorityFence,
     ) {}
 
     public function handle(
@@ -73,8 +76,18 @@ final readonly class PublishProgramBenchmarkSet
         }
 
         return DB::transaction(function () use ($actor, $cycle, $revisionIdsByProgram, $expectedBaseContentSha256, $reason, $idempotencyKey, $request, $recoverySource, $schemaCutover): AdmissionBenchmarkSet {
+            $fenced = $this->authorityFence->lock($actor);
+            $actor = $fenced['actor'];
+            $institutionId = $fenced['institution_id'];
+            if ((int) $cycle->institution_id !== $institutionId) {
+                throw new AuthorizationException('Benchmark cycle is outside the actor institution.');
+            }
+
             $lockedCycle = AcademicCycle::query()->whereKey($cycle->id)->lockForUpdate()->firstOrFail();
-            $institution = Institution::query()->whereKey($lockedCycle->institution_id)->firstOrFail();
+            if ((int) $lockedCycle->institution_id !== $institutionId) {
+                throw new AuthorizationException('Benchmark cycle institution changed.');
+            }
+            $institution = Institution::query()->whereKey($institutionId)->firstOrFail();
             if ($recoverySource !== null) {
                 return $this->publishHistoricalRecovery($actor, $lockedCycle, $institution, $revisionIdsByProgram, $expectedBaseContentSha256, $reason, $idempotencyKey, $request, $recoverySource);
             }
@@ -82,6 +95,7 @@ final readonly class PublishProgramBenchmarkSet
                 ->where('institution_id', $institution->id)
                 ->where('academic_cycle_id', $lockedCycle->id)
                 ->where('current_version', '>', 0)
+                ->where('draft_protocol', 'legacy')
                 ->orderBy('program_id')
                 ->lockForUpdate()
                 ->get();
@@ -101,6 +115,15 @@ final readonly class PublishProgramBenchmarkSet
             $operation = $this->idempotency->claim($actor, 'benchmark.publish', (string) $lockedCycle->id, $request, $idempotencyKey);
             if (isset($operation->payload['benchmark_set_id'])) {
                 return AdmissionBenchmarkSet::query()->whereKey($operation->payload['benchmark_set_id'])->firstOrFail();
+            }
+            if (AdmissionBenchmarkRevision::query()
+                ->join('admission_benchmark_drafts', 'admission_benchmark_drafts.id', '=', 'admission_benchmark_revisions.draft_id')
+                ->where('admission_benchmark_drafts.institution_id', $institution->id)
+                ->where('admission_benchmark_drafts.academic_cycle_id', $lockedCycle->id)
+                ->whereIn('admission_benchmark_revisions.id', array_values($revisionIdsByProgram))
+                ->where('admission_benchmark_drafts.draft_protocol', '!=', 'legacy')
+                ->exists()) {
+                throw new RuntimeException('Successor draft revisions require their guarded review and publication workflow.');
             }
 
             $currentBaseId = AdmissionBenchmarkActivation::currentForCycle((int) $lockedCycle->id)?->benchmark_set_id;

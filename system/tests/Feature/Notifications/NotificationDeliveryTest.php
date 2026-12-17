@@ -11,7 +11,6 @@ use App\Models\Admission\ApplicantIdentity;
 use App\Models\Assessment\GradingSession;
 use App\Models\Examination\ExamAssignment;
 use App\Models\Examination\ExamSession;
-use App\Models\Examination\ProctorDuty;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\Foundation\Institution;
 use App\Models\Foundation\Room;
@@ -140,31 +139,6 @@ test('in-app delivery, projection, and read timestamps remain distinct', functio
     expect($delivery->read_at)->not->toBeNull()
         ->and($delivery->seen_at->toIso8601String())->toBe($seenAt->toIso8601String())
         ->and($delivery->delivered_at->toIso8601String())->toBe($deliveredAt->toIso8601String());
-});
-
-test('inbox copy stays readable when a notification payload has missing blank or malformed text', function (): void {
-    $user = notifUser('malformed-copy@example.test');
-    $delivery = app(NotificationIntentDispatcher::class)->dispatch(
-        NotificationIntent::v1('test.malformed_copy.v1', 'internal.test_malformed_copy', [
-            'subject' => ['unexpected' => 'array'],
-            'body' => '   ',
-        ]),
-        'event-malformed-copy',
-        [$user],
-        [NotificationDelivery::CHANNEL_IN_APP],
-    )->firstOrFail();
-
-    $bell = app(NotificationProjection::class)->forUser($user);
-    $inbox = app(NotificationProjection::class)->list($user);
-    $expectedCopy = [
-        'subject' => 'Notification update',
-        'body' => 'Open your notifications to review this update.',
-    ];
-
-    expect($bell['recent'][0])->toMatchArray($expectedCopy)
-        ->and($inbox[0])->toMatchArray($expectedCopy)
-        ->and($bell['recent'][0]['subject'])->not->toContain('internal.test_malformed_copy')
-        ->and($delivery->fresh()->seen_at)->not->toBeNull();
 });
 
 test('in-app inbox shows one unread item when an event also has a mail delivery', function (): void {
@@ -657,32 +631,35 @@ test('mail delivery resolves a pre-login applicant identity without creating a u
     expect($identity->fresh()->applicantAccount)->toBeNull();
 });
 
-test('historical proctor duty does not generate an assignment notice', function (): void {
+test('proctor duty assignment emits an in-app delivery to the proctor', function (): void {
+    $counselor = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
     $clerk = User::query()->where('email', 'guidance.clerk@nexiam.test')->firstOrFail();
 
     $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
     $room = Room::query()->where('code', 'RM-101')->firstOrFail();
-    $session = ExamSession::query()->create([
+
+    $this->actingAs($counselor)->post(route('exams.sessions.store'), [
         'academic_cycle_id' => $cycle->id,
         'room_id' => $room->id,
-        'code' => 'EX-NOTIF-HISTORICAL-DUTY',
-        'starts_at' => now()->addDays(4)->setTime(8, 0),
-        'effective_end_at' => now()->addDays(4)->setTime(10, 0),
-        'status' => ExamSession::STATUS_PUBLISHED,
-    ]);
+        'code' => 'EX-NOTIF-1',
+        'date' => now()->addDays(4)->toDateString(),
+        'start_time' => '08:00',
+        'end_time' => '10:00',
+    ])->assertRedirect();
 
-    ProctorDuty::query()->create([
-        'exam_session_id' => $session->id,
-        'user_id' => $clerk->id,
-        'status' => ProctorDuty::STATUS_ACTIVE,
-        'idempotency_key' => 'notif-historical-duty',
-        'assigned_at' => now(),
-    ]);
+    $session = ExamSession::query()->where('code', 'EX-NOTIF-1')->firstOrFail();
+
+    $this->actingAs($counselor)
+        ->post(route('proctor-duty.assign', $session), [
+            'proctor_user_id' => $clerk->id,
+            'idempotency_key' => 'notif-proctor-1',
+        ])
+        ->assertRedirect();
 
     expect(NotificationDelivery::forUser($clerk)
         ->where('event_type', 'exam.proctor_duty_assigned.v1')
         ->where('channel', NotificationDelivery::CHANNEL_IN_APP)
-        ->exists())->toBeFalse();
+        ->exists())->toBeTrue();
 });
 
 test('result release producer binds each notification to the released attempt', function (): void {
@@ -801,4 +778,29 @@ test('booking-only session version changes neither invalidate nor duplicate remi
             ->where('payload->assignment_id', $assignment->id)
             ->where('channel', NotificationDelivery::CHANNEL_MAIL)
             ->count())->toBe(1);
+});
+
+test('inbox copy stays readable when a notification payload has missing blank or malformed text', function (): void {
+    $user = notifUser('malformed-copy@example.test');
+    $delivery = app(NotificationIntentDispatcher::class)->dispatch(
+        NotificationIntent::v1('test.malformed_copy.v1', 'internal.test_malformed_copy', [
+            'subject' => ['unexpected' => 'array'],
+            'body' => '   ',
+        ]),
+        'event-malformed-copy',
+        [$user],
+        [NotificationDelivery::CHANNEL_IN_APP],
+    )->firstOrFail();
+
+    $bell = app(NotificationProjection::class)->forUser($user);
+    $inbox = app(NotificationProjection::class)->list($user);
+    $expectedCopy = [
+        'subject' => 'Notification update',
+        'body' => 'Open your notifications to review this update.',
+    ];
+
+    expect($bell['recent'][0])->toMatchArray($expectedCopy)
+        ->and($inbox[0])->toMatchArray($expectedCopy)
+        ->and($bell['recent'][0]['subject'])->not->toContain('internal.test_malformed_copy')
+        ->and($delivery->fresh()->seen_at)->not->toBeNull();
 });

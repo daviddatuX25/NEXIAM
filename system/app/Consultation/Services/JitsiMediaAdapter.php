@@ -7,11 +7,11 @@ namespace App\Consultation\Services;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
 use App\Consultation\Support\ConsultationMediaReadiness;
+use App\Consultation\Support\ConsultationPolicyResolver;
 use App\Foundation\Actions\RecordAuditEvent;
 use App\Models\Admission\AdmissionAttempt;
 use App\Models\Consultation\ConsultationAssignment;
 use App\Models\Consultation\ConsultationEncounter;
-use App\Models\Consultation\ConsultationPolicy;
 use App\Models\Consultation\ConsultationSession;
 use App\Models\User;
 use App\Scheduling\AssignmentPlanningMutex;
@@ -29,6 +29,7 @@ class JitsiMediaAdapter
         private readonly CapabilityAuthorizer $authorizer,
         private readonly AssignmentPlanningMutex $planningMutex,
         private readonly RecordAuditEvent $audit,
+        private readonly ConsultationPolicyResolver $policies,
     ) {}
 
     public function verifyAdmission(string $roomName, string $participantId, ?string $token): bool
@@ -94,7 +95,11 @@ class JitsiMediaAdapter
             || (string) $encounter->getKey() !== (string) ($nexiam['encounter_id'] ?? '')
             || (string) $encounter->institution_id !== (string) ($nexiam['institution_id'] ?? '')
             || (string) $encounter->admission_attempt_id !== (string) ($nexiam['attempt_id'] ?? '')
-            || $encounter->consultation_policy_version === null
+            || ! $this->policies->permitsEncounter(
+                (int) $encounter->institution_id,
+                (int) $encounter->admissionAttempt?->academic_cycle_id,
+                $encounter->consultation_policy_version,
+            )
             || (int) $encounter->schedule_generation !== ($nexiam['schedule_generation'] ?? null)
             || (int) $encounter->consultation_policy_version !== ($nexiam['consultation_policy_version'] ?? null)
             || $this->accessWindowEnd($encounter) === null) {
@@ -442,17 +447,12 @@ class JitsiMediaAdapter
     public function accessWindowEnd(ConsultationEncounter $encounter): ?Carbon
     {
         $attempt = $encounter->admissionAttempt;
-        $policy = $attempt === null
-            ? null
-            : ConsultationPolicy::query()
-                ->where('institution_id', $encounter->institution_id)
-                ->where('academic_cycle_id', $attempt->academic_cycle_id)
-                ->first();
         if ($attempt === null
-            || (int) $attempt->institution_id !== (int) $encounter->institution_id
-            || $encounter->consultation_policy_version === null
-            || ($policy === null && (int) $encounter->consultation_policy_version !== 0)
-            || ! ($policy?->allowsOnlineConsultation() ?? true)
+            || ! $this->policies->permitsEncounter(
+                (int) $encounter->institution_id,
+                (int) $attempt?->academic_cycle_id,
+                $encounter->consultation_policy_version,
+            )
             || ! in_array($encounter->status, [
                 ConsultationEncounter::STATUS_INVITED,
                 ConsultationEncounter::STATUS_WAITING,

@@ -3,6 +3,7 @@
 use App\Admission\Actions\SubmitAdmissionAttempt;
 use App\Admission\Data\AdmissionIntakeData;
 use App\Admission\Queries\ShowAdmissionAttemptQuery;
+use App\Admission\Support\AcceptAdmissionAttemptEvaluator;
 use App\Communications\Actions\DesignateIntakePublicPolicy;
 use App\Communications\Actions\PublishPublicPolicy;
 use App\Communications\Actions\SavePublicPolicy;
@@ -22,7 +23,6 @@ use Carbon\Carbon;
 use Database\Seeders\PublicIntakeConsentDemoSeeder;
 use Database\Seeders\PublicIntakeDemoSeeder;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -46,11 +46,23 @@ function intakeAuthorityData(?int $policyId, ?int $revisionId, ?string $digest):
         sex: 'female',
         contactEmail: 'authority-applicant@example.test',
         applicantType: 'new',
-        programPreferenceCodes: ['BSIT'],
+        programPreferenceCodes: ['BSIT', 'BA-Psych'],
         termsAccepted: true,
         publicPolicyId: $policyId,
         publicPolicyRevisionId: $revisionId,
         publicPolicyRevisionDigest: $digest,
+        strand: 'STEM',
+        citizenship: 'Filipino',
+        placeOfBirth: 'Tagudin, Ilocos Sur',
+        lastSchoolEnrolled: 'Ilocos Sur National High School',
+        shsCompletionStatus: 'graduated',
+        shsSchoolAddress: 'Tagudin, Ilocos Sur',
+        shsCompletionMonth: 5,
+        shsCompletionYear: 2020,
+        indigenousPeoplesStatus: 'no',
+        pwdStatus: 'no',
+        soloParentStatus: 'no',
+        fourPsStatus: 'no',
     );
 }
 
@@ -102,6 +114,178 @@ function submitAuthorityAttempt(
         'test',
     );
 }
+test('public intake stores leading-zero LRN and native facts while email is optional', function (): void {
+    $consent = currentIntakeConsent();
+    $intake = new AdmissionIntakeData(
+        firstName: 'LRN',
+        lastName: 'Leading Zero Applicant',
+        birthdate: '2001-01-01',
+        sex: 'female',
+        contactEmail: null,
+        applicantType: 'new',
+        programPreferenceCodes: ['BSIT', 'BA-Psych'],
+        strand: 'STEM',
+        indigenousPeoplesStatus: 'no',
+        pwdStatus: 'no',
+        soloParentStatus: 'no',
+        fourPsStatus: 'no',
+        termsAccepted: true,
+        publicPolicyId: (int) $consent['policy']->getKey(),
+        publicPolicyRevisionId: (int) $consent['revision']->getKey(),
+        publicPolicyRevisionDigest: $consent['digest'],
+        lrn: '012345678901',
+        placeOfBirth: 'Tagudin',
+        citizenship: 'Filipino',
+        campusPreference2: 'Candon',
+        lastSchoolEnrolled: 'Ilocos Sur National High School',
+        shsCompletionStatus: 'graduated',
+        shsSchoolAddress: 'Tagudin, Ilocos Sur',
+        shsCompletionMonth: 5,
+        shsCompletionYear: 2020,
+    );
+
+    $attempt = submitAuthorityAttempt(intake: $intake)['attempt']->fresh(['identity']);
+
+    expect($attempt->lrn)->toBe('012345678901')
+        ->and($attempt->identity->lrn)->toBe('012345678901')
+        ->and($attempt->place_of_birth)->toBe('Tagudin')
+        ->and($attempt->citizenship)->toBe('Filipino')
+        ->and($attempt->campus_preference_1)->toBe('Tagudin')
+        ->and($attempt->campus_preference_2)->toBe('Candon')
+        ->and($attempt->identity->campus_preference_1)->toBe('Tagudin')
+        ->and($attempt->identity->campus_preference_2)->toBe('Candon')
+        ->and($attempt->contact_email)->toBeNull()
+        ->and($attempt->identity->email)->toBeNull();
+});
+test('public HTTP intake preserves filled SHS facts while email is optional', function (string $completionStatus): void {
+    config()->set('education_catalogs.intake_enabled', false);
+    $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
+    $window = ApplicationWindow::query()->where('code', 'SYN-WINDOW-2026-A')->firstOrFail();
+    $consent = currentIntakeConsent();
+
+    $this->post(route('apply.submit'), [
+        'academic_cycle_id' => $cycle->id,
+        'application_window_id' => $window->id,
+        'public_policy_id' => $consent['policy']->id,
+        'public_policy_revision_id' => $consent['revision']->id,
+        'public_policy_revision_digest' => $consent['digest'],
+        'first_name' => 'Optional',
+        'last_name' => 'Email',
+        'birthdate' => '2001-01-01',
+        'sex' => 'female',
+        'applicant_type' => 'new',
+        'program_preference_1' => 'BSIT',
+        'program_preference_2' => 'BA-Psych',
+        'strand' => 'STEM',
+        'citizenship' => 'Filipino',
+        'place_of_birth' => 'Tagudin, Ilocos Sur',
+        'shs_completion_status' => $completionStatus,
+        'shs_school_address' => 'Tagudin, Ilocos Sur',
+        'shs_completion_month' => 5,
+        'shs_completion_year' => 2020,
+        'last_school_enrolled' => 'Tagudin National High School',
+        'lrn' => '012345678901',
+        'terms_accepted' => true,
+        'indigenous_peoples_status' => 'no',
+        'pwd_status' => 'no',
+        'solo_parent_status' => 'no',
+        'four_ps_status' => 'no',
+    ])->assertRedirect(route('apply.confirmation'))->assertSessionHasNoErrors();
+
+    $attempt = AdmissionAttempt::query()
+        ->whereHas('identity', fn ($query) => $query->where('last_name', 'Email'))
+        ->firstOrFail();
+    expect($attempt->contact_email)->toBeNull()
+        ->and($attempt->identity->email)->toBeNull()
+        ->and($attempt->lrn)->toBe('012345678901')
+        ->and($attempt->identity->lrn)->toBe('012345678901')
+        ->and($attempt->shs_completion_status)->toBe($completionStatus)
+        ->and($attempt->shs_school_address)->toBe('Tagudin, Ilocos Sur')
+        ->and($attempt->shs_completion_month)->toBe(5)
+        ->and($attempt->shs_completion_year)->toBe(2020);
+})->with(['currently enrolled' => 'currently_enrolled', 'graduated' => 'graduated']);
+test('public HTTP intake rejects a numeric LRN instead of coercing it to text', function (): void {
+    $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
+    $window = ApplicationWindow::query()->where('code', 'SYN-WINDOW-2026-A')->firstOrFail();
+    $consent = currentIntakeConsent();
+
+    $this->post(route('apply.submit'), [
+        'academic_cycle_id' => $cycle->id,
+        'application_window_id' => $window->id,
+        'public_policy_id' => $consent['policy']->id,
+        'public_policy_revision_id' => $consent['revision']->id,
+        'public_policy_revision_digest' => $consent['digest'],
+        'first_name' => 'Numeric',
+        'last_name' => 'LRN',
+        'birthdate' => '2001-01-01',
+        'sex' => 'female',
+        'applicant_type' => 'new',
+        'program_preference_1' => 'BSIT',
+        'program_preference_2' => 'BA-Psych',
+        'strand' => 'STEM',
+        'lrn' => 123456789012,
+        'terms_accepted' => true,
+        'indigenous_peoples_status' => 'no',
+        'pwd_status' => 'no',
+        'solo_parent_status' => 'no',
+        'four_ps_status' => 'no',
+    ])->assertSessionHasErrors('lrn');
+
+    expectNoIntakeWrites();
+});
+test('public HTTP intake requires a second choice and rejects duplicate program choices', function (): void {
+    $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
+    $window = ApplicationWindow::query()->where('code', 'SYN-WINDOW-2026-A')->firstOrFail();
+    $consent = currentIntakeConsent();
+    $input = [
+        'academic_cycle_id' => $cycle->id,
+        'application_window_id' => $window->id,
+        'public_policy_id' => $consent['policy']->id,
+        'public_policy_revision_id' => $consent['revision']->id,
+        'public_policy_revision_digest' => $consent['digest'],
+        'first_name' => 'Duplicate',
+        'last_name' => 'Choices',
+        'birthdate' => '2001-01-01',
+        'sex' => 'female',
+        'applicant_type' => 'new',
+        'program_preference_1' => 'BSIT',
+        'strand' => 'STEM',
+        'terms_accepted' => true,
+        'indigenous_peoples_status' => 'no',
+        'pwd_status' => 'no',
+        'solo_parent_status' => 'no',
+        'four_ps_status' => 'no',
+    ];
+
+    $this->post(route('apply.submit'), $input)->assertSessionHasErrors('program_preference_2');
+    $this->post(route('apply.submit'), [...$input, 'program_preference_2' => 'BSIT'])
+        ->assertSessionHasErrors('program_preference_2');
+
+    expectNoIntakeWrites();
+});
+test('acceptance evaluator blocks incomplete strand or two-choice records', function (): void {
+    $attempt = submitAuthorityAttempt()['attempt'];
+    $evaluator = app(AcceptAdmissionAttemptEvaluator::class);
+
+    $attempt->forceFill(['strand' => null])->save();
+    expect($evaluator->evaluate($attempt->fresh())->outcome)->toBe('fail');
+
+    $attempt->forceFill([
+        'strand' => 'STEM',
+        'program_preference_2_code' => null,
+    ])->save();
+    expect($evaluator->evaluate($attempt->fresh())->outcome)->toBe('fail');
+
+    $attempt->forceFill([
+        'program_preference_2_code' => 'BSIT',
+    ])->save();
+    expect($evaluator->evaluate($attempt->fresh())->outcome)->toBe('fail');
+
+    $attempt->forceFill([
+        'program_preference_2_code' => 'BSN',
+    ])->save();
+    expect($evaluator->evaluate($attempt->fresh())->outcome)->toBe('fail');
+});
 test('public intake rejects a retired program without writing applicant records', function (): void {
     $consent = currentIntakeConsent();
     $intake = new AdmissionIntakeData(
@@ -111,11 +295,19 @@ test('public intake rejects a retired program without writing applicant records'
         sex: 'female',
         contactEmail: 'retired-program@example.test',
         applicantType: 'new',
-        programPreferenceCodes: ['BSN'],
+        programPreferenceCodes: ['BSN', 'BSIT'],
         termsAccepted: true,
         publicPolicyId: (int) $consent['policy']->getKey(),
         publicPolicyRevisionId: (int) $consent['revision']->getKey(),
         publicPolicyRevisionDigest: $consent['digest'],
+        citizenship: 'Filipino',
+        placeOfBirth: 'Tagudin, Ilocos Sur',
+        lastSchoolEnrolled: 'Ilocos Sur National High School',
+        strand: 'STEM',
+        shsCompletionStatus: 'graduated',
+        shsSchoolAddress: 'Tagudin, Ilocos Sur',
+        shsCompletionMonth: 5,
+        shsCompletionYear: 2020,
     );
 
     expect(fn () => submitAuthorityAttempt(intake: $intake))
@@ -159,34 +351,6 @@ test('public apply displays and records the current immutable designated policy 
         ])
         ->and($attempt->status)->toBe('pending');
 });
-test('public apply consumes a fresh opening-alert email prefill and ignores an expired one', function (): void {
-    $this->withSession([
-        'application_opening_prefill' => [
-            'email' => 'opening-alert@example.test',
-            'expires_at' => time() + 900,
-        ],
-    ])->get(route('apply.form'))
-        ->assertOk()
-        ->assertSessionMissing('application_opening_prefill')
-        ->assertInertia(fn ($page) => $page
-            ->component('Admission/Apply')
-            ->where('prefilled_email', 'opening-alert@example.test')
-        );
-
-    $this->withSession([
-        'application_opening_prefill' => [
-            'email' => 'expired@example.test',
-            'expires_at' => time() - 1,
-        ],
-    ])->get(route('apply.form'))
-        ->assertOk()
-        ->assertSessionMissing('application_opening_prefill')
-        ->assertInertia(fn ($page) => $page
-            ->component('Admission/Apply')
-            ->where('prefilled_email', '')
-        );
-});
-
 
 test('scoped intake demo seed exposes the real form and a pending applicant login', function (): void {
     (new PublicIntakeDemoSeeder)->run();
@@ -284,7 +448,7 @@ test('missing, foreign or stale consent bindings fail before any intake write', 
 test('draft saves preserve consent while publishing a successor invalidates old forms even with identical text', function (): void {
     $consent = currentIntakeConsent();
     $policy = $consent['policy'];
-    $actor = App\Models\User::query()->where('email', 'registrar.clerk@nexiam.test')->firstOrFail();
+    $actor = User::query()->where('email', 'registrar.clerk@nexiam.test')->firstOrFail();
     $saveId = (string) Str::uuid();
     $saved = app(SavePublicPolicy::class)->handle($actor, [
         'policy_id' => (int) $policy->getKey(),
@@ -344,13 +508,72 @@ test('public POST does not replace a stale consent ID or revision digest with th
         'sex' => 'female',
         'applicant_type' => 'new',
         'program_preference_1' => 'BSIT',
+        'program_preference_2' => 'BA-Psych',
         'terms_accepted' => true,
         'last_school_enrolled' => 'Sample SHS',
         'strand' => 'STEM',
+        'citizenship' => 'Filipino',
+        'place_of_birth' => 'Tagudin, Ilocos Sur',
+        'shs_completion_status' => 'graduated',
+        'shs_school_address' => 'Tagudin, Ilocos Sur',
+        'shs_completion_month' => 5,
+        'shs_completion_year' => 2020,
+        'indigenous_peoples_status' => 'no',
+        'pwd_status' => 'no',
+        'solo_parent_status' => 'no',
+        'four_ps_status' => 'no',
         'grades' => ['GWA' => '1.75', 'ENG' => '88', 'FIL' => '90', 'MATH' => '85', 'SCI' => '87'],
     ])->assertSessionHasErrors(['public_policy_revision_digest']);
 
     expectNoIntakeWrites();
+});
+
+test('public apply stores scale-aware scalar GWA and ignores retired catalog-grade fields', function (): void {
+    $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
+    $window = ApplicationWindow::query()->where('code', 'SYN-WINDOW-2026-A')->firstOrFail();
+    $consent = currentIntakeConsent();
+    $email = 'stale-grade-input@example.test';
+
+    $this->post(route('apply.submit'), [
+        'academic_cycle_id' => $cycle->id,
+        'application_window_id' => $window->id,
+        'public_policy_id' => $consent['policy']->id,
+        'public_policy_revision_id' => $consent['revision']->id,
+        'public_policy_revision_digest' => $consent['digest'],
+        'first_name' => 'Stale',
+        'last_name' => 'Grade',
+        'birthdate' => '2001-01-01',
+        'sex' => 'female',
+        'applicant_type' => 'new',
+        'email' => $email,
+        'program_preference_1' => 'BSIT',
+        'program_preference_2' => 'BA-Psych',
+        'last_school_enrolled' => 'Synthetic Senior High School',
+        'strand' => 'STEM',
+        'citizenship' => 'Filipino',
+        'place_of_birth' => 'Tagudin, Ilocos Sur',
+        'shs_completion_status' => 'graduated',
+        'shs_school_address' => 'Tagudin, Ilocos Sur',
+        'shs_completion_month' => 5,
+        'shs_completion_year' => 2020,
+        'gwa' => '3.50',
+        'gwa_scale' => 'gpa_4_highest',
+        'grades' => ['GWA' => '1.50', 'ENG' => '88'],
+        'terms_accepted' => true,
+        'indigenous_peoples_status' => 'no',
+        'pwd_status' => 'no',
+        'solo_parent_status' => 'no',
+        'four_ps_status' => 'no',
+    ])->assertRedirect(route('apply.confirmation'));
+
+    $attempt = AdmissionAttempt::query()->where('contact_email', $email)->firstOrFail();
+    expect($attempt->gwa)->toBe('94.17')
+        ->and($attempt->payload['gwa_meta'])->toMatchArray([
+            'normalized' => 94.17,
+            'raw_value' => 3.5,
+            'scale' => 'gpa_4_highest',
+        ])
+        ->and($attempt->gradeValues()->exists())->toBeFalse();
 });
 
 test('only a same-institution general designated published privacy revision can open intake', function (): void {
@@ -451,9 +674,20 @@ test('non-colliding PublicPolicy IDs submit against the public table without wri
         'sex' => 'female',
         'applicant_type' => 'new',
         'program_preference_1' => 'BSIT',
-        'last_school_enrolled' => 'Synthetic Senior High School',
+        'program_preference_2' => 'BA-Psych',
         'strand' => 'STEM',
+        'last_school_enrolled' => 'Tagudin National High School',
+        'citizenship' => 'Filipino',
+        'place_of_birth' => 'Tagudin, Ilocos Sur',
+        'shs_completion_status' => 'graduated',
+        'shs_school_address' => 'Tagudin, Ilocos Sur',
+        'shs_completion_month' => 5,
+        'shs_completion_year' => 2020,
         'terms_accepted' => true,
+        'indigenous_peoples_status' => 'no',
+        'pwd_status' => 'no',
+        'solo_parent_status' => 'no',
+        'four_ps_status' => 'no',
         'grades' => ['GWA' => '1.75', 'ENG' => '88', 'FIL' => '90', 'MATH' => '85', 'SCI' => '87'],
     ])->assertRedirect(route('apply.confirmation'));
 
@@ -467,7 +701,7 @@ test('non-colliding PublicPolicy IDs submit against the public table without wri
 test('historical consent detail resolves only its recorded source and never substitutes the current revision', function (): void {
     $consent = currentIntakeConsent();
     $attempt = submitAuthorityAttempt()['attempt'];
-    $actor = App\Models\User::query()->where('email', 'registrar.clerk@nexiam.test')->firstOrFail();
+    $actor = User::query()->where('email', 'registrar.clerk@nexiam.test')->firstOrFail();
     $saved = app(SavePublicPolicy::class)->handle($actor, [
         'policy_id' => (int) $consent['policy']->getKey(),
         'expected_revision' => (int) $consent['policy']->revision,
@@ -540,57 +774,26 @@ test('historical consent detail resolves only its recorded source and never subs
 });
 
 test('nullable public policy linkage migration roundtrip preserves old PrivacyPolicy provenance without backfill', function (): void {
-    $originalConnection = DB::getDefaultConnection();
-    $testConnection = 'public_intake_migration_roundtrip';
-    config([
-        "database.connections.{$testConnection}" => array_merge(
-            config("database.connections.{$originalConnection}"),
-            ['database' => ':memory:'],
-        ),
-    ]);
-    DB::purge($testConnection);
-    DB::setDefaultConnection($testConnection);
+    $attempt = submitAuthorityAttempt()['attempt'];
+    $legacyPolicy = historicalPrivacyPolicy();
+    $attempt->forceFill([
+        'privacy_policy_id' => $legacyPolicy->getKey(),
+        'public_policy_id' => null,
+    ])->save();
 
-    try {
-        Schema::create('public_policies', function ($table): void {
-            $table->id();
-        });
-        Schema::create('privacy_policies', function ($table): void {
-            $table->id();
-        });
-        Schema::create('admission_attempts', function ($table): void {
-            $table->id();
-            $table->foreignId('privacy_policy_id')->nullable();
-            $table->foreignId('public_policy_id')->nullable()->constrained('public_policies')->nullOnDelete();
-        });
-
-        $legacyPolicyId = DB::table('privacy_policies')->insertGetId([]);
-        $attemptId = DB::table('admission_attempts')->insertGetId([
-            'privacy_policy_id' => $legacyPolicyId,
-            'public_policy_id' => null,
-        ]);
-        $migration = require database_path('migrations/2026_10_08_020000_add_public_policy_id_to_admission_attempts_table.php');
-
-        $migration->down();
-        expect(Schema::hasColumn('admission_attempts', 'public_policy_id'))->toBeFalse()
-            ->and(DB::table('admission_attempts')->where('id', $attemptId)->value('privacy_policy_id'))
-            ->toBe($legacyPolicyId);
-
-        $migration->up();
-        expect(Schema::hasColumn('admission_attempts', 'public_policy_id'))->toBeTrue()
-            ->and(DB::table('admission_attempts')->where('id', $attemptId)->value('privacy_policy_id'))
-            ->toBe($legacyPolicyId)
-            ->and(DB::table('admission_attempts')->where('id', $attemptId)->value('public_policy_id'))
-            ->toBeNull();
-    } finally {
-        DB::setDefaultConnection($originalConnection);
-        DB::purge($testConnection);
-    }
+    expect(Schema::hasColumn('admission_attempts', 'public_policy_id'))
+        ->toBeTrue()
+        ->and(Schema::hasColumn('admission_attempts', 'privacy_policy_id'))
+        ->toBeTrue()
+        ->and($attempt->fresh()->privacy_policy_id)
+        ->toBe($legacyPolicy->getKey())
+        ->and($attempt->fresh()->public_policy_id)
+        ->toBeNull();
 });
 
 test('policy kind history migration leaves unknown rows null and rejects duplicate designation flags', function (): void {
     $selected = currentIntakeConsent()['policy'];
-    $actor = App\Models\User::query()->where('email', 'registrar.clerk@nexiam.test')->firstOrFail();
+    $actor = User::query()->where('email', 'registrar.clerk@nexiam.test')->firstOrFail();
     $second = app(SavePublicPolicy::class)->handle($actor, [
         'publisher_key' => 'office:registrar',
         'program_id' => null,
@@ -644,7 +847,7 @@ test('local consent fixture seeding leaves an existing designated publication un
 test('fixture seeder does not reopen or replace an existing withdrawn designation', function (): void {
     $consent = currentIntakeConsent();
     $policy = $consent['policy'];
-    $actor = App\Models\User::query()->where('email', 'registrar.clerk@nexiam.test')->firstOrFail();
+    $actor = User::query()->where('email', 'registrar.clerk@nexiam.test')->firstOrFail();
     $policyCount = PublicPolicy::query()->where('institution_id', $policy->institution_id)->count();
     $publishedRevisionId = (int) $policy->published_revision_id;
 

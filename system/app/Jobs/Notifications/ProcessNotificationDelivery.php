@@ -463,6 +463,7 @@ class ProcessNotificationDelivery implements ShouldQueue
         if (in_array($delivery->event_type, [
             'admission.office_inquiry_message.v1',
             'admission.case_message_sent.v1',
+            'communications.office_coordination_message.v1',
         ], true)) {
             $domains[] = 'messaging';
         }

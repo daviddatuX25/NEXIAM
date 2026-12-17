@@ -8,7 +8,6 @@ use App\Assessment\Support\TestKitEligibility;
 use App\Authorization\CapabilityAuthorizer;
 use App\Authorization\CapabilityCatalog;
 use App\Foundation\Actions\RecordAuditEvent;
-use App\Models\Admission\AdmissionAttempt;
 use App\Models\Assessment\AssessmentRawResultRevision;
 use App\Models\Assessment\AssessmentScoringRun;
 use App\Models\Assessment\TestInstrumentVersion;
@@ -94,7 +93,7 @@ class BindAssessmentAdministration
             $attempt = $lockedAssignment->admissionAttempt;
             $cycle = $lockedAssignment->examSession?->academicCycle;
             if (! $lockedAssignment->isActive() || $attempt === null || $cycle === null
-                || $attempt->status !== AdmissionAttempt::STATUS_ACCEPTED
+                || ! $attempt->canContinueExistingExamSitting($lockedAssignment)
                 || (int) $attempt->id !== (int) $lockedAssignment->admission_attempt_id
                 || (int) $session->id !== (int) $lockedAssignment->exam_session_id
                 || (int) $attempt->institution_id !== (int) $cycle->institution_id

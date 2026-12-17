@@ -1,0 +1,472 @@
+{
+  "domain": "omr",
+  "slice": "authoring",
+  "routes": [
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/exam-materials/answer-sheet",
+      "name": "setup.exam-materials.answer-sheet",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@index",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0273",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/exam-materials/answer-sheets",
+      "name": "setup.exam-materials.answer-sheets.index",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@index",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0274",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/answer-sheets",
+      "name": "setup.exam-materials.answer-sheets.store",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@create",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0275",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/exam-materials/answer-sheets/import",
+      "name": "setup.exam-materials.answer-sheets.import",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@import",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0276",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/exam-materials/answer-sheets/versions/{templateVersion}/export",
+      "name": "setup.exam-materials.answer-sheets.export.version",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@exportVersion",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0277",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/exam-materials/answer-sheets/{draft}",
+      "name": "setup.exam-materials.answer-sheets.update",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@studio",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0278",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "setup/exam-materials/answer-sheets/{draft}",
+      "name": "setup.exam-materials.answer-sheets.destroy",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@destroy",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0279",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/exam-materials/answer-sheets/{draft}/edit",
+      "name": "setup.exam-materials.answer-sheets.edit",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@show",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0280",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/exam-materials/answer-sheets/{draft}/export",
+      "name": "setup.exam-materials.answer-sheets.export.draft",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@exportDraft",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0281",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/studio/{draft?}",
+      "name": "setup.omr.studio",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@studioDirect",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0344",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates/canonical/diagnostics",
+      "name": "setup.omr.templates.canonical.diagnostics",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@diagnostics",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0349",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@studioDirect",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0350",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/assets/{asset}",
+      "name": "setup.omr.templates.canonical.drafts.assets.show",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@asset",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0351",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/booklet-options",
+      "name": "setup.omr.templates.canonical.drafts.booklet_options",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@bookletOptions",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0352",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/compile",
+      "name": "setup.omr.templates.canonical.drafts.compile",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@compile",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0354",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/compose",
+      "name": "setup.omr.templates.canonical.drafts.compose",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@compose",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0355",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/mapping",
+      "name": "setup.omr.templates.canonical.drafts.mapping",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@mapping",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0356",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/marker-profile/{profile}",
+      "name": "setup.omr.templates.canonical.drafts.marker_profile",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@selectMarkerProfile",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0357",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/materialize",
+      "name": "setup.omr.templates.canonical.drafts.materialize",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@materialize",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0358",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/overlay",
+      "name": "setup.omr.templates.canonical.drafts.overlay",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@overlay",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0359",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/pages",
+      "name": "setup.omr.templates.canonical.drafts.pages.update",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@updatePages",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0360",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/preview",
+      "name": "setup.omr.templates.canonical.drafts.preview",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@preview",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0361",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/source/ingest",
+      "name": "setup.omr.templates.canonical.drafts.source.ingest",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@ingest",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr",
+        "throttle:10,1"
+      ],
+      "path": null,
+      "route_id": "R0362",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/source/ingest/cancel",
+      "name": "setup.omr.templates.canonical.drafts.source.cancel",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@cancelSourceRun",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0363",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/source/ingest/run",
+      "name": "setup.omr.templates.canonical.drafts.source.run",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@sourceRun",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0364",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/source/pages/confirm",
+      "name": "setup.omr.templates.canonical.drafts.source.pages.confirm",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@confirmPages",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0365",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/source/rectify",
+      "name": "setup.omr.templates.canonical.drafts.source.rectify",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@rectify",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0366",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/studio",
+      "name": "setup.omr.templates.canonical.drafts.studio",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@studio",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0367",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/canonical/drafts/{draft}/verification-runs",
+      "name": "setup.omr.templates.canonical.drafts.verification_runs.start",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@digitalVerification",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0368",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "setup/omr/templates/{templateVersion}/activate",
+      "name": "setup.omr.templates.canonical.activate",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@activate",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0389",
+      "audit_domain": "omr"
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "setup/omr/templates/{templateVersion}/native/template.json",
+      "name": "setup.omr.templates.native_template",
+      "action": "App\\Http\\Controllers\\Setup\\OmrCanonicalTemplateController@nativeTemplate",
+      "middleware": [
+        "web",
+        "auth",
+        "capability:guidance.scoring.omr"
+      ],
+      "path": null,
+      "route_id": "R0394",
+      "audit_domain": "omr"
+    }
+  ]
+}

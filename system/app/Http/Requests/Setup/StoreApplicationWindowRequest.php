@@ -24,6 +24,9 @@ class StoreApplicationWindowRequest extends FormRequest
             'opens_at' => ['required', 'date'],
             'closes_at' => ['required', 'date', 'after:opens_at'],
             'status' => ['required', Rule::in(['draft', 'published', 'closed'])],
+            'exam_scheduling_requires_acceptance' => ['sometimes', 'boolean'],
+            'window_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'expected_version' => ['sometimes', 'nullable', 'integer', 'min:1'],
         ];
     }
 }

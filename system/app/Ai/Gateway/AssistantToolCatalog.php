@@ -9,6 +9,7 @@ use App\Application\Capabilities\CapabilityDefinitions;
 use App\Application\Capabilities\CapabilityKind;
 use App\Authorization\CapabilityAuthorizer;
 use App\Models\Ai\XiamInstitutionPolicy;
+use App\Models\Ai\XiamTaskGrant;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
@@ -27,8 +28,10 @@ final class AssistantToolCatalog
     /**
      * @param  array<AssistantToolDefinition|CapabilityDefinition>|null  $definitions
      */
-    public function __construct(?array $definitions = null)
-    {
+    public function __construct(
+        ?array $definitions = null,
+        private readonly ?ToolPolicyGate $policyGate = null,
+    ) {
         $entries = $definitions ?? CapabilityDefinitions::all();
         foreach ($entries as $entry) {
             if ($entry instanceof CapabilityDefinition) {
@@ -146,6 +149,89 @@ final class AssistantToolCatalog
         }
 
         return $allowed;
+    }
+
+    /**
+     * Return the currently effective tools for one actor and invocation without
+     * changing grant or domain state.
+     *
+     * @return list<AssistantToolDefinition>
+     */
+    public function effectiveForActor(
+        User $actor,
+        InvocationContext $context,
+        CapabilityAuthorizer $authorizer,
+    ): array {
+        if ((string) $actor->getAuthIdentifier() !== $context->actorId
+            || $context->actorType === 'public') {
+            return [];
+        }
+
+        try {
+            $policyGate = $this->policyGate ?? app(ToolPolicyGate::class);
+            $envelope = $policyGate->resolveEnvelope($context, $actor);
+            $grantAllowlist = $this->grantAllowlistForContext($actor, $context);
+            if ($grantAllowlist === false) {
+                return [];
+            }
+
+            $effective = [];
+            foreach ($this->forActor($actor, $context, $authorizer) as $tool) {
+                if (! $policyGate->allowsTool($envelope, $tool, $context->institutionId)) {
+                    continue;
+                }
+
+                if ($grantAllowlist !== null && ! in_array($tool->id(), $grantAllowlist, true)) {
+                    continue;
+                }
+
+                $effective[] = $tool;
+            }
+
+            return $effective;
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * `false` means a present grant is unusable; `null` means no grant was bound.
+     *
+     * @return list<string>|false|null
+     */
+    private function grantAllowlistForContext(User $actor, InvocationContext $context): array|false|null
+    {
+        if ($context->grantId === null || $context->grantId === '') {
+            return null;
+        }
+
+        try {
+            $grant = XiamTaskGrant::query()->find($context->grantId);
+        } catch (Throwable) {
+            return false;
+        }
+
+        if ($grant === null
+            || ! $grant->isUsable()
+            || (string) $grant->actor_id !== $context->actorId
+            || (string) $grant->actor_id !== (string) $actor->getAuthIdentifier()
+            || (string) $grant->actor_type !== $context->actorType
+            || (string) $grant->context_epoch !== $context->contextEpoch
+            || (string) $grant->surface_key !== $context->actorType
+            || ($grant->institution_id !== null
+                && (int) $grant->institution_id !== $context->institutionId)
+            || ($grant->session_id !== null
+                && (string) $grant->session_id !== (string) $context->browserSessionId)) {
+            return false;
+        }
+
+        $allowlist = $grant->allowed_capability_ids;
+
+        return is_array($allowlist)
+            && array_is_list($allowlist)
+            && ! array_filter($allowlist, static fn (mixed $id): bool => ! is_string($id))
+            ? $allowlist
+            : false;
     }
 
     private function isToolAuthorized(

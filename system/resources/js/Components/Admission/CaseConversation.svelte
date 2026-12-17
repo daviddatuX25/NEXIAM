@@ -5,6 +5,7 @@
     import { Button } from '@/Components/ui/button';
     import { Textarea } from '@/Components/ui/textarea';
     import { csrfHeaders, newIdempotencyKey } from '@/lib/utils.js';
+    import { formatManilaDateTime } from '@/lib/date-utils';
     import {
         capturePendingCaseMessage,
         caseConversationBackoffMs,
@@ -15,6 +16,10 @@
         type CaseConversationMessage,
         type CaseConversationSnapshot,
     } from '@/lib/case-conversation';
+    import type {
+        HeaderOwner,
+        ConversationHeaderState,
+    } from '@/lib/conversation-header';
 
     type AccessState = 'available' | 'session_expired' | 'access_lost';
     type SendState =
@@ -51,6 +56,12 @@
         readUrl,
         principalContext = null,
         attemptContext = null,
+        embedded = false,
+        onNavigationStateChange = () => {},
+        headerOwner = 'workspace',
+        headerContextKey = '',
+        onHeaderStateChange = () => {},
+        onSnapshotChange = () => {},
     } = $props<{
         initial: CaseConversationSnapshot;
         snapshotUrl: string;
@@ -58,6 +69,15 @@
         readUrl: string;
         principalContext?: string | number | null;
         attemptContext?: string | number | null;
+        embedded?: boolean;
+        onNavigationStateChange?: (state: {
+            source: string;
+            locked: boolean;
+        }) => void;
+        headerOwner?: HeaderOwner;
+        headerContextKey?: string;
+        onHeaderStateChange?: (state: ConversationHeaderState) => void;
+        onSnapshotChange?: (snapshot: CaseConversationSnapshot) => void;
     }>();
 
     const capturedInitial = untrack(() => initial);
@@ -81,6 +101,28 @@
     let readBusy = $state(false);
     let readRetryRequested = false;
     let sendBusy = $state(false);
+    $effect(() => {
+        if (headerOwner !== 'messages' || !headerContextKey) return;
+        const currentConv = conversation;
+        const isBusy = snapshotBusy;
+        const readable = canRead && isVisible();
+        untrack(() => {
+            onHeaderStateChange({
+                key: headerContextKey,
+                status: currentConv?.thread?.status ?? null,
+                available: accessState === 'available' && currentConv !== null,
+                actions: [
+                    {
+                        id: 'refresh',
+                        label: 'Refresh',
+                        disabled: isBusy || !readable,
+                        run: () => void requestCatchup(),
+                    },
+                ],
+                handling: null,
+            });
+        });
+    });
     let atBottom = $state(true);
     let newMessageCount = $state(0);
     let abandonRequested = $state(false);
@@ -184,6 +226,15 @@
             conversation?.thread.can_send === true,
     );
 
+    $effect(() => {
+        const state = {
+            source: 'case',
+            locked: Boolean(
+                draft.trim() || pending || sendBusy || readRetryRequested,
+            ),
+        };
+        untrack(() => onNavigationStateChange(state));
+    });
     $effect(() => {
         const nextInitial = initial;
         const nextPrincipal = effectivePrincipal(
@@ -1606,8 +1657,7 @@
     }
 
     function messageTime(createdAt: string): string {
-        const date = new Date(createdAt);
-        return Number.isNaN(date.getTime()) ? createdAt : date.toLocaleString();
+        return `${formatManilaDateTime(createdAt)} PHT`;
     }
 
     function onVisibilityChange(): void {
@@ -1707,7 +1757,9 @@
 </script>
 
 <section
-    class="border-border/70 bg-card/80 min-w-0 space-y-4 rounded-xl border p-3 shadow-sm sm:p-5"
+    class={embedded
+        ? 'bg-card flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-3 sm:p-4'
+        : 'border-border/70 bg-card/80 min-w-0 space-y-4 rounded-xl border p-3 shadow-sm sm:p-5'}
     aria-label="Case conversation"
 >
     {#if accessState === 'session_expired'}
@@ -1726,68 +1778,82 @@
             This conversation is no longer available.
         </div>
     {:else if conversation}
-        <header
-            class="border-border/70 flex min-w-0 flex-col gap-3 border-b pb-4 sm:flex-row sm:items-start sm:justify-between"
-        >
-            <div class="min-w-0 space-y-1">
-                <h2
-                    class="text-base font-semibold tracking-tight break-words sm:text-lg"
-                >
-                    {conversation.thread.subject}
-                </h2>
-                <div class="flex flex-wrap items-center gap-1.5">
-                    {#if conversation.thread.thread_type === 'internal_ph_guidance'}
-                        <span
-                            class="inline-flex items-center gap-1 rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300"
+        {#if headerOwner !== 'messages'}
+            <header
+                class="border-border/70 flex min-w-0 flex-col gap-3 border-b pb-4 sm:flex-row sm:items-start sm:justify-between"
+            >
+                {#if !embedded}
+                    <div class="min-w-0 space-y-1">
+                        <h2
+                            class="text-base font-semibold tracking-tight break-words sm:text-lg"
                         >
-                            <Lock class="size-3" />
-                            Staff discussion · Guidance and academic staff
-                        </span>
-                    {:else if conversation.thread.thread_type === 'applicant_office_inquiry'}
+                            {conversation.thread.subject}
+                        </h2>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            {#if conversation.thread.thread_type === 'internal_ph_guidance'}
+                                <span
+                                    class="inline-flex items-center gap-1 rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300"
+                                >
+                                    <Lock class="size-3" />
+                                    Staff discussion · Guidance and academic staff
+                                </span>
+                            {:else if conversation.thread.thread_type === 'applicant_office_inquiry'}
+                                <span
+                                    class="text-primary border-primary/20 bg-primary/5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium"
+                                >
+                                    <Lock class="size-3" />
+                                    {conversation.thread.office_label ??
+                                        'Office inquiry'}
+                                </span>
+                            {:else}
+                                <span
+                                    class="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:text-emerald-300"
+                                >
+                                    <UserCheck class="size-3" />
+                                    With applicant · Applicant-visible
+                                </span>
+                            {/if}
+                            {#if conversation.thread.program_code}
+                                <span
+                                    class="border-border bg-muted/40 text-muted-foreground inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium"
+                                >
+                                    Program {conversation.thread.program_code}
+                                </span>
+                            {/if}
+                        </div>
+                    </div>
+                {/if}
+                <details open={!embedded} class={embedded ? 'ml-auto' : ''}>
+                    <summary
+                        class:hidden={!embedded}
+                        class="border-border min-h-11 cursor-pointer rounded-md border px-3 py-2 text-sm font-medium"
+                        >Conversation options</summary
+                    >
+                    <div class="flex shrink-0 items-center gap-2 self-start">
                         <span
-                            class="text-primary border-primary/20 bg-primary/5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium"
+                            class="border-border bg-background text-muted-foreground inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium capitalize"
                         >
-                            <Lock class="size-3" />
-                            {conversation.thread.office_label ?? 'Office inquiry'}
+                            {conversation.thread.status.replace('_', ' ')}
                         </span>
-                    {:else}
-                        <span
-                            class="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:text-emerald-300"
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            class="min-h-11 gap-1.5 px-2.5 text-xs"
+                            disabled={snapshotBusy || !canRead || !isVisible()}
+                            onclick={() => void requestCatchup()}
                         >
-                            <UserCheck class="size-3" />
-                            With applicant · Applicant-visible
-                        </span>
-                    {/if}
-                    {#if conversation.thread.program_code}
-                        <span
-                            class="border-border bg-muted/40 text-muted-foreground inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium"
-                        >
-                            Program {conversation.thread.program_code}
-                        </span>
-                    {/if}
-                </div>
-            </div>
-            <div class="flex shrink-0 items-center gap-2 self-start">
-                <span
-                    class="border-border bg-background text-muted-foreground inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium capitalize"
-                >
-                    {conversation.thread.status.replace('_', ' ')}
-                </span>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    class="gap-1.5 h-8 px-2.5 text-xs"
-                    disabled={snapshotBusy || !canRead || !isVisible()}
-                    onclick={() => void requestCatchup()}
-                >
-                    <RefreshCw class="size-3.5" />
-                    <span>Refresh</span>
-                </Button>
-            </div>
-        </header>
+                            <RefreshCw class="size-3.5" />
+                            <span>Refresh</span>
+                        </Button>
+                    </div>
+                </details>
+            </header>
+        {/if}
 
         {#if stale || conversation.unread_count > 0}
-            <div class="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
+            <div
+                class="text-muted-foreground flex flex-wrap items-center gap-2 text-xs"
+            >
                 {#if stale}
                     <span role="status"
                         >{staleCopy ||
@@ -1819,7 +1885,7 @@
 
         <div
             bind:this={messageListElement}
-            class="border-border/70 bg-background/70 focus-visible:ring-ring max-h-[min(55vh,32rem)] min-h-40 overflow-y-auto overscroll-contain rounded-lg border p-3 focus-visible:ring-2 focus-visible:outline-none sm:p-4"
+            class={`border-border/70 bg-background/70 focus-visible:ring-ring overflow-y-auto overscroll-contain rounded-lg border p-3 focus-visible:ring-2 focus-visible:outline-none sm:p-4 ${embedded ? 'min-h-0 flex-1' : 'max-h-[min(55vh,32rem)] min-h-40'}`}
             tabindex="0"
             role="region"
             aria-label="Conversation messages"
@@ -1888,7 +1954,8 @@
 
         {#if canSend || pending}
             <form
-                class="border-border/70 space-y-3 border-t pt-4"
+                data-tour="messages-composer"
+                class="border-border/70 shrink-0 space-y-3 border-t pt-4"
                 onsubmit={(event) => {
                     event.preventDefault();
                     void submitMessage();
@@ -1898,7 +1965,14 @@
                     <div class="space-y-1">
                         <label
                             for="case-conversation-reply"
-                            class="text-sm font-medium">{conversation.thread.thread_type === 'internal_ph_guidance' ? 'Write to staff only' : conversation.thread.thread_type === 'applicant_support' ? 'Write to applicant' : 'Your message'}</label
+                            class="text-sm font-medium"
+                            >{conversation.thread.thread_type ===
+                            'internal_ph_guidance'
+                                ? 'Write to staff only'
+                                : conversation.thread.thread_type ===
+                                    'applicant_support'
+                                  ? 'Write to applicant'
+                                  : 'Your message'}</label
                         >
                         <Textarea
                             id="case-conversation-reply"
@@ -1907,14 +1981,17 @@
                             maxlength={4000}
                             disabled={pending !== null || sendBusy}
                             aria-describedby="case-conversation-composer-help"
-                            placeholder={conversation.thread.thread_type === 'internal_ph_guidance' ? 'Write to staff only… (Ctrl+Enter to send)' : conversation.thread.thread_type === 'applicant_support' ? 'Write to applicant… (Ctrl+Enter to send)' : 'Write a message… (Ctrl+Enter to send)'}
+                            placeholder={conversation.thread.thread_type ===
+                            'internal_ph_guidance'
+                                ? 'Write to staff only… (Ctrl+Enter to send)'
+                                : conversation.thread.thread_type ===
+                                    'applicant_support'
+                                  ? 'Write to applicant… (Ctrl+Enter to send)'
+                                  : 'Write a message… (Ctrl+Enter to send)'}
                             class="min-h-24 resize-y"
                             onkeydown={handleComposerKeydown}
                         />
-                        <p
-                            id="case-conversation-composer-help"
-                            class="sr-only"
-                        >
+                        <p id="case-conversation-composer-help" class="sr-only">
                             Press Enter for a new line. Press Ctrl+Enter or
                             Command+Enter to send.
                         </p>

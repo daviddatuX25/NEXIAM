@@ -1,16 +1,23 @@
 <?php
 
-use App\Assessment\Actions\AssembleTestKitPreparation;
+use App\Admission\Actions\AcceptAdmissionAttempt;
 use App\Assessment\Actions\ClearScores;
 use App\Assessment\Actions\RecordScores;
 use App\Assessment\Support\IndividualResultMutationFence;
 use App\Assessment\Support\ScoreBaseline;
 use App\Authorization\CapabilityCatalog;
-use App\Examination\Actions\CreateDirectAssessmentCohort;
 use App\Models\Admission\AdmissionAttempt;
+use App\Models\Assessment\AssessmentConversionRevision;
+use App\Models\Assessment\AssessmentNormPackageVersion;
+use App\Models\Assessment\AssessmentRawResultRevision;
+use App\Models\Assessment\GradingSession;
+use App\Models\Assessment\ScoreRecord;
+use App\Models\Assessment\TestInstrumentMetric;
 use App\Models\Assessment\TestKit;
 use App\Models\Assessment\TestKitVersion;
 use App\Models\Examination\AssessmentAdministration;
+use App\Models\Examination\ExamAssignment;
+use App\Models\Examination\ExamSession;
 use App\Models\Foundation\AcademicCycle;
 use App\Models\User;
 use Database\Seeders\FoundationalScoringSeeder;
@@ -203,7 +210,7 @@ test('independent applicant rows have isolated baselines and writes to one row d
     $preparation = $kit->preparations()->where('state', 'preparing')->firstOrFail();
     $normId = (int) $preparation->norm_package_version_id;
 
-    $version = app(AssembleTestKitPreparation::class)->handle($this->guidance, (int) $kit->id, [
+    $version = app(\App\Assessment\Actions\AssembleTestKitPreparation::class)->handle($this->guidance, (int) $kit->id, [
         'preparation_id' => (int) $preparation->id,
         'expected_revision' => (int) $preparation->revision,
         'idempotency_key' => (string) Str::uuid(),
@@ -216,7 +223,7 @@ test('independent applicant rows have isolated baselines and writes to one row d
     ])->save();
 
     $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
-    $created = app(CreateDirectAssessmentCohort::class)->handle(
+    $created = app(\App\Examination\Actions\CreateDirectAssessmentCohort::class)->handle(
         cycle: $cycle,
         attemptIds: AdmissionAttempt::query()->where('academic_cycle_id', $cycle->id)
             ->where('reference_code', 'like', 'APP-ICAT-2026-%')->take(2)->pluck('id')->all(),
@@ -330,7 +337,7 @@ test('session roster progress stats remain unfiltered when page filter is applie
     $preparation = $kit->preparations()->where('state', 'preparing')->firstOrFail();
     $normId = (int) $preparation->norm_package_version_id;
 
-    $version = app(AssembleTestKitPreparation::class)->handle($this->guidance, (int) $kit->id, [
+    $version = app(\App\Assessment\Actions\AssembleTestKitPreparation::class)->handle($this->guidance, (int) $kit->id, [
         'preparation_id' => (int) $preparation->id,
         'expected_revision' => (int) $preparation->revision,
         'idempotency_key' => (string) Str::uuid(),
@@ -346,7 +353,7 @@ test('session roster progress stats remain unfiltered when page filter is applie
     $attempts = AdmissionAttempt::query()->where('academic_cycle_id', $cycle->id)
         ->where('reference_code', 'like', 'APP-ICAT-2026-%')->take(3)->get();
 
-    $created = app(CreateDirectAssessmentCohort::class)->handle(
+    $created = app(\App\Examination\Actions\CreateDirectAssessmentCohort::class)->handle(
         cycle: $cycle,
         attemptIds: $attempts->pluck('id')->all(),
         actor: $this->guidance,

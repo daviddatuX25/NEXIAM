@@ -5,6 +5,7 @@ use App\Models\Foundation\Program;
 use App\Models\User;
 use App\Staffing\Actions\CreateStaffAccount;
 use App\Staffing\Actions\UpdateStaffAssignment;
+use App\Staffing\Data\StaffIdentityData;
 use Illuminate\Support\Str;
 
 function authorizeStaffSession(User $user): User
@@ -35,7 +36,7 @@ test('central office account creation discards academic assignments', function (
 
     $created = app(CreateStaffAccount::class)->handle(
         $hr,
-        'Central Office Staff',
+        new StaffIdentityData('Central', 'Office', 'Staff', null, null),
         'central-created@nexiam.test',
         ['institutional_admin'],
         'admin',
@@ -64,14 +65,12 @@ test('central office account update clears department and program assignments', 
     ]);
 
     $updated = app(UpdateStaffAssignment::class)->handle(
-        $hr,
-        $target,
-        $target->name,
-        $target->email,
-        'admin',
-        [$program->code],
+        actor: $hr,
+        target: $target,
+        email: $target->email,
+        office: 'admin',
+        programCodes: [$program->code],
     );
-
     expect($updated->staffProfile?->department_id)->toBeNull()
         ->and($updated->staffProfile?->program_codes)->toBe([]);
 });
@@ -110,7 +109,8 @@ test('central-office create request discards submitted program codes', function 
     $this->actingAs(authorizeStaffSession($hr))
         ->withSession(['auth.surface' => 'staff', 'auth.session_version' => 1])
         ->post(route('staff.personnel.store'), [
-            'name' => 'Registrar Staff',
+            'first_name' => 'Registrar',
+            'last_name' => 'Staff',
             'email' => 'registrar-created@nexiam.test',
             'roles' => ['registrar_clerk'],
             'office' => 'registrar',
@@ -132,7 +132,8 @@ test('support staff update succeeds when roles are omitted', function (): void {
     $this->actingAs(authorizeStaffSession($clerk))
         ->withSession(['auth.surface' => 'staff', 'auth.session_version' => 1])
         ->put(route('staff.personnel.update', $support), [
-            'name' => 'Updated Guidance Support',
+            'first_name' => 'Updated Guidance',
+            'last_name' => 'Support',
             'email' => $support->email,
             'password' => '',
         ])
@@ -161,7 +162,6 @@ test('central-office update request discards submitted program codes', function 
     $this->actingAs(authorizeStaffSession($hr))
         ->withSession(['auth.surface' => 'staff', 'auth.session_version' => 1])
         ->put(route('staff.personnel.update', $target), [
-            'name' => $target->name,
             'email' => $target->email,
             'password' => '',
             'office' => 'admin',
@@ -182,7 +182,6 @@ test('support role follows the selected Registrar or Guidance office on HR edits
     $this->actingAs(authorizeStaffSession($hr))
         ->withSession(['auth.surface' => 'staff', 'auth.session_version' => 1])
         ->put(route('staff.personnel.update', $support), [
-            'name' => $support->name,
             'email' => $support->email,
             'password' => '',
             'office' => 'registrar',

@@ -102,7 +102,10 @@
     </div>
   </div>
 {:else}
-  <div class="rounded-xl border border-border/70 bg-card p-4">
+  <div
+    class="rounded-xl border border-border/70 bg-card p-4"
+    data-walkthrough-blocker={running || result !== null ? 'true' : 'false'}
+  >
     <div class="flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 text-sm font-semibold text-foreground">
         <FlaskConical class="size-4" />

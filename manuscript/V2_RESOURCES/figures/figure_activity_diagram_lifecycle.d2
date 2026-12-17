@@ -1,0 +1,124 @@
+# NEXIAM 7-Step Operational Activity Lifecycle Diagram (D2 Source)
+# Reconciled to current OpenSpec authority and capstone defense standards
+direction: down
+
+classes: {
+  actor_box: {
+    shape: rectangle
+    style: {
+      fill: "#f8fafc"
+      stroke: "#1e293b"
+      stroke-width: 2
+      border-radius: 6
+      font-size: 18
+      bold: true
+      font-color: "#0f172a"
+    }
+  }
+  process_step: {
+    shape: rectangle
+    style: {
+      fill: "#ffffff"
+      stroke: "#2563eb"
+      stroke-width: 2
+      border-radius: 6
+      font-size: 24
+      font-color: "#0f172a"
+    }
+  }
+  decision_node: {
+    shape: diamond
+    style: {
+      fill: "#fefce8"
+      stroke: "#ca8a04"
+      stroke-width: 2
+      font-size: 18
+      font-color: "#713f12"
+    }
+  }
+  terminal_step: {
+    shape: rectangle
+    style: {
+      fill: "#f0fdf4"
+      stroke: "#16a34a"
+      stroke-width: 2
+      border-radius: 6
+      font-size: 24
+      bold: true
+      font-color: "#14532d"
+    }
+  }
+}
+
+
+step1: "STEP 1: APPLICATION & REGISTRAR REVIEW\nApplicant submits the form and SHS credentials\nRegistrar verifies records, requests corrections, or issues NOA" {
+  class: process_step
+}
+
+step2: "STEP 2: EXAM SCHEDULING\nGuidance sets room capacity and sessions\nEligible applicants receive a session and digital pass" {
+  class: process_step
+}
+
+step3: "STEP 3: EXAM CONDUCT & ATTENDANCE\nExaminees present a digital pass\nTesting staff verify identity and record attendance" {
+  class: process_step
+}
+
+step4: "STEP 4: SCORING\nGuidance binds the test kit and norm package\nThe system calculates raw scores and conversions" {
+  class: process_step
+}
+
+step5: "STEP 5: RELEASE DAY SCHEDULING\nGuidance schedules sessions and counselor capacity\nApplicants receive assigned appointment times" {
+  class: process_step
+}
+
+step6: "STEP 6: RELEASE DAY ADVISING\nCounselor reviews the advisory CMI and aptitude profile\nRecords advising notes and prepares the result sheet" {
+  class: process_step
+}
+
+step7: "STEP 7: ADMISSION CLEARANCE\nRegistrar verifies documents and scores\nConfirms clearance and issues a digital receipt" {
+  class: terminal_step
+}
+
+# Cross-cutting audit logging
+audit_log: "CROSS-CUTTING SHA-256 AUDIT LOGGING\nState transitions, score commits, attendance, and clearance are recorded in the audit chain" {
+  shape: rectangle
+  style: {
+    fill: "#f8fafc"
+    stroke: "#64748b"
+    stroke-dash: 4
+    stroke-width: 2
+    border-radius: 6
+    font-size: 16
+    font-color: "#334155"
+  }
+}
+
+step1 -> step2: "Application Accepted\nNOA Assigned" {
+  style: { stroke: "#2563eb"; stroke-width: 2; font-size: 18 }
+}
+
+step2 -> step3: "Schedule Locked\nPass Generated" {
+  style: { stroke: "#2563eb"; stroke-width: 2; font-size: 18 }
+}
+
+step3 -> step4: "Exam Concluded\nRoster Frozen" {
+  style: { stroke: "#2563eb"; stroke-width: 2; font-size: 18 }
+}
+
+step4 -> step5: "Scores Converted\nBatch Finalized" {
+  style: { stroke: "#2563eb"; stroke-width: 2; font-size: 18 }
+}
+
+step5 -> step6: "Release Scheduled\nQueue Assigned" {
+  style: { stroke: "#2563eb"; stroke-width: 2; font-size: 18 }
+}
+
+step6 -> step7: "Advising Completed\nResult Sheet Delivered" {
+  style: { stroke: "#16a34a"; stroke-width: 2; font-size: 18; bold: true }
+}
+
+step1 -> audit_log: "Audit Event" { style: { stroke: "#94a3b8"; stroke-dash: 3 } }
+step3 -> audit_log: "Audit Event" { style: { stroke: "#94a3b8"; stroke-dash: 3 } }
+step4 -> audit_log: "Audit Event" { style: { stroke: "#94a3b8"; stroke-dash: 3 } }
+step6 -> audit_log: "Audit Event" { style: { stroke: "#94a3b8"; stroke-dash: 3 } }
+step7 -> audit_log: "Audit Event" { style: { stroke: "#94a3b8"; stroke-dash: 3 } }

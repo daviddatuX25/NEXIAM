@@ -7,14 +7,10 @@ use App\Models\Foundation\Program;
 use App\Models\Foundation\ProgramQuota;
 use App\Models\Foundation\ProgramQuotaChange;
 use App\Models\User;
-use App\Notifications\NotificationDelivery;
-use App\Notifications\NotificationIntentDispatcher;
 use App\Setup\Actions\QuotaCommandConflict;
 use App\Setup\Actions\UpsertProgramQuota;
-use App\Setup\Actions\UpsertProgramQuotas;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
-use Spatie\Permission\PermissionRegistrar;
 
 function quotaTestCommand(User $actor, Program $program, AcademicCycle $cycle, int $slots, int $expectedVersion, ?string $key = null): ProgramQuotaChange
 {
@@ -115,7 +111,7 @@ test('revoked quota capability denies receipt replay and a closed cycle denies e
     $first = quotaTestCommand($programHead, $program, $cycle, 48, 0, $key);
     $programHead->syncRoles([]);
     $programHead->revokePermissionTo(CapabilityCatalog::PROGRAM_QUOTA_MANAGE);
-    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
     expect(fn () => quotaTestCommand($programHead, $program, $cycle, 48, 0, $key))
         ->toThrow(AuthorizationException::class);
     expect(ProgramQuotaChange::query()->whereKey($first->getKey())->exists())->toBeTrue();
@@ -194,15 +190,15 @@ test('ta-originated quota change creates aftercommit notice for assigned program
 
     $change = quotaTestCommand($guidance, $program, $cycle, 52, 0);
 
-    $delivery = NotificationDelivery::query()
+    $delivery = \App\Notifications\NotificationDelivery::query()
         ->where('event_type', 'admission.program_quota_changed.v1')
         ->where('recipient_type', User::class)
         ->where('recipient_id', $ph->id)
         ->first();
     expect($delivery)->not->toBeNull()
-        ->and($delivery->channel)->toBe(NotificationDelivery::CHANNEL_IN_APP);
+        ->and($delivery->channel)->toBe(\App\Notifications\NotificationDelivery::CHANNEL_IN_APP);
 
-    $selfDelivery = NotificationDelivery::query()
+    $selfDelivery = \App\Notifications\NotificationDelivery::query()
         ->where('event_type', 'admission.program_quota_changed.v1')
         ->where('recipient_type', User::class)
         ->where('recipient_id', $guidance->id)
@@ -216,9 +212,9 @@ test('notification dispatch failure does not undo an already committed quota rec
     $guidance = User::query()->where('email', 'guidance.counselor@nexiam.test')->firstOrFail();
     $program = Program::query()->where('code', 'BSN')->firstOrFail();
     $cycle = AcademicCycle::query()->where('code', 'SYN-CYCLE-2026')->firstOrFail();
-    $dispatcher = Mockery::mock(NotificationIntentDispatcher::class);
+    $dispatcher = Mockery::mock(\App\Notifications\NotificationIntentDispatcher::class);
     $dispatcher->shouldReceive('dispatch')->andThrow(new RuntimeException('Delivery domain failure'));
-    app()->instance(NotificationIntentDispatcher::class, $dispatcher);
+    app()->instance(\App\Notifications\NotificationIntentDispatcher::class, $dispatcher);
 
     $change = quotaTestCommand($guidance, $program, $cycle, 55, 0);
 
@@ -241,13 +237,13 @@ test('bulk quota command is atomic and all-or-nothing with deterministic member 
         ['program_id' => $bsit->id, 'slots' => 50, 'reason' => 'BSIT capacity', 'expected_version' => 0],
     ];
 
-    $changes = app(UpsertProgramQuotas::class)->handle($guidance, $cycle, $members, $bulkKey);
+    $changes = app(\App\Setup\Actions\UpsertProgramQuotas::class)->handle($guidance, $cycle, $members, $bulkKey);
     expect($changes)->toHaveCount(2)
         ->and(collect($changes)->firstWhere('program_quota_id', ProgramQuota::query()->where('program_id', $bsn->id)->where('academic_cycle_id', $cycle->id)->value('id'))->to_slots)->toBe(45)
         ->and(collect($changes)->firstWhere('program_quota_id', ProgramQuota::query()->where('program_id', $bsit->id)->where('academic_cycle_id', $cycle->id)->value('id'))->to_slots)->toBe(50);
 
     // Replaying identical bulk command returns original receipts
-    $replayed = app(UpsertProgramQuotas::class)->handle($guidance, $cycle, $members, $bulkKey);
+    $replayed = app(\App\Setup\Actions\UpsertProgramQuotas::class)->handle($guidance, $cycle, $members, $bulkKey);
     expect($replayed[0]->getKey())->toBe($changes[0]->getKey())
         ->and($replayed[1]->getKey())->toBe($changes[1]->getKey());
 
@@ -256,7 +252,7 @@ test('bulk quota command is atomic and all-or-nothing with deterministic member 
         ['program_id' => $bsn->id, 'slots' => 46, 'reason' => 'BSN second update', 'expected_version' => 1],
         ['program_id' => $bsit->id, 'slots' => 55, 'reason' => 'BSIT stale version', 'expected_version' => 0],
     ];
-    expect(fn () => app(UpsertProgramQuotas::class)->handle($guidance, $cycle, $staleMembers, (string) Str::uuid()))
+    expect(fn () => app(\App\Setup\Actions\UpsertProgramQuotas::class)->handle($guidance, $cycle, $staleMembers, (string) Str::uuid()))
         ->toThrow(QuotaCommandConflict::class);
 
     // Verify rollback: BSN stays at 45 (not 46)
